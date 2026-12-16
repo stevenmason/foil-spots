@@ -13,7 +13,8 @@ export default function MiniMap({ run, color }: { run: Run; color: string }) {
     const map = L.map(ref.current, {
       zoomControl: true,
       attributionControl: false,
-      dragging: false,
+      // Pan with mouse on desktop; on touch, dragging would hijack page scroll
+      dragging: window.matchMedia('(pointer: fine)').matches,
       scrollWheelZoom: false,
       doubleClickZoom: true,
       touchZoom: true,
