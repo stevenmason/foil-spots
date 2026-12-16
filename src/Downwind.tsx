@@ -12,16 +12,30 @@ const compass = (deg: number) =>
     Math.round((deg % 360) / 22.5) % 16
   ];
 
-const fmtHour = (d: Date) =>
-  d.toLocaleTimeString('en-NZ', { hour: 'numeric', hour12: true, timeZone: 'Pacific/Auckland' }).replace(' ', '');
-const dayKey = (d: Date) => d.toLocaleDateString('en-NZ', { timeZone: 'Pacific/Auckland' });
+// Cached formatters: constructing Intl options per call is slow, and the
+// strips call these ~1,000 times per board render.
+const hourFmt = new Intl.DateTimeFormat('en-NZ', { hour: 'numeric', hour12: true, timeZone: 'Pacific/Auckland' });
+const dayKeyFmt = new Intl.DateTimeFormat('en-NZ', { timeZone: 'Pacific/Auckland' });
+const dayLabelFmt = new Intl.DateTimeFormat('en-NZ', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Pacific/Auckland' });
+const compactDayFmt = new Intl.DateTimeFormat('en-NZ', { weekday: 'short', day: 'numeric', timeZone: 'Pacific/Auckland' });
+const clockFmt = new Intl.DateTimeFormat('en-NZ', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Pacific/Auckland' });
+
+const fmtHour = (d: Date) => hourFmt.format(d).replace(' ', '');
+const dayKey = (d: Date) => dayKeyFmt.format(d);
 
 function fmtDayLabel(d: Date): string {
   const today = dayKey(new Date());
   const tomorrow = dayKey(new Date(Date.now() + 86400_000));
   if (dayKey(d) === today) return 'Today';
   if (dayKey(d) === tomorrow) return 'Tomorrow';
-  return d.toLocaleDateString('en-NZ', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Pacific/Auckland' });
+  return dayLabelFmt.format(d);
+}
+
+// Day-row label: "Sat 20 Dec" overflows the fixed label column on phones
+// and spills into the strip; weekday + day number fits and the card meta
+// already carries the full date.
+function compactDayLabel(label: string, d: Date): string {
+  return label === 'Today' || label === 'Tomorrow' ? label : compactDayFmt.format(d);
 }
 
 const ft = (m: number) => `${(m * 3.28084).toFixed(1)} ft`;
@@ -50,10 +64,10 @@ function TideGauge({ levelM, tide, big }: { levelM: number; tide: 'incoming' | '
   );
 }
 
-const nzHour = (d: Date) =>
-  Number(d.toLocaleString('en-NZ', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Pacific/Auckland' })) % 24;
-const nzMinutes = (d: Date) =>
-  Number(d.toLocaleString('en-NZ', { minute: 'numeric', timeZone: 'Pacific/Auckland' }));
+const nzHourFmt = new Intl.DateTimeFormat('en-NZ', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Pacific/Auckland' });
+const nzMinuteFmt = new Intl.DateTimeFormat('en-NZ', { minute: 'numeric', timeZone: 'Pacific/Auckland' });
+const nzHour = (d: Date) => Number(nzHourFmt.format(d)) % 24;
+const nzMinutes = (d: Date) => Number(nzMinuteFmt.format(d));
 
 function groupByDay(hours: ScoredHour[]): [string, ScoredHour[]][] {
   const groups = new Map<string, ScoredHour[]>();
@@ -220,13 +234,20 @@ export default function Downwind() {
   const hideTip = () => { if (tipRef.current) tipRef.current.style.display = 'none'; };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') hideTip(); };
+    // Tap/click anywhere except an hour cell dismisses a tap-opened tooltip
+    // (cells re-show it on click, which fires after pointerdown).
+    const onPointerDown = (e: PointerEvent) => {
+      if (!(e.target as Element | null)?.closest?.('button.cell')) hideTip();
+    };
     window.addEventListener('touchmove', hideTip, { passive: true });
     window.addEventListener('resize', hideTip);
     window.addEventListener('keydown', onKey);
+    window.addEventListener('pointerdown', onPointerDown);
     return () => {
       window.removeEventListener('touchmove', hideTip);
       window.removeEventListener('resize', hideTip);
       window.removeEventListener('keydown', onKey);
+      window.removeEventListener('pointerdown', onPointerDown);
     };
   }, []);
   const showTip = (run: Run, s: ScoredHour, x: number, y: number) => {
@@ -292,7 +313,7 @@ export default function Downwind() {
         {current && top && (
           <section className="overview" aria-label="Right now overview">
             <div className="ov-head"><span>Right now</span>
-              {fetchedAt && <small className="updated">updated {fetchedAt.toLocaleTimeString('en-NZ', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Pacific/Auckland' })}</small>}
+              {fetchedAt && <small className="updated">updated {dayKey(fetchedAt) === dayKey(new Date()) ? clockFmt.format(fetchedAt) : `${dayLabelFmt.format(fetchedAt)} ${clockFmt.format(fetchedAt)}`}</small>}
             </div>
             <div className="ov-grid">
               <div><label>Wind</label><strong><DirArrow fromDeg={current.windDir} strength={current.windKn} max={30} color="#4db6d6" size={34} /> {Math.round(current.windKn)} kn {compass(current.windDir)}</strong><small>{Math.round(current.windDir)}° · gusting {Math.round(current.gustKn)} kn</small></div>
@@ -399,6 +420,7 @@ export default function Downwind() {
                   <span>{Math.round(sel.hour.windKn)} kn {compass(sel.hour.windDir)} · tide {sel.hour.tide}{sel.hour.isDay ? '' : ' · night'}</span>
                 </div>
                 <input type="range" min={0} max={maxIdx} value={idx} aria-label="Forecast time"
+                  aria-valuetext={`${fmtDayLabel(sel.hour.time)} ${fmtHour(sel.hour.time)}`}
                   onChange={(e) => { setHourIdx(Number(e.target.value)); setPlaying(false); }} />
                 <div className="timeline-days" aria-hidden>
                   {groupByDay(shown[0].hours).map(([label, hs]) => (
@@ -445,7 +467,7 @@ export default function Downwind() {
                 const firstH = dayHours.length ? Math.min(...dayHours.map((x) => nzHour(x.hour.time))) : -1;
                 return (
                 <div className="day-row" key={label}>
-                  <span className="day-label">{label}</span>
+                  <span className="day-label">{dayHours[0] ? compactDayLabel(label, dayHours[0].hour.time) : label}</span>
                   <div className="strip">
                     {Array.from({ length: 24 }, (_, h) => {
                       const s = dayHours[h]?.hour && nzHour(dayHours[h].hour.time) === h ? dayHours[h] : dayHours.find((x) => nzHour(x.hour.time) === h);
@@ -493,9 +515,12 @@ export default function Downwind() {
               <div className="detail">
                 <p>{run.notes}</p>
                 <p>
-                  Ideal: {run.variants.map((v) =>
-                    `${v.label ? v.label + ': ' : ''}wind ${v.windMin % 360}–${v.windMax % 360}° (best ${v.windOptMin % 360}–${v.windOptMax % 360}°), ${v.minWindKn}+ kn, tide ${v.tide}${v.tideOffsetH ? ` ~${v.tideOffsetH}h after ${v.tide === 'incoming' ? 'low' : 'high'}` : ''}`,
-                  ).join(' · ')}
+                  Ideal: {run.variants.map((v) => {
+                    // Windows may run past 360 (350–380 = 350–20), but an
+                    // exact 360 should stay 360, not collapse to 0.
+                    const deg = (d: number) => (d === 360 ? 360 : d % 360);
+                    return `${v.label ? v.label + ': ' : ''}wind ${deg(v.windMin)}–${deg(v.windMax)}° (best ${deg(v.windOptMin)}–${deg(v.windOptMax)}°), ${v.minWindKn}+ kn, tide ${v.tide}${v.tideOffsetH ? ` ~${v.tideOffsetH}h after ${v.tide === 'incoming' ? 'low' : 'high'}` : ''}`;
+                  }).join(' · ')}
                 </p>
                 <p>
                   At peak ({fmtDayLabel(peak.hour.time)} {fmtHour(peak.hour.time)}): direction{' '}

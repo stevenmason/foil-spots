@@ -52,27 +52,40 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
       let line = linesRef.current.get(run.id);
       if (!line) {
         line = L.polyline(run.path, { weight: 5, opacity: 0.95 }).addTo(map);
-        line.bindPopup('', { maxWidth: Math.min(300, window.innerWidth - 48), minWidth: Math.min(240, window.innerWidth - 64) });
+        const popupOpts = { maxWidth: Math.min(300, window.innerWidth - 48), minWidth: Math.min(240, window.innerWidth - 64) };
+        line.bindPopup('', popupOpts);
+        // A 5px line is a hard tap target on a phone; an invisible wider
+        // line underneath carries the same popup.
+        const hit = L.polyline(run.path, { weight: 22, opacity: 0 }).addTo(map);
+        hit.bindPopup('', popupOpts);
         const start = L.circleMarker(run.path[0], { radius: 5, fillOpacity: 1 });
         start.addTo(map);
         (line as any)._start = start;
+        (line as any)._hit = hit;
         linesRef.current.set(run.id, line);
       }
       line.setStyle({ color });
       (line as any)._start?.setStyle({ color, fillColor: color });
       line.setPopupContent(popupHtml);
+      (line as any)._hit?.setPopupContent(popupHtml);
     }
     for (const [id, line] of linesRef.current) {
       if (!seen.has(id)) {
         line.remove();
         (line as any)._start?.remove();
+        (line as any)._hit?.remove();
         linesRef.current.delete(id);
       }
     }
     const key = runs.map((r) => r.run.id).sort().join(',');
     if (runs.length && key !== fittedFor.current) {
       fittedFor.current = key;
-      map.fitBounds(L.latLngBounds(runs.flatMap((r) => r.run.path)), { padding: [30, 30] });
+      // Keep fitted runs clear of the centred controls (top) and the
+      // timeline bar (bottom), not just 30px from the screen edges.
+      map.fitBounds(L.latLngBounds(runs.flatMap((r) => r.run.path)), {
+        paddingTopLeft: [30, 110],
+        paddingBottomRight: [30, 140],
+      });
     }
     // Full-screen container may have resized.
     setTimeout(() => map.invalidateSize(), 50);
@@ -82,8 +95,14 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
     let raf = 0;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let particles: { x: number; y: number; vx: number; vy: number; age: number }[] = [];
-    const step = () => {
+    let lastTs = 0;
+    const step = (ts: number) => {
       raf = requestAnimationFrame(step);
+      // Frame-rate independence: movement/age/trail-fade are tuned per
+      // 60fps frame, so scale by elapsed frames (a 120Hz phone otherwise
+      // runs particles at double speed with half-length trails).
+      const dt = lastTs ? Math.max(0.25, Math.min(3, (ts - lastTs) / 16.7)) : 1;
+      lastTs = ts;
       const map = mapRef.current;
       const canvas = canvasRef.current;
       if (!map || !canvas) return;
@@ -98,7 +117,7 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
       if (!ctx) return;
       // Fade previous frame for trails.
       ctx.globalCompositeOperation = 'destination-out';
-      ctx.fillStyle = 'rgba(0,0,0,0.055)';
+      ctx.fillStyle = `rgba(0,0,0,${1 - Math.pow(1 - 0.055, dt)})`;
       ctx.fillRect(0, 0, size.x, size.y);
       ctx.globalCompositeOperation = 'source-over';
       if (document.hidden || layer === 'off' || moving || reducedMotion.matches) { ctx.clearRect(0, 0, size.x, size.y); return; }
@@ -170,13 +189,13 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
         const ll = map.containerPointToLatLng([p.x, p.y]);
         const [u, v] = sampleWind(grid, ll.lat, ll.lng, gridHour);
         const speed = Math.hypot(u, v);
-        const scale = 0.06; // px per frame per knot
+        const scale = 0.06 * dt; // px per 60fps frame per knot
         const nx = p.x + u * scale;
         const ny = p.y - v * scale;
         ctx.moveTo(p.x, p.y);
         ctx.lineTo(nx, ny);
         p.vx = nx - p.x; p.vy = ny - p.y;
-        p.x = nx; p.y = ny; p.age++;
+        p.x = nx; p.y = ny; p.age += dt;
         if (p.age > 90 || speed < 0.5 || nx < 0 || ny < 0 || nx > size.x || ny > size.y) {
           p.x = Math.random() * size.x;
           p.y = Math.random() * size.y;

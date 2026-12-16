@@ -280,3 +280,12 @@ a:focus-visible, button:focus-visible, input[type='range']:focus-visible {
   padding: 6px 14px; font-size: 0.82rem; cursor: pointer; min-height: 34px;
 }
 .map-note:disabled { opacity: 0.6; cursor: default; }
+
+/* Overnight review (3): tooltip fits narrow viewports; map chrome
+   clears the phone home-indicator/notch safe areas. */
+.tooltip { max-width: calc(100vw - 16px); }
+.timeline { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+.map-controls { top: calc(12px + env(safe-area-inset-top, 0px)); }
+@media (max-width: 640px) {
+  .map-controls { top: calc(8px + env(safe-area-inset-top, 0px)); }
+}
