@@ -39,6 +39,12 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
       }).addTo(mapRef.current);
     }
     const map = mapRef.current;
+    if (canvasRef.current && canvasRef.current.parentElement !== map.getContainer()) {
+      const pane = map.getPane('windPane') ?? map.createPane('windPane');
+      pane.style.zIndex = '450';
+      pane.style.pointerEvents = 'none';
+      pane.appendChild(canvasRef.current);
+    }
     const seen = new Set<string>();
     for (const { run, score, popupHtml } of runs) {
       seen.add(run.id);
@@ -46,7 +52,7 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
       let line = linesRef.current.get(run.id);
       if (!line) {
         line = L.polyline(run.path, { weight: 5, opacity: 0.95 }).addTo(map);
-        line.bindPopup('', { maxWidth: 300 });
+        line.bindPopup('', { maxWidth: Math.min(300, window.innerWidth - 48), minWidth: Math.min(240, window.innerWidth - 64) });
         const start = L.circleMarker(run.path[0], { radius: 5, fillOpacity: 1 });
         start.addTo(map);
         (line as any)._start = start;
@@ -82,6 +88,8 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
       if (!map || !canvas) return;
       const { grid, gridHour, layer, swells } = animRef.current;
       const size = map.getSize();
+      const panePos = L.DomUtil.getPosition(map.getPanes().mapPane);
+      canvas.style.transform = `translate(${-panePos.x}px, ${-panePos.y}px)`;
       if (canvas.width !== size.x || canvas.height !== size.y) {
         canvas.width = size.x;
         canvas.height = size.y;
@@ -97,6 +105,24 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
       if (document.hidden || layer === 'off') return;
 
       if (layer === 'swell') {
+        // Mask to water: clip wavefronts to an approximate Tauranga
+        // harbour + coast water polygon so they don't draw over land.
+        const WATER: [number, number][] = [
+          [-37.55, 175.95], [-37.55, 176.65], [-37.85, 176.65], [-37.80, 176.50],
+          [-37.76, 176.45], [-37.73, 176.36], [-37.70, 176.29], [-37.665, 176.24],
+          [-37.645, 176.20], [-37.63, 176.185], [-37.625, 176.17], [-37.64, 176.16],
+          [-37.655, 176.165], [-37.67, 176.17], [-37.69, 176.165], [-37.695, 176.15],
+          [-37.68, 176.12], [-37.66, 176.10], [-37.64, 176.12], [-37.63, 176.14],
+          [-37.615, 176.13], [-37.60, 176.10], [-37.58, 176.02], [-37.55, 175.95],
+        ];
+        ctx.save();
+        ctx.beginPath();
+        WATER.forEach(([lat, lon], i) => {
+          const p = map.latLngToContainerPoint([lat, lon]);
+          if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+        });
+        ctx.closePath();
+        ctx.clip();
         // One wavefront set per swell component: colour by kind, spacing by
         // period, opacity by height, moving in that component's direction.
         const colors: Record<string, string> = {
@@ -121,6 +147,7 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
             ctx.stroke();
           }
         }
+        ctx.restore();
         return;
       }
 
