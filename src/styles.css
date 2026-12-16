@@ -341,7 +341,7 @@ a:focus-visible, button:focus-visible, input[type='range']:focus-visible {
 /* Desktop list: use the width — wider page, two-column card grid */
 .card-grid { display: grid; grid-template-columns: 1fr; }
 @media (min-width: 1024px) {
-  main { max-width: 1180px; padding: 20px 28px; }
+  main { max-width: 1180px; padding: calc(var(--toggle-top) + env(safe-area-inset-top, 0px)) 28px 20px; }
   .card-grid { grid-template-columns: 1fr 1fr; gap: 0 16px; align-items: start; }
   .card { margin-bottom: 16px; }
   h1 { font-size: 2rem; }
