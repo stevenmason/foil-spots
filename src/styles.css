@@ -234,3 +234,20 @@ a.location-card:hover { border-color: #2c5878; }
   .map-controls { top: 8px; left: 8px; right: auto; }
   .options-btn { padding: 4px 10px; font-size: 0.8rem; min-height: 32px; border-radius: 8px; }
 }
+
+/* Centred List/Map toggle, same spot in both views; options fix */
+.list-nav { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.map-controls {
+  left: 50%; right: auto; transform: translateX(-50%);
+  align-items: center;
+}
+.options-btn { pointer-events: auto; }
+.map-options { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+@media (min-width: 641px) {
+  .options-btn { display: none; }
+}
+@media (max-width: 640px) {
+  .map-controls { left: 50%; right: auto; }
+  .map-options { display: none; flex-direction: column; align-items: center; }
+  .map-options.open { display: flex; }
+}

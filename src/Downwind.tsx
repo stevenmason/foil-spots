@@ -300,9 +300,9 @@ export default function Downwind() {
             </p>
           </section>
         )}
-        <nav>
-          <Segmented options={['all', 'harbour', 'coast'] as const} value={filter} onChange={setFilter} label="Area filter" />
+        <nav className="list-nav">
           <Segmented options={['list', 'map'] as const} value={view} onChange={setView} label="View" />
+          <Segmented options={['all', 'harbour', 'coast'] as const} value={filter} onChange={setFilter} label="Area filter" />
         </nav>
       </header>
 
@@ -337,12 +337,10 @@ export default function Downwind() {
                   Options {optionsOpen ? '▴' : '▾'}
                 </button>
               </div>
-              {optionsOpen && (
-                <>
-                  <Segmented options={['all', 'harbour', 'coast'] as const} value={filter} onChange={setFilter} label="Area filter" />
-                  <Segmented options={['wind', 'swell', 'off'] as const} value={layer} onChange={setLayer} label="Animation layer" />
-                </>
-              )}
+              <div className={`map-options${optionsOpen ? ' open' : ''}`}>
+                <Segmented options={['all', 'harbour', 'coast'] as const} value={filter} onChange={setFilter} label="Area filter" />
+                <Segmented options={['wind', 'swell', 'off'] as const} value={layer} onChange={setLayer} label="Animation layer" />
+              </div>
             </div>
             <div className="timeline">
               <button type="button" className="play-btn" aria-label={playing ? 'Pause' : 'Play'}
