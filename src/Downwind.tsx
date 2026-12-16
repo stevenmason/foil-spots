@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, startTransition, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { RUNS, type Run } from './runs';
 import { fetchForecast, type Hour } from './weather';
@@ -258,7 +258,14 @@ export default function Downwind() {
   const current = data?.harbour.find((h) => Math.abs(h.time.getTime() - Date.now()) < 3600_000) ?? data?.harbour[24];
   const currentCoast = data?.coast.find((h) => Math.abs(h.time.getTime() - Date.now()) < 3600_000) ?? data?.coast[24];
   boardRef.current = board;
-  const shown = board.filter((b) => filter === 'all' || b.run.area === filter);
+  const shown = useMemo(
+    () => board.filter((b) => filter === 'all' || b.run.area === filter),
+    [board, filter],
+  );
+  const dayGroups = useMemo(
+    () => new Map(board.map((b) => [b.run.id, groupByDay(b.hours)])),
+    [board],
+  );
   const top = shown[0];
 
   return (
@@ -301,8 +308,8 @@ export default function Downwind() {
           </section>
         )}
         <nav className="list-nav">
-          <Segmented options={['list', 'map'] as const} value={view} onChange={setView} label="View" />
-          <Segmented options={['all', 'harbour', 'coast'] as const} value={filter} onChange={setFilter} label="Area filter" />
+          <Segmented options={['list', 'map'] as const} value={view} onChange={(v) => startTransition(() => setView(v))} label="View" />
+          <Segmented options={['all', 'harbour', 'coast'] as const} value={filter} onChange={(v) => startTransition(() => setFilter(v))} label="Area filter" />
         </nav>
       </header>
 
@@ -387,12 +394,12 @@ export default function Downwind() {
               <span className="chevron" aria-hidden>{open ? '▾' : '▸'}</span>
             </button>
             <div className="day-strips">
-              {groupByDay(hours).map(([label, dayHours]) => (
+              {(dayGroups.get(run.id) ?? []).map(([label, dayHours]) => (
                 <div className="day-row" key={label}>
                   <span className="day-label">{label}</span>
                   <div className="strip">
                     {Array.from({ length: 24 }, (_, h) => {
-                      const s = dayHours.find((x) => nzHour(x.hour.time) === h);
+                      const s = dayHours[h]?.hour && nzHour(dayHours[h].hour.time) === h ? dayHours[h] : dayHours.find((x) => nzHour(x.hour.time) === h);
                       return s ? (
                         <button key={h} type="button" aria-label={`${run.name} ${label} ${fmtHour(s.hour.time)} score ${s.score}`}
                           className={`cell ${light(s.score)}${s.hour.isDay ? '' : ' night'}`}
