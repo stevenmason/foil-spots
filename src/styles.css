@@ -167,3 +167,4 @@ button.cell:hover, button.cell:focus-visible { outline: 2px solid #fff; outline-
 .leaflet-popup-content-wrapper { background: #0e2233; color: #e8f0f5; border: 1px solid #2c5878; }
 .leaflet-popup-tip { background: #0e2233; }
 .leaflet-popup-close-button { color: #9fc3d8 !important; }
+.wind-canvas { position: absolute; inset: 0; z-index: 500; pointer-events: none; }

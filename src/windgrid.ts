@@ -1,0 +1,65 @@
+// Gridded wind field for particle animation. One multi-location Open-Meteo
+// request; cached/persisted via TanStack Query like the main forecast.
+// Model resolution is ~9km, so the grid is coarse — particles are bilinearly
+// interpolated between points for a smooth field.
+
+export interface WindGrid {
+  lats: number[];
+  lons: number[];
+  times: string[];
+  // u/v components (kn, blowing toward east/north) per point per hour
+  u: number[][][]; // [latIdx][lonIdx][hourIdx]
+  v: number[][][];
+}
+
+const LATS = [-37.45, -37.53, -37.61, -37.69, -37.77, -37.85];
+const LONS = [176.0, 176.1, 176.2, 176.3, 176.4, 176.5, 176.6];
+
+export async function fetchWindGrid(): Promise<WindGrid> {
+  const points: [number, number][] = [];
+  for (const lat of LATS) for (const lon of LONS) points.push([lat, lon]);
+  const url =
+    `https://api.open-meteo.com/v1/forecast?latitude=${points.map((p) => p[0]).join(',')}` +
+    `&longitude=${points.map((p) => p[1]).join(',')}` +
+    `&hourly=wind_speed_10m,wind_direction_10m&wind_speed_unit=kn` +
+    `&timezone=Pacific%2FAuckland&forecast_days=4&past_days=1`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Wind grid request failed: ${res.status}`);
+  const data = await res.json();
+  const list = Array.isArray(data) ? data : [data];
+  const u: number[][][] = [];
+  const v: number[][][] = [];
+  let times: string[] = [];
+  list.forEach((point: any, i: number) => {
+    const latIdx = Math.floor(i / LONS.length);
+    const lonIdx = i % LONS.length;
+    u[latIdx] ??= [];
+    v[latIdx] ??= [];
+    times = point.hourly.time;
+    const speeds: number[] = point.hourly.wind_speed_10m;
+    const dirs: number[] = point.hourly.wind_direction_10m;
+    u[latIdx][lonIdx] = speeds.map((sp, h) => -sp * Math.sin((dirs[h] * Math.PI) / 180));
+    v[latIdx][lonIdx] = speeds.map((sp, h) => -sp * Math.cos((dirs[h] * Math.PI) / 180));
+  });
+  return { lats: LATS, lons: LONS, times, u, v };
+}
+
+// Bilinear interpolation of u/v at a lat/lon and fractional hour index.
+export function sampleWind(grid: WindGrid, lat: number, lon: number, hour: number): [number, number] {
+  const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
+  const fy = clamp((grid.lats[0] - lat) / (grid.lats[0] - grid.lats[1]), 0, grid.lats.length - 1.001);
+  const fx = clamp((lon - grid.lons[0]) / (grid.lons[1] - grid.lons[0]), 0, grid.lons.length - 1.001);
+  const y0 = Math.floor(fy), x0 = Math.floor(fx);
+  const ty = fy - y0, tx = fx - x0;
+  const h0 = clamp(Math.floor(hour), 0, grid.times.length - 1);
+  const h1 = Math.min(h0 + 1, grid.times.length - 1);
+  const th = clamp(hour - h0, 0, 1);
+  const interp = (field: number[][][]) => {
+    const at = (yy: number, xx: number) => field[yy][xx][h0] * (1 - th) + field[yy][xx][h1] * th;
+    return (
+      at(y0, x0) * (1 - tx) * (1 - ty) + at(y0, x0 + 1) * tx * (1 - ty) +
+      at(y0 + 1, x0) * (1 - tx) * ty + at(y0 + 1, x0 + 1) * tx * ty
+    );
+  };
+  return [interp(grid.u), interp(grid.v)];
+}

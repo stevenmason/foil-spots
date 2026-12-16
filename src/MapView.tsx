@@ -3,6 +3,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { Run } from './runs';
 import { light } from './scoring';
+import { sampleWind, type WindGrid } from './windgrid';
 
 export interface MapRun {
   run: Run;
@@ -12,11 +13,21 @@ export interface MapRun {
 
 const COLORS = { green: '#2ecc71', amber: '#f5b041', red: '#e74c3c' };
 
-export default function MapView({ runs }: { runs: MapRun[] }) {
+export default function MapView({ runs, grid, gridHour, layer, swellDir, swellM }: {
+  runs: MapRun[];
+  grid?: WindGrid | null;
+  gridHour: number;
+  layer: 'wind' | 'swell' | 'off';
+  swellDir: number;
+  swellM: number;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const linesRef = useRef<Map<string, L.Polyline>>(new Map());
   const fittedFor = useRef<string>('');
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const animRef = useRef({ grid, gridHour, layer, swellDir, swellM });
+  animRef.current = { grid, gridHour, layer, swellDir, swellM };
 
   useEffect(() => {
     if (!ref.current) return;
@@ -62,5 +73,83 @@ export default function MapView({ runs }: { runs: MapRun[] }) {
     setTimeout(() => map.invalidateSize(), 50);
   }, [runs]);
 
-  return <div ref={ref} className="map-full" />;
+  useEffect(() => {
+    let raf = 0;
+    let particles: { x: number; y: number; age: number }[] = [];
+    const step = () => {
+      raf = requestAnimationFrame(step);
+      const map = mapRef.current;
+      const canvas = canvasRef.current;
+      if (!map || !canvas) return;
+      const { grid, gridHour, layer, swellDir, swellM } = animRef.current;
+      const size = map.getSize();
+      if (canvas.width !== size.x || canvas.height !== size.y) {
+        canvas.width = size.x;
+        canvas.height = size.y;
+        particles = [];
+      }
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      // Fade previous frame for trails.
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.fillStyle = 'rgba(0,0,0,0.08)';
+      ctx.fillRect(0, 0, size.x, size.y);
+      ctx.globalCompositeOperation = 'source-over';
+      if (document.hidden || layer === 'off') return;
+
+      if (layer === 'swell') {
+        // Slow wavefront lines offshore, moving in the swell direction.
+        const t = (performance.now() / 1000) % 4;
+        const rad = ((swellDir + 180) * Math.PI) / 180;
+        ctx.strokeStyle = `rgba(120,220,180,${0.25 + Math.min(0.4, swellM * 0.25)})`;
+        ctx.lineWidth = 2;
+        for (let i = -6; i < 14; i++) {
+          const offset = (i + t / 4) * 90;
+          const cx = size.x / 2 + Math.sin(rad) * offset;
+          const cy = size.y / 2 - Math.cos(rad) * offset;
+          const px = Math.cos(rad), py = Math.sin(rad);
+          ctx.beginPath();
+          ctx.moveTo(cx - px * size.x, cy - py * size.x);
+          ctx.lineTo(cx + px * size.x, cy + py * size.x);
+          ctx.stroke();
+        }
+        return;
+      }
+
+      if (!grid) return;
+      const COUNT = size.x < 640 ? 350 : 700;
+      while (particles.length < COUNT) {
+        particles.push({ x: Math.random() * size.x, y: Math.random() * size.y, age: Math.random() * 90 });
+      }
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      for (const p of particles) {
+        const ll = map.containerPointToLatLng([p.x, p.y]);
+        const [u, v] = sampleWind(grid, ll.lat, ll.lng, gridHour);
+        const speed = Math.hypot(u, v);
+        const scale = 0.045; // px per frame per knot
+        const nx = p.x + u * scale;
+        const ny = p.y - v * scale;
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(nx, ny);
+        p.x = nx; p.y = ny; p.age++;
+        if (p.age > 90 || speed < 0.5 || nx < 0 || ny < 0 || nx > size.x || ny > size.y) {
+          p.x = Math.random() * size.x;
+          p.y = Math.random() * size.y;
+          p.age = 0;
+        }
+      }
+      ctx.stroke();
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  return (
+    <>
+      <div ref={ref} className="map-full" />
+      <canvas ref={canvasRef} className="wind-canvas" aria-hidden />
+    </>
+  );
 }

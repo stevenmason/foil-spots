@@ -4,6 +4,7 @@ import { RUNS, type Run } from './runs';
 import { fetchForecast, type Hour } from './weather';
 import { scoreRun, light, type ScoredHour } from './scoring';
 import MapView from './MapView';
+import { fetchWindGrid } from './windgrid';
 
 const compass = (deg: number) =>
   ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'][
@@ -159,6 +160,12 @@ export default function App() {
   const [view, setView] = useState<'list' | 'map'>(params.get('view') === 'map' ? 'map' : 'list');
   const [hourIdx, setHourIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [layer, setLayer] = useState<'wind' | 'swell' | 'off'>('wind');
+  const windGrid = useQuery({
+    queryKey: ['wind-grid'],
+    queryFn: fetchWindGrid,
+    enabled: view === 'map',
+  });
   useEffect(() => {
     if (!playing) return;
     const t = setInterval(
@@ -280,13 +287,23 @@ export default function App() {
         const sel = shown[0].hours[idx];
         return (
           <div className="map-mode">
-            <MapView runs={shown.map((b) => ({
-              run: b.run,
-              score: b.hours[idx].score,
-              popupHtml: popupHtml(b.run, b.hours[idx]),
-            }))} />
+            <MapView
+              runs={shown.map((b) => ({
+                run: b.run,
+                score: b.hours[idx].score,
+                popupHtml: popupHtml(b.run, b.hours[idx]),
+              }))}
+              grid={windGrid.data ?? null}
+              gridHour={windGrid.data
+                ? Math.max(0, windGrid.data.times.findIndex((t) => new Date(t).getTime() >= sel.hour.time.getTime()))
+                : 0}
+              layer={layer}
+              swellDir={sel.hour.swellDir}
+              swellM={sel.hour.swellM}
+            />
             <div className="map-controls">
               <Segmented options={['all', 'harbour', 'coast'] as const} value={filter} onChange={setFilter} label="Area filter" />
+              <Segmented options={['wind', 'swell', 'off'] as const} value={layer} onChange={setLayer} label="Animation layer" />
               <Segmented options={['list', 'map'] as const} value={view} onChange={setView} label="View" />
             </div>
             <div className="timeline">
