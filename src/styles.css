@@ -219,3 +219,18 @@ button.cell:hover, button.cell:focus-visible { outline: 2px solid #fff; outline-
 }
 a.location-card:hover { border-color: #2c5878; }
 .location-card.disabled { opacity: 0.55; }
+
+/* Clean map controls: List/Map top-left, options collapsed by default */
+.map-controls {
+  top: 12px; left: 12px; right: auto;
+  flex-direction: column; align-items: flex-start; gap: 6px;
+}
+.map-controls-row { display: flex; gap: 6px; align-items: center; }
+.options-btn {
+  background: rgba(14,30,45,0.92); border: 1px solid #27465e; border-radius: 10px;
+  color: #cfe3ef; padding: 8px 12px; font-size: 0.9rem; cursor: pointer; min-height: 38px;
+}
+@media (max-width: 640px) {
+  .map-controls { top: 8px; left: 8px; right: auto; }
+  .options-btn { padding: 4px 10px; font-size: 0.8rem; min-height: 32px; border-radius: 8px; }
+}

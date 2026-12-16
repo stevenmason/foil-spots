@@ -186,6 +186,7 @@ export default function Downwind() {
   const [view, setView] = useStoredState<'list' | 'map'>('foil-spots:view', 'list', params.get('view') === 'map' ? 'map' : params.get('view') === 'list' ? 'list' : undefined);
   const [hourIdx, setHourIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const [layer, setLayer] = useStoredState<'wind' | 'swell' | 'off'>('foil-spots:layer', 'wind');
   const windGrid = useQuery({
     queryKey: ['wind-grid'],
@@ -329,17 +330,20 @@ export default function Downwind() {
               swells={sel.hour.swells}
             />
             <div className="map-controls">
-              <Segmented options={['all', 'harbour', 'coast'] as const} value={filter} onChange={setFilter} label="Area filter" />
-              <Segmented options={['wind', 'swell', 'off'] as const} value={layer} onChange={setLayer} label="Animation layer" />
-              <Segmented options={['list', 'map'] as const} value={view} onChange={setView} label="View" />
-            </div>
-            {layer !== 'off' && (
-              <div className="map-legend" aria-hidden>
-                {layer === 'wind'
-                  ? 'Wind flow · faster = stronger'
-                  : sel.hour.swells.map((c) => `${c.kind === 'primary' ? 'Swell' : c.kind === 'secondary' ? 'Swell 2' : 'Wind wave'} ${ft(c.heightM)} ${compass(c.dir)}`).join(' · ')}
+              <div className="map-controls-row">
+                <Segmented options={['list', 'map'] as const} value={view} onChange={setView} label="View" />
+                <button type="button" className="options-btn" aria-expanded={optionsOpen}
+                  aria-label="Map options" onClick={() => setOptionsOpen(!optionsOpen)}>
+                  Options {optionsOpen ? '▴' : '▾'}
+                </button>
               </div>
-            )}
+              {optionsOpen && (
+                <>
+                  <Segmented options={['all', 'harbour', 'coast'] as const} value={filter} onChange={setFilter} label="Area filter" />
+                  <Segmented options={['wind', 'swell', 'off'] as const} value={layer} onChange={setLayer} label="Animation layer" />
+                </>
+              )}
+            </div>
             <div className="timeline">
               <button type="button" className="play-btn" aria-label={playing ? 'Pause' : 'Play'}
                 onClick={() => setPlaying(!playing)}>{playing ? '❚❚' : '▶'}</button>
