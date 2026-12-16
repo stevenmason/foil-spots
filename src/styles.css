@@ -317,3 +317,15 @@ a:focus-visible, button:focus-visible, input[type='range']:focus-visible {
 
 /* List/Map toggle at very top of list view, centred like map view */
 .view-toggle-top { display: flex; justify-content: center; margin-top: 4px; }
+
+/* Desktop list: use the width — wider page, two-column card grid */
+.card-grid { display: grid; grid-template-columns: 1fr; }
+@media (min-width: 1024px) {
+  main { max-width: 1180px; padding: 20px 28px; }
+  .card-grid { grid-template-columns: 1fr 1fr; gap: 0 16px; align-items: start; }
+  .card { margin-bottom: 16px; }
+  h1 { font-size: 2rem; }
+}
+@media (min-width: 1600px) {
+  main { max-width: 1320px; }
+}

@@ -654,11 +654,15 @@ export default function Downwind() {
         );
       })()}
 
-      {view === 'list' && shown.map((b) => (
-        <RunCard key={b.run.id} board={b} groups={dayGroups.get(b.run.id)}
-          open={openId === b.run.id} onToggle={toggleCard}
-          showTip={showTip} moveTip={moveTip} hideTip={hideTip} />
-      ))}
+      {view === 'list' && (
+        <div className="card-grid">
+          {shown.map((b) => (
+            <RunCard key={b.run.id} board={b} groups={dayGroups.get(b.run.id)}
+              open={openId === b.run.id} onToggle={toggleCard}
+              showTip={showTip} moveTip={moveTip} hideTip={hideTip} />
+          ))}
+        </div>
+      )}
 
       <div className="tooltip" role="tooltip" ref={tipRef} style={{ display: 'none' }} />
 
