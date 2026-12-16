@@ -5,7 +5,7 @@ export interface ScoredHour {
   hour: Hour;
   score: number; // 0-100
   variantLabel?: string;
-  parts: { direction: number; strength: number; tide: number };
+  parts: { direction: number; strength: number; tide: number; swell: number };
 }
 
 // Angular distance handling windows that wrap past 360 (windMax may exceed 360).
@@ -43,6 +43,17 @@ function tideScore(h: Hour, v: RunVariant): number {
   return Math.max(35, 100 - Math.abs(since - ideal) * 18);
 }
 
+// Coast: swell that doesn't line up with the wind/run makes bumps hard to
+// read. Small swell barely matters; aligned swell is fine at any size;
+// large cross/opposing swell is the penalty.
+export function swellScore(h: Hour): number {
+  if (h.swellM < 0.3) return 95;
+  const diff = Math.abs(((h.swellDir - h.windDir + 540) % 360) - 180); // 0 = aligned
+  const misalignment = diff / 180; // 0..1
+  const sizeFactor = Math.min(1, (h.swellM - 0.3) / 1.2); // full effect ~1.5m+
+  return Math.round(100 - misalignment * sizeFactor * 75);
+}
+
 export function scoreRun(run: Run, h: Hour): ScoredHour {
   let best: ScoredHour | null = null;
   for (const v of run.variants) {
@@ -50,11 +61,13 @@ export function scoreRun(run: Run, h: Hour): ScoredHour {
       direction: directionScore(h.windDir, v),
       strength: strengthScore(h.windKn, v.minWindKn),
       tide: tideScore(h, v),
+      swell: swellScore(h),
     };
-    const weights = run.area === 'coast'
-      ? { direction: 0.5, strength: 0.4, tide: 0.1 }
-      : { direction: 0.4, strength: 0.3, tide: 0.3 };
-    let score = parts.direction * weights.direction + parts.strength * weights.strength + parts.tide * weights.tide;
+    // Coast: tide irrelevant, swell alignment matters.
+    // Harbour: tide is key — wind against tide stacks the bumps up.
+    let score = run.area === 'coast'
+      ? parts.direction * 0.45 + parts.strength * 0.35 + parts.swell * 0.2
+      : parts.direction * 0.35 + parts.strength * 0.3 + parts.tide * 0.35;
     // Weak wind can't be green no matter how perfect direction/tide are.
     if (h.windKn < v.minWindKn * 0.8) score = Math.min(score, 45);
     if (!best || score > best.score) best = { hour: h, score: Math.round(score), variantLabel: v.label, parts };

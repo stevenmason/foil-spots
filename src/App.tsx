@@ -102,9 +102,15 @@ function whyText(run: Run, s: ScoredHour): string[] {
   out.push(`Direction ${partWord(s.parts.direction)} — ${Math.round(h.windDir)}° ${compass(h.windDir)} vs ideal window`);
   out.push(`Strength ${partWord(s.parts.strength)} — ${Math.round(h.windKn)} kn (gusting ${Math.round(h.gustKn)})`);
   const since = h.tide === 'incoming' ? h.hoursSinceLow : h.hoursSinceHigh;
-  out.push(`Tide ${partWord(s.parts.tide)} — ${h.tide}, ~${since}h after ${h.tide === 'incoming' ? 'low' : 'high'}`);
+  if (run.area === 'coast') {
+    const diff = Math.round(Math.abs(((h.swellDir - h.windDir + 540) % 360) - 180));
+    out.push(h.swellM < 0.3
+      ? `Swell ${partWord(s.parts.swell)} — small (${h.swellM.toFixed(1)} m), won't interfere`
+      : `Swell ${partWord(s.parts.swell)} — ${h.swellM.toFixed(1)} m ${compass(h.swellDir)}, ${diff}° off the wind${diff > 60 ? ', bumps hard to read' : ', lining up with the run'}`);
+  } else {
+    out.push(`Tide ${partWord(s.parts.tide)} — ${h.tide}, ~${since}h after ${h.tide === 'incoming' ? 'low' : 'high'}${s.parts.tide >= 60 ? ' (wind against tide, bumps stack up)' : ''}`);
+  }
   if (!h.isDay) out.push('Night — excluded from best windows');
-  if (run.area === 'coast') out.push(`Swell ${h.swellM.toFixed(1)} m ${compass(h.swellDir)} @ ${Math.round(h.swellPeriodS)}s`);
   return out;
 }
 
@@ -151,7 +157,7 @@ export default function App() {
         <li><span class="tide-gauge"><span class="tide-fill" style="height:${tidePct}%"></span><span class="tide-arrow">${h.tide === 'incoming' ? '▲' : '▼'}</span></span>
           Tide ${h.tide} · ~${h.tide === 'incoming' ? h.hoursSinceLow : h.hoursSinceHigh}h after ${h.tide === 'incoming' ? 'low' : 'high'}</li>
       </ul>
-      <div class="tip-bars">${bar('Direction', s.parts.direction)}${bar('Strength', s.parts.strength)}${bar('Tide', s.parts.tide)}</div>
+      <div class="tip-bars">${bar('Direction', s.parts.direction)}${bar('Strength', s.parts.strength)}${run.area === 'coast' ? bar('Swell', s.parts.swell) : bar('Tide', s.parts.tide)}</div>
       <ul class="tip-why">${whyText(run, s).map((w) => `<li>${w}</li>`).join('')}</ul>`;
     el.style.display = 'block';
     moveTip(x, y);
@@ -289,7 +295,7 @@ export default function App() {
                 <p>
                   At peak ({fmtDayLabel(peak.hour.time)} {fmtHour(peak.hour.time)}): direction{' '}
                   {Math.round(peak.parts.direction)}, strength {Math.round(peak.parts.strength)},
-                  tide {Math.round(peak.parts.tide)} · gusts {Math.round(peak.hour.gustKn)} kn ·
+                  {run.area === 'coast' ? `swell ${Math.round(peak.parts.swell)}` : `tide ${Math.round(peak.parts.tide)}`} · gusts {Math.round(peak.hour.gustKn)} kn ·
                   swell {peak.hour.swellM.toFixed(1)} m {compass(peak.hour.swellDir)}
                 </p>
               </div>
