@@ -389,3 +389,8 @@ a:focus-visible, button:focus-visible, input[type='range']:focus-visible {
   .ov-grid strong { font-size: 1.15rem; }
   .ov-label { letter-spacing: 0.04em; }
 }
+
+/* Mobile Right now: one stat per line */
+@media (max-width: 640px) {
+  .ov-grid { grid-template-columns: 1fr; gap: 14px; }
+}
