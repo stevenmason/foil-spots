@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { RUNS, type Run } from './runs';
 import { fetchForecast, type Hour } from './weather';
 import { scoreRun, light, type ScoredHour } from './scoring';
+import MapView from './MapView';
 
 const compass = (deg: number) =>
   ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'][
@@ -24,6 +25,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | 'harbour' | 'coast'>('all');
   const [openId, setOpenId] = useState<string | null>(null);
+  const [view, setView] = useState<'list' | 'map'>('list');
 
   useEffect(() => {
     fetchForecast().then(setData).catch((e) => setError(String(e)));
@@ -61,13 +63,32 @@ export default function App() {
               {f[0].toUpperCase() + f.slice(1)}
             </button>
           ))}
+          <span className="spacer" />
+          {(['list', 'map'] as const).map((v) => (
+            <button key={v} className={view === v ? 'active' : ''} onClick={() => setView(v)}>
+              {v[0].toUpperCase() + v.slice(1)}
+            </button>
+          ))}
         </nav>
       </header>
 
       {error && <p className="error">Couldn't load forecast: {error}</p>}
       {!data && !error && <p>Loading forecast…</p>}
 
-      {board
+      {view === 'map' && data && (
+        <MapView
+          runs={board
+            .filter((b) => filter === 'all' || b.run.area === filter)
+            .map((b) => ({
+              run: b.run,
+              bestScore: b.best.score,
+              bestLabel: `${fmtDay(b.best.hour.time)} ${fmtHour(b.best.hour.time)}`,
+            }))}
+          onSelect={(id) => { setOpenId(id); setView('list'); }}
+        />
+      )}
+
+      {view === 'list' && board
         .filter((b) => filter === 'all' || b.run.area === filter)
         .map(({ run, hours, best }) => (
           <article key={run.id} className={`card ${light(best.score)}`}>

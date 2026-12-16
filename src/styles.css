@@ -21,3 +21,5 @@ nav button.active { background: #1f6f8b; color: #fff; }
 .error { color: #ff9c8a; }
 footer { color: #7fa3b8; font-size: 0.8rem; margin: 24px 0 8px; }
 footer a { color: #9fc3d8; }
+.spacer { flex: 1; }
+.map { height: 65vh; border-radius: 12px; border: 1px solid #1e3a50; margin-bottom: 10px; z-index: 0; }
