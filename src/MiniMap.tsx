@@ -11,12 +11,12 @@ export default function MiniMap({ run, color }: { run: Run; color: string }) {
   useEffect(() => {
     if (!ref.current) return;
     const map = L.map(ref.current, {
-      zoomControl: false,
+      zoomControl: true,
       attributionControl: false,
       dragging: false,
       scrollWheelZoom: false,
-      doubleClickZoom: false,
-      touchZoom: false,
+      doubleClickZoom: true,
+      touchZoom: true,
       keyboard: false,
     });
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
