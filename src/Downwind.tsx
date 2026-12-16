@@ -596,7 +596,7 @@ export default function Downwind() {
               <div className="kpi">{tideKnown(current)
                 ? <><TideCircle levelM={current.seaLevelM} tide={current.tide} /><span className="ov-label">Tide</span><strong>{current.tide}</strong><small>{tideSince(current) ? `${tideSince(current)} · ` : ''}modelled</small></>
                 : <><span className="kpi-icon">—</span><span className="ov-label">Tide</span><strong>—</strong><small>no sea-level data</small></>}</div>
-              <div className="kpi"><span className="kpi-icon kpi-score">{Math.max(...shown.map((b) => b.now.score))}</span><span className="ov-label">Best right now{current && !current.isDay ? ' (night)' : ''}</span><strong>{shown.reduce((a, b) => (b.now.score > a.now.score ? b : a), shown[0]).run.name}</strong><small><span className={`score-chip ${light(Math.max(...shown.map((b) => b.now.score)))}`}>{Math.max(...shown.map((b) => b.now.score))} {verdict(Math.max(...shown.map((b) => b.now.score)))}</span></small></div>
+              <div className="kpi"><span className={`kpi-icon kpi-score ${light(Math.max(...shown.map((b) => b.now.score)))}`}>{Math.max(...shown.map((b) => b.now.score))}</span><span className="ov-label">Best right now{current && !current.isDay ? ' (night)' : ''}</span><strong>{shown.reduce((a, b) => (b.now.score > a.now.score ? b : a), shown[0]).run.name}</strong><small><span className={`score-chip ${light(Math.max(...shown.map((b) => b.now.score)))}`}>{verdict(Math.max(...shown.map((b) => b.now.score)))}</span></small></div>
             </div>
             <div className="ov-foot">
             {bestToday && (
