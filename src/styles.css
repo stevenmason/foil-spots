@@ -186,3 +186,11 @@ button.cell:hover, button.cell:focus-visible { outline: 2px solid #fff; outline-
   .map-controls .segmented { justify-content: center; }
   .map-controls .segmented button { flex: 1; }
 }
+/* Compact mobile map controls: one slim row each, minimal height */
+@media (max-width: 640px) {
+  .map-controls { flex-direction: row; flex-wrap: wrap; gap: 6px; top: 8px; left: 8px; right: 52px; }
+  .map-controls .segmented { padding: 2px; border-radius: 8px; }
+  .map-controls .segmented button {
+    flex: none; padding: 4px 9px; font-size: 0.8rem; min-height: 28px; border-radius: 6px;
+  }
+}
