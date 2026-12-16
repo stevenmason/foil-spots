@@ -590,6 +590,9 @@ export default function Downwind() {
               </p>
             )}
             <p className="best-bet">
+              <a className="jump-link" href="https://www.port-tauranga.co.nz/cameras/potsum.jpg" target="_blank" rel="noreferrer">Live harbour data (Port of Tauranga) ↗</a>
+            </p>
+            <p className="best-bet">
               Best upcoming: <button type="button" className="jump-link" onClick={() => { setOpenId(top.run.id); setPendingJump(top.run.id); if (view !== 'list') startTransition(() => setView('list')); }}>{top.run.name}</button> — {fmtDayLabel(top.window.peak.hour.time)}{' '}
               {fmtHour(top.window.start.hour.time)}–{fmtHour(new Date(top.window.end.hour.time.getTime() + 3600_000))},
               score {top.window.peak.score}
