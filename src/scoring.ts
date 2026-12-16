@@ -91,11 +91,19 @@ export function scoreRun(run: Run, h: Hour): ScoredHour {
     if (run.area === 'harbour' && v.tide !== 'any' && h.tide !== v.tide
       && !(h.hoursSinceLow >= 99 && h.hoursSinceHigh >= 99)) score *= 0.55;
     // Weak wind can't be green no matter how perfect direction/tide are.
-    // Cap scales with how far below minimum the wind is, so hours don't
-    // all pile up at one flat number.
-    if (h.windKn < v.minWindKn * 0.8) {
-      const ratio = h.windKn / (v.minWindKn * 0.8);
-      score = Math.min(score, Math.round(20 + ratio * 35));
+    // The ceiling rises smoothly with wind relative to the run's minimum
+    // (55 at 80% of minimum, 85 at the minimum itself, gone by 120%), so
+    // hours don't pile up at one flat number and there's no cliff where
+    // the cap used to switch off at 80% — Maketu jumped 55 → 88 between
+    // 11.9 and 12.0 kn despite needing 15.
+    const windRatio = h.windKn / v.minWindKn;
+    if (windRatio < 1.2) {
+      const ceiling = windRatio < 0.8
+        ? 20 + (windRatio / 0.8) * 35
+        : windRatio < 1
+          ? 55 + (windRatio - 0.8) * 150
+          : 85 + (windRatio - 1) * 75;
+      score = Math.min(score, ceiling);
     }
     if (!best || score > best.score) best = { hour: h, score: Math.round(score), variantLabel: v.label, parts };
   }
