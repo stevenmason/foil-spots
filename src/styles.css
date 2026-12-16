@@ -350,8 +350,6 @@ a:focus-visible, button:focus-visible, input[type='range']:focus-visible {
   main { max-width: 1320px; }
 }
 
-/* Desktop masonry: expanded card shouldn't leave a gap in the other column */
-@media (min-width: 1024px) {
-  .card-grid { display: block; columns: 2; column-gap: 16px; }
-  .card-grid .card { break-inside: avoid; }
-}
+/* Desktop card columns are dealt alternately in Downwind.tsx so the
+   ranking reads across while columns pack independently. */
+.card-col { min-width: 0; }

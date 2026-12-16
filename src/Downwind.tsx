@@ -208,6 +208,18 @@ function useStoredState<T extends string>(key: string, initial: T, allowed: read
   return [value, set];
 }
 
+// Desktop list layout breakpoint, matching the CSS in styles.css.
+function useWideLayout(): boolean {
+  const [wide, setWide] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const onChange = (e: MediaQueryListEvent) => setWide(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  return wide;
+}
+
 // Memoised so expanding one card (or changing the filter) doesn't
 // re-render all 14 cards and their ~1,000 hour cells — the board,
 // day groups and callbacks are all stable identities between renders.
@@ -353,6 +365,7 @@ export default function Downwind() {
     'foil-spots:filter', 'all', ['all', 'harbour', 'coast'],
     params.get('filter') === 'harbour' || params.get('filter') === 'coast' ? (params.get('filter') as 'harbour' | 'coast') : undefined,
   );
+  const wideLayout = useWideLayout();
   const [openId, setOpenId] = useState<string | null>(null);
   const toggleCard = useCallback((id: string) => setOpenId((prev) => (prev === id ? null : id)), []);
   const [view, setView] = useStoredState<'list' | 'map'>('foil-spots:view', 'list', ['list', 'map'], params.get('view') === 'map' ? 'map' : params.get('view') === 'list' ? 'list' : undefined);
@@ -674,11 +687,20 @@ export default function Downwind() {
       })()}
 
       {view === 'list' && (
+        // Desktop: two independent columns dealt alternately (1,3,5… /
+        // 2,4,6…) so the sorted order still reads across the top row
+        // while an expanded card only pushes its own column down.
+        // CSS columns would pack too, but fill down-then-across,
+        // scrambling the ranking. Mobile keeps one column in order.
         <div className="card-grid">
-          {shown.map((b) => (
-            <RunCard key={b.run.id} board={b} groups={dayGroups.get(b.run.id)}
-              open={openId === b.run.id} onToggle={toggleCard}
-              showTip={showTip} moveTip={moveTip} hideTip={hideTip} />
+          {(wideLayout ? [0, 1] : [0]).map((col) => (
+            <div className="card-col" key={col}>
+              {shown.filter((_, i) => !wideLayout || i % 2 === col).map((b) => (
+                <RunCard key={b.run.id} board={b} groups={dayGroups.get(b.run.id)}
+                  open={openId === b.run.id} onToggle={toggleCard}
+                  showTip={showTip} moveTip={moveTip} hideTip={hideTip} />
+              ))}
+            </div>
           ))}
         </div>
       )}
