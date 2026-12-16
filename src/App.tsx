@@ -23,6 +23,19 @@ function fmtDayLabel(d: Date): string {
 
 const verdict = (score: number) => (score >= 70 ? 'On' : score >= 40 ? 'Marginal' : 'Off');
 
+const nzHour = (d: Date) =>
+  Number(d.toLocaleString('en-NZ', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Pacific/Auckland' })) % 24;
+
+function groupByDay(hours: ScoredHour[]): [string, ScoredHour[]][] {
+  const groups = new Map<string, ScoredHour[]>();
+  for (const h of hours) {
+    const label = fmtDayLabel(h.hour.time);
+    if (!groups.has(label)) groups.set(label, []);
+    groups.get(label)!.push(h);
+  }
+  return [...groups.entries()];
+}
+
 interface Window { start: ScoredHour; end: ScoredHour; peak: ScoredHour }
 
 function bestWindow(hours: ScoredHour[]): Window {
@@ -143,14 +156,26 @@ export default function App() {
               </span>
               <span className="chevron" aria-hidden>{open ? '▾' : '▸'}</span>
             </button>
-            <div className="strip" aria-hidden>
-              {hours.map((s, i) => (
-                <span key={i} className={`cell ${light(s.score)}${s.hour.isDay ? '' : ' night'}`}
-                  title={`${fmtDayLabel(s.hour.time)} ${fmtHour(s.hour.time)} — ${s.score}${s.hour.isDay ? '' : ' (night)'} (${Math.round(s.hour.windKn)} kn ${compass(s.hour.windDir)}, tide ${s.hour.tide})`} />
+            <div className="day-strips">
+              {groupByDay(hours).map(([label, dayHours]) => (
+                <div className="day-row" key={label}>
+                  <span className="day-label">{label}</span>
+                  <div className="strip" aria-hidden>
+                    {Array.from({ length: 24 }, (_, h) => {
+                      const s = dayHours.find((x) => nzHour(x.hour.time) === h);
+                      return s ? (
+                        <span key={h} className={`cell ${light(s.score)}${s.hour.isDay ? '' : ' night'}`}
+                          title={`${label} ${fmtHour(s.hour.time)} — ${s.score}${s.hour.isDay ? '' : ' (night)'} (${Math.round(s.hour.windKn)} kn ${compass(s.hour.windDir)}, tide ${s.hour.tide})`} />
+                      ) : (
+                        <span key={h} className="cell empty" />
+                      );
+                    })}
+                  </div>
+                </div>
               ))}
-            </div>
-            <div className="strip-labels" aria-hidden>
-              <span>Now · {now.score}</span><span>+24h</span><span>+48h</span><span>+72h</span>
+              <div className="strip-labels" aria-hidden>
+                <span>Now · {now.score}</span><span>6am</span><span>12pm</span><span>6pm</span><span>12am</span>
+              </div>
             </div>
             {open && (
               <div className="detail">

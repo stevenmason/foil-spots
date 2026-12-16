@@ -33,13 +33,17 @@ nav { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between;
 .pill.red { background: #e74c3c; color: #fff; }
 .chevron { color: #7fa3b8; flex: none; }
 
-.strip { display: flex; gap: 1px; margin-top: 10px; }
-.cell { flex: 1; height: 14px; border-radius: 2px; }
+.day-strips { margin-top: 10px; }
+.day-row { display: flex; align-items: center; gap: 8px; margin-bottom: 3px; }
+.day-label { flex: none; width: 64px; color: #9fc3d8; font-size: 0.75rem; text-align: right; }
+.strip { display: flex; gap: 1px; flex: 1; }
+.cell { flex: 1; height: 12px; border-radius: 2px; }
 .cell.green { background: #2ecc71; }
 .cell.amber { background: #f5b041; }
 .cell.red { background: #e74c3c; }
 .cell.night { opacity: 0.22; }
-.strip-labels { display: flex; justify-content: space-between; color: #7fa3b8; font-size: 0.72rem; margin-top: 4px; }
+.cell.empty { background: #1a2f42; opacity: 0.5; }
+.strip-labels { display: flex; justify-content: space-between; color: #7fa3b8; font-size: 0.72rem; margin: 4px 0 0 72px; }
 
 .detail { color: #cfe3ef; font-size: 0.9rem; border-top: 1px solid #1e3a50; margin-top: 10px; padding-top: 8px; }
 .error { color: #ff9c8a; }
