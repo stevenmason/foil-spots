@@ -295,17 +295,24 @@ export default function App() {
               }))}
               grid={windGrid.data ?? null}
               gridHour={windGrid.data
-                ? Math.max(0, windGrid.data.times.findIndex((t) => new Date(t).getTime() >= sel.hour.time.getTime()))
+                ? Math.max(0, Math.min(windGrid.data.times.length - 1,
+                    windGrid.data.times.findIndex((t) => new Date(t).getTime() >= sel.hour.time.getTime())))
                 : 0}
               layer={layer}
-              swellDir={sel.hour.swellDir}
-              swellM={sel.hour.swellM}
+              swells={sel.hour.swells}
             />
             <div className="map-controls">
               <Segmented options={['all', 'harbour', 'coast'] as const} value={filter} onChange={setFilter} label="Area filter" />
               <Segmented options={['wind', 'swell', 'off'] as const} value={layer} onChange={setLayer} label="Animation layer" />
               <Segmented options={['list', 'map'] as const} value={view} onChange={setView} label="View" />
             </div>
+            {layer !== 'off' && (
+              <div className="map-legend" aria-hidden>
+                {layer === 'wind'
+                  ? 'Wind flow · faster = stronger'
+                  : sel.hour.swells.map((c) => `${c.kind === 'primary' ? 'Swell' : c.kind === 'secondary' ? 'Swell 2' : 'Wind wave'} ${ft(c.heightM)} ${compass(c.dir)}`).join(' · ')}
+              </div>
+            )}
             <div className="timeline">
               <button type="button" className="play-btn" aria-label={playing ? 'Pause' : 'Play'}
                 onClick={() => setPlaying(!playing)}>{playing ? '❚❚' : '▶'}</button>

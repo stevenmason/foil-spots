@@ -168,3 +168,13 @@ button.cell:hover, button.cell:focus-visible { outline: 2px solid #fff; outline-
 .leaflet-popup-tip { background: #0e2233; }
 .leaflet-popup-close-button { color: #9fc3d8 !important; }
 .wind-canvas { position: absolute; inset: 0; z-index: 500; pointer-events: none; }
+.map-legend {
+  position: absolute; left: 12px; bottom: 96px; z-index: 1000;
+  background: rgba(14,30,45,0.88); border: 1px solid #27465e; border-radius: 999px;
+  padding: 5px 12px; font-size: 0.78rem; color: #cfe3ef; pointer-events: none;
+  max-width: calc(100vw - 24px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+@media (max-width: 640px) {
+  .map-controls { right: 12px; }
+  .map-controls .segmented button { padding: 6px 10px; font-size: 0.88rem; }
+}
