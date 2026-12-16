@@ -100,7 +100,7 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
       ctx.fillStyle = 'rgba(0,0,0,0.055)';
       ctx.fillRect(0, 0, size.x, size.y);
       ctx.globalCompositeOperation = 'source-over';
-      if (document.hidden || layer === 'off') return;
+      if (document.hidden || layer === 'off' || moving) { ctx.clearRect(0, 0, size.x, size.y); return; }
 
       if (layer === 'swell') {
         // Mask to water: clip wavefronts to an approximate Tauranga
@@ -182,10 +182,13 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
       }
       ctx.stroke();
     };
-    const clear = () => { particles = []; };
+    let moving = false;
+    const clear = () => { moving = true; particles = []; };
+    const resume = () => { moving = false; particles = []; };
     mapRef.current?.on('movestart zoomstart', clear);
+    mapRef.current?.on('moveend zoomend', resume);
     raf = requestAnimationFrame(step);
-    return () => { cancelAnimationFrame(raf); mapRef.current?.off('movestart zoomstart', clear); };
+    return () => { cancelAnimationFrame(raf); mapRef.current?.off('movestart zoomstart', clear); mapRef.current?.off('moveend zoomend', resume); };
   }, []);
 
   return (
