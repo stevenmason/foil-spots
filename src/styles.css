@@ -299,8 +299,16 @@ a:focus-visible, button:focus-visible, input[type='range']:focus-visible {
   padding: 1px 5px; border-radius: 4px; pointer-events: none;
 }
 
-/* Desktop: options top-left, List/Map stays centred */
+/* Desktop: options top-left, List/Map stays centred.
+   .map-controls is centred with translateX(-50%) on mobile; a transform
+   makes it the containing block for fixed descendants, so the options
+   were positioned from the centred box (overlapping List/Map) instead
+   of the viewport. On desktop, stretch the container full-width and
+   drop the transform so fixed really means viewport-relative. */
 @media (min-width: 641px) {
+  .map-controls {
+    left: 0; right: 0; transform: none;
+  }
   .map-options {
     position: fixed; top: 12px; left: 12px;
     flex-direction: column; align-items: flex-start;
