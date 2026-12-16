@@ -601,13 +601,11 @@ export default function Downwind() {
             <div className="ov-foot">
             {bestToday && (
               <p className="best-bet">
-                Best today: <button type="button" className="jump-link" onClick={() => { setOpenId(bestToday.run.id); setPendingJump(bestToday.run.id); if (view !== 'list') startTransition(() => setView('list')); }}>{bestToday.run.name}</button> — {fmtHour(bestToday.scored.hour.time)}, score {bestToday.scored.score}
+                Best today: <button type="button" className="jump-link" onClick={() => { setOpenId(bestToday.run.id); setPendingJump(bestToday.run.id); if (view !== 'list') startTransition(() => setView('list')); }}>{bestToday.run.name}</button><small className="best-sub">{fmtHour(bestToday.scored.hour.time)} · score {bestToday.scored.score}</small>
               </p>
             )}
             <p className="best-bet">
-              Best upcoming: <button type="button" className="jump-link" onClick={() => { setOpenId(top.run.id); setPendingJump(top.run.id); if (view !== 'list') startTransition(() => setView('list')); }}>{top.run.name}</button> — {fmtDayLabel(top.window.peak.hour.time)}{' '}
-              {fmtHour(top.window.start.hour.time)}–{fmtHour(new Date(top.window.end.hour.time.getTime() + 3600_000))},
-              score {top.window.peak.score}
+              Best upcoming: <button type="button" className="jump-link" onClick={() => { setOpenId(top.run.id); setPendingJump(top.run.id); if (view !== 'list') startTransition(() => setView('list')); }}>{top.run.name}</button><small className="best-sub">{fmtDayLabel(top.window.peak.hour.time)} {fmtHour(top.window.start.hour.time)}–{fmtHour(new Date(top.window.end.hour.time.getTime() + 3600_000))} · score {top.window.peak.score}</small>
             </p>
             <p className="best-bet">
               {/* The Port regenerates this image every few minutes at a fixed
@@ -615,7 +613,7 @@ export default function Downwind() {
                   can serve a cached copy and "live" quietly goes stale. */}
               <a className="jump-link" href="https://www.port-tauranga.co.nz/cameras/potsum.jpg" target="_blank" rel="noreferrer"
                 onClick={(e) => { e.currentTarget.href = `https://www.port-tauranga.co.nz/cameras/potsum.jpg?t=${Date.now()}`; }}>
-                Live harbour data (Port of Tauranga) ↗
+                Live harbour data ↗
               </a>
             </p>
             </div>
