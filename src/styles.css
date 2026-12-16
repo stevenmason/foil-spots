@@ -314,3 +314,6 @@ a:focus-visible, button:focus-visible, input[type='range']:focus-visible {
     flex-direction: column; align-items: flex-start;
   }
 }
+
+/* List/Map toggle at very top of list view, centred like map view */
+.view-toggle-top { display: flex; justify-content: center; margin-top: 4px; }

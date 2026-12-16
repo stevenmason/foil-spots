@@ -523,6 +523,9 @@ export default function Downwind() {
   return (
     <main>
       <header>
+        <div className="view-toggle-top">
+          <Segmented options={['list', 'map'] as const} value={view} onChange={(v) => startTransition(() => setView(v))} label="View" />
+        </div>
         <p className="crumbs"><Link to="/">Foil Spots</Link> / <Link to="/tauranga">Tauranga</Link> / Downwind</p>
         <h1>Tauranga Downwind Runs</h1>
         {current && top && (
@@ -562,7 +565,6 @@ export default function Downwind() {
           </section>
         )}
         <nav className="list-nav">
-          <Segmented options={['list', 'map'] as const} value={view} onChange={(v) => startTransition(() => setView(v))} label="View" />
           <Segmented options={['all', 'harbour', 'coast'] as const} value={filter} onChange={(v) => startTransition(() => setFilter(v))} label="Area filter" />
         </nav>
       </header>
