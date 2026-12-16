@@ -495,6 +495,19 @@ export default function Downwind() {
     [board],
   );
   const top = shown[0];
+  // Best remaining daylight hour today, across shown runs.
+  const bestToday = useMemo(() => {
+    const now = Date.now();
+    let best: { run: Run; scored: ScoredHour } | null = null;
+    for (const b of shown) {
+      for (const h of b.hours) {
+        if (!h.hour.isDay || h.hour.time.getTime() + 3600_000 <= now) continue;
+        if (fmtDayLabel(h.hour.time) !== 'Today') continue;
+        if (!best || h.score > best.scored.score) best = { run: b.run, scored: h };
+      }
+    }
+    return best;
+  }, [shown]);
   const mapIdx = shown.length ? Math.min(hourIdx, Math.min(...shown.map((b) => b.hours.length)) - 1) : 0;
   maxIdxRef.current = shown.length ? Math.min(...shown.map((b) => b.hours.length)) - 1 : 71;
   // Stable identity so MapView's effect doesn't re-run (restyle 14 lines,
@@ -558,6 +571,11 @@ export default function Downwind() {
                 : <><strong>—</strong><small>no sea-level data</small></>}</div>
               <div><span className="ov-label">Best right now{current && !current.isDay ? ' (night)' : ''}</span><strong>{shown.reduce((a, b) => (b.now.score > a.now.score ? b : a), shown[0]).run.name}</strong><small><span className={`score-chip ${light(Math.max(...shown.map((b) => b.now.score)))}`}>{Math.max(...shown.map((b) => b.now.score))} {verdict(Math.max(...shown.map((b) => b.now.score)))}</span></small></div>
             </div>
+            {bestToday && (
+              <p className="best-bet">
+                Best today: <button type="button" className="jump-link" onClick={() => { setOpenId(bestToday.run.id); setPendingJump(bestToday.run.id); if (view !== 'list') startTransition(() => setView('list')); }}>{bestToday.run.name}</button> — {fmtHour(bestToday.scored.hour.time)}, score {bestToday.scored.score}
+              </p>
+            )}
             <p className="best-bet">
               Best upcoming: <button type="button" className="jump-link" onClick={() => { setOpenId(top.run.id); setPendingJump(top.run.id); if (view !== 'list') startTransition(() => setView('list')); }}>{top.run.name}</button> — {fmtDayLabel(top.window.peak.hour.time)}{' '}
               {fmtHour(top.window.start.hour.time)}–{fmtHour(new Date(top.window.end.hour.time.getTime() + 3600_000))},
