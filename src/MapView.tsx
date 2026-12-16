@@ -144,6 +144,12 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
       if (!map || !canvas) return;
       const { grid, gridHour, layer, swells } = animRef.current;
       const size = map.getSize();
+      // Canvas lives in a Leaflet pane inside the transformed map pane,
+      // but we draw in container coordinates. Counter-translate by the
+      // pane offset or everything shifts by that amount after pan/zoom
+      // (swell wavefronts visibly landed inland when zoomed out).
+      const panePos = L.DomUtil.getPosition(map.getPanes().mapPane);
+      canvas.style.transform = `translate(${-panePos.x}px, ${-panePos.y}px)`;
       if (canvas.width !== size.x || canvas.height !== size.y) {
         canvas.width = size.x;
         canvas.height = size.y;
