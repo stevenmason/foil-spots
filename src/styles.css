@@ -298,3 +298,11 @@ a:focus-visible, button:focus-visible, input[type='range']:focus-visible {
   font-size: 0.65rem; color: #334; background: rgba(255,255,255,0.75);
   padding: 1px 5px; border-radius: 4px; pointer-events: none;
 }
+
+/* Desktop: options top-left, List/Map stays centred */
+@media (min-width: 641px) {
+  .map-options {
+    position: fixed; top: 12px; left: 12px;
+    flex-direction: column; align-items: flex-start;
+  }
+}
