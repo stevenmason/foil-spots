@@ -69,7 +69,7 @@ footer a { color: #9fc3d8; }
 button.cell { border: none; padding: 0; cursor: pointer; }
 button.cell:hover, button.cell:focus-visible { outline: 2px solid #fff; outline-offset: 0; opacity: 1; }
 .tooltip {
-  position: fixed; z-index: 50; width: 260px; transform: translate(-50%, calc(-100% - 12px));
+  position: fixed; left: 0; top: 0; z-index: 50; width: 260px; will-change: transform;
   background: #0e2233; border: 1px solid #2c5878; border-radius: 12px; padding: 12px;
   box-shadow: 0 10px 30px rgba(0,0,0,0.55); pointer-events: none; font-size: 0.88rem;
 }

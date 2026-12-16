@@ -93,7 +93,6 @@ function Segmented<T extends string>({ options, value, onChange, label }: {
 }
 
 interface RunBoard { run: Run; hours: ScoredHour[]; window: Window; now: ScoredHour }
-interface Tip { run: Run; s: ScoredHour; x: number; y: number }
 
 const partWord = (v: number) => (v >= 80 ? 'ideal' : v >= 60 ? 'good' : v >= 40 ? 'okay' : v >= 20 ? 'poor' : 'wrong');
 
@@ -118,14 +117,44 @@ export default function App() {
   );
   const [openId, setOpenId] = useState<string | null>(null);
   const [view, setView] = useState<'list' | 'map'>(params.get('view') === 'map' ? 'map' : 'list');
-  const [tip, setTip] = useState<Tip | null>(null);
+  // Tooltip is fully imperative (one DOM node, no React state) so hovering
+  // across hour cells never re-renders the board.
   const tipRef = useRef<HTMLDivElement>(null);
+  const boardRef = useRef<RunBoard[]>([]);
   const moveTip = (x: number, y: number) => {
     const el = tipRef.current;
     if (el) {
-      el.style.left = `${Math.min(Math.max(x, 140), window.innerWidth - 140)}px`;
-      el.style.top = `${y}px`;
+      const cx = Math.min(Math.max(x, 140), window.innerWidth - 140);
+      el.style.transform = `translate(${cx}px, ${y}px) translate(-50%, calc(-100% - 12px))`;
     }
+  };
+  const hideTip = () => { if (tipRef.current) tipRef.current.style.display = 'none'; };
+  const showTip = (run: Run, s: ScoredHour, x: number, y: number) => {
+    const el = tipRef.current;
+    if (!el) return;
+    const h = s.hour;
+    const arrow = (from: number, strength: number, max: number, color: string) => {
+      const scale = 0.6 + Math.min(1, strength / max) * 0.7;
+      const op = 0.45 + Math.min(1, strength / max) * 0.55;
+      return `<svg class="dir-arrow" width="22" height="22" viewBox="0 0 24 24" style="transform:rotate(${(from + 180) % 360}deg) scale(${scale});opacity:${op}"><path d="M12 2 L17 14 L12 11 L7 14 Z" fill="${color}"/><rect x="11" y="11" width="2" height="9" fill="${color}"/></svg>`;
+    };
+    const tidePct = Math.max(4, Math.min(96, ((h.seaLevelM + 1.1) / 2.2) * 100));
+    const bar = (name: string, v: number) =>
+      `<div class="tip-bar"><span>${name}</span><span class="bar"><span class="${light(v)}" style="width:${Math.round(v)}%"></span></span><span>${Math.round(v)}</span></div>`;
+    el.innerHTML = `
+      <div class="tip-head"><strong>${run.name}</strong>
+        <span class="pill ${light(s.score)}">${s.score}<small>${verdict(s.score)}</small></span></div>
+      <p class="tip-time">${fmtDayLabel(h.time)} ${fmtHour(h.time)}${s.variantLabel ? ` · ${s.variantLabel}` : ''}</p>
+      <ul>
+        <li>${arrow(h.windDir, h.windKn, 30, '#4db6d6')} Wind ${Math.round(h.windKn)} kn ${compass(h.windDir)} (${Math.round(h.windDir)}°), gusting ${Math.round(h.gustKn)} kn</li>
+        <li>${arrow(h.swellDir, h.swellM, 2, '#2ecc71')} Swell ${h.swellM.toFixed(1)} m ${compass(h.swellDir)} @ ${Math.round(h.swellPeriodS)}s</li>
+        <li><span class="tide-gauge"><span class="tide-fill" style="height:${tidePct}%"></span><span class="tide-arrow">${h.tide === 'incoming' ? '▲' : '▼'}</span></span>
+          Tide ${h.tide} · ~${h.tide === 'incoming' ? h.hoursSinceLow : h.hoursSinceHigh}h after ${h.tide === 'incoming' ? 'low' : 'high'}</li>
+      </ul>
+      <div class="tip-bars">${bar('Direction', s.parts.direction)}${bar('Strength', s.parts.strength)}${bar('Tide', s.parts.tide)}</div>
+      <ul class="tip-why">${whyText(run, s).map((w) => `<li>${w}</li>`).join('')}</ul>`;
+    el.style.display = 'block';
+    moveTip(x, y);
   };
 
   useEffect(() => { fetchForecast().then(setData).catch((e) => setError(String(e))); }, []);
@@ -143,6 +172,7 @@ export default function App() {
   }, [data]);
 
   const current = data?.harbour.find((h) => Math.abs(h.time.getTime() - Date.now()) < 3600_000) ?? data?.harbour[24];
+  boardRef.current = board;
   const shown = board.filter((b) => filter === 'all' || b.run.area === filter);
   const top = shown[0];
 
@@ -222,12 +252,12 @@ export default function App() {
                       return s ? (
                         <button key={h} type="button" aria-label={`${run.name} ${label} ${fmtHour(s.hour.time)} score ${s.score}`}
                           className={`cell ${light(s.score)}${s.hour.isDay ? '' : ' night'}`}
-                          onMouseEnter={(e) => setTip({ run, s, x: e.clientX, y: e.clientY })}
+                          onMouseEnter={(e) => showTip(run, s, e.clientX, e.clientY)}
                           onMouseMove={(e) => moveTip(e.clientX, e.clientY)}
-                          onMouseLeave={() => setTip(null)}
-                          onFocus={(e) => { const r = e.currentTarget.getBoundingClientRect(); setTip({ run, s, x: r.left + r.width / 2, y: r.top }); }}
-                          onBlur={() => setTip(null)}
-                          onClick={(e) => setTip({ run, s, x: e.clientX, y: e.clientY })} />
+                          onMouseLeave={hideTip}
+                          onFocus={(e) => { const r = e.currentTarget.getBoundingClientRect(); showTip(run, s, r.left + r.width / 2, r.top); }}
+                          onBlur={hideTip}
+                          onClick={(e) => showTip(run, s, e.clientX, e.clientY)} />
                       ) : (
                         <span key={h} className="cell empty" />
                       );
@@ -268,35 +298,7 @@ export default function App() {
         );
       })}
 
-      {tip && (
-        <div className="tooltip" role="tooltip" ref={tipRef} style={{
-          left: Math.min(Math.max(tip.x, 130), window.innerWidth - 130),
-          top: tip.y,
-        }}>
-          <div className="tip-head">
-            <strong>{tip.run.name}</strong>
-            <span className={`pill ${light(tip.s.score)}`}>{tip.s.score}<small>{verdict(tip.s.score)}</small></span>
-          </div>
-          <p className="tip-time">{fmtDayLabel(tip.s.hour.time)} {fmtHour(tip.s.hour.time)}{tip.s.variantLabel ? ` · ${tip.s.variantLabel}` : ''}</p>
-          <ul>
-            <li><DirArrow fromDeg={tip.s.hour.windDir} strength={tip.s.hour.windKn} max={30} color="#4db6d6" /> Wind {Math.round(tip.s.hour.windKn)} kn {compass(tip.s.hour.windDir)} ({Math.round(tip.s.hour.windDir)}°), gusting {Math.round(tip.s.hour.gustKn)} kn</li>
-            <li><DirArrow fromDeg={tip.s.hour.swellDir} strength={tip.s.hour.swellM} max={2} color="#2ecc71" /> Swell {tip.s.hour.swellM.toFixed(1)} m {compass(tip.s.hour.swellDir)} @ {Math.round(tip.s.hour.swellPeriodS)}s</li>
-            <li><TideGauge levelM={tip.s.hour.seaLevelM} tide={tip.s.hour.tide} /> Tide {tip.s.hour.tide} · ~{tip.s.hour.tide === 'incoming' ? tip.s.hour.hoursSinceLow : tip.s.hour.hoursSinceHigh}h after {tip.s.hour.tide === 'incoming' ? 'low' : 'high'}</li>
-          </ul>
-          <div className="tip-bars">
-            {([['Direction', tip.s.parts.direction], ['Strength', tip.s.parts.strength], ['Tide', tip.s.parts.tide]] as const).map(([name, v]) => (
-              <div className="tip-bar" key={name}>
-                <span>{name}</span>
-                <span className="bar"><span className={light(v)} style={{ width: `${Math.round(v)}%` }} /></span>
-                <span>{Math.round(v)}</span>
-              </div>
-            ))}
-          </div>
-          <ul className="tip-why">
-            {whyText(tip.run, tip.s).map((w) => <li key={w}>{w}</li>)}
-          </ul>
-        </div>
-      )}
+      <div className="tooltip" role="tooltip" ref={tipRef} style={{ display: 'none' }} />
 
       <footer>
         Best windows use daylight hours only (sunrise–sunset); night hours are dimmed in the strip.
