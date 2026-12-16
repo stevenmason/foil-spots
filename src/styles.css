@@ -208,3 +208,14 @@ button.cell:hover, button.cell:focus-visible { outline: 2px solid #fff; outline-
   .day-label { width: 52px; font-size: 0.7rem; }
   .strip-labels { margin-left: 60px; }
 }
+
+/* Router pages */
+.crumbs { color: #7fa3b8; font-size: 0.85rem; margin: 8px 0 0; }
+.crumbs a { color: #9fc3d8; }
+.location-card {
+  display: flex; align-items: center; gap: 10px;
+  background: #122334; border: 1px solid #1e3a50; border-radius: 12px;
+  padding: 16px; margin-bottom: 10px; color: inherit; text-decoration: none;
+}
+a.location-card:hover { border-color: #2c5878; }
+.location-card.disabled { opacity: 0.55; }
