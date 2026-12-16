@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { RUNS, type Run } from './runs';
 import { fetchForecast, type Hour } from './weather';
 import { scoreRun, light, type ScoredHour } from './scoring';
@@ -22,6 +22,29 @@ function fmtDayLabel(d: Date): string {
 }
 
 const verdict = (score: number) => (score >= 70 ? 'On' : score >= 40 ? 'Marginal' : 'Off');
+
+// Arrow pointing where the wind/swell is heading (from-direction + 180).
+// Length/opacity scale with strength.
+function DirArrow({ fromDeg, strength, max, color }: { fromDeg: number; strength: number; max: number; color: string }) {
+  const scale = 0.6 + Math.min(1, strength / max) * 0.7;
+  return (
+    <svg className="dir-arrow" width="22" height="22" viewBox="0 0 24 24" aria-hidden
+      style={{ transform: `rotate(${(fromDeg + 180) % 360}deg) scale(${scale})`, opacity: 0.45 + Math.min(1, strength / max) * 0.55 }}>
+      <path d="M12 2 L17 14 L12 11 L7 14 Z" fill={color} />
+      <rect x="11" y="11" width="2" height="9" fill={color} />
+    </svg>
+  );
+}
+
+function TideGauge({ levelM, tide }: { levelM: number; tide: 'incoming' | 'outgoing' }) {
+  const pct = Math.max(4, Math.min(96, ((levelM + 1.1) / 2.2) * 100));
+  return (
+    <span className="tide-gauge" aria-hidden>
+      <span className="tide-fill" style={{ height: `${pct}%` }} />
+      <span className="tide-arrow">{tide === 'incoming' ? '▲' : '▼'}</span>
+    </span>
+  );
+}
 
 const nzHour = (d: Date) =>
   Number(d.toLocaleString('en-NZ', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Pacific/Auckland' })) % 24;
@@ -96,6 +119,14 @@ export default function App() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [view, setView] = useState<'list' | 'map'>(params.get('view') === 'map' ? 'map' : 'list');
   const [tip, setTip] = useState<Tip | null>(null);
+  const tipRef = useRef<HTMLDivElement>(null);
+  const moveTip = (x: number, y: number) => {
+    const el = tipRef.current;
+    if (el) {
+      el.style.left = `${Math.min(Math.max(x, 140), window.innerWidth - 140)}px`;
+      el.style.top = `${y}px`;
+    }
+  };
 
   useEffect(() => { fetchForecast().then(setData).catch((e) => setError(String(e))); }, []);
 
@@ -128,9 +159,9 @@ export default function App() {
               </span>
             </div>
             <div className="ov-grid">
-              <div><label>Wind</label><strong>{Math.round(current.windKn)} kn {compass(current.windDir)}</strong><small>{Math.round(current.windDir)}° · gusting {Math.round(current.gustKn)} kn</small></div>
-              <div><label>Swell</label><strong>{current.swellM.toFixed(1)} m {compass(current.swellDir)}</strong><small>@ {Math.round(current.swellPeriodS)}s</small></div>
-              <div><label>Tide</label><strong>{current.tide}</strong><small>~{current.tide === 'incoming' ? current.hoursSinceLow : current.hoursSinceHigh}h after {current.tide === 'incoming' ? 'low' : 'high'} (modelled)</small></div>
+              <div><label>Wind</label><strong><DirArrow fromDeg={current.windDir} strength={current.windKn} max={30} color="#4db6d6" /> {Math.round(current.windKn)} kn {compass(current.windDir)}</strong><small>{Math.round(current.windDir)}° · gusting {Math.round(current.gustKn)} kn</small></div>
+              <div><label>Swell</label><strong><DirArrow fromDeg={current.swellDir} strength={current.swellM} max={2} color="#2ecc71" /> {current.swellM.toFixed(1)} m {compass(current.swellDir)}</strong><small>@ {Math.round(current.swellPeriodS)}s</small></div>
+              <div><label>Tide</label><strong><TideGauge levelM={current.seaLevelM} tide={current.tide} /> {current.tide}</strong><small>~{current.tide === 'incoming' ? current.hoursSinceLow : current.hoursSinceHigh}h after {current.tide === 'incoming' ? 'low' : 'high'} (modelled)</small></div>
               <div><label>Best right now</label><strong>{shown.reduce((a, b) => (b.now.score > a.now.score ? b : a), shown[0]).run.name}</strong><small>score {Math.max(...shown.map((b) => b.now.score))} · {verdict(Math.max(...shown.map((b) => b.now.score)))}</small></div>
             </div>
             <p className="best-bet">
@@ -172,7 +203,7 @@ export default function App() {
                 <span className="meta">
                   {fmtDayLabel(peak.hour.time)} {fmtHour(w.start.hour.time)}–
                   {fmtHour(new Date(w.end.hour.time.getTime() + 3600_000))} ·{' '}
-                  {Math.round(peak.hour.windKn)} kn {compass(peak.hour.windDir)} · tide {peak.hour.tide}
+                  <DirArrow fromDeg={peak.hour.windDir} strength={peak.hour.windKn} max={30} color="#4db6d6" /> {Math.round(peak.hour.windKn)} kn {compass(peak.hour.windDir)} · tide {peak.hour.tide} {peak.hour.tide === 'incoming' ? '▲' : '▼'}
                   {peak.variantLabel && <> · {peak.variantLabel}</>}
                 </span>
               </span>
@@ -192,7 +223,7 @@ export default function App() {
                         <button key={h} type="button" aria-label={`${run.name} ${label} ${fmtHour(s.hour.time)} score ${s.score}`}
                           className={`cell ${light(s.score)}${s.hour.isDay ? '' : ' night'}`}
                           onMouseEnter={(e) => setTip({ run, s, x: e.clientX, y: e.clientY })}
-                          onMouseMove={(e) => setTip({ run, s, x: e.clientX, y: e.clientY })}
+                          onMouseMove={(e) => moveTip(e.clientX, e.clientY)}
                           onMouseLeave={() => setTip(null)}
                           onFocus={(e) => { const r = e.currentTarget.getBoundingClientRect(); setTip({ run, s, x: r.left + r.width / 2, y: r.top }); }}
                           onBlur={() => setTip(null)}
@@ -238,7 +269,7 @@ export default function App() {
       })}
 
       {tip && (
-        <div className="tooltip" role="tooltip" style={{
+        <div className="tooltip" role="tooltip" ref={tipRef} style={{
           left: Math.min(Math.max(tip.x, 130), window.innerWidth - 130),
           top: tip.y,
         }}>
@@ -248,9 +279,9 @@ export default function App() {
           </div>
           <p className="tip-time">{fmtDayLabel(tip.s.hour.time)} {fmtHour(tip.s.hour.time)}{tip.s.variantLabel ? ` · ${tip.s.variantLabel}` : ''}</p>
           <ul>
-            <li>Wind {Math.round(tip.s.hour.windKn)} kn {compass(tip.s.hour.windDir)} ({Math.round(tip.s.hour.windDir)}°), gusting {Math.round(tip.s.hour.gustKn)} kn</li>
-            <li>Swell {tip.s.hour.swellM.toFixed(1)} m {compass(tip.s.hour.swellDir)} @ {Math.round(tip.s.hour.swellPeriodS)}s</li>
-            <li>Tide {tip.s.hour.tide} · ~{tip.s.hour.tide === 'incoming' ? tip.s.hour.hoursSinceLow : tip.s.hour.hoursSinceHigh}h after {tip.s.hour.tide === 'incoming' ? 'low' : 'high'}</li>
+            <li><DirArrow fromDeg={tip.s.hour.windDir} strength={tip.s.hour.windKn} max={30} color="#4db6d6" /> Wind {Math.round(tip.s.hour.windKn)} kn {compass(tip.s.hour.windDir)} ({Math.round(tip.s.hour.windDir)}°), gusting {Math.round(tip.s.hour.gustKn)} kn</li>
+            <li><DirArrow fromDeg={tip.s.hour.swellDir} strength={tip.s.hour.swellM} max={2} color="#2ecc71" /> Swell {tip.s.hour.swellM.toFixed(1)} m {compass(tip.s.hour.swellDir)} @ {Math.round(tip.s.hour.swellPeriodS)}s</li>
+            <li><TideGauge levelM={tip.s.hour.seaLevelM} tide={tip.s.hour.tide} /> Tide {tip.s.hour.tide} · ~{tip.s.hour.tide === 'incoming' ? tip.s.hour.hoursSinceLow : tip.s.hour.hoursSinceHigh}h after {tip.s.hour.tide === 'incoming' ? 'low' : 'high'}</li>
           </ul>
           <div className="tip-bars">
             {([['Direction', tip.s.parts.direction], ['Strength', tip.s.parts.strength], ['Tide', tip.s.parts.tide]] as const).map(([name, v]) => (
