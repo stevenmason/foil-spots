@@ -21,14 +21,15 @@ function fmtDayLabel(d: Date): string {
   return d.toLocaleDateString('en-NZ', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Pacific/Auckland' });
 }
 
+const ft = (m: number) => `${(m * 3.28084).toFixed(1)} ft`;
 const verdict = (score: number) => (score >= 70 ? 'On' : score >= 40 ? 'Marginal' : 'Off');
 
 // Arrow pointing where the wind/swell is heading (from-direction + 180).
 // Length/opacity scale with strength.
-function DirArrow({ fromDeg, strength, max, color }: { fromDeg: number; strength: number; max: number; color: string }) {
+function DirArrow({ fromDeg, strength, max, color, size = 22 }: { fromDeg: number; strength: number; max: number; color: string; size?: number }) {
   const scale = 0.6 + Math.min(1, strength / max) * 0.7;
   return (
-    <svg className="dir-arrow" width="22" height="22" viewBox="0 0 24 24" aria-hidden
+    <svg className="dir-arrow" width={size} height={size} viewBox="0 0 24 24" aria-hidden
       style={{ transform: `rotate(${(fromDeg + 180) % 360}deg) scale(${scale})`, opacity: 0.45 + Math.min(1, strength / max) * 0.55 }}>
       <path d="M12 2 L17 14 L12 11 L7 14 Z" fill={color} />
       <rect x="11" y="11" width="2" height="9" fill={color} />
@@ -36,10 +37,10 @@ function DirArrow({ fromDeg, strength, max, color }: { fromDeg: number; strength
   );
 }
 
-function TideGauge({ levelM, tide }: { levelM: number; tide: 'incoming' | 'outgoing' }) {
+function TideGauge({ levelM, tide, big }: { levelM: number; tide: 'incoming' | 'outgoing'; big?: boolean }) {
   const pct = Math.max(4, Math.min(96, ((levelM + 1.1) / 2.2) * 100));
   return (
-    <span className="tide-gauge" aria-hidden>
+    <span className={`tide-gauge${big ? ' big' : ''}`} aria-hidden>
       <span className="tide-fill" style={{ height: `${pct}%` }} />
       <span className="tide-arrow">{tide === 'incoming' ? '▲' : '▼'}</span>
     </span>
@@ -110,7 +111,7 @@ function whyText(run: Run, s: ScoredHour): string[] {
     }, { c: comps[0], d: 0 });
     if (worst.c) {
       const diff = Math.round(worst.d);
-      out.push(`Swell ${partWord(s.parts.swell)} — ${worst.c.kind} ${worst.c.heightM.toFixed(1)} m ${compass(worst.c.dir)}, ${diff}° off the wind${diff > 60 ? ', bumps hard to read' : ', lining up with the run'}`);
+      out.push(`Swell ${partWord(s.parts.swell)} — ${worst.c.kind} ${ft(worst.c.heightM)} ${compass(worst.c.dir)}, ${diff}° off the wind${diff > 60 ? ', bumps hard to read' : ', lining up with the run'}`);
     }
   } else {
     out.push(`Tide ${partWord(s.parts.tide)} — ${h.tide}, ~${since}h after ${h.tide === 'incoming' ? 'low' : 'high'}${s.parts.tide >= 60 ? ' (wind against tide, bumps stack up)' : ''}`);
@@ -158,7 +159,7 @@ export default function App() {
       <p class="tip-time">${fmtDayLabel(h.time)} ${fmtHour(h.time)}${s.variantLabel ? ` · ${s.variantLabel}` : ''}</p>
       <ul>
         <li>${arrow(h.windDir, h.windKn, 30, '#4db6d6')} Wind ${Math.round(h.windKn)} kn ${compass(h.windDir)} (${Math.round(h.windDir)}°), gusting ${Math.round(h.gustKn)} kn</li>
-        ${h.swells.map((c) => `<li>${arrow(c.dir, c.heightM, 2, c.kind === 'wind' ? '#7fa3b8' : '#2ecc71')} ${c.kind === 'wind' ? 'Wind wave' : c.kind === 'primary' ? 'Swell' : 'Swell 2'} ${c.heightM.toFixed(1)} m ${compass(c.dir)} @ ${Math.round(c.periodS)}s</li>`).join('')}
+        ${h.swells.map((c) => `<li>${arrow(c.dir, c.heightM, 2, c.kind === 'wind' ? '#7fa3b8' : '#2ecc71')} ${c.kind === 'wind' ? 'Wind wave' : c.kind === 'primary' ? 'Swell' : 'Swell 2'} ${ft(c.heightM)} ${compass(c.dir)} @ ${Math.round(c.periodS)}s</li>`).join('')}
         <li><span class="tide-gauge"><span class="tide-fill" style="height:${tidePct}%"></span><span class="tide-arrow">${h.tide === 'incoming' ? '▲' : '▼'}</span></span>
           Tide ${h.tide} · ~${h.tide === 'incoming' ? h.hoursSinceLow : h.hoursSinceHigh}h after ${h.tide === 'incoming' ? 'low' : 'high'}</li>
       </ul>
@@ -168,7 +169,10 @@ export default function App() {
     moveTip(x, y);
   };
 
-  useEffect(() => { fetchForecast().then(setData).catch((e) => setError(String(e))); }, []);
+  const [fetchedAt, setFetchedAt] = useState<Date | null>(null);
+  useEffect(() => {
+    fetchForecast().then((d) => { setData(d); setFetchedAt(new Date()); }).catch((e) => setError(String(e)));
+  }, []);
 
   const board = useMemo<RunBoard[]>(() => {
     if (!data) return [];
@@ -194,24 +198,33 @@ export default function App() {
         <h1>Tauranga Downwind Runs</h1>
         {current && top && (
           <section className="overview" aria-label="Right now overview">
-            <div className="ov-head"><span>Right now</span></div>
+            <div className="ov-head"><span>Right now</span>
+              {fetchedAt && <small className="updated">updated {fetchedAt.toLocaleTimeString('en-NZ', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Pacific/Auckland' })}</small>}
+            </div>
             <div className="ov-grid">
-              <div><label>Wind</label><strong><DirArrow fromDeg={current.windDir} strength={current.windKn} max={30} color="#4db6d6" /> {Math.round(current.windKn)} kn {compass(current.windDir)}</strong><small>{Math.round(current.windDir)}° · gusting {Math.round(current.gustKn)} kn</small></div>
+              <div><label>Wind</label><strong><DirArrow fromDeg={current.windDir} strength={current.windKn} max={30} color="#4db6d6" size={34} /> {Math.round(current.windKn)} kn {compass(current.windDir)}</strong><small>{Math.round(current.windDir)}° · gusting {Math.round(current.gustKn)} kn</small></div>
               <div><label>Swell (coast)</label>
-                {(currentCoast?.swells ?? []).map((c) => (
-                  <span key={c.kind} className="swell-line">
-                    <DirArrow fromDeg={c.dir} strength={c.heightM} max={2} color={c.kind === 'wind' ? '#7fa3b8' : '#2ecc71'} />
-                    <strong>{c.heightM.toFixed(1)} m {compass(c.dir)}</strong>
-                    <small>@ {Math.round(c.periodS)}s</small>
-                    {c.kind !== 'primary' && <em>{c.kind === 'secondary' ? '2nd' : 'wind'}</em>}
-                  </span>
-                ))}
+                {(() => {
+                  const comps = currentCoast?.swells ?? [];
+                  if (!comps.length) return <strong>—</strong>;
+                  const total = Math.sqrt(comps.reduce((a, c) => a + c.heightM ** 2, 0));
+                  const dom = comps.reduce((a, c) => (c.heightM * c.periodS > a.heightM * a.periodS ? c : a), comps[0]);
+                  return (
+                    <>
+                      <strong>
+                        <DirArrow fromDeg={dom.dir} strength={total} max={2} color="#2ecc71" size={34} />{' '}
+                        {ft(total)} {compass(dom.dir)}
+                      </strong>
+                      <small>@ {Math.round(dom.periodS)}s{comps.length > 1 ? ` · ${comps.length} components` : ''}</small>
+                    </>
+                  );
+                })()}
               </div>
-              <div><label>Tide</label><strong><TideGauge levelM={current.seaLevelM} tide={current.tide} /> {current.tide}</strong><small>~{current.tide === 'incoming' ? current.hoursSinceLow : current.hoursSinceHigh}h after {current.tide === 'incoming' ? 'low' : 'high'} (modelled)</small></div>
+              <div><label>Tide</label><strong><TideGauge levelM={current.seaLevelM} tide={current.tide} big /> {current.tide}</strong><small>~{current.tide === 'incoming' ? current.hoursSinceLow : current.hoursSinceHigh}h after {current.tide === 'incoming' ? 'low' : 'high'} (modelled)</small></div>
               <div><label>Best right now</label><strong>{shown.reduce((a, b) => (b.now.score > a.now.score ? b : a), shown[0]).run.name}</strong><small><span className={`score-chip ${light(Math.max(...shown.map((b) => b.now.score)))}`}>{Math.max(...shown.map((b) => b.now.score))} {verdict(Math.max(...shown.map((b) => b.now.score)))}</span></small></div>
             </div>
             <p className="best-bet">
-              Best upcoming: <strong>{top.run.name}</strong> — {fmtDayLabel(top.window.peak.hour.time)}{' '}
+              Best upcoming: <button type="button" className="jump-link" onClick={() => document.getElementById(`run-${top.run.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{top.run.name}</button> — {fmtDayLabel(top.window.peak.hour.time)}{' '}
               {fmtHour(top.window.start.hour.time)}–{fmtHour(new Date(top.window.end.hour.time.getTime() + 3600_000))},
               score {top.window.peak.score}
             </p>
@@ -241,7 +254,7 @@ export default function App() {
         const peak = w.peak;
         const open = openId === run.id;
         return (
-          <article key={run.id} className={`card ${light(peak.score)}`}>
+          <article key={run.id} id={`run-${run.id}`} className={`card ${light(peak.score)}`}>
             <button className="card-head" aria-expanded={open} onClick={() => setOpenId(open ? null : run.id)}>
               <span className="name">
                 {run.name}
@@ -306,7 +319,7 @@ export default function App() {
                   At peak ({fmtDayLabel(peak.hour.time)} {fmtHour(peak.hour.time)}): direction{' '}
                   {Math.round(peak.parts.direction)}, strength {Math.round(peak.parts.strength)},
                   {run.area === 'coast' ? `swell ${Math.round(peak.parts.swell)}` : `tide ${Math.round(peak.parts.tide)}`} · gusts {Math.round(peak.hour.gustKn)} kn ·
-                  swell {peak.hour.swellM.toFixed(1)} m {compass(peak.hour.swellDir)}
+                  swell {ft(peak.hour.swellM)} {compass(peak.hour.swellDir)}
                 </p>
               </div>
             )}
