@@ -344,8 +344,8 @@ const RunCard = memo(function RunCard({ board, groups, open, onToggle, showTip, 
           <p>
             At peak ({fmtDayLabel(peak.hour.time)} {fmtHour(peak.hour.time)}): direction{' '}
             {Math.round(peak.parts.direction)}, strength {Math.round(peak.parts.strength)},
-            {run.area === 'coast' ? `swell ${Math.round(peak.parts.swell)}` : `tide ${Math.round(peak.parts.tide)}`} · gusts {Math.round(peak.hour.gustKn)} kn ·
-            swell {ft(peakSwellM)} combined
+            {run.area === 'coast' ? `swell ${Math.round(peak.parts.swell)}` : `tide ${Math.round(peak.parts.tide)}`} · gusts {Math.round(peak.hour.gustKn)} kn
+            {run.area === 'coast' && <> · swell {ft(peakSwellM)} combined</>}
           </p>
         </div>
       )}

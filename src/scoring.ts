@@ -85,9 +85,11 @@ export function scoreRun(run: Run, h: Hour): ScoredHour {
       ? parts.direction * 0.45 + parts.strength * 0.35 + parts.swell * 0.2
       : parts.direction * 0.3 + parts.strength * 0.25 + parts.tide * 0.45;
     // Wrong tide in the harbour kills it: no wind-against-tide, no stacked
-    // bumps, whatever the wind is doing.
+    // bumps, whatever the wind is doing. Scale rather than cap, so a
+    // wrong-tide hour still ranks by its wind instead of every such hour
+    // piling up at one flat number (and 40 was still amber).
     if (run.area === 'harbour' && v.tide !== 'any' && h.tide !== v.tide
-      && !(h.hoursSinceLow >= 99 && h.hoursSinceHigh >= 99)) score = Math.min(score, 40);
+      && !(h.hoursSinceLow >= 99 && h.hoursSinceHigh >= 99)) score *= 0.55;
     // Weak wind can't be green no matter how perfect direction/tide are.
     // Cap scales with how far below minimum the wind is, so hours don't
     // all pile up at one flat number.
