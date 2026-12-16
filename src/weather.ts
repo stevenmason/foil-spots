@@ -1,7 +1,15 @@
 // Free data: Open-Meteo (no key; non-commercial free tier, CC BY 4.0).
 // Weather: wind. Marine: swell/waves + modelled sea level for tide timing.
 
+export interface SwellComponent {
+  kind: 'primary' | 'secondary' | 'wind';
+  heightM: number;
+  dir: number;
+  periodS: number;
+}
+
 export interface Hour {
+  swells: SwellComponent[];
   time: Date;
   windKn: number;
   gustKn: number;
@@ -38,7 +46,7 @@ async function fetchPoint(p: { lat: number; lon: number }): Promise<Hour[]> {
     `&timezone=${encodeURIComponent(TZ)}&forecast_days=4&past_days=1`;
   const marineUrl =
     `https://marine-api.open-meteo.com/v1/marine?latitude=${p.lat}&longitude=${p.lon}` +
-    `&hourly=swell_wave_height,swell_wave_direction,swell_wave_period,sea_level_height_msl` +
+    `&hourly=swell_wave_height,swell_wave_direction,swell_wave_period,secondary_swell_wave_height,secondary_swell_wave_direction,secondary_swell_wave_period,wind_wave_height,wind_wave_direction,wind_wave_period,sea_level_height_msl` +
     `&timezone=${encodeURIComponent(TZ)}&forecast_days=4&past_days=1`;
   const [w, m] = await Promise.all([getJson(weatherUrl), getJson(marineUrl)]);
 
@@ -56,7 +64,15 @@ async function fetchPoint(p: { lat: number; lon: number }): Promise<Hour[]> {
     const prev = [...extrema].reverse().find((e) => e.i <= i);
     const sinceLow = [...extrema].reverse().find((e) => e.i <= i && e.type === 'low');
     const sinceHigh = [...extrema].reverse().find((e) => e.i <= i && e.type === 'high');
+    const comp = (kind: SwellComponent['kind'], h: any, d: any, p: any): SwellComponent | null =>
+      h?.[i] == null ? null : { kind, heightM: h[i], dir: d?.[i] ?? 0, periodS: p?.[i] ?? 0 };
+    const swells = [
+      comp('primary', m.hourly.swell_wave_height, m.hourly.swell_wave_direction, m.hourly.swell_wave_period),
+      comp('secondary', m.hourly.secondary_swell_wave_height, m.hourly.secondary_swell_wave_direction, m.hourly.secondary_swell_wave_period),
+      comp('wind', m.hourly.wind_wave_height, m.hourly.wind_wave_direction, m.hourly.wind_wave_period),
+    ].filter((c): c is SwellComponent => c !== null && c.heightM > 0.02);
     return {
+      swells,
       time: new Date(t),
       windKn: w.hourly.wind_speed_10m[i] ?? 0,
       gustKn: w.hourly.wind_gusts_10m[i] ?? 0,

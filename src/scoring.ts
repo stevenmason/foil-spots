@@ -44,14 +44,26 @@ function tideScore(h: Hour, v: RunVariant): number {
 }
 
 // Coast: swell that doesn't line up with the wind/run makes bumps hard to
-// read. Small swell barely matters; aligned swell is fine at any size;
-// large cross/opposing swell is the penalty.
+// read. Even small misaligned swell costs something; large cross/opposing
+// swell is heavily penalised. Aligned swell is fine at any size.
+// Multiple components: the worst dominates, others add a smaller penalty.
+// Wind wave is aligned with the wind by definition, so it never penalises.
+function componentScore(heightM: number, dir: number, windDir: number): number {
+  const diff = Math.abs(((dir - windDir + 540) % 360) - 180); // 0 = aligned
+  const misalignment = diff / 180;
+  const penalty = misalignment * (30 + 55 * Math.min(1, heightM / 1.2));
+  return Math.max(5, Math.round(100 - penalty));
+}
+
 export function swellScore(h: Hour): number {
-  if (h.swellM < 0.3) return 95;
-  const diff = Math.abs(((h.swellDir - h.windDir + 540) % 360) - 180); // 0 = aligned
-  const misalignment = diff / 180; // 0..1
-  const sizeFactor = Math.min(1, (h.swellM - 0.3) / 1.2); // full effect ~1.5m+
-  return Math.round(100 - misalignment * sizeFactor * 75);
+  const scores = h.swells
+    .filter((c) => c.kind !== 'wind')
+    .map((c) => componentScore(c.heightM, c.dir, h.windDir))
+    .sort((a, b) => a - b);
+  if (!scores.length) return 95;
+  let combined = scores[0];
+  for (const extra of scores.slice(1)) combined -= (100 - extra) * 0.3;
+  return Math.max(5, Math.round(combined));
 }
 
 export function scoreRun(run: Run, h: Hour): ScoredHour {

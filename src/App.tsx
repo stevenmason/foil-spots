@@ -103,10 +103,15 @@ function whyText(run: Run, s: ScoredHour): string[] {
   out.push(`Strength ${partWord(s.parts.strength)} — ${Math.round(h.windKn)} kn (gusting ${Math.round(h.gustKn)})`);
   const since = h.tide === 'incoming' ? h.hoursSinceLow : h.hoursSinceHigh;
   if (run.area === 'coast') {
-    const diff = Math.round(Math.abs(((h.swellDir - h.windDir + 540) % 360) - 180));
-    out.push(h.swellM < 0.3
-      ? `Swell ${partWord(s.parts.swell)} — small (${h.swellM.toFixed(1)} m), won't interfere`
-      : `Swell ${partWord(s.parts.swell)} — ${h.swellM.toFixed(1)} m ${compass(h.swellDir)}, ${diff}° off the wind${diff > 60 ? ', bumps hard to read' : ', lining up with the run'}`);
+    const comps = h.swells.filter((c) => c.kind !== 'wind');
+    const worst = comps.reduce((a, c) => {
+      const d = Math.abs(((c.dir - h.windDir + 540) % 360) - 180);
+      return d * c.heightM > a.d * a.c.heightM ? { c, d } : a;
+    }, { c: comps[0], d: 0 });
+    if (worst.c) {
+      const diff = Math.round(worst.d);
+      out.push(`Swell ${partWord(s.parts.swell)} — ${worst.c.kind} ${worst.c.heightM.toFixed(1)} m ${compass(worst.c.dir)}, ${diff}° off the wind${diff > 60 ? ', bumps hard to read' : ', lining up with the run'}`);
+    }
   } else {
     out.push(`Tide ${partWord(s.parts.tide)} — ${h.tide}, ~${since}h after ${h.tide === 'incoming' ? 'low' : 'high'}${s.parts.tide >= 60 ? ' (wind against tide, bumps stack up)' : ''}`);
   }
@@ -153,7 +158,7 @@ export default function App() {
       <p class="tip-time">${fmtDayLabel(h.time)} ${fmtHour(h.time)}${s.variantLabel ? ` · ${s.variantLabel}` : ''}</p>
       <ul>
         <li>${arrow(h.windDir, h.windKn, 30, '#4db6d6')} Wind ${Math.round(h.windKn)} kn ${compass(h.windDir)} (${Math.round(h.windDir)}°), gusting ${Math.round(h.gustKn)} kn</li>
-        <li>${arrow(h.swellDir, h.swellM, 2, '#2ecc71')} Swell ${h.swellM.toFixed(1)} m ${compass(h.swellDir)} @ ${Math.round(h.swellPeriodS)}s</li>
+        ${h.swells.map((c) => `<li>${arrow(c.dir, c.heightM, 2, c.kind === 'wind' ? '#7fa3b8' : '#2ecc71')} ${c.kind === 'wind' ? 'Wind wave' : c.kind === 'primary' ? 'Swell' : 'Swell 2'} ${c.heightM.toFixed(1)} m ${compass(c.dir)} @ ${Math.round(c.periodS)}s</li>`).join('')}
         <li><span class="tide-gauge"><span class="tide-fill" style="height:${tidePct}%"></span><span class="tide-arrow">${h.tide === 'incoming' ? '▲' : '▼'}</span></span>
           Tide ${h.tide} · ~${h.tide === 'incoming' ? h.hoursSinceLow : h.hoursSinceHigh}h after ${h.tide === 'incoming' ? 'low' : 'high'}</li>
       </ul>
@@ -178,6 +183,7 @@ export default function App() {
   }, [data]);
 
   const current = data?.harbour.find((h) => Math.abs(h.time.getTime() - Date.now()) < 3600_000) ?? data?.harbour[24];
+  const currentCoast = data?.coast.find((h) => Math.abs(h.time.getTime() - Date.now()) < 3600_000) ?? data?.coast[24];
   boardRef.current = board;
   const shown = board.filter((b) => filter === 'all' || b.run.area === filter);
   const top = shown[0];
@@ -196,7 +202,14 @@ export default function App() {
             </div>
             <div className="ov-grid">
               <div><label>Wind</label><strong><DirArrow fromDeg={current.windDir} strength={current.windKn} max={30} color="#4db6d6" /> {Math.round(current.windKn)} kn {compass(current.windDir)}</strong><small>{Math.round(current.windDir)}° · gusting {Math.round(current.gustKn)} kn</small></div>
-              <div><label>Swell</label><strong><DirArrow fromDeg={current.swellDir} strength={current.swellM} max={2} color="#2ecc71" /> {current.swellM.toFixed(1)} m {compass(current.swellDir)}</strong><small>@ {Math.round(current.swellPeriodS)}s</small></div>
+              <div><label>Swell (coast)</label>
+                {(currentCoast?.swells ?? []).map((c) => (
+                  <strong key={c.kind} className="swell-line">
+                    <DirArrow fromDeg={c.dir} strength={c.heightM} max={2} color={c.kind === 'wind' ? '#7fa3b8' : '#2ecc71'} />{' '}
+                    {c.heightM.toFixed(1)} m {compass(c.dir)} <small>@ {Math.round(c.periodS)}s{c.kind === 'secondary' ? ' · 2nd' : c.kind === 'wind' ? ' · wind' : ''}</small>
+                  </strong>
+                ))}
+              </div>
               <div><label>Tide</label><strong><TideGauge levelM={current.seaLevelM} tide={current.tide} /> {current.tide}</strong><small>~{current.tide === 'incoming' ? current.hoursSinceLow : current.hoursSinceHigh}h after {current.tide === 'incoming' ? 'low' : 'high'} (modelled)</small></div>
               <div><label>Best right now</label><strong>{shown.reduce((a, b) => (b.now.score > a.now.score ? b : a), shown[0]).run.name}</strong><small>score {Math.max(...shown.map((b) => b.now.score))} · {verdict(Math.max(...shown.map((b) => b.now.score)))}</small></div>
             </div>
