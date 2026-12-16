@@ -141,6 +141,19 @@ function popupHtml(run: Run, s: ScoredHour): string {
   </div>`;
 }
 
+// State persisted to localStorage so choices survive reloads.
+// URL params (?view=map) still win on first load for shareable links.
+function useStoredState<T extends string>(key: string, initial: T): [T, (v: T) => void] {
+  const [value, setValue] = useState<T>(() => {
+    try { return (localStorage.getItem(key) as T) ?? initial; } catch { return initial; }
+  });
+  const set = (v: T) => {
+    setValue(v);
+    try { localStorage.setItem(key, v); } catch { /* private mode */ }
+  };
+  return [value, set];
+}
+
 export default function App() {
   const forecast = useQuery({
     queryKey: ['forecast'],
@@ -153,14 +166,15 @@ export default function App() {
   const data = forecast.data ?? null;
   const error = forecast.error ? String(forecast.error) : null;
   const params = new URLSearchParams(window.location.search);
-  const [filter, setFilter] = useState<'all' | 'harbour' | 'coast'>(
+  const [filter, setFilter] = useStoredState<'all' | 'harbour' | 'coast'>(
+    'foil-spots:filter',
     params.get('filter') === 'harbour' || params.get('filter') === 'coast' ? (params.get('filter') as 'harbour' | 'coast') : 'all',
   );
   const [openId, setOpenId] = useState<string | null>(null);
-  const [view, setView] = useState<'list' | 'map'>(params.get('view') === 'map' ? 'map' : 'list');
+  const [view, setView] = useStoredState<'list' | 'map'>('foil-spots:view', params.get('view') === 'map' ? 'map' : 'list');
   const [hourIdx, setHourIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [layer, setLayer] = useState<'wind' | 'swell' | 'off'>('wind');
+  const [layer, setLayer] = useStoredState<'wind' | 'swell' | 'off'>('foil-spots:layer', 'wind');
   const windGrid = useQuery({
     queryKey: ['wind-grid'],
     queryFn: fetchWindGrid,
