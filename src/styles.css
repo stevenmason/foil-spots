@@ -35,15 +35,20 @@ nav { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between;
 
 .day-strips { margin-top: 10px; }
 .day-row { display: flex; align-items: center; gap: 8px; margin-bottom: 3px; }
-.day-label { flex: none; width: 64px; color: #9fc3d8; font-size: 0.75rem; text-align: right; }
-.strip { display: flex; gap: 1px; flex: 1; }
+.day-label { flex: none; width: 68px; color: #9fc3d8; font-size: 0.72rem; text-align: right; white-space: nowrap; }
+.strip { display: flex; gap: 1px; flex: 1; position: relative; }
+.now-marker { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: #fff; border-radius: 1px; box-shadow: 0 0 3px rgba(0,0,0,0.8); }
 .cell { flex: 1; height: 12px; border-radius: 2px; }
 .cell.green { background: #2ecc71; }
 .cell.amber { background: #f5b041; }
 .cell.red { background: #e74c3c; }
 .cell.night { opacity: 0.22; }
 .cell.empty { background: #1a2f42; opacity: 0.5; }
-.strip-labels { display: flex; justify-content: space-between; color: #7fa3b8; font-size: 0.72rem; margin: 4px 0 0 72px; }
+.strip-labels { position: relative; height: 1em; color: #7fa3b8; font-size: 0.72rem; margin: 4px 0 0 76px; }
+.strip-labels span { position: absolute; transform: translateX(-50%); }
+.strip-labels span:first-child { transform: none; }
+.strip-labels span:last-child { transform: translateX(-100%); }
+.now-note { color: #7fa3b8; font-size: 0.72rem; margin: 2px 0 0 76px; }
 
 .detail { color: #cfe3ef; font-size: 0.9rem; border-top: 1px solid #1e3a50; margin-top: 10px; padding-top: 8px; }
 .error { color: #ff9c8a; }

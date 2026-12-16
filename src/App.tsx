@@ -25,6 +25,8 @@ const verdict = (score: number) => (score >= 70 ? 'On' : score >= 40 ? 'Marginal
 
 const nzHour = (d: Date) =>
   Number(d.toLocaleString('en-NZ', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Pacific/Auckland' })) % 24;
+const nzMinutes = (d: Date) =>
+  Number(d.toLocaleString('en-NZ', { minute: 'numeric', timeZone: 'Pacific/Auckland' }));
 
 function groupByDay(hours: ScoredHour[]): [string, ScoredHour[]][] {
   const groups = new Map<string, ScoredHour[]>();
@@ -170,12 +172,21 @@ export default function App() {
                         <span key={h} className="cell empty" />
                       );
                     })}
+                    {label === 'Today' && (
+                      <span className="now-marker" title={`Now — ${now.score}`}
+                        style={{ left: `${((nzHour(new Date()) + nzMinutes(new Date()) / 60) / 24) * 100}%` }} />
+                    )}
                   </div>
                 </div>
               ))}
               <div className="strip-labels" aria-hidden>
-                <span>Now · {now.score}</span><span>6am</span><span>12pm</span><span>6pm</span><span>12am</span>
+                <span style={{ left: '0%' }}>12am</span>
+                <span style={{ left: '25%' }}>6am</span>
+                <span style={{ left: '50%' }}>12pm</span>
+                <span style={{ left: '75%' }}>6pm</span>
+                <span style={{ left: '100%' }}>12am</span>
               </div>
+              <p className="now-note">White line = now · score {now.score}</p>
             </div>
             {open && (
               <div className="detail">
