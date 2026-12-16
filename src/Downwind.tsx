@@ -46,6 +46,8 @@ function compactDayLabel(label: string, d: Date): string {
 }
 
 const ft = (m: number) => `${(m * 3.28084).toFixed(1)} ft`;
+// Period is 0 when Open-Meteo omits it; "@ 0s" would read as data.
+const periodText = (s: number) => (s > 0 ? ` @ ${Math.round(s)}s` : '');
 const verdict = (score: number) => (score >= 70 ? 'On' : score >= 40 ? 'Marginal' : 'Off');
 
 // Arrow pointing where the wind/swell is heading (from-direction + 180).
@@ -178,7 +180,7 @@ function popupHtml(run: Run, s: ScoredHour): string {
     <p class="tip-time">${fmtDayLabel(h.time)} ${fmtHour(h.time)}${s.variantLabel ? ` · ${s.variantLabel}` : ''}${run.distanceKm ? ` · ${run.distanceKm} km` : ''}</p>
     <ul>
       <li>Wind ${Math.round(h.windKn)} kn ${compass(h.windDir)} (${Math.round(h.windDir)}°), gusting ${Math.round(h.gustKn)} kn</li>
-      ${h.swells.map((c) => `<li>${c.kind === 'wind' ? 'Wind wave' : c.kind === 'primary' ? 'Swell' : 'Swell 2'} ${ft(c.heightM)} ${compass(c.dir)} @ ${Math.round(c.periodS)}s</li>`).join('')}
+      ${h.swells.map((c) => `<li>${c.kind === 'wind' ? 'Wind wave' : c.kind === 'primary' ? 'Swell' : 'Swell 2'} ${ft(c.heightM)} ${compass(c.dir)}${periodText(c.periodS)}</li>`).join('')}
       <li>${tideKnown(h) ? `Tide ${h.tide}${tideSince(h) ? ` · ${tideSince(h)}` : ''}` : 'Tide unknown'}</li>
     </ul>
     <div class="tip-bars">${bar('Direction', s.parts.direction)}${bar('Strength', s.parts.strength)}${run.area === 'coast' ? bar('Swell', s.parts.swell) : bar('Tide', s.parts.tide)}</div>
@@ -389,8 +391,16 @@ export default function Downwind() {
     const el = tipRef.current;
     if (el) {
       const cx = Math.min(Math.max(x, 140), Math.max(140, window.innerWidth - 140));
-      const below = y - el.offsetHeight - 12 < 8;
-      el.style.transform = `translate(${cx}px, ${y}px) translate(-50%, ${below ? '12px' : 'calc(-100% - 12px)'})`;
+      // Prefer above the cell, then below; on a short (landscape phone)
+      // viewport neither may fit, so clamp into view instead of letting
+      // the fixed tooltip run off the bottom where it can't be scrolled.
+      const h = el.offsetHeight;
+      const above = y - h - 12;
+      const below = y + 12;
+      const top = above >= 8 ? above
+        : below + h <= window.innerHeight - 8 ? below
+        : Math.max(8, Math.min(above, window.innerHeight - h - 8));
+      el.style.transform = `translate(${cx}px, ${top}px) translate(-50%, 0)`;
     }
   }, []);
   const hideTip = useCallback(() => { if (tipRef.current) tipRef.current.style.display = 'none'; }, []);
@@ -434,7 +444,7 @@ export default function Downwind() {
       <p class="tip-time">${fmtDayLabel(h.time)} ${fmtHour(h.time)}${s.variantLabel ? ` · ${s.variantLabel}` : ''}</p>
       <ul>
         <li>${arrow(h.windDir, h.windKn, 30, '#4db6d6')} Wind ${Math.round(h.windKn)} kn ${compass(h.windDir)} (${Math.round(h.windDir)}°), gusting ${Math.round(h.gustKn)} kn</li>
-        ${h.swells.map((c) => `<li>${arrow(c.dir, c.heightM, 2, c.kind === 'wind' ? '#7fa3b8' : '#2ecc71')} ${c.kind === 'wind' ? 'Wind wave' : c.kind === 'primary' ? 'Swell' : 'Swell 2'} ${ft(c.heightM)} ${compass(c.dir)} @ ${Math.round(c.periodS)}s</li>`).join('')}
+        ${h.swells.map((c) => `<li>${arrow(c.dir, c.heightM, 2, c.kind === 'wind' ? '#7fa3b8' : '#2ecc71')} ${c.kind === 'wind' ? 'Wind wave' : c.kind === 'primary' ? 'Swell' : 'Swell 2'} ${ft(c.heightM)} ${compass(c.dir)}${periodText(c.periodS)}</li>`).join('')}
         <li>${tideKnown(h)
           ? `<span class="tide-gauge"><span class="tide-fill" style="height:${tidePct}%"></span><span class="tide-arrow">${h.tide === 'incoming' ? '▲' : '▼'}</span></span>
           Tide ${h.tide}${tideSince(h) ? ` · ${tideSince(h)}` : ''}`
@@ -491,6 +501,22 @@ export default function Downwind() {
     () => shown.map((b) => ({ run: b.run, score: b.hours[mapIdx].score, popupHtml: popupHtml(b.run, b.hours[mapIdx]) })),
     [shown, mapIdx],
   );
+  // First map open starts at the nearest forecast hour, like the
+  // overview — index 0 is the current clock hour's start, up to 59
+  // minutes stale late in the hour. Once only, so scrubbing back to
+  // index 0 (or toggling list/map) keeps the user's chosen hour.
+  const hourInitRef = useRef(false);
+  useEffect(() => {
+    if (hourInitRef.current || view !== 'map' || !shown.length) return;
+    hourInitRef.current = true;
+    const hs = shown[0].hours;
+    const now = Date.now();
+    let best = 0;
+    hs.forEach((h, i) => {
+      if (Math.abs(h.hour.time.getTime() - now) < Math.abs(hs[best].hour.time.getTime() - now)) best = i;
+    });
+    if (best) setHourIdx(best);
+  }, [view, shown]);
 
   return (
     <main>
@@ -516,7 +542,7 @@ export default function Downwind() {
                         <DirArrow fromDeg={dom.dir} strength={total} max={2} color="#2ecc71" size={34} />{' '}
                         {ft(total)} {compass(dom.dir)}
                       </strong>
-                      <small>@ {Math.round(dom.periodS)}s{comps.length > 1 ? ` · ${comps.length} components` : ''}</small>
+                      <small>{dom.periodS > 0 ? `@ ${Math.round(dom.periodS)}s` : ''}{comps.length > 1 ? `${dom.periodS > 0 ? ' · ' : ''}${comps.length} components` : ''}</small>
                     </>
                   );
                 })()}
@@ -575,7 +601,10 @@ export default function Downwind() {
                 return i === -1 ? windGrid.data.times.length - 1 : i;
               })()}
               layer={layer}
-              swells={sel.hour.swells}
+              // Wavefronts are a coast phenomenon: always the coast
+              // point's components at the selected time, not whichever
+              // area the top-ranked/filtered run happens to use.
+              swells={data.coast.find((h) => h.time.getTime() === sel.hour.time.getTime())?.swells ?? sel.hour.swells}
             />
             <div className="map-controls">
               <div className="map-controls-row">

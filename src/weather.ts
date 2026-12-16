@@ -81,6 +81,9 @@ async function fetchPoint(p: { lat: number; lon: number }): Promise<Hour[]> {
   // Tide extrema from modelled sea level.
   const extrema: { i: number; type: 'high' | 'low' }[] = [];
   for (let i = 1; i < sea.length - 1; i++) {
+    // Nulls coerce to 0 in comparisons and sea level hovers near 0, so a
+    // missing value could otherwise register as a false high/low.
+    if (sea[i] == null || sea[i - 1] == null || sea[i + 1] == null) continue;
     if (sea[i] >= sea[i - 1] && sea[i] > sea[i + 1]) extrema.push({ i, type: 'high' });
     if (sea[i] <= sea[i - 1] && sea[i] < sea[i + 1]) extrema.push({ i, type: 'low' });
   }
@@ -92,8 +95,13 @@ async function fetchPoint(p: { lat: number; lon: number }): Promise<Hour[]> {
     const prev = mi === undefined ? undefined : [...extrema].reverse().find((e) => e.i <= mi);
     const sinceLow = mi === undefined ? undefined : [...extrema].reverse().find((e) => e.i <= mi && e.type === 'low');
     const sinceHigh = mi === undefined ? undefined : [...extrema].reverse().find((e) => e.i <= mi && e.type === 'high');
+    // Drop a component with no direction rather than defaulting to 0°:
+    // a fake northerly swell would be displayed as fact and penalised
+    // in coast scoring as misaligned.
     const comp = (kind: SwellComponent['kind'], h: any, d: any, p: any): SwellComponent | null =>
-      mi === undefined || h?.[mi] == null ? null : { kind, heightM: h[mi], dir: d?.[mi] ?? 0, periodS: p?.[mi] ?? 0 };
+      mi === undefined || h?.[mi] == null || d?.[mi] == null
+        ? null
+        : { kind, heightM: h[mi], dir: d[mi], periodS: p?.[mi] ?? 0 };
     const swells = [
       comp('primary', m.hourly.swell_wave_height, m.hourly.swell_wave_direction, m.hourly.swell_wave_period),
       comp('secondary', m.hourly.secondary_swell_wave_height, m.hourly.secondary_swell_wave_direction, m.hourly.secondary_swell_wave_period),
@@ -103,7 +111,9 @@ async function fetchPoint(p: { lat: number; lon: number }): Promise<Hour[]> {
       swells,
       time: new Date(t * 1000),
       windKn: w.hourly.wind_speed_10m[i] ?? 0,
-      gustKn: w.hourly.wind_gusts_10m[i] ?? 0,
+      // Missing gust falls back to the wind speed, not 0 ("gusting 0 kn"
+      // under a 20 kn wind reads as a bug, and gusts are >= wind).
+      gustKn: w.hourly.wind_gusts_10m[i] ?? w.hourly.wind_speed_10m[i] ?? 0,
       windDir: w.hourly.wind_direction_10m[i] ?? 0,
       swellM: mi === undefined ? 0 : m.hourly.swell_wave_height[mi] ?? 0,
       swellDir: mi === undefined ? 0 : m.hourly.swell_wave_direction[mi] ?? 0,

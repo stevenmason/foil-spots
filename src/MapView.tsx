@@ -57,7 +57,13 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
         line = L.polyline(run.path, { weight: 5, opacity: 0.95 }).addTo(map);
         const bindLazy = (layer: L.Polyline) => {
           const content = (): string => (layer as any)._html ?? '';
-          layer.bindPopup(content);
+          // Autopan clear of the centred controls (top) and timeline
+          // (bottom); Leaflet's default 5px padding happily parks the
+          // popup underneath both.
+          layer.bindPopup(content, {
+            autoPanPaddingTopLeft: L.point(12, 120),
+            autoPanPaddingBottomRight: L.point(12, 140),
+          });
           // Widths depend on the viewport at open time, not creation:
           // rotating the phone after lines are created otherwise leaves
           // a popup sized for the other orientation.
