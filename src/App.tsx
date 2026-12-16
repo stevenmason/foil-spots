@@ -60,11 +60,21 @@ function Tauranga() {
   );
 }
 
+// Pre-router share links looked like /?view=map&filter=coast. Send those
+// straight to the downwind page (params preserved) instead of home.
+function HomeOrLegacy() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.has('view') || params.has('filter')) {
+    return <Navigate to={`/tauranga/downwind?${params.toString()}`} replace />;
+  }
+  return <Home />;
+}
+
 export default function App() {
   return (
     <HashRouter>
       <Routes>
-        <Route path="/" element={<Home />} />
+        <Route path="/" element={<HomeOrLegacy />} />
         <Route path="/tauranga" element={<Tauranga />} />
         <Route path="/tauranga/downwind" element={<Downwind />} />
         <Route path="*" element={<Navigate to="/" replace />} />

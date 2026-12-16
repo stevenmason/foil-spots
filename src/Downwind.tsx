@@ -167,7 +167,17 @@ export default function Downwind() {
   });
   const data = forecast.data ?? null;
   const error = forecast.error ? String(forecast.error) : null;
+  // Params can arrive either pre-router style (/?view=map, redirected here)
+  // or in the hash route (/#/tauranga/downwind?view=map). Hash wins.
   const params = new URLSearchParams(window.location.search);
+  new URLSearchParams(window.location.hash.split('?')[1] ?? '').forEach((v, k) => params.set(k, v));
+  // Drop the legacy search string once read, so navigating home afterwards
+  // doesn't bounce straight back here.
+  useEffect(() => {
+    if (window.location.search) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+    }
+  }, []);
   const [filter, setFilter] = useStoredState<'all' | 'harbour' | 'coast'>(
     'foil-spots:filter', 'all',
     params.get('filter') === 'harbour' || params.get('filter') === 'coast' ? (params.get('filter') as 'harbour' | 'coast') : undefined,
