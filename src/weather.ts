@@ -1,0 +1,72 @@
+// Free data: Open-Meteo (no key; non-commercial free tier, CC BY 4.0).
+// Weather: wind. Marine: swell/waves + modelled sea level for tide timing.
+
+export interface Hour {
+  time: Date;
+  windKn: number;
+  gustKn: number;
+  windDir: number; // degrees from
+  swellM: number;
+  swellDir: number;
+  swellPeriodS: number;
+  seaLevelM: number;
+  tide: 'incoming' | 'outgoing';
+  hoursSinceLow: number;
+  hoursSinceHigh: number;
+}
+
+const HARBOUR = { lat: -37.65, lon: 176.18 };
+const COAST = { lat: -37.62, lon: 176.25 };
+const TZ = 'Pacific/Auckland';
+
+async function getJson(url: string): Promise<any> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Request failed: ${res.status} ${url}`);
+  return res.json();
+}
+
+export async function fetchForecast(): Promise<{ harbour: Hour[]; coast: Hour[] }> {
+  const [harbour, coast] = await Promise.all([fetchPoint(HARBOUR), fetchPoint(COAST)]);
+  return { harbour, coast };
+}
+
+async function fetchPoint(p: { lat: number; lon: number }): Promise<Hour[]> {
+  const weatherUrl =
+    `https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}` +
+    `&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kn` +
+    `&timezone=${encodeURIComponent(TZ)}&forecast_days=4&past_days=1`;
+  const marineUrl =
+    `https://marine-api.open-meteo.com/v1/marine?latitude=${p.lat}&longitude=${p.lon}` +
+    `&hourly=swell_wave_height,swell_wave_direction,swell_wave_period,sea_level_height_msl` +
+    `&timezone=${encodeURIComponent(TZ)}&forecast_days=4&past_days=1`;
+  const [w, m] = await Promise.all([getJson(weatherUrl), getJson(marineUrl)]);
+
+  const times: string[] = w.hourly.time;
+  const sea: number[] = m.hourly.sea_level_height_msl;
+
+  // Tide extrema from modelled sea level.
+  const extrema: { i: number; type: 'high' | 'low' }[] = [];
+  for (let i = 1; i < sea.length - 1; i++) {
+    if (sea[i] >= sea[i - 1] && sea[i] > sea[i + 1]) extrema.push({ i, type: 'high' });
+    if (sea[i] <= sea[i - 1] && sea[i] < sea[i + 1]) extrema.push({ i, type: 'low' });
+  }
+
+  return times.map((t, i) => {
+    const prev = [...extrema].reverse().find((e) => e.i <= i);
+    const sinceLow = [...extrema].reverse().find((e) => e.i <= i && e.type === 'low');
+    const sinceHigh = [...extrema].reverse().find((e) => e.i <= i && e.type === 'high');
+    return {
+      time: new Date(t),
+      windKn: w.hourly.wind_speed_10m[i] ?? 0,
+      gustKn: w.hourly.wind_gusts_10m[i] ?? 0,
+      windDir: w.hourly.wind_direction_10m[i] ?? 0,
+      swellM: m.hourly.swell_wave_height[i] ?? 0,
+      swellDir: m.hourly.swell_wave_direction[i] ?? 0,
+      swellPeriodS: m.hourly.swell_wave_period[i] ?? 0,
+      seaLevelM: sea[i] ?? 0,
+      tide: prev?.type === 'low' ? 'incoming' : 'outgoing',
+      hoursSinceLow: sinceLow ? i - sinceLow.i : 99,
+      hoursSinceHigh: sinceHigh ? i - sinceHigh.i : 99,
+    };
+  });
+}
