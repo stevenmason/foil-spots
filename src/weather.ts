@@ -13,6 +13,7 @@ export interface Hour {
   tide: 'incoming' | 'outgoing';
   hoursSinceLow: number;
   hoursSinceHigh: number;
+  isDay: boolean; // sunrise-sunset at this location (Open-Meteo is_day)
 }
 
 const HARBOUR = { lat: -37.65, lon: 176.18 };
@@ -33,7 +34,7 @@ export async function fetchForecast(): Promise<{ harbour: Hour[]; coast: Hour[] 
 async function fetchPoint(p: { lat: number; lon: number }): Promise<Hour[]> {
   const weatherUrl =
     `https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}` +
-    `&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kn` +
+    `&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day&wind_speed_unit=kn` +
     `&timezone=${encodeURIComponent(TZ)}&forecast_days=4&past_days=1`;
   const marineUrl =
     `https://marine-api.open-meteo.com/v1/marine?latitude=${p.lat}&longitude=${p.lon}` +
@@ -67,6 +68,7 @@ async function fetchPoint(p: { lat: number; lon: number }): Promise<Hour[]> {
       tide: prev?.type === 'low' ? 'incoming' : 'outgoing',
       hoursSinceLow: sinceLow ? i - sinceLow.i : 99,
       hoursSinceHigh: sinceHigh ? i - sinceHigh.i : 99,
+      isDay: (w.hourly.is_day?.[i] ?? 1) === 1,
     };
   });
 }

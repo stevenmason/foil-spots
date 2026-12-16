@@ -6,33 +6,67 @@ import MapView from './MapView';
 
 const compass = (deg: number) =>
   ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'][
-    Math.round(((deg % 360) / 22.5)) % 16
+    Math.round((deg % 360) / 22.5) % 16
   ];
 
 const fmtHour = (d: Date) =>
   d.toLocaleTimeString('en-NZ', { hour: 'numeric', hour12: true, timeZone: 'Pacific/Auckland' }).replace(' ', '');
-const fmtDay = (d: Date) =>
-  d.toLocaleDateString('en-NZ', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Pacific/Auckland' });
+const dayKey = (d: Date) => d.toLocaleDateString('en-NZ', { timeZone: 'Pacific/Auckland' });
 
-interface RunBoard {
-  run: Run;
-  hours: ScoredHour[]; // next 72h from now
-  best: ScoredHour;
+function fmtDayLabel(d: Date): string {
+  const today = dayKey(new Date());
+  const tomorrow = dayKey(new Date(Date.now() + 86400_000));
+  if (dayKey(d) === today) return 'Today';
+  if (dayKey(d) === tomorrow) return 'Tomorrow';
+  return d.toLocaleDateString('en-NZ', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Pacific/Auckland' });
 }
+
+const verdict = (score: number) => (score >= 70 ? 'On' : score >= 40 ? 'Marginal' : 'Off');
+
+interface Window { start: ScoredHour; end: ScoredHour; peak: ScoredHour }
+
+function bestWindow(hours: ScoredHour[]): Window {
+  // Daylight hours only: a 2am "best window" helps nobody. Night stays
+  // visible (dimmed) in the strip for context.
+  const day = hours.filter((h) => h.hour.isDay);
+  const pool = day.length ? day : hours;
+  const peak = pool.reduce((a, b) => (b.score > a.score ? b : a), pool[0]);
+  const threshold = Math.max(40, peak.score - 15);
+  const idx = hours.indexOf(peak);
+  let s = idx, e = idx;
+  while (s > 0 && hours[s - 1].score >= threshold && hours[s - 1].hour.isDay) s--;
+  while (e < hours.length - 1 && hours[e + 1].score >= threshold && hours[e + 1].hour.isDay) e++;
+  return { start: hours[s], end: hours[e], peak };
+}
+
+function Segmented<T extends string>({ options, value, onChange, label }: {
+  options: readonly T[]; value: T; onChange: (v: T) => void; label: string;
+}) {
+  return (
+    <div className="segmented" role="tablist" aria-label={label}>
+      {options.map((o) => (
+        <button key={o} role="tab" aria-selected={value === o}
+          className={value === o ? 'active' : ''} onClick={() => onChange(o)}>
+          {o[0].toUpperCase() + o.slice(1)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+interface RunBoard { run: Run; hours: ScoredHour[]; window: Window; now: ScoredHour }
 
 export default function App() {
   const [data, setData] = useState<{ harbour: Hour[]; coast: Hour[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const params = new URLSearchParams(window.location.search);
   const [filter, setFilter] = useState<'all' | 'harbour' | 'coast'>(
-    params.get('filter') === 'harbour' || params.get('filter') === 'coast' ? params.get('filter') as 'harbour' | 'coast' : 'all',
+    params.get('filter') === 'harbour' || params.get('filter') === 'coast' ? (params.get('filter') as 'harbour' | 'coast') : 'all',
   );
   const [openId, setOpenId] = useState<string | null>(null);
   const [view, setView] = useState<'list' | 'map'>(params.get('view') === 'map' ? 'map' : 'list');
 
-  useEffect(() => {
-    fetchForecast().then(setData).catch((e) => setError(String(e)));
-  }, []);
+  useEffect(() => { fetchForecast().then(setData).catch((e) => setError(String(e))); }, []);
 
   const board = useMemo<RunBoard[]>(() => {
     if (!data) return [];
@@ -42,12 +76,13 @@ export default function App() {
       const hours = src
         .filter((h) => h.time.getTime() >= now - 3600_000 && h.time.getTime() < now + 72 * 3600_000)
         .map((h) => scoreRun(run, h));
-      const best = hours.reduce((a, b) => (b.score > a.score ? b : a), hours[0]);
-      return { run, hours, best };
-    }).sort((a, b) => b.best.score - a.best.score);
+      return { run, hours, window: bestWindow(hours), now: hours[0] };
+    }).sort((a, b) => b.window.peak.score - a.window.peak.score);
   }, [data]);
 
   const current = data?.harbour.find((h) => Math.abs(h.time.getTime() - Date.now()) < 3600_000) ?? data?.harbour[24];
+  const shown = board.filter((b) => filter === 'all' || b.run.area === filter);
+  const top = shown[0];
 
   return (
     <main>
@@ -60,18 +95,16 @@ export default function App() {
             {Math.round(current.swellPeriodS)}s · tide {current.tide}
           </p>
         )}
+        {top && (
+          <p className="best-bet">
+            Best bet: <strong>{top.run.name}</strong> — {fmtDayLabel(top.window.peak.hour.time)}{' '}
+            {fmtHour(top.window.start.hour.time)}–{fmtHour(new Date(top.window.end.hour.time.getTime() + 3600_000))},
+            score {top.window.peak.score}
+          </p>
+        )}
         <nav>
-          {(['all', 'harbour', 'coast'] as const).map((f) => (
-            <button key={f} className={filter === f ? 'active' : ''} onClick={() => setFilter(f)}>
-              {f[0].toUpperCase() + f.slice(1)}
-            </button>
-          ))}
-          <span className="spacer" />
-          {(['list', 'map'] as const).map((v) => (
-            <button key={v} className={view === v ? 'active' : ''} onClick={() => setView(v)}>
-              {v[0].toUpperCase() + v.slice(1)}
-            </button>
-          ))}
+          <Segmented options={['all', 'harbour', 'coast'] as const} value={filter} onChange={setFilter} label="Area filter" />
+          <Segmented options={['list', 'map'] as const} value={view} onChange={setView} label="View" />
         </nav>
       </header>
 
@@ -80,58 +113,67 @@ export default function App() {
 
       {view === 'map' && data && (
         <MapView
-          runs={board
-            .filter((b) => filter === 'all' || b.run.area === filter)
-            .map((b) => ({
-              run: b.run,
-              bestScore: b.best.score,
-              bestLabel: `${fmtDay(b.best.hour.time)} ${fmtHour(b.best.hour.time)}`,
-            }))}
+          runs={shown.map((b) => ({
+            run: b.run,
+            bestScore: b.window.peak.score,
+            bestLabel: `${fmtDayLabel(b.window.peak.hour.time)} ${fmtHour(b.window.start.hour.time)}–${fmtHour(new Date(b.window.end.hour.time.getTime() + 3600_000))}`,
+          }))}
           onSelect={(id) => { setOpenId(id); setView('list'); }}
         />
       )}
 
-      {view === 'list' && board
-        .filter((b) => filter === 'all' || b.run.area === filter)
-        .map(({ run, hours, best }) => (
-          <article key={run.id} className={`card ${light(best.score)}`}>
-            <button className="card-head" onClick={() => setOpenId(openId === run.id ? null : run.id)}>
-              <span className="dot" />
+      {view === 'list' && shown.map(({ run, hours, window: w, now }) => {
+        const peak = w.peak;
+        const open = openId === run.id;
+        return (
+          <article key={run.id} className={`card ${light(peak.score)}`}>
+            <button className="card-head" aria-expanded={open} onClick={() => setOpenId(open ? null : run.id)}>
               <span className="name">
                 {run.name}
                 {run.distanceKm && <small> {run.distanceKm} km</small>}
+                <span className="meta">
+                  {fmtDayLabel(peak.hour.time)} {fmtHour(w.start.hour.time)}–
+                  {fmtHour(new Date(w.end.hour.time.getTime() + 3600_000))} ·{' '}
+                  {Math.round(peak.hour.windKn)} kn {compass(peak.hour.windDir)} · tide {peak.hour.tide}
+                  {peak.variantLabel && <> · {peak.variantLabel}</>}
+                </span>
               </span>
-              <span className="best">
-                Best {fmtDay(best.hour.time)} {fmtHour(best.hour.time)} · {best.score}
+              <span className={`pill ${light(peak.score)}`}>
+                {peak.score}<small>{verdict(peak.score)}</small>
               </span>
+              <span className="chevron" aria-hidden>{open ? '▾' : '▸'}</span>
             </button>
-            <div className="strip" title="Hourly score, next 72 hours">
+            <div className="strip" aria-hidden>
               {hours.map((s, i) => (
-                <span
-                  key={i}
-                  className={`cell ${light(s.score)}`}
-                  title={`${fmtDay(s.hour.time)} ${fmtHour(s.hour.time)} — ${s.score} (${Math.round(s.hour.windKn)} kn ${compass(s.hour.windDir)}, tide ${s.hour.tide})`}
-                />
+                <span key={i} className={`cell ${light(s.score)}${s.hour.isDay ? '' : ' night'}`}
+                  title={`${fmtDayLabel(s.hour.time)} ${fmtHour(s.hour.time)} — ${s.score}${s.hour.isDay ? '' : ' (night)'} (${Math.round(s.hour.windKn)} kn ${compass(s.hour.windDir)}, tide ${s.hour.tide})`} />
               ))}
             </div>
-            {openId === run.id && (
+            <div className="strip-labels" aria-hidden>
+              <span>Now · {now.score}</span><span>+24h</span><span>+48h</span><span>+72h</span>
+            </div>
+            {open && (
               <div className="detail">
                 <p>{run.notes}</p>
                 <p>
                   Ideal: {run.variants.map((v) =>
-                    `${v.label ? v.label + ': ' : ''}wind ${v.windMin % 360}–${v.windMax % 360}° (best ${v.windOptMin % 360}–${v.windOptMax % 360}°), ${v.minWindKn}+ kn, tide ${v.tide}${v.tideOffsetH ? ` ~${v.tideOffsetH}h after ${v.tide === 'incoming' ? 'low' : 'high'}` : ''}`
+                    `${v.label ? v.label + ': ' : ''}wind ${v.windMin % 360}–${v.windMax % 360}° (best ${v.windOptMin % 360}–${v.windOptMax % 360}°), ${v.minWindKn}+ kn, tide ${v.tide}${v.tideOffsetH ? ` ~${v.tideOffsetH}h after ${v.tide === 'incoming' ? 'low' : 'high'}` : ''}`,
                   ).join(' · ')}
                 </p>
                 <p>
-                  Best window score breakdown — direction {Math.round(best.parts.direction)},
-                  strength {Math.round(best.parts.strength)}, tide {Math.round(best.parts.tide)}.
+                  At peak ({fmtDayLabel(peak.hour.time)} {fmtHour(peak.hour.time)}): direction{' '}
+                  {Math.round(peak.parts.direction)}, strength {Math.round(peak.parts.strength)},
+                  tide {Math.round(peak.parts.tide)} · gusts {Math.round(peak.hour.gustKn)} kn ·
+                  swell {peak.hour.swellM.toFixed(1)} m {compass(peak.hour.swellDir)}
                 </p>
               </div>
             )}
           </article>
-        ))}
+        );
+      })}
 
       <footer>
+        Best windows use daylight hours only (sunrise–sunset); night hours are dimmed in the strip.
         Forecast data by <a href="https://open-meteo.com">Open-Meteo</a> (CC BY 4.0; free tier is
         non-commercial). Tide timing is modelled, not official LINZ predictions. Scores are
         estimates from the Tauranga DW Spot Guide — tune them against your sessions. Not for navigation.
