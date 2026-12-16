@@ -263,7 +263,7 @@ export default function App() {
                 })()}
               </div>
               <div><label>Tide</label><strong><TideGauge levelM={current.seaLevelM} tide={current.tide} big /> {current.tide}</strong><small>~{current.tide === 'incoming' ? current.hoursSinceLow : current.hoursSinceHigh}h after {current.tide === 'incoming' ? 'low' : 'high'} (modelled)</small></div>
-              <div><label>Best right now</label><strong>{shown.reduce((a, b) => (b.now.score > a.now.score ? b : a), shown[0]).run.name}</strong><small><span className={`score-chip ${light(Math.max(...shown.map((b) => b.now.score)))}`}>{Math.max(...shown.map((b) => b.now.score))} {verdict(Math.max(...shown.map((b) => b.now.score)))}</span></small></div>
+              <div><label>Best right now{current && !current.isDay ? ' (night)' : ''}</label><strong>{shown.reduce((a, b) => (b.now.score > a.now.score ? b : a), shown[0]).run.name}</strong><small><span className={`score-chip ${light(Math.max(...shown.map((b) => b.now.score)))}`}>{Math.max(...shown.map((b) => b.now.score))} {verdict(Math.max(...shown.map((b) => b.now.score)))}</span></small></div>
             </div>
             <p className="best-bet">
               Best upcoming: <button type="button" className="jump-link" onClick={() => document.getElementById(`run-${top.run.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{top.run.name}</button> — {fmtDayLabel(top.window.peak.hour.time)}{' '}

@@ -194,3 +194,17 @@ button.cell:hover, button.cell:focus-visible { outline: 2px solid #fff; outline-
     flex: none; padding: 4px 9px; font-size: 0.8rem; min-height: 28px; border-radius: 6px;
   }
 }
+/* Whole-app UX review fixes */
+.wind-canvas { outline: none; border: none; }
+.map-legend { bottom: 112px; }
+.timeline-label { flex-wrap: wrap; }
+.timeline-label span { white-space: normal; }
+@media (max-width: 640px) {
+  header nav { flex-wrap: nowrap; gap: 6px; }
+  header nav .segmented { padding: 2px; }
+  header nav .segmented button { padding: 6px 10px; font-size: 0.88rem; min-height: 32px; }
+  .name { font-size: 0.98rem; }
+  .meta { font-size: 0.8rem; }
+  .day-label { width: 52px; font-size: 0.7rem; }
+  .strip-labels { margin-left: 60px; }
+}

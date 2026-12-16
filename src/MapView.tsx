@@ -88,8 +88,6 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
       if (!map || !canvas) return;
       const { grid, gridHour, layer, swells } = animRef.current;
       const size = map.getSize();
-      const panePos = L.DomUtil.getPosition(map.getPanes().mapPane);
-      canvas.style.transform = `translate(${-panePos.x}px, ${-panePos.y}px)`;
       if (canvas.width !== size.x || canvas.height !== size.y) {
         canvas.width = size.x;
         canvas.height = size.y;
