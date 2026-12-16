@@ -5,6 +5,7 @@ import { RUNS, type Run } from './runs';
 import { fetchForecast, type Hour } from './weather';
 import { scoreRun, light, type ScoredHour } from './scoring';
 import MapView from './MapView';
+import MiniMap from './MiniMap';
 import { fetchWindGrid } from './windgrid';
 
 const compass = (deg: number) =>
@@ -300,6 +301,7 @@ const RunCard = memo(function RunCard({ board, groups, open, onToggle, showTip, 
       </div>
       {open && (
         <div className="detail" id={`run-detail-${run.id}`}>
+          <MiniMap run={run} color={light(peak.score) === 'green' ? '#2ecc71' : light(peak.score) === 'amber' ? '#f5a623' : '#e74c3c'} />
           <p>{run.notes}</p>
           <p>
             Ideal: {run.variants.map((v) => {

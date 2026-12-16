@@ -238,10 +238,7 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
         const ll = map.containerPointToLatLng([p.x, p.y]);
         const [u, v] = sampleWind(grid, ll.lat, ll.lng, gridHour);
         const speed = Math.hypot(u, v);
-        // px per 60fps frame per knot, with a visual floor: at 4 kn the
-        // raw step is ~0.25px/frame and particles read as dots, not flow.
-        // Direction is preserved; only the drawn speed is floored.
-        const scale = Math.max(0.06 * dt, speed > 0.5 ? (0.9 * dt) / speed : 0);
+        const scale = 0.06 * dt; // px per 60fps frame per knot (slow wind = slow particles, by design)
         const nx = p.x + u * scale;
         const ny = p.y - v * scale;
         ctx.moveTo(p.x, p.y);
