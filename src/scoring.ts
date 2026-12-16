@@ -41,7 +41,7 @@ function tideScore(h: Hour, v: RunVariant): number {
   // hoursSince* are the 99 sentinel): direction is unknown, so score
   // neutrally instead of penalising a guessed direction as "wrong tide".
   if (h.hoursSinceLow >= 99 && h.hoursSinceHigh >= 99) return 80;
-  if (h.tide !== v.tide) return 15;
+  if (h.tide !== v.tide) return 5;
   const since = v.tide === 'incoming' ? h.hoursSinceLow : h.hoursSinceHigh;
   const ideal = v.tideOffsetH ?? 2;
   return Math.max(35, 100 - Math.abs(since - ideal) * 18);
@@ -83,9 +83,18 @@ export function scoreRun(run: Run, h: Hour): ScoredHour {
     // Harbour: tide is key — wind against tide stacks the bumps up.
     let score = run.area === 'coast'
       ? parts.direction * 0.45 + parts.strength * 0.35 + parts.swell * 0.2
-      : parts.direction * 0.35 + parts.strength * 0.3 + parts.tide * 0.35;
+      : parts.direction * 0.3 + parts.strength * 0.25 + parts.tide * 0.45;
+    // Wrong tide in the harbour kills it: no wind-against-tide, no stacked
+    // bumps, whatever the wind is doing.
+    if (run.area === 'harbour' && v.tide !== 'any' && h.tide !== v.tide
+      && !(h.hoursSinceLow >= 99 && h.hoursSinceHigh >= 99)) score = Math.min(score, 40);
     // Weak wind can't be green no matter how perfect direction/tide are.
-    if (h.windKn < v.minWindKn * 0.8) score = Math.min(score, 45);
+    // Cap scales with how far below minimum the wind is, so hours don't
+    // all pile up at one flat number.
+    if (h.windKn < v.minWindKn * 0.8) {
+      const ratio = h.windKn / (v.minWindKn * 0.8);
+      score = Math.min(score, Math.round(20 + ratio * 35));
+    }
     if (!best || score > best.score) best = { hour: h, score: Math.round(score), variantLabel: v.label, parts };
   }
   return best!;
