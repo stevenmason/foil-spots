@@ -1,10 +1,32 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { QueryClient } from '@tanstack/react-query';
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
+import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister';
 import App from './App';
 import './styles.css';
 
+// Forecast caching: TanStack Query in memory + persisted to localStorage,
+// so refreshes (and brief offline periods) reuse the last forecast instead
+// of hitting Open-Meteo again. Stale after 30 min, kept for 6 hours.
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { staleTime: 30 * 60_000, gcTime: 6 * 3600_000, retry: 1 },
+  },
+});
+
+const persister = createSyncStoragePersister({
+  storage: window.localStorage,
+  key: 'tauranga-downwind-forecast',
+});
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <PersistQueryClientProvider
+      client={queryClient}
+      persistOptions={{ persister, maxAge: 6 * 3600_000, buster: 'v1' }}
+    >
+      <App />
+    </PersistQueryClientProvider>
   </StrictMode>,
 );

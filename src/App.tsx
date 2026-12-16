@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { RUNS, type Run } from './runs';
 import { fetchForecast, type Hour } from './weather';
 import { scoreRun, light, type ScoredHour } from './scoring';
@@ -120,15 +121,49 @@ function whyText(run: Run, s: ScoredHour): string[] {
   return out;
 }
 
+function popupHtml(run: Run, s: ScoredHour): string {
+  const h = s.hour;
+  const bar = (name: string, v: number) =>
+    `<div class="tip-bar"><span>${name}</span><span class="bar"><span class="${light(v)}" style="width:${Math.round(v)}%"></span></span><span>${Math.round(v)}</span></div>`;
+  return `<div class="map-popup">
+    <div class="tip-head"><strong>${run.name}</strong>
+      <span class="pill ${light(s.score)}">${s.score}<small>${verdict(s.score)}</small></span></div>
+    <p class="tip-time">${fmtDayLabel(h.time)} ${fmtHour(h.time)}${s.variantLabel ? ` · ${s.variantLabel}` : ''}${run.distanceKm ? ` · ${run.distanceKm} km` : ''}</p>
+    <ul>
+      <li>Wind ${Math.round(h.windKn)} kn ${compass(h.windDir)} (${Math.round(h.windDir)}°), gusting ${Math.round(h.gustKn)} kn</li>
+      ${h.swells.map((c) => `<li>${c.kind === 'wind' ? 'Wind wave' : c.kind === 'primary' ? 'Swell' : 'Swell 2'} ${ft(c.heightM)} ${compass(c.dir)} @ ${Math.round(c.periodS)}s</li>`).join('')}
+      <li>Tide ${h.tide} · ~${h.tide === 'incoming' ? h.hoursSinceLow : h.hoursSinceHigh}h after ${h.tide === 'incoming' ? 'low' : 'high'}</li>
+    </ul>
+    <div class="tip-bars">${bar('Direction', s.parts.direction)}${bar('Strength', s.parts.strength)}${run.area === 'coast' ? bar('Swell', s.parts.swell) : bar('Tide', s.parts.tide)}</div>
+    <ul class="tip-why">${whyText(run, s).map((w) => `<li>${w}</li>`).join('')}</ul>
+    <p class="tip-notes">${run.notes}</p>
+  </div>`;
+}
+
 export default function App() {
-  const [data, setData] = useState<{ harbour: Hour[]; coast: Hour[] } | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const forecast = useQuery({
+    queryKey: ['forecast'],
+    queryFn: fetchForecast,
+    select: (d) => ({
+      harbour: d.harbour.map((h) => ({ ...h, time: new Date(h.time) })),
+      coast: d.coast.map((h) => ({ ...h, time: new Date(h.time) })),
+    }),
+  });
+  const data = forecast.data ?? null;
+  const error = forecast.error ? String(forecast.error) : null;
   const params = new URLSearchParams(window.location.search);
   const [filter, setFilter] = useState<'all' | 'harbour' | 'coast'>(
     params.get('filter') === 'harbour' || params.get('filter') === 'coast' ? (params.get('filter') as 'harbour' | 'coast') : 'all',
   );
   const [openId, setOpenId] = useState<string | null>(null);
   const [view, setView] = useState<'list' | 'map'>(params.get('view') === 'map' ? 'map' : 'list');
+  const [hourIdx, setHourIdx] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    if (!playing) return;
+    const t = setInterval(() => setHourIdx((i) => (i + 1) % 72), 700);
+    return () => clearInterval(t);
+  }, [playing]);
   // Tooltip is fully imperative (one DOM node, no React state) so hovering
   // across hour cells never re-renders the board.
   const tipRef = useRef<HTMLDivElement>(null);
@@ -169,10 +204,7 @@ export default function App() {
     moveTip(x, y);
   };
 
-  const [fetchedAt, setFetchedAt] = useState<Date | null>(null);
-  useEffect(() => {
-    fetchForecast().then((d) => { setData(d); setFetchedAt(new Date()); }).catch((e) => setError(String(e)));
-  }, []);
+  const fetchedAt = forecast.dataUpdatedAt ? new Date(forecast.dataUpdatedAt) : null;
 
   const board = useMemo<RunBoard[]>(() => {
     if (!data) return [];
@@ -239,16 +271,41 @@ export default function App() {
       {error && <p className="error">Couldn't load forecast: {error}</p>}
       {!data && !error && <p>Loading forecast…</p>}
 
-      {view === 'map' && data && (
-        <MapView
-          runs={shown.map((b) => ({
-            run: b.run,
-            bestScore: b.window.peak.score,
-            bestLabel: `${fmtDayLabel(b.window.peak.hour.time)} ${fmtHour(b.window.start.hour.time)}–${fmtHour(new Date(b.window.end.hour.time.getTime() + 3600_000))}`,
-          }))}
-          onSelect={(id) => { setOpenId(id); setView('list'); }}
-        />
-      )}
+      {view === 'map' && data && shown.length > 0 && (() => {
+        const maxIdx = Math.min(...shown.map((b) => b.hours.length)) - 1;
+        const idx = Math.min(hourIdx, maxIdx);
+        const sel = shown[0].hours[idx];
+        return (
+          <div className="map-mode">
+            <MapView runs={shown.map((b) => ({
+              run: b.run,
+              score: b.hours[idx].score,
+              popupHtml: popupHtml(b.run, b.hours[idx]),
+            }))} />
+            <div className="map-controls">
+              <Segmented options={['all', 'harbour', 'coast'] as const} value={filter} onChange={setFilter} label="Area filter" />
+              <Segmented options={['list', 'map'] as const} value={view} onChange={setView} label="View" />
+            </div>
+            <div className="timeline">
+              <button type="button" className="play-btn" aria-label={playing ? 'Pause' : 'Play'}
+                onClick={() => setPlaying(!playing)}>{playing ? '❚❚' : '▶'}</button>
+              <div className="timeline-main">
+                <div className="timeline-label">
+                  <strong>{fmtDayLabel(sel.hour.time)} {fmtHour(sel.hour.time)}</strong>
+                  <span>{Math.round(sel.hour.windKn)} kn {compass(sel.hour.windDir)} · tide {sel.hour.tide}{sel.hour.isDay ? '' : ' · night'}</span>
+                </div>
+                <input type="range" min={0} max={maxIdx} value={idx} aria-label="Forecast time"
+                  onChange={(e) => { setHourIdx(Number(e.target.value)); setPlaying(false); }} />
+                <div className="timeline-days" aria-hidden>
+                  {groupByDay(shown[0].hours).map(([label, hs]) => (
+                    <span key={label} style={{ flex: hs.length }}>{label}</span>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {view === 'list' && shown.map(({ run, hours, window: w, now }) => {
         const peak = w.peak;
