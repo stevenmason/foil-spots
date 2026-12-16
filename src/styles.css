@@ -60,7 +60,7 @@ footer a { color: #9fc3d8; }
 .overview { background: #122334; border: 1px solid #27465e; border-radius: 12px; padding: 12px; margin-bottom: 14px; }
 .ov-head { display: flex; justify-content: space-between; align-items: center; font-weight: 700; margin-bottom: 10px; }
 .ov-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
-.ov-grid label { display: block; color: #7fa3b8; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; }
+.ov-grid .ov-label { display: block; color: #7fa3b8; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; }
 .ov-grid strong { display: block; font-size: 1.05rem; margin: 2px 0; }
 .ov-grid small { color: #9fc3d8; }
 .overview .best-bet { margin: 12px 0 0; }

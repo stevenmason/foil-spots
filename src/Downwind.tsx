@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { memo, startTransition, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { RUNS, type Run } from './runs';
 import { fetchForecast, type Hour } from './weather';
@@ -9,25 +9,32 @@ import { fetchWindGrid } from './windgrid';
 
 const compass = (deg: number) =>
   ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'][
-    Math.round((deg % 360) / 22.5) % 16
+    Math.round((((deg % 360) + 360) % 360) / 22.5) % 16
   ];
 
 // Cached formatters: constructing Intl options per call is slow, and the
 // strips call these ~1,000 times per board render.
 const hourFmt = new Intl.DateTimeFormat('en-NZ', { hour: 'numeric', hour12: true, timeZone: 'Pacific/Auckland' });
-const dayKeyFmt = new Intl.DateTimeFormat('en-NZ', { timeZone: 'Pacific/Auckland' });
+const nzDateFmt = new Intl.DateTimeFormat('en-NZ', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Pacific/Auckland' });
 const dayLabelFmt = new Intl.DateTimeFormat('en-NZ', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Pacific/Auckland' });
 const compactDayFmt = new Intl.DateTimeFormat('en-NZ', { weekday: 'short', day: 'numeric', timeZone: 'Pacific/Auckland' });
 const clockFmt = new Intl.DateTimeFormat('en-NZ', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Pacific/Auckland' });
 
 const fmtHour = (d: Date) => hourFmt.format(d).replace(' ', '');
-const dayKey = (d: Date) => dayKeyFmt.format(d);
+// NZ calendar-day key (YYYY-MM-DD). "Tomorrow = now + 24h" lands on the
+// wrong date late in the evening before a DST transition (a 23h day).
+const dayKey = (d: Date): string => {
+  const parts = Object.fromEntries(nzDateFmt.formatToParts(d).map((x) => [x.type, x.value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+};
 
 function fmtDayLabel(d: Date): string {
+  const key = dayKey(d);
   const today = dayKey(new Date());
-  const tomorrow = dayKey(new Date(Date.now() + 86400_000));
-  if (dayKey(d) === today) return 'Today';
-  if (dayKey(d) === tomorrow) return 'Tomorrow';
+  if (key === today) return 'Today';
+  const [y, m, dd] = today.split('-').map(Number);
+  const tomorrow = new Date(Date.UTC(y, m - 1, dd + 1)).toISOString().slice(0, 10);
+  if (key === tomorrow) return 'Tomorrow';
   return dayLabelFmt.format(d);
 }
 
@@ -70,13 +77,15 @@ const nzHour = (d: Date) => Number(nzHourFmt.format(d)) % 24;
 const nzMinutes = (d: Date) => Number(nzMinuteFmt.format(d));
 
 function groupByDay(hours: ScoredHour[]): [string, ScoredHour[]][] {
-  const groups = new Map<string, ScoredHour[]>();
+  // Group by calendar date, not display label, so distinct dates can
+  // never merge into one row.
+  const groups = new Map<string, [string, ScoredHour[]]>();
   for (const h of hours) {
-    const label = fmtDayLabel(h.hour.time);
-    if (!groups.has(label)) groups.set(label, []);
-    groups.get(label)!.push(h);
+    const key = dayKey(h.hour.time);
+    if (!groups.has(key)) groups.set(key, [fmtDayLabel(h.hour.time), []]);
+    groups.get(key)![1].push(h);
   }
-  return [...groups.entries()];
+  return [...groups.values()];
 }
 
 interface Window { start: ScoredHour; end: ScoredHour; peak: ScoredHour }
@@ -180,17 +189,133 @@ function useStoredState<T extends string>(key: string, initial: T, allowed: read
   return [value, set];
 }
 
+// Memoised so expanding one card (or changing the filter) doesn't
+// re-render all 14 cards and their ~1,000 hour cells — the board,
+// day groups and callbacks are all stable identities between renders.
+const RunCard = memo(function RunCard({ board, groups, open, onToggle, showTip, moveTip, hideTip }: {
+  board: RunBoard;
+  groups: [string, ScoredHour[]][] | undefined;
+  open: boolean;
+  onToggle: (id: string) => void;
+  showTip: (run: Run, s: ScoredHour, x: number, y: number) => void;
+  moveTip: (x: number, y: number) => void;
+  hideTip: () => void;
+}) {
+  const { run, window: w, now } = board;
+  const peak = w.peak;
+  // Combined swell (by energy), matching the Right-now overview.
+  const peakSwellM = Math.sqrt(peak.hour.swells.reduce((a, c) => a + c.heightM ** 2, 0));
+  return (
+    <article id={`run-${run.id}`} className={`card ${light(peak.score)}`}>
+      <button className="card-head" aria-expanded={open} onClick={() => onToggle(run.id)}>
+        <span className="name">
+          {run.name}
+          {run.distanceKm && <small> {run.distanceKm} km</small>}
+          <span className="meta">
+            {fmtDayLabel(peak.hour.time)} {fmtHour(w.start.hour.time)}–
+            {fmtHour(new Date(w.end.hour.time.getTime() + 3600_000))} ·{' '}
+            <DirArrow fromDeg={peak.hour.windDir} strength={peak.hour.windKn} max={30} color="#4db6d6" /> {Math.round(peak.hour.windKn)} kn {compass(peak.hour.windDir)} · {run.area === 'coast'
+              ? <>swell {ft(peakSwellM)}</>
+              : <>tide {peak.hour.tide} {peak.hour.tide === 'incoming' ? '▲' : '▼'}</>}
+            {peak.variantLabel && <> · {peak.variantLabel}</>}
+          </span>
+        </span>
+        <span className={`pill ${light(peak.score)}`}>
+          {peak.score}<small>{verdict(peak.score)}</small>
+        </span>
+        <span className="chevron" aria-hidden>{open ? '▾' : '▸'}</span>
+      </button>
+      <div className="day-strips">
+        {(groups ?? []).map(([label, dayHours]) => {
+          // One tab stop per day row (roving tabindex + arrow keys):
+          // 14 runs × ~72 hour cells would otherwise be ~1,000 stops.
+          const firstH = dayHours.length ? Math.min(...dayHours.map((x) => nzHour(x.hour.time))) : -1;
+          return (
+          <div className="day-row" key={label}>
+            <span className="day-label">{dayHours[0] ? compactDayLabel(label, dayHours[0].hour.time) : label}</span>
+            <div className="strip">
+              {Array.from({ length: 24 }, (_, h) => {
+                const s = dayHours[h]?.hour && nzHour(dayHours[h].hour.time) === h ? dayHours[h] : dayHours.find((x) => nzHour(x.hour.time) === h);
+                return s ? (
+                  <button key={h} type="button" tabIndex={h === firstH ? 0 : -1}
+                    aria-label={`${run.name} ${label} ${fmtHour(s.hour.time)} score ${s.score}. Arrow keys move between hours.`}
+                    className={`cell ${light(s.score)}${s.hour.isDay ? '' : ' night'}`}
+                    onMouseEnter={(e) => showTip(run, s, e.clientX, e.clientY)}
+                    onMouseMove={(e) => moveTip(e.clientX, e.clientY)}
+                    onMouseLeave={hideTip}
+                    onFocus={(e) => { const r = e.currentTarget.getBoundingClientRect(); showTip(run, s, r.left + r.width / 2, r.top); }}
+                    onBlur={hideTip}
+                    onKeyDown={(e) => {
+                      if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
+                      // Arrows cross midnight into the adjacent day row;
+                      // Home/End stay within the row.
+                      const rowCells = [...(e.currentTarget.closest('.strip')?.querySelectorAll<HTMLButtonElement>('button.cell') ?? [])];
+                      const cardCells = [...(e.currentTarget.closest('.card')?.querySelectorAll<HTMLButtonElement>('button.cell') ?? rowCells)];
+                      const i = cardCells.indexOf(e.currentTarget);
+                      const next = e.key === 'Home' ? rowCells[0]
+                        : e.key === 'End' ? rowCells[rowCells.length - 1]
+                        : cardCells[i + (e.key === 'ArrowRight' ? 1 : -1)];
+                      if (next) { e.preventDefault(); next.focus(); }
+                    }}
+                    onClick={(e) => showTip(run, s, e.clientX, e.clientY)} />
+                ) : (
+                  <span key={h} className="cell empty" />
+                );
+              })}
+              {label === 'Today' && (
+                <span className="now-marker" title={`Now — ${now.score}`}
+                  style={{ left: `${((nzHour(new Date()) + nzMinutes(new Date()) / 60) / 24) * 100}%` }} />
+              )}
+            </div>
+          </div>
+          );
+        })}
+        <div className="strip-labels" aria-hidden>
+          <span style={{ left: '0%' }}>12am</span>
+          <span style={{ left: '25%' }}>6am</span>
+          <span style={{ left: '50%' }}>12pm</span>
+          <span style={{ left: '75%' }}>6pm</span>
+          <span style={{ left: '100%' }}>12am</span>
+        </div>
+        <p className="now-note">White line = now · score {now.score}</p>
+      </div>
+      {open && (
+        <div className="detail">
+          <p>{run.notes}</p>
+          <p>
+            Ideal: {run.variants.map((v) => {
+              // Windows may run past 360 (350–380 = 350–20), but an
+              // exact 360 should stay 360, not collapse to 0.
+              const deg = (d: number) => (d === 360 ? 360 : d % 360);
+              return `${v.label ? v.label + ': ' : ''}wind ${deg(v.windMin)}–${deg(v.windMax)}° (best ${deg(v.windOptMin)}–${deg(v.windOptMax)}°), ${v.minWindKn}+ kn, tide ${v.tide}${v.tideOffsetH ? ` ~${v.tideOffsetH}h after ${v.tide === 'incoming' ? 'low' : 'high'}` : ''}`;
+            }).join(' · ')}
+          </p>
+          <p>
+            At peak ({fmtDayLabel(peak.hour.time)} {fmtHour(peak.hour.time)}): direction{' '}
+            {Math.round(peak.parts.direction)}, strength {Math.round(peak.parts.strength)},
+            {run.area === 'coast' ? `swell ${Math.round(peak.parts.swell)}` : `tide ${Math.round(peak.parts.tide)}`} · gusts {Math.round(peak.hour.gustKn)} kn ·
+            swell {ft(peakSwellM)} combined
+          </p>
+        </div>
+      )}
+    </article>
+  );
+});
+
 export default function Downwind() {
   const forecast = useQuery({
     queryKey: ['forecast'],
     queryFn: fetchForecast,
+    // A tab left open all day otherwise keeps showing the morning's
+    // "Right now" until manually refreshed (staleTime is also 30 min).
+    refetchInterval: 30 * 60_000,
     select: (d) => ({
       harbour: d.harbour.map((h) => ({ ...h, time: new Date(h.time) })),
       coast: d.coast.map((h) => ({ ...h, time: new Date(h.time) })),
     }),
   });
   const data = forecast.data ?? null;
-  const error = forecast.error ? String(forecast.error) : null;
+  const error = forecast.error instanceof Error ? forecast.error.message : forecast.error ? String(forecast.error) : null;
   // Params can arrive either pre-router style (/?view=map, redirected here)
   // or in the hash route (/#/tauranga/downwind?view=map). Hash wins.
   const params = new URLSearchParams(window.location.search);
@@ -207,6 +332,7 @@ export default function Downwind() {
     params.get('filter') === 'harbour' || params.get('filter') === 'coast' ? (params.get('filter') as 'harbour' | 'coast') : undefined,
   );
   const [openId, setOpenId] = useState<string | null>(null);
+  const toggleCard = useCallback((id: string) => setOpenId((prev) => (prev === id ? null : id)), []);
   const [view, setView] = useStoredState<'list' | 'map'>('foil-spots:view', 'list', ['list', 'map'], params.get('view') === 'map' ? 'map' : params.get('view') === 'list' ? 'list' : undefined);
   const [hourIdx, setHourIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -214,14 +340,19 @@ export default function Downwind() {
   const [pendingJump, setPendingJump] = useState<string | null>(null);
   useEffect(() => {
     if (!pendingJump || view !== 'list') return;
-    document.getElementById(`run-${pendingJump}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    document.getElementById(`run-${pendingJump}`)?.scrollIntoView({
+      // CSS reduced-motion rules can't override an explicit JS smooth scroll.
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      block: 'start',
+    });
     setPendingJump(null);
   }, [pendingJump, view]);
   const [layer, setLayer] = useStoredState<'wind' | 'swell' | 'off'>('foil-spots:layer', 'wind', ['wind', 'swell', 'off']);
   const windGrid = useQuery({
     queryKey: ['wind-grid'],
     queryFn: fetchWindGrid,
-    enabled: view === 'map',
+    enabled: view === 'map' && layer === 'wind',
+    refetchInterval: 30 * 60_000,
   });
   useEffect(() => { if (view !== 'map') setPlaying(false); }, [view]);
   useEffect(() => {
@@ -237,15 +368,15 @@ export default function Downwind() {
   const tipRef = useRef<HTMLDivElement>(null);
   const boardRef = useRef<RunBoard[]>([]);
   const maxIdxRef = useRef(71);
-  const moveTip = (x: number, y: number) => {
+  const moveTip = useCallback((x: number, y: number) => {
     const el = tipRef.current;
     if (el) {
       const cx = Math.min(Math.max(x, 140), Math.max(140, window.innerWidth - 140));
       const below = y - el.offsetHeight - 12 < 8;
       el.style.transform = `translate(${cx}px, ${y}px) translate(-50%, ${below ? '12px' : 'calc(-100% - 12px)'})`;
     }
-  };
-  const hideTip = () => { if (tipRef.current) tipRef.current.style.display = 'none'; };
+  }, []);
+  const hideTip = useCallback(() => { if (tipRef.current) tipRef.current.style.display = 'none'; }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') hideTip(); };
     // Tap/click anywhere except an hour cell dismisses a tap-opened tooltip
@@ -264,7 +395,7 @@ export default function Downwind() {
       window.removeEventListener('pointerdown', onPointerDown);
     };
   }, []);
-  const showTip = (run: Run, s: ScoredHour, x: number, y: number) => {
+  const showTip = useCallback((run: Run, s: ScoredHour, x: number, y: number) => {
     const el = tipRef.current;
     if (!el) return;
     const h = s.hour;
@@ -290,7 +421,7 @@ export default function Downwind() {
       <ul class="tip-why">${whyText(run, s).map((w) => `<li>${w}</li>`).join('')}</ul>`;
     el.style.display = 'block';
     moveTip(x, y);
-  };
+  }, [moveTip]);
 
   const fetchedAt = forecast.dataUpdatedAt ? new Date(forecast.dataUpdatedAt) : null;
 
@@ -339,8 +470,8 @@ export default function Downwind() {
               {fetchedAt && <small className="updated">updated {dayKey(fetchedAt) === dayKey(new Date()) ? clockFmt.format(fetchedAt) : `${dayLabelFmt.format(fetchedAt)} ${clockFmt.format(fetchedAt)}`}</small>}
             </div>
             <div className="ov-grid">
-              <div><label>Wind</label><strong><DirArrow fromDeg={current.windDir} strength={current.windKn} max={30} color="#4db6d6" size={34} /> {Math.round(current.windKn)} kn {compass(current.windDir)}</strong><small>{Math.round(current.windDir)}° · gusting {Math.round(current.gustKn)} kn</small></div>
-              <div><label>Swell (coast)</label>
+              <div><span className="ov-label">Wind</span><strong><DirArrow fromDeg={current.windDir} strength={current.windKn} max={30} color="#4db6d6" size={34} /> {Math.round(current.windKn)} kn {compass(current.windDir)}</strong><small>{Math.round(current.windDir)}° · gusting {Math.round(current.gustKn)} kn</small></div>
+              <div><span className="ov-label">Swell (coast)</span>
                 {(() => {
                   const comps = currentCoast?.swells ?? [];
                   if (!comps.length) return <strong>—</strong>;
@@ -357,8 +488,8 @@ export default function Downwind() {
                   );
                 })()}
               </div>
-              <div><label>Tide</label><strong><TideGauge levelM={current.seaLevelM} tide={current.tide} big /> {current.tide}</strong><small>{tideSince(current) ? `${tideSince(current)} · ` : ''}modelled</small></div>
-              <div><label>Best right now{current && !current.isDay ? ' (night)' : ''}</label><strong>{shown.reduce((a, b) => (b.now.score > a.now.score ? b : a), shown[0]).run.name}</strong><small><span className={`score-chip ${light(Math.max(...shown.map((b) => b.now.score)))}`}>{Math.max(...shown.map((b) => b.now.score))} {verdict(Math.max(...shown.map((b) => b.now.score)))}</span></small></div>
+              <div><span className="ov-label">Tide</span><strong><TideGauge levelM={current.seaLevelM} tide={current.tide} big /> {current.tide}</strong><small>{tideSince(current) ? `${tideSince(current)} · ` : ''}modelled</small></div>
+              <div><span className="ov-label">Best right now{current && !current.isDay ? ' (night)' : ''}</span><strong>{shown.reduce((a, b) => (b.now.score > a.now.score ? b : a), shown[0]).run.name}</strong><small><span className={`score-chip ${light(Math.max(...shown.map((b) => b.now.score)))}`}>{Math.max(...shown.map((b) => b.now.score))} {verdict(Math.max(...shown.map((b) => b.now.score)))}</span></small></div>
             </div>
             <p className="best-bet">
               Best upcoming: <button type="button" className="jump-link" onClick={() => { setOpenId(top.run.id); setPendingJump(top.run.id); if (view !== 'list') startTransition(() => setView('list')); }}>{top.run.name}</button> — {fmtDayLabel(top.window.peak.hour.time)}{' '}
@@ -454,104 +585,11 @@ export default function Downwind() {
         );
       })()}
 
-      {view === 'list' && shown.map(({ run, hours, window: w, now }) => {
-        const peak = w.peak;
-        const open = openId === run.id;
-        // Combined swell (by energy), matching the Right-now overview.
-        const peakSwellM = Math.sqrt(peak.hour.swells.reduce((a, c) => a + c.heightM ** 2, 0));
-        return (
-          <article key={run.id} id={`run-${run.id}`} className={`card ${light(peak.score)}`}>
-            <button className="card-head" aria-expanded={open} onClick={() => setOpenId(open ? null : run.id)}>
-              <span className="name">
-                {run.name}
-                {run.distanceKm && <small> {run.distanceKm} km</small>}
-                <span className="meta">
-                  {fmtDayLabel(peak.hour.time)} {fmtHour(w.start.hour.time)}–
-                  {fmtHour(new Date(w.end.hour.time.getTime() + 3600_000))} ·{' '}
-                  <DirArrow fromDeg={peak.hour.windDir} strength={peak.hour.windKn} max={30} color="#4db6d6" /> {Math.round(peak.hour.windKn)} kn {compass(peak.hour.windDir)} · {run.area === 'coast'
-                    ? <>swell {ft(peakSwellM)}</>
-                    : <>tide {peak.hour.tide} {peak.hour.tide === 'incoming' ? '▲' : '▼'}</>}
-                  {peak.variantLabel && <> · {peak.variantLabel}</>}
-                </span>
-              </span>
-              <span className={`pill ${light(peak.score)}`}>
-                {peak.score}<small>{verdict(peak.score)}</small>
-              </span>
-              <span className="chevron" aria-hidden>{open ? '▾' : '▸'}</span>
-            </button>
-            <div className="day-strips">
-              {(dayGroups.get(run.id) ?? []).map(([label, dayHours]) => {
-                // One tab stop per day row (roving tabindex + arrow keys):
-                // 14 runs × ~72 hour cells would otherwise be ~1,000 stops.
-                const firstH = dayHours.length ? Math.min(...dayHours.map((x) => nzHour(x.hour.time))) : -1;
-                return (
-                <div className="day-row" key={label}>
-                  <span className="day-label">{dayHours[0] ? compactDayLabel(label, dayHours[0].hour.time) : label}</span>
-                  <div className="strip">
-                    {Array.from({ length: 24 }, (_, h) => {
-                      const s = dayHours[h]?.hour && nzHour(dayHours[h].hour.time) === h ? dayHours[h] : dayHours.find((x) => nzHour(x.hour.time) === h);
-                      return s ? (
-                        <button key={h} type="button" tabIndex={h === firstH ? 0 : -1}
-                          aria-label={`${run.name} ${label} ${fmtHour(s.hour.time)} score ${s.score}. Arrow keys move between hours.`}
-                          className={`cell ${light(s.score)}${s.hour.isDay ? '' : ' night'}`}
-                          onMouseEnter={(e) => showTip(run, s, e.clientX, e.clientY)}
-                          onMouseMove={(e) => moveTip(e.clientX, e.clientY)}
-                          onMouseLeave={hideTip}
-                          onFocus={(e) => { const r = e.currentTarget.getBoundingClientRect(); showTip(run, s, r.left + r.width / 2, r.top); }}
-                          onBlur={hideTip}
-                          onKeyDown={(e) => {
-                            if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
-                            const cells = [...(e.currentTarget.closest('.strip')?.querySelectorAll<HTMLButtonElement>('button.cell') ?? [])];
-                            const i = cells.indexOf(e.currentTarget);
-                            const next = e.key === 'Home' ? cells[0]
-                              : e.key === 'End' ? cells[cells.length - 1]
-                              : cells[i + (e.key === 'ArrowRight' ? 1 : -1)];
-                            if (next) { e.preventDefault(); next.focus(); }
-                          }}
-                          onClick={(e) => showTip(run, s, e.clientX, e.clientY)} />
-                      ) : (
-                        <span key={h} className="cell empty" />
-                      );
-                    })}
-                    {label === 'Today' && (
-                      <span className="now-marker" title={`Now — ${now.score}`}
-                        style={{ left: `${((nzHour(new Date()) + nzMinutes(new Date()) / 60) / 24) * 100}%` }} />
-                    )}
-                  </div>
-                </div>
-                );
-              })}
-              <div className="strip-labels" aria-hidden>
-                <span style={{ left: '0%' }}>12am</span>
-                <span style={{ left: '25%' }}>6am</span>
-                <span style={{ left: '50%' }}>12pm</span>
-                <span style={{ left: '75%' }}>6pm</span>
-                <span style={{ left: '100%' }}>12am</span>
-              </div>
-              <p className="now-note">White line = now · score {now.score}</p>
-            </div>
-            {open && (
-              <div className="detail">
-                <p>{run.notes}</p>
-                <p>
-                  Ideal: {run.variants.map((v) => {
-                    // Windows may run past 360 (350–380 = 350–20), but an
-                    // exact 360 should stay 360, not collapse to 0.
-                    const deg = (d: number) => (d === 360 ? 360 : d % 360);
-                    return `${v.label ? v.label + ': ' : ''}wind ${deg(v.windMin)}–${deg(v.windMax)}° (best ${deg(v.windOptMin)}–${deg(v.windOptMax)}°), ${v.minWindKn}+ kn, tide ${v.tide}${v.tideOffsetH ? ` ~${v.tideOffsetH}h after ${v.tide === 'incoming' ? 'low' : 'high'}` : ''}`;
-                  }).join(' · ')}
-                </p>
-                <p>
-                  At peak ({fmtDayLabel(peak.hour.time)} {fmtHour(peak.hour.time)}): direction{' '}
-                  {Math.round(peak.parts.direction)}, strength {Math.round(peak.parts.strength)},
-                  {run.area === 'coast' ? `swell ${Math.round(peak.parts.swell)}` : `tide ${Math.round(peak.parts.tide)}`} · gusts {Math.round(peak.hour.gustKn)} kn ·
-                  swell {ft(peakSwellM)} combined
-                </p>
-              </div>
-            )}
-          </article>
-        );
-      })}
+      {view === 'list' && shown.map((b) => (
+        <RunCard key={b.run.id} board={b} groups={dayGroups.get(b.run.id)}
+          open={openId === b.run.id} onToggle={toggleCard}
+          showTip={showTip} moveTip={moveTip} hideTip={hideTip} />
+      ))}
 
       <div className="tooltip" role="tooltip" ref={tipRef} style={{ display: 'none' }} />
 

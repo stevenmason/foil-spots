@@ -37,6 +37,9 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
         maxZoom: 17,
       }).addTo(mapRef.current);
+      // Container is fixed full-screen; Leaflet's own resize listener
+      // handles orientation/window changes after this first settle.
+      setTimeout(() => mapRef.current?.invalidateSize(), 50);
     }
     const map = mapRef.current;
     if (canvasRef.current && canvasRef.current.parentElement !== map.getContainer()) {
@@ -53,12 +56,21 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
       if (!line) {
         line = L.polyline(run.path, { weight: 5, opacity: 0.95 }).addTo(map);
         const popupOpts = { maxWidth: Math.min(300, window.innerWidth - 48), minWidth: Math.min(240, window.innerWidth - 64) };
-        line.bindPopup('', popupOpts);
+        const bindLazy = (layer: L.Polyline) => {
+          const content = (): string => (layer as any)._html ?? '';
+          layer.bindPopup(content, popupOpts);
+          // Leaflet evaluates function content on open; its types only
+          // admit that for bindPopup, not setPopupContent.
+          layer.on('popupclose', () => (layer as any).setPopupContent(content));
+        };
+        bindLazy(line);
         // A 5px line is a hard tap target on a phone; an invisible wider
         // line underneath carries the same popup.
         const hit = L.polyline(run.path, { weight: 22, opacity: 0 }).addTo(map);
-        hit.bindPopup('', popupOpts);
-        const start = L.circleMarker(run.path[0], { radius: 5, fillOpacity: 1 });
+        bindLazy(hit);
+        // Non-interactive: the start dot sits on top of the hit line and
+        // would otherwise swallow taps meant to open the popup.
+        const start = L.circleMarker(run.path[0], { radius: 5, fillOpacity: 1, interactive: false });
         start.addTo(map);
         (line as any)._start = start;
         (line as any)._hit = hit;
@@ -66,8 +78,13 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
       }
       line.setStyle({ color });
       (line as any)._start?.setStyle({ color, fillColor: color });
-      line.setPopupContent(popupHtml);
-      (line as any)._hit?.setPopupContent(popupHtml);
+      (line as any)._html = popupHtml;
+      if (line.isPopupOpen()) line.setPopupContent(popupHtml);
+      const hit = (line as any)._hit as L.Polyline | undefined;
+      if (hit) {
+        (hit as any)._html = popupHtml;
+        if (hit.isPopupOpen()) hit.setPopupContent(popupHtml);
+      }
     }
     for (const [id, line] of linesRef.current) {
       if (!seen.has(id)) {
@@ -87,8 +104,6 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
         paddingBottomRight: [30, 140],
       });
     }
-    // Full-screen container may have resized.
-    setTimeout(() => map.invalidateSize(), 50);
   }, [runs]);
 
   useEffect(() => {

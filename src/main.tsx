@@ -11,7 +11,13 @@ import './styles.css';
 // of hitting Open-Meteo again. Stale after 30 min, kept for 6 hours.
 const queryClient = new QueryClient({
   defaultOptions: {
-    queries: { staleTime: 30 * 60_000, gcTime: 6 * 3600_000, retry: 1 },
+    queries: {
+      staleTime: 30 * 60_000, gcTime: 6 * 3600_000,
+      // One retry for transient failures, but never hammer a 429
+      // (Open-Meteo rate limit) with an immediate second request.
+      retry: (failureCount, error) =>
+        failureCount < 1 && !(error instanceof Error && error.message.includes('(429)')),
+    },
   },
 });
 
