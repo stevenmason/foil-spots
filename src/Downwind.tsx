@@ -7,6 +7,7 @@ import { scoreRun, light, type ScoredHour } from './scoring';
 import MapView from './MapView';
 import MiniMap from './MiniMap';
 import { fetchWindGrid } from './windgrid';
+import { cssVar, scoreToken, type TokenName } from './theme';
 
 const compass = (deg: number) =>
   ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'][
@@ -53,13 +54,13 @@ const verdict = (score: number) => (score >= 70 ? 'On' : score >= 40 ? 'Marginal
 
 // Arrow pointing where the wind/swell is heading (from-direction + 180).
 // Length/opacity scale with strength.
-function DirArrow({ fromDeg, strength, max, color, size = 22 }: { fromDeg: number; strength: number; max: number; color: string; size?: number }) {
+function DirArrow({ fromDeg, strength, max, token, size = 22 }: { fromDeg: number; strength: number; max: number; token: TokenName; size?: number }) {
   const scale = 0.6 + Math.min(1, strength / max) * 0.7;
   return (
     <svg className="dir-arrow" width={size} height={size} viewBox="0 0 24 24" aria-hidden
-      style={{ transform: `rotate(${(fromDeg + 180) % 360}deg) scale(${scale})`, opacity: 0.45 + Math.min(1, strength / max) * 0.55 }}>
-      <path d="M12 2 L17 14 L12 11 L7 14 Z" fill={color} />
-      <rect x="11" y="11" width="2" height="9" fill={color} />
+      style={{ transform: `rotate(${(fromDeg + 180) % 360}deg) scale(${scale})`, opacity: 0.45 + Math.min(1, strength / max) * 0.55, color: cssVar(token) }}>
+      <path d="M12 2 L17 14 L12 11 L7 14 Z" fill="currentColor" />
+      <rect x="11" y="11" width="2" height="9" fill="currentColor" />
     </svg>
   );
 }
@@ -232,7 +233,7 @@ const RunCard = memo(function RunCard({ board, groups, open, onToggle, showTip, 
           <span className="meta">
             {fmtDayLabel(peak.hour.time)} {fmtHour(w.start.hour.time)}–
             {fmtHour(new Date(w.end.hour.time.getTime() + 3600_000))} ·{' '}
-            <DirArrow fromDeg={peak.hour.windDir} strength={peak.hour.windKn} max={30} color="#4db6d6" /> {Math.round(peak.hour.windKn)} kn {compass(peak.hour.windDir)} · {run.area === 'coast'
+            <DirArrow fromDeg={peak.hour.windDir} strength={peak.hour.windKn} max={30} token="accent-2" /> {Math.round(peak.hour.windKn)} kn {compass(peak.hour.windDir)} · {run.area === 'coast'
               ? <>swell {ft(peakSwellM)}</>
               : tideKnown(peak.hour)
                 ? <>tide {peak.hour.tide} {peak.hour.tide === 'incoming' ? '▲' : '▼'}</>
@@ -301,7 +302,7 @@ const RunCard = memo(function RunCard({ board, groups, open, onToggle, showTip, 
       </div>
       {open && (
         <div className="detail" id={`run-detail-${run.id}`}>
-          <MiniMap run={run} color={light(peak.score) === 'green' ? '#2ecc71' : light(peak.score) === 'amber' ? '#f5a623' : '#e74c3c'} />
+          <MiniMap run={run} token={scoreToken(light(peak.score))} />
           <p>{run.notes}</p>
           <p>
             Ideal: {run.variants.map((v) => {
@@ -432,10 +433,10 @@ export default function Downwind() {
     const el = tipRef.current;
     if (!el) return;
     const h = s.hour;
-    const arrow = (from: number, strength: number, max: number, color: string) => {
+    const arrow = (from: number, strength: number, max: number, token: TokenName) => {
       const scale = 0.6 + Math.min(1, strength / max) * 0.7;
       const op = 0.45 + Math.min(1, strength / max) * 0.55;
-      return `<svg class="dir-arrow" width="22" height="22" viewBox="0 0 24 24" style="transform:rotate(${(from + 180) % 360}deg) scale(${scale});opacity:${op}"><path d="M12 2 L17 14 L12 11 L7 14 Z" fill="${color}"/><rect x="11" y="11" width="2" height="9" fill="${color}"/></svg>`;
+      return `<svg class="dir-arrow" width="22" height="22" viewBox="0 0 24 24" style="transform:rotate(${(from + 180) % 360}deg) scale(${scale});opacity:${op};color:${cssVar(token)}"><path d="M12 2 L17 14 L12 11 L7 14 Z" fill="currentColor"/><rect x="11" y="11" width="2" height="9" fill="currentColor"/></svg>`;
     };
     const tidePct = Math.max(4, Math.min(96, ((h.seaLevelM + 1.1) / 2.2) * 100));
     const bar = (name: string, v: number) =>
@@ -445,8 +446,8 @@ export default function Downwind() {
         <span class="pill ${light(s.score)}">${s.score}<small>${verdict(s.score)}</small></span></div>
       <p class="tip-time">${fmtDayLabel(h.time)} ${fmtHour(h.time)}${s.variantLabel ? ` · ${s.variantLabel}` : ''}</p>
       <ul>
-        <li>${arrow(h.windDir, h.windKn, 30, '#4db6d6')} Wind ${Math.round(h.windKn)} kn ${compass(h.windDir)} (${Math.round(h.windDir)}°), gusting ${Math.round(h.gustKn)} kn</li>
-        ${h.swells.map((c) => `<li>${arrow(c.dir, c.heightM, 2, c.kind === 'wind' ? '#7fa3b8' : '#2ecc71')} ${c.kind === 'wind' ? 'Wind wave' : c.kind === 'primary' ? 'Swell' : 'Swell 2'} ${ft(c.heightM)} ${compass(c.dir)}${periodText(c.periodS)}</li>`).join('')}
+        <li>${arrow(h.windDir, h.windKn, 30, 'accent-2')} Wind ${Math.round(h.windKn)} kn ${compass(h.windDir)} (${Math.round(h.windDir)}°), gusting ${Math.round(h.gustKn)} kn</li>
+        ${h.swells.map((c) => `<li>${arrow(c.dir, c.heightM, 2, c.kind === 'wind' ? 'muted-2' : 'green')} ${c.kind === 'wind' ? 'Wind wave' : c.kind === 'primary' ? 'Swell' : 'Swell 2'} ${ft(c.heightM)} ${compass(c.dir)}${periodText(c.periodS)}</li>`).join('')}
         <li>${tideKnown(h)
           ? `<span class="tide-gauge"><span class="tide-fill" style="height:${tidePct}%"></span><span class="tide-arrow">${h.tide === 'incoming' ? '▲' : '▼'}</span></span>
           Tide ${h.tide}${tideSince(h) ? ` · ${tideSince(h)}` : ''}`
@@ -534,7 +535,7 @@ export default function Downwind() {
               {fetchedAt && <small className="updated">updated {dayKey(fetchedAt) === dayKey(new Date()) ? clockFmt.format(fetchedAt) : `${dayLabelFmt.format(fetchedAt)} ${clockFmt.format(fetchedAt)}`}</small>}
             </div>
             <div className="ov-grid">
-              <div><span className="ov-label">Wind</span><strong><DirArrow fromDeg={current.windDir} strength={current.windKn} max={30} color="#4db6d6" size={34} /> {Math.round(current.windKn)} kn {compass(current.windDir)}</strong><small>{Math.round(current.windDir)}° · gusting {Math.round(current.gustKn)} kn</small></div>
+              <div><span className="ov-label">Wind</span><strong><DirArrow fromDeg={current.windDir} strength={current.windKn} max={30} token="accent-2" size={34} /> {Math.round(current.windKn)} kn {compass(current.windDir)}</strong><small>{Math.round(current.windDir)}° · gusting {Math.round(current.gustKn)} kn</small></div>
               <div><span className="ov-label">Swell (coast)</span>
                 {(() => {
                   const comps = currentCoast?.swells ?? [];
@@ -544,7 +545,7 @@ export default function Downwind() {
                   return (
                     <>
                       <strong>
-                        <DirArrow fromDeg={dom.dir} strength={total} max={2} color="#2ecc71" size={34} />{' '}
+                        <DirArrow fromDeg={dom.dir} strength={total} max={2} token="green" size={34} />{' '}
                         {ft(total)} {compass(dom.dir)}
                       </strong>
                       <small>{dom.periodS > 0 ? `@ ${Math.round(dom.periodS)}s` : ''}{comps.length > 1 ? `${dom.periodS > 0 ? ' · ' : ''}${comps.length} components` : ''}</small>

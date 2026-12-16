@@ -1,11 +1,12 @@
 import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import type { Run } from './runs';
+import { resolveToken, type TokenName } from './theme';
 
 // Small static map shown in an expanded run card: the run line with
 // start/finish markers, fitted to the run. Non-interactive so it
 // doesn't fight page scrolling on touch devices.
-export default function MiniMap({ run, color }: { run: Run; color: string }) {
+export default function MiniMap({ run, token }: { run: Run; token: TokenName }) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -23,14 +24,15 @@ export default function MiniMap({ run, color }: { run: Run; color: string }) {
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '© OpenStreetMap contributors',
     }).addTo(map);
+    const color = resolveToken(token); // Leaflet needs a concrete colour, not var()
     const line = L.polyline(run.path, { color, weight: 4, opacity: 0.95 }).addTo(map);
     L.circleMarker(run.path[0], { radius: 5, color, fillColor: color, fillOpacity: 1 }).addTo(map);
     L.circleMarker(run.path[run.path.length - 1], {
-      radius: 5, color: '#0b1620', fillColor: '#fff', fillOpacity: 1, weight: 2,
+      radius: 5, color: resolveToken('bg'), fillColor: resolveToken('white'), fillOpacity: 1, weight: 2,
     }).addTo(map);
     map.fitBounds(line.getBounds(), { padding: [18, 18] });
     return () => { map.remove(); };
-  }, [run, color]);
+  }, [run, token]);
 
   return (
     <div className="mini-map-wrap">

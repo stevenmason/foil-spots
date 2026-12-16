@@ -4,14 +4,13 @@ import 'leaflet/dist/leaflet.css';
 import type { Run } from './runs';
 import { light } from './scoring';
 import { sampleWind, type WindGrid } from './windgrid';
+import { resolveToken, scoreToken, tokenAlpha, type TokenName } from './theme';
 
 export interface MapRun {
   run: Run;
   score: number; // score at the selected timeline hour
   popupHtml: string;
 }
-
-const COLORS = { green: '#2ecc71', amber: '#f5b041', red: '#e74c3c' };
 
 // Per-run Leaflet layers kept together, rather than stashing extra
 // properties on the polyline objects with `as any`.
@@ -60,7 +59,7 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
     const seen = new Set<string>();
     for (const { run, score, popupHtml } of runs) {
       seen.add(run.id);
-      const color = COLORS[light(score)];
+      const color = resolveToken(scoreToken(light(score)));
       let entry = linesRef.current.get(run.id);
       if (!entry) {
         const line = L.polyline(run.path, { weight: 5, opacity: 0.95 }).addTo(map);
@@ -173,7 +172,7 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
       cleared = false;
       // Fade previous frame for trails.
       ctx.globalCompositeOperation = 'destination-out';
-      ctx.fillStyle = `rgba(0,0,0,${1 - Math.pow(1 - 0.055, dt)})`;
+      ctx.fillStyle = tokenAlpha('shadow', 1 - Math.pow(1 - 0.055, dt));
       ctx.fillRect(0, 0, size.x, size.y);
       ctx.globalCompositeOperation = 'source-over';
 
@@ -198,8 +197,8 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
         ctx.clip();
         // One wavefront set per swell component: colour by kind, spacing by
         // period, opacity by height, moving in that component's direction.
-        const colors: Record<string, string> = {
-          primary: '110,231,183', secondary: '96,165,250', wind: '148,184,205',
+        const colors: Record<string, TokenName> = {
+          primary: 'swell-primary', secondary: 'swell-secondary', wind: 'swell-wind',
         };
         for (const c of swells) {
           // A missing period arrives as 0; spacing/speed would divide by it.
@@ -208,7 +207,7 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
           const speed = spacing / (c.periodS * 2.2);
           const t = ((performance.now() / 1000) * speed) % spacing;
           const rad = ((c.dir + 180) * Math.PI) / 180;
-          ctx.strokeStyle = `rgba(${colors[c.kind] ?? colors.primary},${0.3 + Math.min(0.5, c.heightM * 0.45)})`;
+          ctx.strokeStyle = tokenAlpha(colors[c.kind] ?? colors.primary, 0.3 + Math.min(0.5, c.heightM * 0.45));
           ctx.lineWidth = c.kind === 'primary' ? 2.4 : 1.6;
           const diag = Math.hypot(size.x, size.y);
           for (let offset = -diag; offset < diag; offset += spacing) {
@@ -232,12 +231,12 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
         particles.push({ x: Math.random() * size.x, y: Math.random() * size.y, vx: 0, vy: 0, age: Math.random() * 90 });
       }
       ctx.lineCap = 'round';
-      ctx.strokeStyle = 'rgba(10,30,45,0.35)';
+      ctx.strokeStyle = tokenAlpha('particle-halo', 0.35);
       ctx.lineWidth = 2.6;
       ctx.beginPath();
       for (const p of particles) { ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + p.vx, p.y + p.vy); }
       ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+      ctx.strokeStyle = tokenAlpha('white', 0.85);
       ctx.lineWidth = 1.4;
       ctx.beginPath();
       for (const p of particles) {
