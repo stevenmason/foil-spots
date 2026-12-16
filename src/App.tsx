@@ -1,4 +1,5 @@
-import { HashRouter, Routes, Route, Link, Navigate } from 'react-router-dom';
+import { useEffect } from 'react';
+import { HashRouter, Routes, Route, Link, Navigate, useLocation } from 'react-router-dom';
 import Downwind from './Downwind';
 
 // Future-proof structure:
@@ -70,9 +71,25 @@ function HomeOrLegacy() {
   return <Home />;
 }
 
+// React Router doesn't reset scroll or title on navigation: going
+// downwind (scrolled mid-list) -> home -> back would land mid-list,
+// and every page shared the downwind title in tabs/history.
+function RouteChrome() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    document.title =
+      pathname === '/tauranga/downwind' ? 'Tauranga Downwind — Foil Spots'
+      : pathname === '/tauranga' ? 'Tauranga — Foil Spots'
+      : 'Foil Spots';
+  }, [pathname]);
+  return null;
+}
+
 export default function App() {
   return (
     <HashRouter>
+      <RouteChrome />
       <Routes>
         <Route path="/" element={<HomeOrLegacy />} />
         <Route path="/tauranga" element={<Tauranga />} />

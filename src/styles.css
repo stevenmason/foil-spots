@@ -60,7 +60,7 @@ footer a { color: #9fc3d8; }
 .overview { background: #122334; border: 1px solid #27465e; border-radius: 12px; padding: 12px; margin-bottom: 14px; }
 .ov-head { display: flex; justify-content: space-between; align-items: center; font-weight: 700; margin-bottom: 10px; }
 .ov-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
-.ov-grid label { display: block; color: #7fa3b8; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; }
+.ov-grid .ov-label { display: block; color: #7fa3b8; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; }
 .ov-grid strong { display: block; font-size: 1.05rem; margin: 2px 0; }
 .ov-grid small { color: #9fc3d8; }
 .overview .best-bet { margin: 12px 0 0; }
@@ -254,3 +254,38 @@ a.location-card:hover { border-color: #2c5878; }
 
 /* Perf: skip off-screen card rendering */
 .card { content-visibility: auto; contain-intrinsic-size: auto 220px; }
+
+/* Overnight review: visible focus everywhere, bigger tap targets on
+   touch screens, and honour reduced-motion for transitions. */
+a:focus-visible, button:focus-visible, input[type='range']:focus-visible {
+  outline: 2px solid #4db6d6; outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .cell { height: 20px; }
+  .segmented button { min-height: 40px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; scroll-behavior: auto !important; }
+}
+
+/* Overnight review (2): retry affordances for failed/stale forecasts */
+.retry-btn {
+  background: #1f6f8b; color: #fff; border: none; border-radius: 8px;
+  padding: 6px 14px; font-size: 0.9rem; cursor: pointer; min-height: 36px;
+}
+.retry-btn:disabled { opacity: 0.6; cursor: default; }
+.map-note {
+  pointer-events: auto; background: rgba(14,30,45,0.92);
+  border: 1px solid #f5b041; border-radius: 999px; color: #f5d9a8;
+  padding: 6px 14px; font-size: 0.82rem; cursor: pointer; min-height: 34px;
+}
+.map-note:disabled { opacity: 0.6; cursor: default; }
+
+/* Overnight review (3): tooltip fits narrow viewports; map chrome
+   clears the phone home-indicator/notch safe areas. */
+.tooltip { max-width: calc(100vw - 16px); }
+.timeline { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+.map-controls { top: calc(12px + env(safe-area-inset-top, 0px)); }
+@media (max-width: 640px) {
+  .map-controls { top: calc(8px + env(safe-area-inset-top, 0px)); }
+}

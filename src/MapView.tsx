@@ -13,6 +13,15 @@ export interface MapRun {
 
 const COLORS = { green: '#2ecc71', amber: '#f5b041', red: '#e74c3c' };
 
+// Per-run Leaflet layers kept together, rather than stashing extra
+// properties on the polyline objects with `as any`.
+interface RunLayers {
+  line: L.Polyline;
+  hit: L.Polyline;
+  start: L.CircleMarker;
+  html: string;
+}
+
 export default function MapView({ runs, grid, gridHour, layer, swells }: {
   runs: MapRun[];
   grid?: WindGrid | null;
@@ -22,7 +31,7 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
-  const linesRef = useRef<Map<string, L.Polyline>>(new Map());
+  const linesRef = useRef<Map<string, RunLayers>>(new Map());
   const fittedFor = useRef<string>('');
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const animRef = useRef({ grid, gridHour, layer, swells });
@@ -37,6 +46,9 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
         maxZoom: 17,
       }).addTo(mapRef.current);
+      // Container is fixed full-screen; Leaflet's own resize listener
+      // handles orientation/window changes after this first settle.
+      setTimeout(() => mapRef.current?.invalidateSize(), 50);
     }
     const map = mapRef.current;
     if (canvasRef.current && canvasRef.current.parentElement !== map.getContainer()) {
@@ -49,40 +61,84 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
     for (const { run, score, popupHtml } of runs) {
       seen.add(run.id);
       const color = COLORS[light(score)];
-      let line = linesRef.current.get(run.id);
-      if (!line) {
-        line = L.polyline(run.path, { weight: 5, opacity: 0.95 }).addTo(map);
-        line.bindPopup('', { maxWidth: Math.min(300, window.innerWidth - 48), minWidth: Math.min(240, window.innerWidth - 64) });
-        const start = L.circleMarker(run.path[0], { radius: 5, fillOpacity: 1 });
+      let entry = linesRef.current.get(run.id);
+      if (!entry) {
+        const line = L.polyline(run.path, { weight: 5, opacity: 0.95 }).addTo(map);
+        const bindLazy = (layer: L.Polyline) => {
+          const content = (): string => linesRef.current.get(run.id)?.html ?? '';
+          // Autopan clear of the centred controls (top) and timeline
+          // (bottom); Leaflet's default 5px padding happily parks the
+          // popup underneath both.
+          layer.bindPopup(content, {
+            autoPanPaddingTopLeft: L.point(12, 120),
+            autoPanPaddingBottomRight: L.point(12, 140),
+          });
+          // Widths depend on the viewport at open time, not creation:
+          // rotating the phone after lines are created otherwise leaves
+          // a popup sized for the other orientation.
+          layer.on('popupopen', () => {
+            const popup = layer.getPopup();
+            if (popup) {
+              popup.options.maxWidth = Math.min(300, window.innerWidth - 48);
+              popup.options.minWidth = Math.min(240, window.innerWidth - 64);
+              popup.update(); // popupopen fires after first layout
+            }
+          });
+          // Leaflet evaluates function content on open; its types only
+          // admit that for bindPopup, not setPopupContent.
+          layer.on('popupclose', () => (layer as any).setPopupContent(content));
+        };
+        bindLazy(line);
+        // A 5px line is a hard tap target on a phone; an invisible wider
+        // line underneath carries the same popup.
+        const hit = L.polyline(run.path, { weight: 22, opacity: 0 }).addTo(map);
+        bindLazy(hit);
+        // Non-interactive: the start dot sits on top of the hit line and
+        // would otherwise swallow taps meant to open the popup.
+        const start = L.circleMarker(run.path[0], { radius: 5, fillOpacity: 1, interactive: false });
         start.addTo(map);
-        (line as any)._start = start;
-        linesRef.current.set(run.id, line);
+        entry = { line, hit, start, html: popupHtml };
+        linesRef.current.set(run.id, entry);
       }
-      line.setStyle({ color });
-      (line as any)._start?.setStyle({ color, fillColor: color });
-      line.setPopupContent(popupHtml);
+      entry.html = popupHtml;
+      entry.line.setStyle({ color });
+      entry.start.setStyle({ color, fillColor: color });
+      if (entry.line.isPopupOpen()) entry.line.setPopupContent(popupHtml);
+      if (entry.hit.isPopupOpen()) entry.hit.setPopupContent(popupHtml);
     }
-    for (const [id, line] of linesRef.current) {
+    for (const [id, entry] of linesRef.current) {
       if (!seen.has(id)) {
-        line.remove();
-        (line as any)._start?.remove();
+        entry.line.remove();
+        entry.hit.remove();
+        entry.start.remove();
         linesRef.current.delete(id);
       }
     }
     const key = runs.map((r) => r.run.id).sort().join(',');
     if (runs.length && key !== fittedFor.current) {
       fittedFor.current = key;
-      map.fitBounds(L.latLngBounds(runs.flatMap((r) => r.run.path)), { padding: [30, 30] });
+      // Keep fitted runs clear of the centred controls (top) and the
+      // timeline bar (bottom), not just 30px from the screen edges.
+      map.fitBounds(L.latLngBounds(runs.flatMap((r) => r.run.path)), {
+        paddingTopLeft: [30, 110],
+        paddingBottomRight: [30, 140],
+      });
     }
-    // Full-screen container may have resized.
-    setTimeout(() => map.invalidateSize(), 50);
   }, [runs]);
 
   useEffect(() => {
     let raf = 0;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let particles: { x: number; y: number; vx: number; vy: number; age: number }[] = [];
-    const step = () => {
+    let lastTs = 0;
+    let cleared = false;
+    const step = (ts: number) => {
       raf = requestAnimationFrame(step);
+      // Frame-rate independence: movement/age/trail-fade are tuned per
+      // 60fps frame, so scale by elapsed frames (a 120Hz phone otherwise
+      // runs particles at double speed with half-length trails).
+      const dt = lastTs ? Math.max(0.25, Math.min(3, (ts - lastTs) / 16.7)) : 1;
+      lastTs = ts;
       const map = mapRef.current;
       const canvas = canvasRef.current;
       if (!map || !canvas) return;
@@ -92,15 +148,28 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
         canvas.width = size.x;
         canvas.height = size.y;
         particles = [];
+        cleared = true; // resizing blanks the canvas
       }
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
+      // Wind layer with the grid still loading, or swell layer with no
+      // drawable components, would otherwise fade a blank canvas at
+      // 60fps until data arrives.
+      const nothingToDraw =
+        (layer === 'wind' && !grid) ||
+        (layer === 'swell' && !swells.some((c) => c.periodS > 0 && c.heightM > 0));
+      if (document.hidden || layer === 'off' || moving || reducedMotion.matches || nothingToDraw) {
+        // Clear once, then idle: fading an already-blank canvas every
+        // frame for as long as the map is open is wasted battery.
+        if (!cleared) { ctx.clearRect(0, 0, size.x, size.y); cleared = true; }
+        return;
+      }
+      cleared = false;
       // Fade previous frame for trails.
       ctx.globalCompositeOperation = 'destination-out';
-      ctx.fillStyle = 'rgba(0,0,0,0.055)';
+      ctx.fillStyle = `rgba(0,0,0,${1 - Math.pow(1 - 0.055, dt)})`;
       ctx.fillRect(0, 0, size.x, size.y);
       ctx.globalCompositeOperation = 'source-over';
-      if (document.hidden || layer === 'off' || moving) { ctx.clearRect(0, 0, size.x, size.y); return; }
 
       if (layer === 'swell') {
         // Mask to water: clip wavefronts to an approximate Tauranga
@@ -127,6 +196,8 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
           primary: '110,231,183', secondary: '96,165,250', wind: '148,184,205',
         };
         for (const c of swells) {
+          // A missing period arrives as 0; spacing/speed would divide by it.
+          if (!(c.periodS > 0) || !(c.heightM > 0)) continue;
           const spacing = 40 + c.periodS * 9;
           const speed = spacing / (c.periodS * 2.2);
           const t = ((performance.now() / 1000) * speed) % spacing;
@@ -167,13 +238,13 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
         const ll = map.containerPointToLatLng([p.x, p.y]);
         const [u, v] = sampleWind(grid, ll.lat, ll.lng, gridHour);
         const speed = Math.hypot(u, v);
-        const scale = 0.06; // px per frame per knot
+        const scale = 0.06 * dt; // px per 60fps frame per knot
         const nx = p.x + u * scale;
         const ny = p.y - v * scale;
         ctx.moveTo(p.x, p.y);
         ctx.lineTo(nx, ny);
         p.vx = nx - p.x; p.vy = ny - p.y;
-        p.x = nx; p.y = ny; p.age++;
+        p.x = nx; p.y = ny; p.age += dt;
         if (p.age > 90 || speed < 0.5 || nx < 0 || ny < 0 || nx > size.x || ny > size.y) {
           p.x = Math.random() * size.x;
           p.y = Math.random() * size.y;
@@ -189,6 +260,16 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
     mapRef.current?.on('moveend zoomend', resume);
     raf = requestAnimationFrame(step);
     return () => { cancelAnimationFrame(raf); mapRef.current?.off('movestart zoomstart', clear); mapRef.current?.off('moveend zoomend', resume); };
+  }, []);
+
+  // Tear the Leaflet map down on unmount (list/map toggle, route change)
+  // so tile layers and listeners don't leak; refs reset so a remount —
+  // including StrictMode's double-effect — builds a fresh map and refits.
+  useEffect(() => () => {
+    mapRef.current?.remove();
+    mapRef.current = null;
+    linesRef.current.clear();
+    fittedFor.current = '';
   }, []);
 
   return (

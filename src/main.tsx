@@ -4,6 +4,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister';
 import App from './App';
+import { HttpError } from './weather';
 import './styles.css';
 
 // Forecast caching: TanStack Query in memory + persisted to localStorage,
@@ -11,7 +12,13 @@ import './styles.css';
 // of hitting Open-Meteo again. Stale after 30 min, kept for 6 hours.
 const queryClient = new QueryClient({
   defaultOptions: {
-    queries: { staleTime: 30 * 60_000, gcTime: 6 * 3600_000, retry: 1 },
+    queries: {
+      staleTime: 30 * 60_000, gcTime: 6 * 3600_000,
+      // One retry for transient failures, but never hammer a 429
+      // (Open-Meteo rate limit) with an immediate second request.
+      retry: (failureCount, error) =>
+        failureCount < 1 && !(error instanceof HttpError && error.status === 429),
+    },
   },
 });
 
@@ -24,7 +31,7 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <PersistQueryClientProvider
       client={queryClient}
-      persistOptions={{ persister, maxAge: 6 * 3600_000, buster: 'v1' }}
+      persistOptions={{ persister, maxAge: 6 * 3600_000, buster: 'v2' }}
     >
       <App />
     </PersistQueryClientProvider>
