@@ -75,6 +75,23 @@ function TideGauge({ levelM, tide, big }: { levelM: number; tide: 'incoming' | '
   );
 }
 
+// Tide as a circle whose background fills to tide height with a wave top.
+function TideCircle({ levelM, tide }: { levelM: number; tide: 'incoming' | 'outgoing' }) {
+  const pct = Math.max(4, Math.min(96, ((levelM + 1.1) / 2.2) * 100));
+  const y = 56 - (pct / 100) * 56;
+  return (
+    <span className="kpi-icon tide-circle" aria-hidden>
+      <svg viewBox="0 0 56 56" width="56" height="56">
+        <defs><clipPath id="tide-clip"><circle cx="28" cy="28" r="28" /></clipPath></defs>
+        <g clipPath="url(#tide-clip)">
+          <path className="tide-wave" d={`M0 ${y} Q 14 ${y - 5} 28 ${y} T 56 ${y} V56 H0 Z`} />
+        </g>
+      </svg>
+      <span className="tide-circle-arrow">{tide === 'incoming' ? '▲' : '▼'}</span>
+    </span>
+  );
+}
+
 const nzHourFmt = new Intl.DateTimeFormat('en-NZ', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Pacific/Auckland' });
 const nzMinuteFmt = new Intl.DateTimeFormat('en-NZ', { minute: 'numeric', timeZone: 'Pacific/Auckland' });
 const nzHour = (d: Date) => Number(nzHourFmt.format(d)) % 24;
@@ -561,8 +578,8 @@ export default function Downwind() {
               {fetchedAt && <small className="updated">updated {dayKey(fetchedAt) === dayKey(new Date()) ? clockFmt.format(fetchedAt) : `${dayLabelFmt.format(fetchedAt)} ${clockFmt.format(fetchedAt)}`}</small>}
             </div>
             <div className="ov-grid">
-              <div><span className="ov-label">Wind</span><strong><DirArrow fromDeg={current.windDir} strength={current.windKn} max={30} token="accent-2" size={34} /> {Math.round(current.windKn)} kn {compass(current.windDir)}</strong><small>{Math.round(current.windDir)}° · gusting {Math.round(current.gustKn)} kn</small></div>
-              <div><span className="ov-label">Swell (coast)</span>
+              <div className="kpi"><span className="kpi-icon"><DirArrow fromDeg={current.windDir} strength={current.windKn} max={30} token="accent-2" size={34} /></span><span className="ov-label">Wind</span><strong>{Math.round(current.windKn)} kn {compass(current.windDir)}</strong><small>{Math.round(current.windDir)}° · gusting {Math.round(current.gustKn)} kn</small></div>
+              <div className="kpi"><span className="kpi-icon">{currentCoast?.swells?.length ? (() => { const comps = currentCoast.swells; const total = Math.sqrt(comps.reduce((a, c) => a + c.heightM ** 2, 0)); const dom = comps.reduce((a, c) => (c.heightM * c.periodS > a.heightM * a.periodS ? c : a), comps[0]); return <DirArrow fromDeg={dom.dir} strength={total} max={2} token="green" size={34} />; })() : '—'}</span><span className="ov-label">Swell (coast)</span>
                 {(() => {
                   const comps = currentCoast?.swells ?? [];
                   if (!comps.length) return <strong>—</strong>;
@@ -570,19 +587,16 @@ export default function Downwind() {
                   const dom = comps.reduce((a, c) => (c.heightM * c.periodS > a.heightM * a.periodS ? c : a), comps[0]);
                   return (
                     <>
-                      <strong>
-                        <DirArrow fromDeg={dom.dir} strength={total} max={2} token="green" size={34} />{' '}
-                        {ft(total)} {compass(dom.dir)}
-                      </strong>
+                      <strong>{ft(total)} {compass(dom.dir)}</strong>
                       <small>{dom.periodS > 0 ? `@ ${Math.round(dom.periodS)}s` : ''}{comps.length > 1 ? `${dom.periodS > 0 ? ' · ' : ''}${comps.length} components` : ''}</small>
                     </>
                   );
                 })()}
               </div>
-              <div><span className="ov-label">Tide</span>{tideKnown(current)
-                ? <><strong><TideGauge levelM={current.seaLevelM} tide={current.tide} big /> {current.tide}</strong><small>{tideSince(current) ? `${tideSince(current)} · ` : ''}modelled</small></>
-                : <><strong>—</strong><small>no sea-level data</small></>}</div>
-              <div><span className="ov-label">Best right now{current && !current.isDay ? ' (night)' : ''}</span><strong>{shown.reduce((a, b) => (b.now.score > a.now.score ? b : a), shown[0]).run.name}</strong><small><span className={`score-chip ${light(Math.max(...shown.map((b) => b.now.score)))}`}>{Math.max(...shown.map((b) => b.now.score))} {verdict(Math.max(...shown.map((b) => b.now.score)))}</span></small></div>
+              <div className="kpi">{tideKnown(current)
+                ? <><TideCircle levelM={current.seaLevelM} tide={current.tide} /><span className="ov-label">Tide</span><strong>{current.tide}</strong><small>{tideSince(current) ? `${tideSince(current)} · ` : ''}modelled</small></>
+                : <><span className="kpi-icon">—</span><span className="ov-label">Tide</span><strong>—</strong><small>no sea-level data</small></>}</div>
+              <div className="kpi"><span className="kpi-icon kpi-score">{Math.max(...shown.map((b) => b.now.score))}</span><span className="ov-label">Best right now{current && !current.isDay ? ' (night)' : ''}</span><strong>{shown.reduce((a, b) => (b.now.score > a.now.score ? b : a), shown[0]).run.name}</strong><small><span className={`score-chip ${light(Math.max(...shown.map((b) => b.now.score)))}`}>{Math.max(...shown.map((b) => b.now.score))} {verdict(Math.max(...shown.map((b) => b.now.score)))}</span></small></div>
             </div>
             <div className="ov-foot">
             {bestToday && (
