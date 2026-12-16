@@ -23,9 +23,12 @@ interface RunBoard {
 export default function App() {
   const [data, setData] = useState<{ harbour: Hour[]; coast: Hour[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<'all' | 'harbour' | 'coast'>('all');
+  const params = new URLSearchParams(window.location.search);
+  const [filter, setFilter] = useState<'all' | 'harbour' | 'coast'>(
+    params.get('filter') === 'harbour' || params.get('filter') === 'coast' ? params.get('filter') as 'harbour' | 'coast' : 'all',
+  );
   const [openId, setOpenId] = useState<string | null>(null);
-  const [view, setView] = useState<'list' | 'map'>('list');
+  const [view, setView] = useState<'list' | 'map'>(params.get('view') === 'map' ? 'map' : 'list');
 
   useEffect(() => {
     fetchForecast().then(setData).catch((e) => setError(String(e)));

@@ -22,8 +22,8 @@ export interface Run {
   distanceKm?: string;
   notes: string;
   variants: RunVariant[];
-  // Approximate [lat, lng] start/end for the map view. Refine from the
-  // Spot Guide KML export for exact lines.
+  // [lat, lng] line for the map view, from the Spot Guide's KML export
+  // (coast lines re-oriented so the first point is the start).
   path: [number, number][];
 }
 
@@ -33,38 +33,38 @@ const coast = (min = 310): RunVariant[] => [
 ];
 
 export const RUNS: Run[] = [
-  { id: 'sulphur-point', path: [[-37.662,176.172],[-37.655,176.180]], name: 'Sulphur Point', area: 'harbour', distanceKm: '1.2', notes: 'More wind the better. Watch out for yachts on race days (Wednesday afternoons).',
+  { id: 'sulphur-point', path: [[-37.65804, 176.163535], [-37.657446, 176.175519]], name: 'Sulphur Point', area: 'harbour', distanceKm: '1.2', notes: 'More wind the better. Watch out for yachts on race days (Wednesday afternoons).',
     variants: [{ windMin: 230, windMax: 290, windOptMin: 240, windOptMax: 260, minWindKn: 12, tide: 'incoming', tideOffsetH: 2 }] },
-  { id: 'tongaroa', path: [[-37.640,176.168],[-37.642,176.183]], name: 'Tongaroa → Pilot Bay', area: 'harbour', notes: 'Needs 20+ kn to be really good. More northerly wind enables longer runs down Stella Channel.',
+  { id: 'tongaroa', path: [[-37.637086, 176.168823], [-37.636338, 176.174284], [-37.639465, 176.180217]], name: 'Tongaroa → Pilot Bay', area: 'harbour', notes: 'Needs 20+ kn to be really good. More northerly wind enables longer runs down Stella Channel.',
     variants: [{ windMin: 200, windMax: 280, windOptMin: 240, windOptMax: 260, minWindKn: 20, tide: 'outgoing', tideOffsetH: 1 }] },
-  { id: 'maketu-jetty', path: [[-37.638,176.140],[-37.632,176.152]], name: 'Maketu Jetty', area: 'harbour', notes: 'Can get amazing bumps here.',
+  { id: 'maketu-jetty', path: [[-37.646229, 176.150432], [-37.641947, 176.134039]], name: 'Maketu Jetty', area: 'harbour', notes: 'Can get amazing bumps here.',
     variants: [{ windMin: 250, windMax: 280, windOptMin: 255, windOptMax: 275, minWindKn: 12, tide: 'incoming', tideOffsetH: 1 }] },
-  { id: 'down-the-guts', path: [[-37.665,176.182],[-37.645,176.190]], name: 'Down the Guts', area: 'harbour', notes: 'Main harbour channel. Reverse run on incoming tide with southerly wind.',
+  { id: 'down-the-guts', path: [[-37.673949, 176.174212], [-37.658187, 176.178289]], name: 'Down the Guts', area: 'harbour', notes: 'Main harbour channel. Reverse run on incoming tide with southerly wind.',
     variants: [
       { label: 'Outgoing (N wind)', windMin: 350, windMax: 380, windOptMin: 355, windOptMax: 375, minWindKn: 12, tide: 'outgoing', tideOffsetH: 2 },
       { label: 'Reverse (S wind)', windMin: 180, windMax: 200, windOptMin: 185, windOptMax: 195, minWindKn: 12, tide: 'incoming', tideOffsetH: 2 },
     ] },
-  { id: 'pink-buoy', path: [[-37.660,176.175],[-37.650,176.185]], name: 'Pink Buoy', area: 'harbour', notes: 'Reverse possible on outgoing with NE wind, but minimal fetch, sheltered by the Mount.',
+  { id: 'pink-buoy', path: [[-37.647334, 176.153863], [-37.639128, 176.162596]], name: 'Pink Buoy', area: 'harbour', notes: 'Reverse possible on outgoing with NE wind, but minimal fetch, sheltered by the Mount.',
     variants: [
       { windMin: 200, windMax: 250, windOptMin: 215, windOptMax: 235, minWindKn: 12, tide: 'incoming', tideOffsetH: 1 },
       { label: 'Reverse (NE wind)', windMin: 25, windMax: 60, windOptMin: 35, windOptMax: 50, minWindKn: 15, tide: 'outgoing', tideOffsetH: 1 },
     ] },
-  { id: 'town-reach', path: [[-37.665,176.172],[-37.685,176.166]], name: 'Town Reach', area: 'harbour', notes: 'Best in a straight southerly on the incoming tide.',
+  { id: 'town-reach', path: [[-37.677858, 176.173879], [-37.691375, 176.173793]], name: 'Town Reach', area: 'harbour', notes: 'Best in a straight southerly on the incoming tide.',
     variants: [{ windMin: 160, windMax: 200, windOptMin: 170, windOptMax: 190, minWindKn: 12, tide: 'incoming', tideOffsetH: 2 }] },
-  { id: 'entrance', path: [[-37.628,176.180],[-37.640,176.182]], name: 'Entrance DW', area: 'harbour', notes: 'Extreme — experienced riders only. Current ~7 kn, expect wash-outs and paddle-backs along the rocks. Watch vessel movements.',
+  { id: 'entrance', path: [[-37.637104, 176.16556], [-37.631114, 176.163007]], name: 'Entrance DW', area: 'harbour', notes: 'Extreme — experienced riders only. Current ~7 kn, expect wash-outs and paddle-backs along the rocks. Watch vessel movements.',
     variants: [{ windMin: 340, windMax: 370, windOptMin: 345, windOptMax: 360, minWindKn: 15, tide: 'outgoing', tideOffsetH: 1 }] },
-  { id: 'speed-creek', path: [[-37.652,176.168],[-37.660,176.178]], name: 'Speed Creek', area: 'harbour', notes: 'Very fast current, technical close-period bumps. Enter/exit at Sulphur Point yacht club.',
+  { id: 'speed-creek', path: [[-37.658332, 176.166408], [-37.659058, 176.164181], [-37.661704, 176.164058]], name: 'Speed Creek', area: 'harbour', notes: 'Very fast current, technical close-period bumps. Enter/exit at Sulphur Point yacht club.',
     variants: [{ windMin: 340, windMax: 380, windOptMin: 350, windOptMax: 370, minWindKn: 18, tide: 'outgoing', tideOffsetH: 2 }] },
-  { id: 'te-puna', path: [[-37.672,176.108],[-37.650,176.140],[-37.642,176.183]], name: 'Te Puna → Pilot Bay', area: 'harbour', distanceKm: '10', notes: 'Slow-moving bay run; best bumps in Western Channel. Big paddle if wind drops.',
+  { id: 'te-puna', path: [[-37.653529, 176.073781], [-37.642015, 176.12773], [-37.647685, 176.150557], [-37.637626, 176.178366]], name: 'Te Puna → Pilot Bay', area: 'harbour', distanceKm: '10', notes: 'Slow-moving bay run; best bumps in Western Channel. Big paddle if wind drops.',
     variants: [{ windMin: 225, windMax: 270, windOptMin: 235, windOptMax: 260, minWindKn: 12, tide: 'incoming', tideOffsetH: 2 }] },
-  { id: 'pg-arataki', path: [[-37.628,176.200],[-37.650,176.225],[-37.665,176.235]], name: 'Playground → Arataki', area: 'coast', distanceKm: '7.5', notes: 'Paddle 1.5 km+ offshore east of Rabbit Island into the wind line.',
+  { id: 'pg-arataki', path: [[-37.634004, 176.186894], [-37.632101, 176.189555], [-37.633053, 176.192345], [-37.633053, 176.194319], [-37.629654, 176.203116], [-37.666488, 176.236762], [-37.672272, 176.237467]], name: 'Playground → Arataki', area: 'coast', distanceKm: '7.5', notes: 'Paddle 1.5 km+ offshore east of Rabbit Island into the wind line.',
     variants: coast() },
-  { id: 'pg-papamoa-domain', path: [[-37.628,176.200],[-37.660,176.245],[-37.695,176.285]], name: 'Playground → Papamoa Domain', area: 'coast', distanceKm: '12–13', notes: 'Paddle 1.5 km+ offshore east of Rabbit Island into the wind line.',
+  { id: 'pg-papamoa-domain', path: [[-37.629654, 176.203116], [-37.690156, 176.284731], [-37.694808, 176.284731]], name: 'Playground → Papamoa Domain', area: 'coast', distanceKm: '12–13', notes: 'Paddle 1.5 km+ offshore east of Rabbit Island into the wind line.',
     variants: coast() },
-  { id: 'pg-papamoa-east', path: [[-37.628,176.200],[-37.670,176.260],[-37.725,176.345]], name: 'Playground → Papamoa East', area: 'coast', distanceKm: '18–19', notes: 'Paddle 1.5 km+ offshore east of Rabbit Island into the wind line.',
+  { id: 'pg-papamoa-east', path: [[-37.629654, 176.203116], [-37.716736, 176.351581], [-37.718832, 176.350841]], name: 'Playground → Papamoa East', area: 'coast', distanceKm: '18–19', notes: 'Paddle 1.5 km+ offshore east of Rabbit Island into the wind line.',
     variants: coast() },
-  { id: 'pg-maketu', path: [[-37.628,176.200],[-37.685,176.290],[-37.730,176.375],[-37.762,176.455]], name: 'Playground → Maketu', area: 'coast', distanceKm: '28–30', notes: 'The big one. Paddle 1.5 km+ offshore east of Rabbit Island.',
+  { id: 'pg-maketu', path: [[-37.629654, 176.203116], [-37.708238, 176.388797], [-37.74354, 176.449222], [-37.753448, 176.455573]], name: 'Playground → Maketu', area: 'coast', distanceKm: '28–30', notes: 'The big one. Paddle 1.5 km+ offshore east of Rabbit Island.',
     variants: coast(280) },
-  { id: 'sunbrae', path: [[-37.705,176.305],[-37.725,176.345]], name: 'Sunbrae → Papamoa East', area: 'coast', distanceKm: '11.5', notes: 'Cross-offshore; slow, size up the foil. Very organised when it lines up.',
+  { id: 'sunbrae', path: [[-37.676128, 176.243958], [-37.671031, 176.25322], [-37.703519, 176.340544], [-37.716736, 176.351581], [-37.718832, 176.350841]], name: 'Sunbrae → Papamoa East', area: 'coast', distanceKm: '11.5', notes: 'Cross-offshore; slow, size up the foil. Very organised when it lines up.',
     variants: [{ windMin: 250, windMax: 290, windOptMin: 270, windOptMax: 280, minWindKn: 15, tide: 'any' }] },
 ];

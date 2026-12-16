@@ -15,6 +15,7 @@ const COLORS = { green: '#2ecc71', amber: '#f5b041', red: '#e74c3c' };
 export default function MapView({ runs, onSelect }: { runs: MapRun[]; onSelect: (id: string) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
+  const fittedFor = useRef<string>('');
 
   useEffect(() => {
     if (!ref.current) return;
@@ -35,6 +36,13 @@ export default function MapView({ runs, onSelect }: { runs: MapRun[]; onSelect: 
       const start = L.circleMarker(run.path[0], { color, fillColor: color, fillOpacity: 1, radius: 5 }).addTo(map);
       start.bindPopup(`<strong>${run.name}</strong> — start`);
       layers.push(line, start);
+    }
+    // Frame the runs actually shown (so the Harbour/Coast filter zooms in),
+    // but only when the set of runs changes — not on every re-render.
+    const key = runs.map((r) => r.run.id).sort().join(',');
+    if (runs.length && key !== fittedFor.current) {
+      fittedFor.current = key;
+      map.fitBounds(L.latLngBounds(runs.flatMap((r) => r.run.path)), { padding: [24, 24] });
     }
     return () => layers.forEach((l) => l.remove());
   }, [runs, onSelect]);
