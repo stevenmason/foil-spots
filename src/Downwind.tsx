@@ -112,6 +112,13 @@ function Segmented<T extends string>({ options, value, onChange, label }: {
 
 interface RunBoard { run: Run; hours: ScoredHour[]; window: Window; now: ScoredHour }
 
+// hoursSinceLow/High is 99 when no tide extremum exists in the series
+// (missing/flat sea-level data); never show that sentinel to the user.
+const tideSince = (h: Hour): string | null => {
+  const since = h.tide === 'incoming' ? h.hoursSinceLow : h.hoursSinceHigh;
+  return since >= 99 ? null : `~${since}h after ${h.tide === 'incoming' ? 'low' : 'high'}`;
+};
+
 const partWord = (v: number) => (v >= 80 ? 'ideal' : v >= 60 ? 'good' : v >= 40 ? 'okay' : v >= 20 ? 'poor' : 'wrong');
 
 function whyText(run: Run, s: ScoredHour): string[] {
@@ -119,7 +126,6 @@ function whyText(run: Run, s: ScoredHour): string[] {
   const out: string[] = [];
   out.push(`Direction ${partWord(s.parts.direction)} — ${Math.round(h.windDir)}° ${compass(h.windDir)} vs ideal window`);
   out.push(`Strength ${partWord(s.parts.strength)} — ${Math.round(h.windKn)} kn (gusting ${Math.round(h.gustKn)})`);
-  const since = h.tide === 'incoming' ? h.hoursSinceLow : h.hoursSinceHigh;
   if (run.area === 'coast') {
     const comps = h.swells.filter((c) => c.kind !== 'wind');
     const worst = comps.reduce((a, c) => {
@@ -131,7 +137,8 @@ function whyText(run: Run, s: ScoredHour): string[] {
       out.push(`Swell ${partWord(s.parts.swell)} — ${worst.c.kind} ${ft(worst.c.heightM)} ${compass(worst.c.dir)}, ${diff}° off the wind${diff > 60 ? ', bumps hard to read' : ', lining up with the run'}`);
     }
   } else {
-    out.push(`Tide ${partWord(s.parts.tide)} — ${h.tide}, ~${since}h after ${h.tide === 'incoming' ? 'low' : 'high'}${s.parts.tide >= 60 ? ' (wind against tide, bumps stack up)' : ''}`);
+    const sinceText = tideSince(h);
+    out.push(`Tide ${partWord(s.parts.tide)} — ${h.tide}${sinceText ? `, ${sinceText}` : ''}${s.parts.tide >= 60 ? ' (wind against tide, bumps stack up)' : ''}`);
   }
   if (!h.isDay) out.push('Night — excluded from best windows');
   return out;
@@ -148,7 +155,7 @@ function popupHtml(run: Run, s: ScoredHour): string {
     <ul>
       <li>Wind ${Math.round(h.windKn)} kn ${compass(h.windDir)} (${Math.round(h.windDir)}°), gusting ${Math.round(h.gustKn)} kn</li>
       ${h.swells.map((c) => `<li>${c.kind === 'wind' ? 'Wind wave' : c.kind === 'primary' ? 'Swell' : 'Swell 2'} ${ft(c.heightM)} ${compass(c.dir)} @ ${Math.round(c.periodS)}s</li>`).join('')}
-      <li>Tide ${h.tide} · ~${h.tide === 'incoming' ? h.hoursSinceLow : h.hoursSinceHigh}h after ${h.tide === 'incoming' ? 'low' : 'high'}</li>
+      <li>Tide ${h.tide}${tideSince(h) ? ` · ${tideSince(h)}` : ''}</li>
     </ul>
     <div class="tip-bars">${bar('Direction', s.parts.direction)}${bar('Strength', s.parts.strength)}${run.area === 'coast' ? bar('Swell', s.parts.swell) : bar('Tide', s.parts.tide)}</div>
     <ul class="tip-why">${whyText(run, s).map((w) => `<li>${w}</li>`).join('')}</ul>
@@ -204,6 +211,12 @@ export default function Downwind() {
   const [hourIdx, setHourIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const [pendingJump, setPendingJump] = useState<string | null>(null);
+  useEffect(() => {
+    if (!pendingJump || view !== 'list') return;
+    document.getElementById(`run-${pendingJump}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setPendingJump(null);
+  }, [pendingJump, view]);
   const [layer, setLayer] = useStoredState<'wind' | 'swell' | 'off'>('foil-spots:layer', 'wind', ['wind', 'swell', 'off']);
   const windGrid = useQuery({
     queryKey: ['wind-grid'],
@@ -214,7 +227,7 @@ export default function Downwind() {
   useEffect(() => {
     if (!playing) return;
     const t = setInterval(
-      () => setHourIdx((i) => (i + 1) % (boardRef.current[0]?.hours.length || 72)),
+      () => setHourIdx((i) => (i + 1) % (maxIdxRef.current + 1 || 72)),
       700,
     );
     return () => clearInterval(t);
@@ -223,6 +236,7 @@ export default function Downwind() {
   // across hour cells never re-renders the board.
   const tipRef = useRef<HTMLDivElement>(null);
   const boardRef = useRef<RunBoard[]>([]);
+  const maxIdxRef = useRef(71);
   const moveTip = (x: number, y: number) => {
     const el = tipRef.current;
     if (el) {
@@ -270,7 +284,7 @@ export default function Downwind() {
         <li>${arrow(h.windDir, h.windKn, 30, '#4db6d6')} Wind ${Math.round(h.windKn)} kn ${compass(h.windDir)} (${Math.round(h.windDir)}°), gusting ${Math.round(h.gustKn)} kn</li>
         ${h.swells.map((c) => `<li>${arrow(c.dir, c.heightM, 2, c.kind === 'wind' ? '#7fa3b8' : '#2ecc71')} ${c.kind === 'wind' ? 'Wind wave' : c.kind === 'primary' ? 'Swell' : 'Swell 2'} ${ft(c.heightM)} ${compass(c.dir)} @ ${Math.round(c.periodS)}s</li>`).join('')}
         <li><span class="tide-gauge"><span class="tide-fill" style="height:${tidePct}%"></span><span class="tide-arrow">${h.tide === 'incoming' ? '▲' : '▼'}</span></span>
-          Tide ${h.tide} · ~${h.tide === 'incoming' ? h.hoursSinceLow : h.hoursSinceHigh}h after ${h.tide === 'incoming' ? 'low' : 'high'}</li>
+          Tide ${h.tide}${tideSince(h) ? ` · ${tideSince(h)}` : ''}</li>
       </ul>
       <div class="tip-bars">${bar('Direction', s.parts.direction)}${bar('Strength', s.parts.strength)}${run.area === 'coast' ? bar('Swell', s.parts.swell) : bar('Tide', s.parts.tide)}</div>
       <ul class="tip-why">${whyText(run, s).map((w) => `<li>${w}</li>`).join('')}</ul>`;
@@ -304,6 +318,15 @@ export default function Downwind() {
     [board],
   );
   const top = shown[0];
+  const mapIdx = shown.length ? Math.min(hourIdx, Math.min(...shown.map((b) => b.hours.length)) - 1) : 0;
+  maxIdxRef.current = shown.length ? Math.min(...shown.map((b) => b.hours.length)) - 1 : 71;
+  // Stable identity so MapView's effect doesn't re-run (restyle 14 lines,
+  // rewrite popups, invalidateSize) on unrelated re-renders like toggling
+  // the Options panel.
+  const mapRuns = useMemo(
+    () => shown.map((b) => ({ run: b.run, score: b.hours[mapIdx].score, popupHtml: popupHtml(b.run, b.hours[mapIdx]) })),
+    [shown, mapIdx],
+  );
 
   return (
     <main>
@@ -334,11 +357,11 @@ export default function Downwind() {
                   );
                 })()}
               </div>
-              <div><label>Tide</label><strong><TideGauge levelM={current.seaLevelM} tide={current.tide} big /> {current.tide}</strong><small>~{current.tide === 'incoming' ? current.hoursSinceLow : current.hoursSinceHigh}h after {current.tide === 'incoming' ? 'low' : 'high'} (modelled)</small></div>
+              <div><label>Tide</label><strong><TideGauge levelM={current.seaLevelM} tide={current.tide} big /> {current.tide}</strong><small>{tideSince(current) ? `${tideSince(current)} · ` : ''}modelled</small></div>
               <div><label>Best right now{current && !current.isDay ? ' (night)' : ''}</label><strong>{shown.reduce((a, b) => (b.now.score > a.now.score ? b : a), shown[0]).run.name}</strong><small><span className={`score-chip ${light(Math.max(...shown.map((b) => b.now.score)))}`}>{Math.max(...shown.map((b) => b.now.score))} {verdict(Math.max(...shown.map((b) => b.now.score)))}</span></small></div>
             </div>
             <p className="best-bet">
-              Best upcoming: <button type="button" className="jump-link" onClick={() => document.getElementById(`run-${top.run.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{top.run.name}</button> — {fmtDayLabel(top.window.peak.hour.time)}{' '}
+              Best upcoming: <button type="button" className="jump-link" onClick={() => { setOpenId(top.run.id); setPendingJump(top.run.id); if (view !== 'list') startTransition(() => setView('list')); }}>{top.run.name}</button> — {fmtDayLabel(top.window.peak.hour.time)}{' '}
               {fmtHour(top.window.start.hour.time)}–{fmtHour(new Date(top.window.end.hour.time.getTime() + 3600_000))},
               score {top.window.peak.score}
             </p>
@@ -372,17 +395,13 @@ export default function Downwind() {
       )}
 
       {view === 'map' && data && shown.length > 0 && (() => {
-        const maxIdx = Math.min(...shown.map((b) => b.hours.length)) - 1;
-        const idx = Math.min(hourIdx, maxIdx);
+        const maxIdx = maxIdxRef.current;
+        const idx = mapIdx;
         const sel = shown[0].hours[idx];
         return (
           <div className="map-mode">
             <MapView
-              runs={shown.map((b) => ({
-                run: b.run,
-                score: b.hours[idx].score,
-                popupHtml: popupHtml(b.run, b.hours[idx]),
-              }))}
+              runs={mapRuns}
               grid={windGrid.data ?? null}
               gridHour={(() => {
                 if (!windGrid.data) return 0;
@@ -394,14 +413,14 @@ export default function Downwind() {
             />
             <div className="map-controls">
               <div className="map-controls-row">
-                <Segmented options={['list', 'map'] as const} value={view} onChange={setView} label="View" />
+                <Segmented options={['list', 'map'] as const} value={view} onChange={(v) => startTransition(() => setView(v))} label="View" />
                 <button type="button" className="options-btn" aria-expanded={optionsOpen}
                   aria-label="Map options" onClick={() => setOptionsOpen(!optionsOpen)}>
                   Options {optionsOpen ? '▴' : '▾'}
                 </button>
               </div>
               <div className={`map-options${optionsOpen ? ' open' : ''}`}>
-                <Segmented options={['all', 'harbour', 'coast'] as const} value={filter} onChange={setFilter} label="Area filter" />
+                <Segmented options={['all', 'harbour', 'coast'] as const} value={filter} onChange={(v) => startTransition(() => setFilter(v))} label="Area filter" />
                 <Segmented options={['wind', 'swell', 'off'] as const} value={layer} onChange={setLayer} label="Animation layer" />
               </div>
               {layer === 'wind' && windGrid.isError && (
@@ -423,7 +442,7 @@ export default function Downwind() {
                   aria-valuetext={`${fmtDayLabel(sel.hour.time)} ${fmtHour(sel.hour.time)}`}
                   onChange={(e) => { setHourIdx(Number(e.target.value)); setPlaying(false); }} />
                 <div className="timeline-days" aria-hidden>
-                  {groupByDay(shown[0].hours).map(([label, hs]) => (
+                  {(dayGroups.get(shown[0].run.id) ?? []).map(([label, hs]) => (
                     // Late in the day "Today" is only a few hours wide; a
                     // label there overflows its segment, so keep just the tick.
                     <span key={label} style={{ flex: hs.length }}>{hs.length >= 6 ? label : ''}</span>
