@@ -145,7 +145,22 @@ button.cell:hover, button.cell:focus-visible { outline: 2px solid #fff; outline-
 .timeline-label span { color: #9fc3d8; white-space: nowrap; }
 .timeline input[type='range'] { width: 100%; accent-color: #2ecc71; height: 28px; cursor: pointer; }
 .timeline-days { display: flex; color: #7fa3b8; font-size: 0.72rem; }
-.timeline-days span { text-align: center; border-left: 1px solid #27465e; }
+.timeline-days span {
+  text-align: center; border-left: 1px solid #27465e;
+  overflow: hidden; white-space: nowrap; min-width: 0;
+}
+/* Keep the OSM attribution clear of the timeline bar. */
+.map-mode .leaflet-control-attribution { margin-bottom: 110px; }
+.timeline-label strong { white-space: nowrap; }
+.timeline-label span { min-width: 0; }
+.leaflet-popup-content { max-height: 55dvh; overflow-y: auto; }
+@media (max-width: 640px) {
+  /* One row of controls on a phone, clear of the zoom buttons. */
+  .map-controls { gap: 6px; flex-wrap: nowrap; }
+  .map-controls .segmented button { padding: 7px 10px; font-size: 0.85rem; }
+  .timeline-label { font-size: 0.82rem; }
+  .timeline-label span { overflow: hidden; text-overflow: ellipsis; }
+}
 .map-popup { font-size: 0.88rem; color: #e8f0f5; }
 .map-popup ul { margin: 0 0 8px; padding-left: 18px; }
 .map-popup .tip-notes { color: #9fc3d8; margin: 8px 0 0; }

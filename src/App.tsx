@@ -161,7 +161,10 @@ export default function App() {
   const [playing, setPlaying] = useState(false);
   useEffect(() => {
     if (!playing) return;
-    const t = setInterval(() => setHourIdx((i) => (i + 1) % 72), 700);
+    const t = setInterval(
+      () => setHourIdx((i) => (i + 1) % (boardRef.current[0]?.hours.length || 72)),
+      700,
+    );
     return () => clearInterval(t);
   }, [playing]);
   // Tooltip is fully imperative (one DOM node, no React state) so hovering
@@ -298,7 +301,9 @@ export default function App() {
                   onChange={(e) => { setHourIdx(Number(e.target.value)); setPlaying(false); }} />
                 <div className="timeline-days" aria-hidden>
                   {groupByDay(shown[0].hours).map(([label, hs]) => (
-                    <span key={label} style={{ flex: hs.length }}>{label}</span>
+                    // Late in the day "Today" is only a few hours wide; a
+                    // label there overflows its segment, so keep just the tick.
+                    <span key={label} style={{ flex: hs.length }}>{hs.length >= 6 ? label : ''}</span>
                   ))}
                 </div>
               </div>
