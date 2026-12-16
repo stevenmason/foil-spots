@@ -3,7 +3,7 @@
 // Model resolution is ~9km, so the grid is coarse — particles are bilinearly
 // interpolated between points for a smooth field.
 
-import { timeoutSignal } from './weather';
+import { timeoutSignal, HttpError } from './weather';
 
 export interface WindGrid {
   lats: number[];
@@ -26,7 +26,7 @@ export async function fetchWindGrid(): Promise<WindGrid> {
     `&hourly=wind_speed_10m,wind_direction_10m&wind_speed_unit=kn` +
     `&timezone=Pacific%2FAuckland&forecast_days=4&past_days=1&timeformat=unixtime`;
   const res = await fetch(url, { signal: timeoutSignal() });
-  if (!res.ok) throw new Error(`Wind grid request failed (${res.status})`);
+  if (!res.ok) throw new HttpError(res.status, `Wind grid request failed (${res.status})`);
   const data = await res.json();
   const list = Array.isArray(data) ? data : [data];
   // A short response would leave holes that sampleWind would crash on.

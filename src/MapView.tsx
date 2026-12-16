@@ -13,6 +13,15 @@ export interface MapRun {
 
 const COLORS = { green: '#2ecc71', amber: '#f5b041', red: '#e74c3c' };
 
+// Per-run Leaflet layers kept together, rather than stashing extra
+// properties on the polyline objects with `as any`.
+interface RunLayers {
+  line: L.Polyline;
+  hit: L.Polyline;
+  start: L.CircleMarker;
+  html: string;
+}
+
 export default function MapView({ runs, grid, gridHour, layer, swells }: {
   runs: MapRun[];
   grid?: WindGrid | null;
@@ -22,7 +31,7 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
-  const linesRef = useRef<Map<string, L.Polyline>>(new Map());
+  const linesRef = useRef<Map<string, RunLayers>>(new Map());
   const fittedFor = useRef<string>('');
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const animRef = useRef({ grid, gridHour, layer, swells });
@@ -52,11 +61,11 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
     for (const { run, score, popupHtml } of runs) {
       seen.add(run.id);
       const color = COLORS[light(score)];
-      let line = linesRef.current.get(run.id);
-      if (!line) {
-        line = L.polyline(run.path, { weight: 5, opacity: 0.95 }).addTo(map);
+      let entry = linesRef.current.get(run.id);
+      if (!entry) {
+        const line = L.polyline(run.path, { weight: 5, opacity: 0.95 }).addTo(map);
         const bindLazy = (layer: L.Polyline) => {
-          const content = (): string => (layer as any)._html ?? '';
+          const content = (): string => linesRef.current.get(run.id)?.html ?? '';
           // Autopan clear of the centred controls (top) and timeline
           // (bottom); Leaflet's default 5px padding happily parks the
           // popup underneath both.
@@ -88,25 +97,20 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
         // would otherwise swallow taps meant to open the popup.
         const start = L.circleMarker(run.path[0], { radius: 5, fillOpacity: 1, interactive: false });
         start.addTo(map);
-        (line as any)._start = start;
-        (line as any)._hit = hit;
-        linesRef.current.set(run.id, line);
+        entry = { line, hit, start, html: popupHtml };
+        linesRef.current.set(run.id, entry);
       }
-      line.setStyle({ color });
-      (line as any)._start?.setStyle({ color, fillColor: color });
-      (line as any)._html = popupHtml;
-      if (line.isPopupOpen()) line.setPopupContent(popupHtml);
-      const hit = (line as any)._hit as L.Polyline | undefined;
-      if (hit) {
-        (hit as any)._html = popupHtml;
-        if (hit.isPopupOpen()) hit.setPopupContent(popupHtml);
-      }
+      entry.html = popupHtml;
+      entry.line.setStyle({ color });
+      entry.start.setStyle({ color, fillColor: color });
+      if (entry.line.isPopupOpen()) entry.line.setPopupContent(popupHtml);
+      if (entry.hit.isPopupOpen()) entry.hit.setPopupContent(popupHtml);
     }
-    for (const [id, line] of linesRef.current) {
+    for (const [id, entry] of linesRef.current) {
       if (!seen.has(id)) {
-        line.remove();
-        (line as any)._start?.remove();
-        (line as any)._hit?.remove();
+        entry.line.remove();
+        entry.hit.remove();
+        entry.start.remove();
         linesRef.current.delete(id);
       }
     }

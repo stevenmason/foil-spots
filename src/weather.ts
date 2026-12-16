@@ -31,6 +31,10 @@ const TZ = 'Pacific/Auckland';
 // Without a timeout a hung connection leaves "Loading forecast…" up
 // forever (and the retry button never appears). Guarded: older Safari
 // has no AbortSignal.timeout.
+export class HttpError extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}
+
 export function timeoutSignal(ms = 15_000): AbortSignal | undefined {
   return typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(ms) : undefined;
 }
@@ -39,7 +43,7 @@ async function getJson(url: string): Promise<any> {
   const res = await fetch(url, { signal: timeoutSignal() });
   // Keep the message short: it is shown in the UI, and the full URL
   // (with coordinates) helps nobody there.
-  if (!res.ok) throw new Error(`Open-Meteo request failed (${res.status})`);
+  if (!res.ok) throw new HttpError(res.status, `Open-Meteo request failed (${res.status})`);
   return res.json();
 }
 
