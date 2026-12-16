@@ -99,3 +99,20 @@ button.cell:hover, button.cell:focus-visible { outline: 2px solid #fff; outline-
 }
 .tooltip li { list-style: none; margin-left: -18px; margin-bottom: 3px; }
 .ov-grid .swell-line { font-size: 0.98rem; }
+
+/* Overview polish */
+.ov-grid { grid-template-columns: repeat(4, 1fr); align-items: start; }
+@media (max-width: 640px) { .ov-grid { grid-template-columns: 1fr 1fr; } }
+.ov-grid .swell-line {
+  display: flex; align-items: center; gap: 5px; white-space: nowrap;
+  font-size: 0.98rem; margin: 2px 0;
+}
+.ov-grid .swell-line strong { display: inline; margin: 0; }
+.ov-grid .swell-line em {
+  font-style: normal; font-size: 0.68rem; color: #9fc3d8;
+  border: 1px solid #27465e; border-radius: 999px; padding: 1px 6px;
+}
+.score-chip { border-radius: 999px; padding: 2px 9px; font-weight: 700; color: #08131c; font-size: 0.82rem; }
+.score-chip.green { background: #2ecc71; }
+.score-chip.amber { background: #f5b041; }
+.score-chip.red { background: #e74c3c; color: #fff; }

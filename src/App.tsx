@@ -194,24 +194,21 @@ export default function App() {
         <h1>Tauranga Downwind Runs</h1>
         {current && top && (
           <section className="overview" aria-label="Right now overview">
-            <div className="ov-head">
-              <span>Right now</span>
-              <span className={`pill ${light(Math.max(...shown.map((b) => b.now.score)))}`}>
-                {Math.max(...shown.map((b) => b.now.score))}<small>best now</small>
-              </span>
-            </div>
+            <div className="ov-head"><span>Right now</span></div>
             <div className="ov-grid">
               <div><label>Wind</label><strong><DirArrow fromDeg={current.windDir} strength={current.windKn} max={30} color="#4db6d6" /> {Math.round(current.windKn)} kn {compass(current.windDir)}</strong><small>{Math.round(current.windDir)}° · gusting {Math.round(current.gustKn)} kn</small></div>
               <div><label>Swell (coast)</label>
                 {(currentCoast?.swells ?? []).map((c) => (
-                  <strong key={c.kind} className="swell-line">
-                    <DirArrow fromDeg={c.dir} strength={c.heightM} max={2} color={c.kind === 'wind' ? '#7fa3b8' : '#2ecc71'} />{' '}
-                    {c.heightM.toFixed(1)} m {compass(c.dir)} <small>@ {Math.round(c.periodS)}s{c.kind === 'secondary' ? ' · 2nd' : c.kind === 'wind' ? ' · wind' : ''}</small>
-                  </strong>
+                  <span key={c.kind} className="swell-line">
+                    <DirArrow fromDeg={c.dir} strength={c.heightM} max={2} color={c.kind === 'wind' ? '#7fa3b8' : '#2ecc71'} />
+                    <strong>{c.heightM.toFixed(1)} m {compass(c.dir)}</strong>
+                    <small>@ {Math.round(c.periodS)}s</small>
+                    {c.kind !== 'primary' && <em>{c.kind === 'secondary' ? '2nd' : 'wind'}</em>}
+                  </span>
                 ))}
               </div>
               <div><label>Tide</label><strong><TideGauge levelM={current.seaLevelM} tide={current.tide} /> {current.tide}</strong><small>~{current.tide === 'incoming' ? current.hoursSinceLow : current.hoursSinceHigh}h after {current.tide === 'incoming' ? 'low' : 'high'} (modelled)</small></div>
-              <div><label>Best right now</label><strong>{shown.reduce((a, b) => (b.now.score > a.now.score ? b : a), shown[0]).run.name}</strong><small>score {Math.max(...shown.map((b) => b.now.score))} · {verdict(Math.max(...shown.map((b) => b.now.score)))}</small></div>
+              <div><label>Best right now</label><strong>{shown.reduce((a, b) => (b.now.score > a.now.score ? b : a), shown[0]).run.name}</strong><small><span className={`score-chip ${light(Math.max(...shown.map((b) => b.now.score)))}`}>{Math.max(...shown.map((b) => b.now.score))} {verdict(Math.max(...shown.map((b) => b.now.score)))}</span></small></div>
             </div>
             <p className="best-bet">
               Best upcoming: <strong>{top.run.name}</strong> — {fmtDayLabel(top.window.peak.hour.time)}{' '}
