@@ -329,8 +329,26 @@ export default function Downwind() {
         </nav>
       </header>
 
-      {error && <p className="error">Couldn't load forecast: {error}</p>}
-      {!data && !error && <p>Loading forecast…</p>}
+      {error && (
+        <p className="error" role="alert">
+          Couldn't load forecast: {error}
+          {data ? ' Showing the last forecast received.' : ''}{' '}
+          <button type="button" className="retry-btn" onClick={() => forecast.refetch()}
+            disabled={forecast.isFetching}>
+            {forecast.isFetching ? 'Retrying…' : 'Retry'}
+          </button>
+        </p>
+      )}
+      {!data && !error && <p aria-live="polite">Loading forecast…</p>}
+      {data && board.length === 0 && (
+        <p className="error" role="alert">
+          This forecast no longer covers the next 72 hours.{' '}
+          <button type="button" className="retry-btn" onClick={() => forecast.refetch()}
+            disabled={forecast.isFetching}>
+            {forecast.isFetching ? 'Refreshing…' : 'Refresh'}
+          </button>
+        </p>
+      )}
 
       {view === 'map' && data && shown.length > 0 && (() => {
         const maxIdx = Math.min(...shown.map((b) => b.hours.length)) - 1;
@@ -365,6 +383,12 @@ export default function Downwind() {
                 <Segmented options={['all', 'harbour', 'coast'] as const} value={filter} onChange={setFilter} label="Area filter" />
                 <Segmented options={['wind', 'swell', 'off'] as const} value={layer} onChange={setLayer} label="Animation layer" />
               </div>
+              {layer === 'wind' && windGrid.isError && (
+                <button type="button" className="map-note" onClick={() => windGrid.refetch()}
+                  disabled={windGrid.isFetching}>
+                  Wind animation unavailable — {windGrid.isFetching ? 'retrying…' : 'tap to retry'}
+                </button>
+              )}
             </div>
             <div className="timeline">
               <button type="button" className="play-btn" aria-label={playing ? 'Pause' : 'Play'}
@@ -392,6 +416,8 @@ export default function Downwind() {
       {view === 'list' && shown.map(({ run, hours, window: w, now }) => {
         const peak = w.peak;
         const open = openId === run.id;
+        // Combined swell (by energy), matching the Right-now overview.
+        const peakSwellM = Math.sqrt(peak.hour.swells.reduce((a, c) => a + c.heightM ** 2, 0));
         return (
           <article key={run.id} id={`run-${run.id}`} className={`card ${light(peak.score)}`}>
             <button className="card-head" aria-expanded={open} onClick={() => setOpenId(open ? null : run.id)}>
@@ -401,7 +427,9 @@ export default function Downwind() {
                 <span className="meta">
                   {fmtDayLabel(peak.hour.time)} {fmtHour(w.start.hour.time)}–
                   {fmtHour(new Date(w.end.hour.time.getTime() + 3600_000))} ·{' '}
-                  <DirArrow fromDeg={peak.hour.windDir} strength={peak.hour.windKn} max={30} color="#4db6d6" /> {Math.round(peak.hour.windKn)} kn {compass(peak.hour.windDir)} · tide {peak.hour.tide} {peak.hour.tide === 'incoming' ? '▲' : '▼'}
+                  <DirArrow fromDeg={peak.hour.windDir} strength={peak.hour.windKn} max={30} color="#4db6d6" /> {Math.round(peak.hour.windKn)} kn {compass(peak.hour.windDir)} · {run.area === 'coast'
+                    ? <>swell {ft(peakSwellM)}</>
+                    : <>tide {peak.hour.tide} {peak.hour.tide === 'incoming' ? '▲' : '▼'}</>}
                   {peak.variantLabel && <> · {peak.variantLabel}</>}
                 </span>
               </span>
@@ -411,20 +439,34 @@ export default function Downwind() {
               <span className="chevron" aria-hidden>{open ? '▾' : '▸'}</span>
             </button>
             <div className="day-strips">
-              {(dayGroups.get(run.id) ?? []).map(([label, dayHours]) => (
+              {(dayGroups.get(run.id) ?? []).map(([label, dayHours]) => {
+                // One tab stop per day row (roving tabindex + arrow keys):
+                // 14 runs × ~72 hour cells would otherwise be ~1,000 stops.
+                const firstH = dayHours.length ? Math.min(...dayHours.map((x) => nzHour(x.hour.time))) : -1;
+                return (
                 <div className="day-row" key={label}>
                   <span className="day-label">{label}</span>
                   <div className="strip">
                     {Array.from({ length: 24 }, (_, h) => {
                       const s = dayHours[h]?.hour && nzHour(dayHours[h].hour.time) === h ? dayHours[h] : dayHours.find((x) => nzHour(x.hour.time) === h);
                       return s ? (
-                        <button key={h} type="button" aria-label={`${run.name} ${label} ${fmtHour(s.hour.time)} score ${s.score}`}
+                        <button key={h} type="button" tabIndex={h === firstH ? 0 : -1}
+                          aria-label={`${run.name} ${label} ${fmtHour(s.hour.time)} score ${s.score}. Arrow keys move between hours.`}
                           className={`cell ${light(s.score)}${s.hour.isDay ? '' : ' night'}`}
                           onMouseEnter={(e) => showTip(run, s, e.clientX, e.clientY)}
                           onMouseMove={(e) => moveTip(e.clientX, e.clientY)}
                           onMouseLeave={hideTip}
                           onFocus={(e) => { const r = e.currentTarget.getBoundingClientRect(); showTip(run, s, r.left + r.width / 2, r.top); }}
                           onBlur={hideTip}
+                          onKeyDown={(e) => {
+                            if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
+                            const cells = [...(e.currentTarget.closest('.strip')?.querySelectorAll<HTMLButtonElement>('button.cell') ?? [])];
+                            const i = cells.indexOf(e.currentTarget);
+                            const next = e.key === 'Home' ? cells[0]
+                              : e.key === 'End' ? cells[cells.length - 1]
+                              : cells[i + (e.key === 'ArrowRight' ? 1 : -1)];
+                            if (next) { e.preventDefault(); next.focus(); }
+                          }}
                           onClick={(e) => showTip(run, s, e.clientX, e.clientY)} />
                       ) : (
                         <span key={h} className="cell empty" />
@@ -436,7 +478,8 @@ export default function Downwind() {
                     )}
                   </div>
                 </div>
-              ))}
+                );
+              })}
               <div className="strip-labels" aria-hidden>
                 <span style={{ left: '0%' }}>12am</span>
                 <span style={{ left: '25%' }}>6am</span>
@@ -458,7 +501,7 @@ export default function Downwind() {
                   At peak ({fmtDayLabel(peak.hour.time)} {fmtHour(peak.hour.time)}): direction{' '}
                   {Math.round(peak.parts.direction)}, strength {Math.round(peak.parts.strength)},
                   {run.area === 'coast' ? `swell ${Math.round(peak.parts.swell)}` : `tide ${Math.round(peak.parts.tide)}`} · gusts {Math.round(peak.hour.gustKn)} kn ·
-                  swell {ft(peak.hour.swellM)} {compass(peak.hour.swellDir)}
+                  swell {ft(peakSwellM)} combined
                 </p>
               </div>
             )}

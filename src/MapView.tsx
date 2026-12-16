@@ -80,6 +80,7 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
 
   useEffect(() => {
     let raf = 0;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let particles: { x: number; y: number; vx: number; vy: number; age: number }[] = [];
     const step = () => {
       raf = requestAnimationFrame(step);
@@ -100,7 +101,7 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
       ctx.fillStyle = 'rgba(0,0,0,0.055)';
       ctx.fillRect(0, 0, size.x, size.y);
       ctx.globalCompositeOperation = 'source-over';
-      if (document.hidden || layer === 'off' || moving) { ctx.clearRect(0, 0, size.x, size.y); return; }
+      if (document.hidden || layer === 'off' || moving || reducedMotion.matches) { ctx.clearRect(0, 0, size.x, size.y); return; }
 
       if (layer === 'swell') {
         // Mask to water: clip wavefronts to an approximate Tauranga
@@ -127,6 +128,8 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
           primary: '110,231,183', secondary: '96,165,250', wind: '148,184,205',
         };
         for (const c of swells) {
+          // A missing period arrives as 0; spacing/speed would divide by it.
+          if (!(c.periodS > 0) || !(c.heightM > 0)) continue;
           const spacing = 40 + c.periodS * 9;
           const speed = spacing / (c.periodS * 2.2);
           const t = ((performance.now() / 1000) * speed) % spacing;
@@ -189,6 +192,16 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
     mapRef.current?.on('moveend zoomend', resume);
     raf = requestAnimationFrame(step);
     return () => { cancelAnimationFrame(raf); mapRef.current?.off('movestart zoomstart', clear); mapRef.current?.off('moveend zoomend', resume); };
+  }, []);
+
+  // Tear the Leaflet map down on unmount (list/map toggle, route change)
+  // so tile layers and listeners don't leak; refs reset so a remount —
+  // including StrictMode's double-effect — builds a fresh map and refits.
+  useEffect(() => () => {
+    mapRef.current?.remove();
+    mapRef.current = null;
+    linesRef.current.clear();
+    fittedFor.current = '';
   }, []);
 
   return (

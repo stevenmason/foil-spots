@@ -267,3 +267,16 @@ a:focus-visible, button:focus-visible, input[type='range']:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* Overnight review (2): retry affordances for failed/stale forecasts */
+.retry-btn {
+  background: #1f6f8b; color: #fff; border: none; border-radius: 8px;
+  padding: 6px 14px; font-size: 0.9rem; cursor: pointer; min-height: 36px;
+}
+.retry-btn:disabled { opacity: 0.6; cursor: default; }
+.map-note {
+  pointer-events: auto; background: rgba(14,30,45,0.92);
+  border: 1px solid #f5b041; border-radius: 999px; color: #f5d9a8;
+  padding: 6px 14px; font-size: 0.82rem; cursor: pointer; min-height: 34px;
+}
+.map-note:disabled { opacity: 0.6; cursor: default; }

@@ -6,7 +6,7 @@
 export interface WindGrid {
   lats: number[];
   lons: number[];
-  times: string[];
+  times: number[]; // epoch ms per hour (unixtime, so device timezone can't shift it)
   // u/v components (kn, blowing toward east/north) per point per hour
   u: number[][][]; // [latIdx][lonIdx][hourIdx]
   v: number[][][];
@@ -22,24 +22,26 @@ export async function fetchWindGrid(): Promise<WindGrid> {
     `https://api.open-meteo.com/v1/forecast?latitude=${points.map((p) => p[0]).join(',')}` +
     `&longitude=${points.map((p) => p[1]).join(',')}` +
     `&hourly=wind_speed_10m,wind_direction_10m&wind_speed_unit=kn` +
-    `&timezone=Pacific%2FAuckland&forecast_days=4&past_days=1`;
+    `&timezone=Pacific%2FAuckland&forecast_days=4&past_days=1&timeformat=unixtime`;
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Wind grid request failed: ${res.status}`);
   const data = await res.json();
   const list = Array.isArray(data) ? data : [data];
+  // A short response would leave holes that sampleWind would crash on.
+  if (list.length !== points.length) throw new Error('Wind grid response incomplete');
   const u: number[][][] = [];
   const v: number[][][] = [];
-  let times: string[] = [];
+  let times: number[] = [];
   list.forEach((point: any, i: number) => {
     const latIdx = Math.floor(i / LONS.length);
     const lonIdx = i % LONS.length;
     u[latIdx] ??= [];
     v[latIdx] ??= [];
-    times = point.hourly.time;
-    const speeds: number[] = point.hourly.wind_speed_10m;
-    const dirs: number[] = point.hourly.wind_direction_10m;
-    u[latIdx][lonIdx] = speeds.map((sp, h) => -sp * Math.sin((dirs[h] * Math.PI) / 180));
-    v[latIdx][lonIdx] = speeds.map((sp, h) => -sp * Math.cos((dirs[h] * Math.PI) / 180));
+    times = (point.hourly.time as number[]).map((t) => t * 1000);
+    const speeds: (number | null)[] = point.hourly.wind_speed_10m;
+    const dirs: (number | null)[] = point.hourly.wind_direction_10m;
+    u[latIdx][lonIdx] = speeds.map((sp, h) => -(sp ?? 0) * Math.sin(((dirs[h] ?? 0) * Math.PI) / 180));
+    v[latIdx][lonIdx] = speeds.map((sp, h) => -(sp ?? 0) * Math.cos(((dirs[h] ?? 0) * Math.PI) / 180));
   });
   return { lats: LATS, lons: LONS, times, u, v };
 }

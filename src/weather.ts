@@ -30,7 +30,9 @@ const TZ = 'Pacific/Auckland';
 
 async function getJson(url: string): Promise<any> {
   const res = await fetch(url);
-  if (!res.ok) throw new Error(`Request failed: ${res.status} ${url}`);
+  // Keep the message short: it is shown in the UI, and the full URL
+  // (with coordinates) helps nobody there.
+  if (!res.ok) throw new Error(`Open-Meteo request failed (${res.status})`);
   return res.json();
 }
 
@@ -40,18 +42,24 @@ export async function fetchForecast(): Promise<{ harbour: Hour[]; coast: Hour[] 
 }
 
 async function fetchPoint(p: { lat: number; lon: number }): Promise<Hour[]> {
+  // timeformat=unixtime: Open-Meteo's default local-time strings carry no
+  // offset, so `new Date(t)` would parse them in the *device's* timezone
+  // and shift every hour for anyone outside NZ. Unix seconds are exact.
   const weatherUrl =
     `https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}` +
     `&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day&wind_speed_unit=kn` +
-    `&timezone=${encodeURIComponent(TZ)}&forecast_days=4&past_days=1`;
+    `&timezone=${encodeURIComponent(TZ)}&forecast_days=4&past_days=1&timeformat=unixtime`;
   const marineUrl =
     `https://marine-api.open-meteo.com/v1/marine?latitude=${p.lat}&longitude=${p.lon}` +
     `&hourly=swell_wave_height,swell_wave_direction,swell_wave_period,secondary_swell_wave_height,secondary_swell_wave_direction,secondary_swell_wave_period,wind_wave_height,wind_wave_direction,wind_wave_period,sea_level_height_msl` +
-    `&timezone=${encodeURIComponent(TZ)}&forecast_days=4&past_days=1`;
+    `&timezone=${encodeURIComponent(TZ)}&forecast_days=4&past_days=1&timeformat=unixtime`;
   const [w, m] = await Promise.all([getJson(weatherUrl), getJson(marineUrl)]);
 
-  const times: string[] = w.hourly.time;
+  const times: number[] = w.hourly.time;
   const sea: number[] = m.hourly.sea_level_height_msl;
+  // Marine and weather series should line up hour-for-hour, but don't
+  // assume it: index marine rows by timestamp and look each hour up.
+  const marineIdx = new Map<number, number>((m.hourly.time as number[]).map((t, i) => [t, i]));
 
   // Tide extrema from modelled sea level.
   const extrema: { i: number; type: 'high' | 'low' }[] = [];
@@ -61,11 +69,12 @@ async function fetchPoint(p: { lat: number; lon: number }): Promise<Hour[]> {
   }
 
   return times.map((t, i) => {
-    const prev = [...extrema].reverse().find((e) => e.i <= i);
-    const sinceLow = [...extrema].reverse().find((e) => e.i <= i && e.type === 'low');
-    const sinceHigh = [...extrema].reverse().find((e) => e.i <= i && e.type === 'high');
+    const mi = marineIdx.get(t) ?? i; // marine row for this hour
+    const prev = [...extrema].reverse().find((e) => e.i <= mi);
+    const sinceLow = [...extrema].reverse().find((e) => e.i <= mi && e.type === 'low');
+    const sinceHigh = [...extrema].reverse().find((e) => e.i <= mi && e.type === 'high');
     const comp = (kind: SwellComponent['kind'], h: any, d: any, p: any): SwellComponent | null =>
-      h?.[i] == null ? null : { kind, heightM: h[i], dir: d?.[i] ?? 0, periodS: p?.[i] ?? 0 };
+      h?.[mi] == null ? null : { kind, heightM: h[mi], dir: d?.[mi] ?? 0, periodS: p?.[mi] ?? 0 };
     const swells = [
       comp('primary', m.hourly.swell_wave_height, m.hourly.swell_wave_direction, m.hourly.swell_wave_period),
       comp('secondary', m.hourly.secondary_swell_wave_height, m.hourly.secondary_swell_wave_direction, m.hourly.secondary_swell_wave_period),
@@ -73,17 +82,17 @@ async function fetchPoint(p: { lat: number; lon: number }): Promise<Hour[]> {
     ].filter((c): c is SwellComponent => c !== null && c.heightM > 0.02);
     return {
       swells,
-      time: new Date(t),
+      time: new Date(t * 1000),
       windKn: w.hourly.wind_speed_10m[i] ?? 0,
       gustKn: w.hourly.wind_gusts_10m[i] ?? 0,
       windDir: w.hourly.wind_direction_10m[i] ?? 0,
-      swellM: m.hourly.swell_wave_height[i] ?? 0,
-      swellDir: m.hourly.swell_wave_direction[i] ?? 0,
-      swellPeriodS: m.hourly.swell_wave_period[i] ?? 0,
-      seaLevelM: sea[i] ?? 0,
+      swellM: m.hourly.swell_wave_height[mi] ?? 0,
+      swellDir: m.hourly.swell_wave_direction[mi] ?? 0,
+      swellPeriodS: m.hourly.swell_wave_period[mi] ?? 0,
+      seaLevelM: sea[mi] ?? 0,
       tide: prev?.type === 'low' ? 'incoming' : 'outgoing',
-      hoursSinceLow: sinceLow ? i - sinceLow.i : 99,
-      hoursSinceHigh: sinceHigh ? i - sinceHigh.i : 99,
+      hoursSinceLow: sinceLow ? mi - sinceLow.i : 99,
+      hoursSinceHigh: sinceHigh ? mi - sinceHigh.i : 99,
       isDay: (w.hourly.is_day?.[i] ?? 1) === 1,
     };
   });
