@@ -76,12 +76,14 @@ async function fetchPoint(p: { lat: number; lon: number }): Promise<Hour[]> {
   }
 
   return times.map((t, i) => {
-    const mi = marineIdx.get(t) ?? i; // marine row for this hour
-    const prev = [...extrema].reverse().find((e) => e.i <= mi);
-    const sinceLow = [...extrema].reverse().find((e) => e.i <= mi && e.type === 'low');
-    const sinceHigh = [...extrema].reverse().find((e) => e.i <= mi && e.type === 'high');
+    // No marine row for this timestamp: leave swell/tide missing rather
+    // than borrowing the same-index row, which may be a different hour.
+    const mi = marineIdx.get(t);
+    const prev = mi === undefined ? undefined : [...extrema].reverse().find((e) => e.i <= mi);
+    const sinceLow = mi === undefined ? undefined : [...extrema].reverse().find((e) => e.i <= mi && e.type === 'low');
+    const sinceHigh = mi === undefined ? undefined : [...extrema].reverse().find((e) => e.i <= mi && e.type === 'high');
     const comp = (kind: SwellComponent['kind'], h: any, d: any, p: any): SwellComponent | null =>
-      h?.[mi] == null ? null : { kind, heightM: h[mi], dir: d?.[mi] ?? 0, periodS: p?.[mi] ?? 0 };
+      mi === undefined || h?.[mi] == null ? null : { kind, heightM: h[mi], dir: d?.[mi] ?? 0, periodS: p?.[mi] ?? 0 };
     const swells = [
       comp('primary', m.hourly.swell_wave_height, m.hourly.swell_wave_direction, m.hourly.swell_wave_period),
       comp('secondary', m.hourly.secondary_swell_wave_height, m.hourly.secondary_swell_wave_direction, m.hourly.secondary_swell_wave_period),
@@ -93,13 +95,13 @@ async function fetchPoint(p: { lat: number; lon: number }): Promise<Hour[]> {
       windKn: w.hourly.wind_speed_10m[i] ?? 0,
       gustKn: w.hourly.wind_gusts_10m[i] ?? 0,
       windDir: w.hourly.wind_direction_10m[i] ?? 0,
-      swellM: m.hourly.swell_wave_height[mi] ?? 0,
-      swellDir: m.hourly.swell_wave_direction[mi] ?? 0,
-      swellPeriodS: m.hourly.swell_wave_period[mi] ?? 0,
-      seaLevelM: sea[mi] ?? 0,
+      swellM: mi === undefined ? 0 : m.hourly.swell_wave_height[mi] ?? 0,
+      swellDir: mi === undefined ? 0 : m.hourly.swell_wave_direction[mi] ?? 0,
+      swellPeriodS: mi === undefined ? 0 : m.hourly.swell_wave_period[mi] ?? 0,
+      seaLevelM: mi === undefined ? 0 : sea[mi] ?? 0,
       tide: prev?.type === 'low' ? 'incoming' : 'outgoing',
-      hoursSinceLow: sinceLow ? mi - sinceLow.i : 99,
-      hoursSinceHigh: sinceHigh ? mi - sinceHigh.i : 99,
+      hoursSinceLow: sinceLow && mi !== undefined ? mi - sinceLow.i : 99,
+      hoursSinceHigh: sinceHigh && mi !== undefined ? mi - sinceHigh.i : 99,
       isDay: (w.hourly.is_day?.[i] ?? 1) === 1,
     };
   });

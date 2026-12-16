@@ -137,10 +137,14 @@ function whyText(run: Run, s: ScoredHour): string[] {
   out.push(`Strength ${partWord(s.parts.strength)} — ${Math.round(h.windKn)} kn (gusting ${Math.round(h.gustKn)})`);
   if (run.area === 'coast') {
     const comps = h.swells.filter((c) => c.kind !== 'wind');
+    // Same penalty as scoring.componentScore, so the component named
+    // here is the one that actually cost the points (d*height named a
+    // large cross-swell over a small opposite swell penalised more).
     const worst = comps.reduce((a, c) => {
       const d = Math.abs(((c.dir - h.windDir + 540) % 360) - 180);
-      return d * c.heightM > a.d * a.c.heightM ? { c, d } : a;
-    }, { c: comps[0], d: 0 });
+      const penalty = (d / 180) * (30 + 55 * Math.min(1, c.heightM / 1.2));
+      return penalty > a.penalty ? { c, d, penalty } : a;
+    }, { c: comps[0], d: 0, penalty: -1 });
     if (worst.c) {
       const diff = Math.round(worst.d);
       out.push(`Swell ${partWord(s.parts.swell)} — ${worst.c.kind} ${ft(worst.c.heightM)} ${compass(worst.c.dir)}, ${diff}° off the wind${diff > 60 ? ', bumps hard to read' : ', lining up with the run'}`);
@@ -207,7 +211,7 @@ const RunCard = memo(function RunCard({ board, groups, open, onToggle, showTip, 
   const peakSwellM = Math.sqrt(peak.hour.swells.reduce((a, c) => a + c.heightM ** 2, 0));
   return (
     <article id={`run-${run.id}`} className={`card ${light(peak.score)}`}>
-      <button className="card-head" aria-expanded={open} onClick={() => onToggle(run.id)}>
+      <button className="card-head" aria-expanded={open} aria-controls={`run-detail-${run.id}`} onClick={() => onToggle(run.id)}>
         <span className="name">
           {run.name}
           {run.distanceKm && <small> {run.distanceKm} km</small>}
@@ -280,7 +284,7 @@ const RunCard = memo(function RunCard({ board, groups, open, onToggle, showTip, 
         <p className="now-note">White line = now · score {now.score}</p>
       </div>
       {open && (
-        <div className="detail">
+        <div className="detail" id={`run-detail-${run.id}`}>
           <p>{run.notes}</p>
           <p>
             Ideal: {run.variants.map((v) => {
@@ -385,11 +389,15 @@ export default function Downwind() {
       if (!(e.target as Element | null)?.closest?.('button.cell')) hideTip();
     };
     window.addEventListener('touchmove', hideTip, { passive: true });
+    // Wheel/trackpad scroll moves the cell but not the fixed tooltip.
+    // (Not 'scroll': focus-triggered scrolling would hide a keyboard tooltip.)
+    window.addEventListener('wheel', hideTip, { passive: true });
     window.addEventListener('resize', hideTip);
     window.addEventListener('keydown', onKey);
     window.addEventListener('pointerdown', onPointerDown);
     return () => {
       window.removeEventListener('touchmove', hideTip);
+      window.removeEventListener('wheel', hideTip);
       window.removeEventListener('resize', hideTip);
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('pointerdown', onPointerDown);
@@ -433,12 +441,22 @@ export default function Downwind() {
       const hours = src
         .filter((h) => h.time.getTime() >= now - 3600_000 && h.time.getTime() < now + 72 * 3600_000)
         .map((h) => scoreRun(run, h));
-      return hours.length ? [{ run, hours, window: bestWindow(hours), now: hours[0] }] : [];
+      // "Now" is the nearest forecast hour, not hours[0]: the window
+      // starts up to an hour in the past, so at 10:59 hours[0] is the
+      // 10am score while 11am is a minute away.
+      const nowHour = hours.reduce((a, b) =>
+        Math.abs(b.hour.time.getTime() - now) < Math.abs(a.hour.time.getTime() - now) ? b : a, hours[0]);
+      return hours.length ? [{ run, hours, window: bestWindow(hours), now: nowHour }] : [];
     }).sort((a, b) => b.window.peak.score - a.window.peak.score);
   }, [data]);
 
-  const current = data?.harbour.find((h) => Math.abs(h.time.getTime() - Date.now()) < 3600_000) ?? data?.harbour[24];
-  const currentCoast = data?.coast.find((h) => Math.abs(h.time.getTime() - Date.now()) < 3600_000) ?? data?.coast[24];
+  // Nearest hour, not first-within-an-hour (which is the previous hour
+  // for most of the clock hour). Overview only renders when the board
+  // has in-window hours, so the nearest hour is always close to now.
+  const nearestHour = (hs: Hour[] | undefined) => hs?.reduce((a, b) =>
+    Math.abs(b.time.getTime() - Date.now()) < Math.abs(a.time.getTime() - Date.now()) ? b : a, hs[0]);
+  const current = nearestHour(data?.harbour);
+  const currentCoast = nearestHour(data?.coast);
   boardRef.current = board;
   const shown = useMemo(
     () => board.filter((b) => filter === 'all' || b.run.area === filter),

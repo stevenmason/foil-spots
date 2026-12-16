@@ -111,6 +111,7 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let particles: { x: number; y: number; vx: number; vy: number; age: number }[] = [];
     let lastTs = 0;
+    let cleared = false;
     const step = (ts: number) => {
       raf = requestAnimationFrame(step);
       // Frame-rate independence: movement/age/trail-fade are tuned per
@@ -127,15 +128,22 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
         canvas.width = size.x;
         canvas.height = size.y;
         particles = [];
+        cleared = true; // resizing blanks the canvas
       }
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
+      if (document.hidden || layer === 'off' || moving || reducedMotion.matches) {
+        // Clear once, then idle: fading an already-blank canvas every
+        // frame for as long as the map is open is wasted battery.
+        if (!cleared) { ctx.clearRect(0, 0, size.x, size.y); cleared = true; }
+        return;
+      }
+      cleared = false;
       // Fade previous frame for trails.
       ctx.globalCompositeOperation = 'destination-out';
       ctx.fillStyle = `rgba(0,0,0,${1 - Math.pow(1 - 0.055, dt)})`;
       ctx.fillRect(0, 0, size.x, size.y);
       ctx.globalCompositeOperation = 'source-over';
-      if (document.hidden || layer === 'off' || moving || reducedMotion.matches) { ctx.clearRect(0, 0, size.x, size.y); return; }
 
       if (layer === 'swell') {
         // Mask to water: clip wavefronts to an approximate Tauranga
