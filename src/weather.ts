@@ -62,6 +62,16 @@ async function fetchPoint(p: { lat: number; lon: number }): Promise<Hour[]> {
     `&timezone=${encodeURIComponent(TZ)}&forecast_days=4&past_days=1&timeformat=unixtime`;
   const [w, m] = await Promise.all([getJson(weatherUrl), getJson(marineUrl)]);
 
+  // A 200 with an unexpected shape (API change, partial response) should
+  // surface as a clean load error with Retry, not a TypeError crash or
+  // a board of NaNs.
+  const isNumArray = (a: any) => Array.isArray(a) && a.length > 0;
+  if (!isNumArray(w?.hourly?.time) || !isNumArray(w.hourly.wind_speed_10m) ||
+      !isNumArray(w.hourly.wind_direction_10m) || !isNumArray(m?.hourly?.time) ||
+      !isNumArray(m.hourly.sea_level_height_msl)) {
+    throw new Error('Open-Meteo returned an unexpected response');
+  }
+
   const times: number[] = w.hourly.time;
   const sea: number[] = m.hourly.sea_level_height_msl;
   // Marine and weather series should line up hour-for-hour, but don't

@@ -39,9 +39,17 @@ export async function fetchWindGrid(): Promise<WindGrid> {
     const lonIdx = i % LONS.length;
     u[latIdx] ??= [];
     v[latIdx] ??= [];
-    times = (point.hourly.time as number[]).map((t) => t * 1000);
-    const speeds: (number | null)[] = point.hourly.wind_speed_10m;
-    const dirs: (number | null)[] = point.hourly.wind_direction_10m;
+    // Same shape guard as the main forecast: missing/short hourly arrays
+    // would crash here or leave NaN holes sampleWind interpolates over.
+    const hourly = point?.hourly;
+    if (!Array.isArray(hourly?.time) || !hourly.time.length ||
+        hourly.wind_speed_10m?.length !== hourly.time.length ||
+        hourly.wind_direction_10m?.length !== hourly.time.length) {
+      throw new Error('Wind grid response incomplete');
+    }
+    times = (hourly.time as number[]).map((t) => t * 1000);
+    const speeds: (number | null)[] = hourly.wind_speed_10m;
+    const dirs: (number | null)[] = hourly.wind_direction_10m;
     u[latIdx][lonIdx] = speeds.map((sp, h) => -(sp ?? 0) * Math.sin(((dirs[h] ?? 0) * Math.PI) / 180));
     v[latIdx][lonIdx] = speeds.map((sp, h) => -(sp ?? 0) * Math.cos(((dirs[h] ?? 0) * Math.PI) / 180));
   });

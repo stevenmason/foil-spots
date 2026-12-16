@@ -55,10 +55,20 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
       let line = linesRef.current.get(run.id);
       if (!line) {
         line = L.polyline(run.path, { weight: 5, opacity: 0.95 }).addTo(map);
-        const popupOpts = { maxWidth: Math.min(300, window.innerWidth - 48), minWidth: Math.min(240, window.innerWidth - 64) };
         const bindLazy = (layer: L.Polyline) => {
           const content = (): string => (layer as any)._html ?? '';
-          layer.bindPopup(content, popupOpts);
+          layer.bindPopup(content);
+          // Widths depend on the viewport at open time, not creation:
+          // rotating the phone after lines are created otherwise leaves
+          // a popup sized for the other orientation.
+          layer.on('popupopen', () => {
+            const popup = layer.getPopup();
+            if (popup) {
+              popup.options.maxWidth = Math.min(300, window.innerWidth - 48);
+              popup.options.minWidth = Math.min(240, window.innerWidth - 64);
+              popup.update(); // popupopen fires after first layout
+            }
+          });
           // Leaflet evaluates function content on open; its types only
           // admit that for bindPopup, not setPopupContent.
           layer.on('popupclose', () => (layer as any).setPopupContent(content));
@@ -132,7 +142,13 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
       }
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
-      if (document.hidden || layer === 'off' || moving || reducedMotion.matches) {
+      // Wind layer with the grid still loading, or swell layer with no
+      // drawable components, would otherwise fade a blank canvas at
+      // 60fps until data arrives.
+      const nothingToDraw =
+        (layer === 'wind' && !grid) ||
+        (layer === 'swell' && !swells.some((c) => c.periodS > 0 && c.heightM > 0));
+      if (document.hidden || layer === 'off' || moving || reducedMotion.matches || nothingToDraw) {
         // Clear once, then idle: fading an already-blank canvas every
         // frame for as long as the map is open is wasted battery.
         if (!cleared) { ctx.clearRect(0, 0, size.x, size.y); cleared = true; }

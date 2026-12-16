@@ -37,6 +37,10 @@ function strengthScore(kn: number, minKn: number): number {
 
 function tideScore(h: Hour, v: RunVariant): number {
   if (v.tide === 'any') return 80;
+  // No extremum before this hour in the sea-level series (both
+  // hoursSince* are the 99 sentinel): direction is unknown, so score
+  // neutrally instead of penalising a guessed direction as "wrong tide".
+  if (h.hoursSinceLow >= 99 && h.hoursSinceHigh >= 99) return 80;
   if (h.tide !== v.tide) return 15;
   const since = v.tide === 'incoming' ? h.hoursSinceLow : h.hoursSinceHigh;
   const ideal = v.tideOffsetH ?? 2;
