@@ -353,3 +353,8 @@ a:focus-visible, button:focus-visible, input[type='range']:focus-visible {
 /* Desktop card columns are dealt alternately in Downwind.tsx so the
    ranking reads across while columns pack independently. */
 .card-col { min-width: 0; }
+
+/* Right now footer: best lines + live link as one divided row */
+.ov-foot { display: flex; flex-wrap: wrap; gap: 4px 28px; align-items: baseline;
+  border-top: 1px solid var(--border); margin-top: 14px; padding-top: 10px; }
+.ov-foot .best-bet { margin: 0; }

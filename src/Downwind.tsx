@@ -584,6 +584,7 @@ export default function Downwind() {
                 : <><strong>—</strong><small>no sea-level data</small></>}</div>
               <div><span className="ov-label">Best right now{current && !current.isDay ? ' (night)' : ''}</span><strong>{shown.reduce((a, b) => (b.now.score > a.now.score ? b : a), shown[0]).run.name}</strong><small><span className={`score-chip ${light(Math.max(...shown.map((b) => b.now.score)))}`}>{Math.max(...shown.map((b) => b.now.score))} {verdict(Math.max(...shown.map((b) => b.now.score)))}</span></small></div>
             </div>
+            <div className="ov-foot">
             {bestToday && (
               <p className="best-bet">
                 Best today: <button type="button" className="jump-link" onClick={() => { setOpenId(bestToday.run.id); setPendingJump(bestToday.run.id); if (view !== 'list') startTransition(() => setView('list')); }}>{bestToday.run.name}</button> — {fmtHour(bestToday.scored.hour.time)}, score {bestToday.scored.score}
@@ -597,6 +598,7 @@ export default function Downwind() {
               {fmtHour(top.window.start.hour.time)}–{fmtHour(new Date(top.window.end.hour.time.getTime() + 3600_000))},
               score {top.window.peak.score}
             </p>
+            </div>
           </section>
         )}
         <nav className="list-nav">
