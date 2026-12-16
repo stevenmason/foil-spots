@@ -358,3 +358,10 @@ a:focus-visible, button:focus-visible, input[type='range']:focus-visible {
 .ov-foot { display: flex; flex-wrap: wrap; gap: 4px 28px; align-items: baseline;
   border-top: 1px solid var(--border); margin-top: 14px; padding-top: 10px; }
 .ov-foot .best-bet { margin: 0; }
+
+/* Right now as KPI stats (icon-forward, label caps, big value) */
+.ov-grid > div { display: flex; flex-direction: column; gap: 2px; }
+.ov-label { text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.7rem; font-weight: 700; }
+.ov-grid strong { font-size: 1.45rem; line-height: 1.15; display: flex; align-items: center; gap: 8px; }
+.ov-grid small { font-size: 0.82rem; }
+.overview { padding: 18px 20px; }
