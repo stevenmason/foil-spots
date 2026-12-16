@@ -254,3 +254,16 @@ a.location-card:hover { border-color: #2c5878; }
 
 /* Perf: skip off-screen card rendering */
 .card { content-visibility: auto; contain-intrinsic-size: auto 220px; }
+
+/* Overnight review: visible focus everywhere, bigger tap targets on
+   touch screens, and honour reduced-motion for transitions. */
+a:focus-visible, button:focus-visible, input[type='range']:focus-visible {
+  outline: 2px solid #4db6d6; outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .cell { height: 20px; }
+  .segmented button { min-height: 40px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; scroll-behavior: auto !important; }
+}

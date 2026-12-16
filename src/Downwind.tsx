@@ -85,9 +85,9 @@ function Segmented<T extends string>({ options, value, onChange, label }: {
   options: readonly T[]; value: T; onChange: (v: T) => void; label: string;
 }) {
   return (
-    <div className="segmented" role="tablist" aria-label={label}>
+    <div className="segmented" role="group" aria-label={label}>
       {options.map((o) => (
-        <button key={o} role="tab" aria-selected={value === o}
+        <button key={o} type="button" aria-pressed={value === o}
           className={value === o ? 'active' : ''} onClick={() => onChange(o)}>
           {o[0].toUpperCase() + o.slice(1)}
         </button>
@@ -144,10 +144,13 @@ function popupHtml(run: Run, s: ScoredHour): string {
 
 // State persisted to localStorage so choices survive reloads.
 // URL params (?view=map) still win on first load for shareable links.
-function useStoredState<T extends string>(key: string, initial: T, urlOverride?: T): [T, (v: T) => void] {
+function useStoredState<T extends string>(key: string, initial: T, allowed: readonly T[], urlOverride?: T): [T, (v: T) => void] {
   const [value, setValue] = useState<T>(() => {
     if (urlOverride) return urlOverride;
-    try { return (localStorage.getItem(key) as T) ?? initial; } catch { return initial; }
+    try {
+      const stored = localStorage.getItem(key) as T | null;
+      return stored && allowed.includes(stored) ? stored : initial;
+    } catch { return initial; }
   });
   const set = (v: T) => {
     setValue(v);
@@ -179,20 +182,21 @@ export default function Downwind() {
     }
   }, []);
   const [filter, setFilter] = useStoredState<'all' | 'harbour' | 'coast'>(
-    'foil-spots:filter', 'all',
+    'foil-spots:filter', 'all', ['all', 'harbour', 'coast'],
     params.get('filter') === 'harbour' || params.get('filter') === 'coast' ? (params.get('filter') as 'harbour' | 'coast') : undefined,
   );
   const [openId, setOpenId] = useState<string | null>(null);
-  const [view, setView] = useStoredState<'list' | 'map'>('foil-spots:view', 'list', params.get('view') === 'map' ? 'map' : params.get('view') === 'list' ? 'list' : undefined);
+  const [view, setView] = useStoredState<'list' | 'map'>('foil-spots:view', 'list', ['list', 'map'], params.get('view') === 'map' ? 'map' : params.get('view') === 'list' ? 'list' : undefined);
   const [hourIdx, setHourIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
-  const [layer, setLayer] = useStoredState<'wind' | 'swell' | 'off'>('foil-spots:layer', 'wind');
+  const [layer, setLayer] = useStoredState<'wind' | 'swell' | 'off'>('foil-spots:layer', 'wind', ['wind', 'swell', 'off']);
   const windGrid = useQuery({
     queryKey: ['wind-grid'],
     queryFn: fetchWindGrid,
     enabled: view === 'map',
   });
+  useEffect(() => { if (view !== 'map') setPlaying(false); }, [view]);
   useEffect(() => {
     if (!playing) return;
     const t = setInterval(
@@ -208,11 +212,23 @@ export default function Downwind() {
   const moveTip = (x: number, y: number) => {
     const el = tipRef.current;
     if (el) {
-      const cx = Math.min(Math.max(x, 140), window.innerWidth - 140);
-      el.style.transform = `translate(${cx}px, ${y}px) translate(-50%, calc(-100% - 12px))`;
+      const cx = Math.min(Math.max(x, 140), Math.max(140, window.innerWidth - 140));
+      const below = y - el.offsetHeight - 12 < 8;
+      el.style.transform = `translate(${cx}px, ${y}px) translate(-50%, ${below ? '12px' : 'calc(-100% - 12px)'})`;
     }
   };
   const hideTip = () => { if (tipRef.current) tipRef.current.style.display = 'none'; };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') hideTip(); };
+    window.addEventListener('touchmove', hideTip, { passive: true });
+    window.addEventListener('resize', hideTip);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('touchmove', hideTip);
+      window.removeEventListener('resize', hideTip);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, []);
   const showTip = (run: Run, s: ScoredHour, x: number, y: number) => {
     const el = tipRef.current;
     if (!el) return;
@@ -246,12 +262,12 @@ export default function Downwind() {
   const board = useMemo<RunBoard[]>(() => {
     if (!data) return [];
     const now = Date.now();
-    return RUNS.map((run) => {
+    return RUNS.flatMap((run) => {
       const src = run.area === 'coast' ? data.coast : data.harbour;
       const hours = src
         .filter((h) => h.time.getTime() >= now - 3600_000 && h.time.getTime() < now + 72 * 3600_000)
         .map((h) => scoreRun(run, h));
-      return { run, hours, window: bestWindow(hours), now: hours[0] };
+      return hours.length ? [{ run, hours, window: bestWindow(hours), now: hours[0] }] : [];
     }).sort((a, b) => b.window.peak.score - a.window.peak.score);
   }, [data]);
 
@@ -329,10 +345,11 @@ export default function Downwind() {
                 popupHtml: popupHtml(b.run, b.hours[idx]),
               }))}
               grid={windGrid.data ?? null}
-              gridHour={windGrid.data
-                ? Math.max(0, Math.min(windGrid.data.times.length - 1,
-                    windGrid.data.times.findIndex((t) => new Date(t).getTime() >= sel.hour.time.getTime())))
-                : 0}
+              gridHour={(() => {
+                if (!windGrid.data) return 0;
+                const i = windGrid.data.times.findIndex((t) => new Date(t).getTime() >= sel.hour.time.getTime());
+                return i === -1 ? windGrid.data.times.length - 1 : i;
+              })()}
               layer={layer}
               swells={sel.hour.swells}
             />
