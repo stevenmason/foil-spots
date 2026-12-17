@@ -399,3 +399,7 @@ a:focus-visible, button:focus-visible, input[type='range']:focus-visible {
 .ov-foot { flex-wrap: nowrap; justify-content: space-between; }
 .best-sub { display: block; color: var(--muted); font-size: 0.82rem; margin-top: 2px; }
 @media (max-width: 640px) { .ov-foot { flex-wrap: wrap; } }
+
+.strip-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.strip-day { width: 74px; flex: none; text-align: right; color: var(--muted); font-size: 0.78rem; }
+.cell.night { opacity: 0.35; }

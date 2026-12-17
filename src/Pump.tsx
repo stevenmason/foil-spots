@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { fetchForecast, type Hour } from './weather';
@@ -59,48 +60,89 @@ export function scoreSpot(spot: Spot, h: Hour): number {
 
 const fmtHour = (d: Date) => new Intl.DateTimeFormat('en-NZ', { hour: 'numeric', hourCycle: 'h12', timeZone: 'Pacific/Auckland' }).format(d).toLowerCase().replace(' ', '');
 
+const dayFmt = new Intl.DateTimeFormat('en-NZ', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Pacific/Auckland' });
+const verdict = (score: number) => score >= 70 ? 'ON' : score >= 40 ? 'MARGINAL' : 'OFF';
+const compass = (deg: number) => ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'][Math.round(deg / 22.5) % 16];
+
 export default function Pump() {
   const forecast = useQuery({ queryKey: ['forecast'], queryFn: fetchForecast, staleTime: 30 * 60_000 });
+  const [open, setOpen] = useState<string | null>(null);
   const hours = forecast.data?.harbour ?? [];
   const now = Date.now();
   const upcoming = hours.filter((h) => h.time.getTime() + 3600_000 > now);
   const current = upcoming[0];
+  const board = SPOTS.map((spot) => {
+    const scored = upcoming.map((h) => ({ h, score: scoreSpot(spot, h) }));
+    const daylight = scored.filter(({ h }) => h.isDay);
+    const best = [...daylight].sort((a, b) => b.score - a.score)[0];
+    const bestToday = daylight.filter(({ h }) => h.time.getDate() === new Date().getDate())
+      .sort((a, b) => b.score - a.score)[0];
+    return { spot, scored, best, bestToday, nowScore: current ? scoreSpot(spot, current) : 0 };
+  }).sort((a, b) => (b.best?.score ?? 0) - (a.best?.score ?? 0));
+  const bestNow = [...board].sort((a, b) => b.nowScore - a.nowScore)[0];
+  const days = [...new Set(upcoming.map((h) => dayFmt.format(h.time)))].slice(0, 4);
   return (
     <main>
       <p className="crumbs"><Link to="/">Foil Spots</Link> / <Link to="/tauranga">Tauranga</Link> / Dock start / pump foil</p>
       <h1>Tauranga Dock Start / Pump Foil</h1>
-      <p className="current">Best in no or little wind. Mid wind from a good direction can still work; very high wind rates low everywhere.</p>
+      {current && bestNow && (
+        <section className="overview" aria-label="Right now overview">
+          <div className="ov-head"><span>Right now</span></div>
+          <div className="ov-grid">
+            <div className="kpi"><span className="kpi-icon">💨</span><span className="ov-label">Wind</span>
+              <strong>{Math.round(current.windKn)} kn {compass(current.windDir)}</strong>
+              <small>{Math.round(current.windDir)}° · gusting {Math.round(current.gustKn)} kn</small></div>
+            <div className="kpi"><span className="kpi-icon">▲</span><span className="ov-label">Tide</span>
+              <strong>{current.tide}</strong><small>modelled</small></div>
+            <div className="kpi"><span className={`kpi-icon kpi-score ${light(bestNow.nowScore)}`}>{bestNow.nowScore}</span>
+              <span className="ov-label">Best right now</span><strong>{bestNow.spot.name}</strong>
+              <small><span className={`score-chip ${light(bestNow.nowScore)}`}>{verdict(bestNow.nowScore)}</span></small></div>
+          </div>
+          <div className="ov-foot">
+            {board[0]?.best && <p className="best-bet">Best upcoming: <strong>{board[0].spot.name}</strong>
+              <small className="best-sub">{dayFmt.format(board[0].best.h.time)} {fmtHour(board[0].best.h.time)} · score {board[0].best.score}</small></p>}
+            <p className="best-bet"><a className="jump-link" href="https://www.port-tauranga.co.nz/cameras/potsum.jpg" target="_blank" rel="noreferrer"
+              onClick={(e) => { e.currentTarget.href = `https://www.port-tauranga.co.nz/cameras/potsum.jpg?t=${Date.now()}`; }}>Live harbour data ↗</a></p>
+          </div>
+        </section>
+      )}
       {forecast.isLoading && <p>Loading forecast…</p>}
       {forecast.isError && <p className="error">Couldn't load forecast.</p>}
       <div className="card-grid">
-        {SPOTS.map((spot) => {
-          const scored = upcoming.map((h) => ({ h, score: scoreSpot(spot, h) }));
-          const nowScore = current ? scoreSpot(spot, current) : 0;
-          const bestToday = scored.filter(({ h }) => h.isDay && h.time.getDate() === new Date().getDate())
-            .sort((a, b) => b.score - a.score)[0];
-          return (
-            <article className="card" key={spot.name}>
-              <div className="card-head">
-                <h2>{spot.name}</h2>
-                <span className={`pill ${light(nowScore)}`}>{nowScore}<small>{nowScore >= 70 ? 'ON' : nowScore >= 40 ? 'MARGINAL' : 'OFF'}</small></span>
+        {board.map(({ spot, scored, best, bestToday, nowScore }) => (
+          <article className="card" key={spot.name}>
+            <button type="button" className="card-head" aria-expanded={open === spot.name}
+              onClick={() => setOpen(open === spot.name ? null : spot.name)}>
+              <h2>{spot.name}</h2>
+              <span className={`pill ${light(best?.score ?? 0)}`}>{best?.score ?? '—'}<small>{verdict(best?.score ?? 0)}</small></span>
+              <span aria-hidden>{open === spot.name ? '▾' : '▸'}</span>
+            </button>
+            <p className="meta">
+              {best ? `Best ${dayFmt.format(best.h.time)} ${fmtHour(best.h.time)} · ${Math.round(best.h.windKn)} kn ${compass(best.h.windDir)}` : ''}
+              {bestToday ? ` · today ${fmtHour(bestToday.h.time)} (${bestToday.score})` : ''}
+              {` · now ${nowScore}`}
+            </p>
+            {days.map((day) => (
+              <div className="strip-row" key={day}>
+                <span className="strip-day">{day}</span>
+                <div className="strip">
+                  {scored.filter(({ h }) => dayFmt.format(h.time) === day).map(({ h, score }) => (
+                    <span key={h.time.getTime()} className={`cell ${light(score)}${h.isDay ? '' : ' night'}`}
+                      title={`${day} ${fmtHour(h.time)} · ${Math.round(h.windKn)} kn ${compass(h.windDir)} · tide ${h.tide} · score ${score}`} />
+                  ))}
+                </div>
               </div>
-              <p className="meta">
-                Now {current ? `${Math.round(current.windKn)} kn` : '—'}
-                {bestToday ? ` · best today ${fmtHour(bestToday.h.time)} (${bestToday.score})` : ''}
-                {' · '}<a href={`https://www.google.com/maps?q=${spot.lat},${spot.lng}`} target="_blank" rel="noreferrer">Map ↗</a>
-              </p>
-              <div className="strip" aria-label="Next 24 hours">
-                {scored.slice(0, 24).map(({ h, score }) => (
-                  <span key={h.time.getTime()} className={`cell ${light(score)}${h.isDay ? '' : ' night'}`}
-                    title={`${fmtHour(h.time)} · ${Math.round(h.windKn)} kn · score ${score}`} />
-                ))}
+            ))}
+            {open === spot.name && (
+              <div className="detail">
+                <p>{spot.notes}</p>
+                <p><a href={`https://www.google.com/maps?q=${spot.lat},${spot.lng}`} target="_blank" rel="noreferrer">Open in Google Maps ↗</a></p>
               </div>
-              <p className="detail">{spot.notes}</p>
-            </article>
-          );
-        })}
+            )}
+          </article>
+        ))}
       </div>
-      <footer>Forecast data by <a href="https://open-meteo.com">Open-Meteo</a> (CC BY 4.0; free tier is non-commercial). Tide timing is modelled, not official LINZ predictions. Scores are estimates — check depth and other water users before starting.</footer>
+      <footer>Best in no or little wind; mid wind from a good direction can still work, very high wind rates low everywhere. Forecast data by <a href="https://open-meteo.com">Open-Meteo</a> (CC BY 4.0; free tier is non-commercial). Tide timing is modelled, not official LINZ predictions. Scores are estimates — check depth and other water users before starting.</footer>
     </main>
   );
 }
