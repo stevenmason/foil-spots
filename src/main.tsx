@@ -25,13 +25,17 @@ const queryClient = new QueryClient({
 const persister = createSyncStoragePersister({
   storage: window.localStorage,
   key: 'tauranga-downwind-forecast',
+  // JSON persistence turns Date objects into strings; revive forecast
+  // hour times back into Dates on restore or .getTime() blows up.
+  deserialize: (cached) => JSON.parse(cached, (key, value) =>
+    key === 'time' && typeof value === 'string' ? new Date(value) : value),
 });
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <PersistQueryClientProvider
       client={queryClient}
-      persistOptions={{ persister, maxAge: 6 * 3600_000, buster: 'v2' }}
+      persistOptions={{ persister, maxAge: 6 * 3600_000, buster: 'v3' }}
     >
       <App />
     </PersistQueryClientProvider>
