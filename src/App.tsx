@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { HashRouter, Routes, Route, Link, Navigate, useLocation } from 'react-router-dom';
 import Downwind from './Downwind';
+import Pump from './Pump';
 
 // Future-proof structure:
 //   /                      locations list
@@ -11,7 +12,7 @@ import Downwind from './Downwind';
 // HashRouter because GitHub Pages has no server-side rewrites for SPA routes.
 
 const LOCATIONS = [
-  { slug: 'tauranga', name: 'Tauranga', region: 'Bay of Plenty, NZ', disciplines: ['Downwind'] },
+  { slug: 'tauranga', name: 'Tauranga', region: 'Bay of Plenty, NZ', disciplines: ['Downwind', 'Dock start / pump foil'] },
 ];
 
 function Home() {
@@ -51,12 +52,13 @@ function Tauranga() {
           <span className="meta">Coming later</span>
         </span>
       </div>
-      <div className="location-card disabled" aria-disabled>
+      <Link to="/tauranga/dock-start" className="location-card">
         <span className="name">
           Dock start / pump foil
-          <span className="meta">Coming later</span>
+          <span className="meta">5 spots · best in little or no wind</span>
         </span>
-      </div>
+        <span className="chevron" aria-hidden>›</span>
+      </Link>
     </main>
   );
 }
@@ -94,6 +96,7 @@ export default function App() {
         <Route path="/" element={<HomeOrLegacy />} />
         <Route path="/tauranga" element={<Tauranga />} />
         <Route path="/tauranga/downwind" element={<Downwind />} />
+        <Route path="/tauranga/dock-start" element={<Pump />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </HashRouter>
