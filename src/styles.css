@@ -403,3 +403,12 @@ a:focus-visible, button:focus-visible, input[type='range']:focus-visible {
 .strip-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
 .strip-day { width: 74px; flex: none; text-align: right; color: var(--muted); font-size: 0.78rem; }
 .cell.night { opacity: 0.35; }
+
+/* Dock start Right now has three stats (no swell): fill the row instead
+   of leaving the downwind grid's fourth column empty. */
+.ov-grid-3 { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 640px) { .ov-grid-3 { grid-template-columns: 1fr; } }
+/* Match the downwind day-label column so the shared strip axis labels
+   (margin-left 76px / 60px mobile) line up with the cells. */
+.strip-day { width: 68px; font-size: 0.72rem; white-space: nowrap; }
+@media (max-width: 640px) { .strip-day { width: 52px; font-size: 0.7rem; } }
