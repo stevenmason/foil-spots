@@ -567,7 +567,7 @@ export default function Downwind() {
       default: sorted.sort(byPeak);
     }
     return sorted;
-  }, [board, filter, sort]);
+  }, [board, filter, sort, speedKmh]);
   const dayGroups = useMemo(
     () => new Map(board.map((b) => [b.run.id, groupByDay(b.hours)])),
     [board],
@@ -676,7 +676,7 @@ export default function Downwind() {
               <option value="today">Best today</option>
               <option value="next2h">Best next 2 hours</option>
               <option value="soonest">Soonest best window</option>
-              <option value="distance">Distance (shortest)</option>
+              <option value="distance">Best match for ability</option>
             </select>
           </label>
           <label className="sort-label ability">Ability

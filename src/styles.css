@@ -421,3 +421,13 @@ a:focus-visible, button:focus-visible, input[type='range']:focus-visible {
 .ability input[type="range"] { width: 130px; accent-color: var(--accent-2); }
 .ability-end { font-size: 0.78rem; }
 .ability-val { color: var(--text); font-weight: 600; min-width: 52px; }
+
+/* Mobile options: stack, no horizontal overflow */
+@media (max-width: 640px) {
+  .list-nav { flex-direction: column; align-items: stretch; }
+  .list-nav .segmented { align-self: center; }
+  .sort-label { justify-content: space-between; width: 100%; }
+  .sort-select { flex: 1; min-width: 0; }
+  .ability input[type="range"] { flex: 1; min-width: 0; width: auto; }
+  .ability-val { min-width: 48px; text-align: right; }
+}
