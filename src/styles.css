@@ -418,3 +418,6 @@ a:focus-visible, button:focus-visible, input[type='range']:focus-visible {
 .sort-select { background: var(--surface); color: var(--text); border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm); padding: 9px 10px; font: inherit; }
 .pill-context { opacity: 0.75; font-size: 0.58rem; }
+.ability input[type="range"] { width: 130px; accent-color: var(--accent-2); }
+.ability-end { font-size: 0.78rem; }
+.ability-val { color: var(--text); font-weight: 600; min-width: 52px; }

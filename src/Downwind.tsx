@@ -259,7 +259,7 @@ function useWideLayout(): boolean {
 // Memoised so expanding one card (or changing the filter) doesn't
 // re-render all 14 cards and their ~1,000 hour cells — the board,
 // day groups and callbacks are all stable identities between renders.
-const RunCard = memo(function RunCard({ board, groups, open, onToggle, showTip, moveTip, hideTip, pillScore, pillLabel }: {
+const RunCard = memo(function RunCard({ board, groups, open, onToggle, showTip, moveTip, hideTip, pillScore, pillLabel, speedKmh }: {
   board: RunBoard;
   groups: [string, ScoredHour[]][] | undefined;
   open: boolean;
@@ -269,6 +269,7 @@ const RunCard = memo(function RunCard({ board, groups, open, onToggle, showTip, 
   hideTip: () => void;
   pillScore: number;
   pillLabel: string;
+  speedKmh: number;
 }) {
   const { run, window: w, now } = board;
   const peak = w.peak;
@@ -279,7 +280,7 @@ const RunCard = memo(function RunCard({ board, groups, open, onToggle, showTip, 
       <button className="card-head" aria-expanded={open} aria-controls={`run-detail-${run.id}`} onClick={() => onToggle(run.id)}>
         <span className="name">
           {run.name}
-          {run.distanceKm && <small> {run.distanceKm} km</small>}
+          {run.distanceKm && <small> {run.distanceKm} km · ~{Math.round(parseFloat(run.distanceKm) / speedKmh * 60)} min</small>}
           <span className="meta">
             {fmtDayLabel(peak.hour.time)} {fmtHour(w.start.hour.time)}–
             {fmtHour(new Date(w.end.hour.time.getTime() + 3600_000))} ·{' '}
@@ -403,6 +404,10 @@ export default function Downwind() {
     'foil-spots:filter', 'all', ['all', 'harbour', 'coast'],
     params.get('filter') === 'harbour' || params.get('filter') === 'coast' ? (params.get('filter') as 'harbour' | 'coast') : undefined,
   );
+  const [speedKmh, setSpeedKmh] = useState(() => {
+    const v = Number(localStorage.getItem('foil-spots:speed'));
+    return v >= 5 && v <= 20 ? v : 12;
+  });
   const [sort, setSort] = useStoredState<SortMode>(
     'foil-spots:sort', 'overall', ['overall', 'today', 'next2h', 'distance', 'soonest']);
   const wideLayout = useWideLayout();
@@ -674,6 +679,13 @@ export default function Downwind() {
               <option value="distance">Distance (shortest)</option>
             </select>
           </label>
+          <label className="sort-label ability">Ability
+            <span className="ability-end">Beginner</span>
+            <input type="range" min={5} max={20} step={1} value={speedKmh} aria-label="Ability, average speed in kilometres per hour"
+              onChange={(e) => { const v = Number(e.target.value); setSpeedKmh(v); localStorage.setItem('foil-spots:speed', String(v)); }} />
+            <span className="ability-end">Advanced</span>
+            <span className="ability-val">{speedKmh} km/h</span>
+          </label>
         </nav>
       </header>
 
@@ -778,7 +790,7 @@ export default function Downwind() {
                     open={openId === b.run.id} onToggle={toggleCard}
                     showTip={showTip} moveTip={moveTip} hideTip={hideTip}
                     pillScore={cs ?? b.window.peak.score}
-                    pillLabel={cs === null ? 'best' : sort === 'today' ? 'today' : 'next 2h'} />
+                    pillLabel={cs === null ? 'best' : sort === 'today' ? 'today' : 'next 2h'} speedKmh={speedKmh} />
                 );
               })}
             </div>
