@@ -146,6 +146,25 @@ function Segmented<T extends string>({ options, value, onChange, label }: {
 
 interface RunBoard { run: Run; hours: ScoredHour[]; window: Window; now: ScoredHour }
 
+type SortMode = 'overall' | 'today' | 'next2h' | 'distance' | 'soonest';
+
+// The score a card is ranked and pilled by under the contextual sorts,
+// or null when that context has no daylight left (after sunset "best
+// today" is over, and a night hour must not rank as a green "next 2h").
+// One helper for both sort and pill so the two can never drift apart.
+// Callers fall back to the best-window peak, labelled "best".
+function contextScore(b: RunBoard, sort: SortMode, now: number): number | null {
+  if (sort !== 'today' && sort !== 'next2h') return null;
+  const scores = b.hours
+    .filter((h) => h.hour.isDay && h.hour.time.getTime() + 3600_000 > now && (
+      sort === 'today'
+        ? dayKey(h.hour.time) === dayKey(new Date(now))
+        : h.hour.time.getTime() < now + 2 * 3600_000
+    ))
+    .map((h) => h.score);
+  return scores.length ? Math.max(...scores) : null;
+}
+
 // hoursSinceLow/High is 99 when no tide extremum exists in the series
 // (missing/flat sea-level data); never show that sentinel to the user.
 const tideSince = (h: Hour): string | null => {
@@ -384,7 +403,7 @@ export default function Downwind() {
     'foil-spots:filter', 'all', ['all', 'harbour', 'coast'],
     params.get('filter') === 'harbour' || params.get('filter') === 'coast' ? (params.get('filter') as 'harbour' | 'coast') : undefined,
   );
-  const [sort, setSort] = useStoredState<'overall' | 'today' | 'next2h' | 'distance' | 'soonest'>(
+  const [sort, setSort] = useStoredState<SortMode>(
     'foil-spots:sort', 'overall', ['overall', 'today', 'next2h', 'distance', 'soonest']);
   const wideLayout = useWideLayout();
   const [openId, setOpenId] = useState<string | null>(null);
@@ -522,21 +541,25 @@ export default function Downwind() {
   boardRef.current = board;
   const shown = useMemo(() => {
     const now = Date.now();
-    const todayBest = (b: RunBoard) => Math.max(-1, ...b.hours
-      .filter((h) => h.hour.isDay && h.hour.time.getTime() + 3600_000 > now && fmtDayLabel(h.hour.time) === 'Today')
-      .map((h) => h.score));
-    const next2h = (b: RunBoard) => Math.max(-1, ...b.hours
-      .filter((h) => h.hour.time.getTime() + 3600_000 > now && h.hour.time.getTime() < now + 3 * 3600_000)
-      .map((h) => h.score));
     const dist = (b: RunBoard) => parseFloat(b.run.distanceKm ?? '') || 999;
+    // Ties (and contexts with no daylight left) fall back to the
+    // best-window peak, so the order stays meaningful after sunset
+    // instead of collapsing to board order under a persisted sort.
+    const byPeak = (a: RunBoard, b: RunBoard) => b.window.peak.score - a.window.peak.score;
+    const byContext = (a: RunBoard, b: RunBoard) => {
+      const sa = contextScore(a, sort, now);
+      const sb = contextScore(b, sort, now);
+      if (sa === null || sb === null) return sa === sb ? byPeak(a, b) : sa === null ? 1 : -1;
+      return sb - sa || byPeak(a, b);
+    };
     const sorted = board.filter((b) => filter === 'all' || b.run.area === filter);
     switch (sort) {
-      case 'today': sorted.sort((a, b) => todayBest(b) - todayBest(a)); break;
-      case 'next2h': sorted.sort((a, b) => next2h(b) - next2h(a)); break;
-      case 'distance': sorted.sort((a, b) => dist(a) - dist(b)); break;
+      case 'today':
+      case 'next2h': sorted.sort(byContext); break;
+      case 'distance': sorted.sort((a, b) => dist(a) - dist(b) || byPeak(a, b)); break;
       case 'soonest': sorted.sort((a, b) =>
-        a.window.peak.hour.time.getTime() - b.window.peak.hour.time.getTime()); break;
-      default: sorted.sort((a, b) => b.window.peak.score - a.window.peak.score);
+        a.window.peak.hour.time.getTime() - b.window.peak.hour.time.getTime() || byPeak(a, b)); break;
+      default: sorted.sort(byPeak);
     }
     return sorted;
   }, [board, filter, sort]);
@@ -748,17 +771,16 @@ export default function Downwind() {
         <div className="card-grid">
           {(wideLayout ? [0, 1] : [0]).map((col) => (
             <div className="card-col" key={col}>
-              {shown.filter((_, i) => !wideLayout || i % 2 === col).map((b) => (
-                <RunCard key={b.run.id} board={b} groups={dayGroups.get(b.run.id)}
-                  open={openId === b.run.id} onToggle={toggleCard}
-                  showTip={showTip} moveTip={moveTip} hideTip={hideTip}
-                  pillScore={sort === 'today'
-                    ? Math.max(0, ...b.hours.filter((h) => h.hour.isDay && h.hour.time.getTime() + 3600_000 > Date.now() && fmtDayLabel(h.hour.time) === 'Today').map((h) => h.score))
-                    : sort === 'next2h'
-                      ? Math.max(0, ...b.hours.filter((h) => h.hour.time.getTime() + 3600_000 > Date.now() && h.hour.time.getTime() < Date.now() + 3 * 3600_000).map((h) => h.score))
-                      : b.window.peak.score}
-                  pillLabel={sort === 'today' ? 'today' : sort === 'next2h' ? 'next 2h' : 'best'} />
-              ))}
+              {shown.filter((_, i) => !wideLayout || i % 2 === col).map((b) => {
+                const cs = contextScore(b, sort, Date.now());
+                return (
+                  <RunCard key={b.run.id} board={b} groups={dayGroups.get(b.run.id)}
+                    open={openId === b.run.id} onToggle={toggleCard}
+                    showTip={showTip} moveTip={moveTip} hideTip={hideTip}
+                    pillScore={cs ?? b.window.peak.score}
+                    pillLabel={cs === null ? 'best' : sort === 'today' ? 'today' : 'next 2h'} />
+                );
+              })}
             </div>
           ))}
         </div>
