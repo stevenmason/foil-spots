@@ -382,6 +382,8 @@ export default function Downwind() {
     'foil-spots:filter', 'all', ['all', 'harbour', 'coast'],
     params.get('filter') === 'harbour' || params.get('filter') === 'coast' ? (params.get('filter') as 'harbour' | 'coast') : undefined,
   );
+  const [sort, setSort] = useStoredState<'overall' | 'today' | 'next2h' | 'distance' | 'soonest'>(
+    'foil-spots:sort', 'overall', ['overall', 'today', 'next2h', 'distance', 'soonest']);
   const wideLayout = useWideLayout();
   const [openId, setOpenId] = useState<string | null>(null);
   const toggleCard = useCallback((id: string) => setOpenId((prev) => (prev === id ? null : id)), []);
@@ -516,15 +518,31 @@ export default function Downwind() {
   const current = nearestHour(data?.harbour);
   const currentCoast = nearestHour(data?.coast);
   boardRef.current = board;
-  const shown = useMemo(
-    () => board.filter((b) => filter === 'all' || b.run.area === filter),
-    [board, filter],
-  );
+  const shown = useMemo(() => {
+    const now = Date.now();
+    const todayBest = (b: RunBoard) => Math.max(-1, ...b.hours
+      .filter((h) => h.hour.isDay && h.hour.time.getTime() + 3600_000 > now && fmtDayLabel(h.hour.time) === 'Today')
+      .map((h) => h.score));
+    const next2h = (b: RunBoard) => Math.max(-1, ...b.hours
+      .filter((h) => h.hour.time.getTime() + 3600_000 > now && h.hour.time.getTime() < now + 3 * 3600_000)
+      .map((h) => h.score));
+    const dist = (b: RunBoard) => parseFloat(b.run.distanceKm ?? '') || 999;
+    const sorted = board.filter((b) => filter === 'all' || b.run.area === filter);
+    switch (sort) {
+      case 'today': sorted.sort((a, b) => todayBest(b) - todayBest(a)); break;
+      case 'next2h': sorted.sort((a, b) => next2h(b) - next2h(a)); break;
+      case 'distance': sorted.sort((a, b) => dist(a) - dist(b)); break;
+      case 'soonest': sorted.sort((a, b) =>
+        a.window.peak.hour.time.getTime() - b.window.peak.hour.time.getTime()); break;
+      default: sorted.sort((a, b) => b.window.peak.score - a.window.peak.score);
+    }
+    return sorted;
+  }, [board, filter, sort]);
   const dayGroups = useMemo(
     () => new Map(board.map((b) => [b.run.id, groupByDay(b.hours)])),
     [board],
   );
-  const top = shown[0];
+  const top = [...shown].sort((a, b) => b.window.peak.score - a.window.peak.score)[0];
   // Best remaining daylight hour today, across shown runs.
   const bestToday = useMemo(() => {
     const now = Date.now();
@@ -621,6 +639,16 @@ export default function Downwind() {
         )}
         <nav className="list-nav">
           <Segmented options={['all', 'harbour', 'coast'] as const} value={filter} onChange={(v) => startTransition(() => setFilter(v))} label="Area filter" />
+          <label className="sort-label">Sort
+            <select className="sort-select" value={sort} aria-label="Sort runs"
+              onChange={(e) => startTransition(() => setSort(e.target.value as typeof sort))}>
+              <option value="overall">Best overall</option>
+              <option value="today">Best today</option>
+              <option value="next2h">Best next 2 hours</option>
+              <option value="soonest">Soonest best window</option>
+              <option value="distance">Distance (shortest)</option>
+            </select>
+          </label>
         </nav>
       </header>
 
