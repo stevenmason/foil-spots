@@ -37,7 +37,7 @@ export const RUNS: Run[] = [
     variants: [{ windMin: 230, windMax: 290, windOptMin: 240, windOptMax: 260, minWindKn: 12, tide: 'incoming', tideOffsetH: 2 }] },
   { id: 'tongaroa', path: [[-37.637086, 176.168823], [-37.636338, 176.174284], [-37.639465, 176.180217]], name: 'Tongaroa → Pilot Bay', area: 'harbour', notes: 'Needs 20+ kn to be really good. More northerly wind enables longer runs down Stella Channel.',
     variants: [{ windMin: 200, windMax: 280, windOptMin: 240, windOptMax: 260, minWindKn: 20, tide: 'outgoing', tideOffsetH: 1 }] },
-  { id: 'maketu-jetty', path: [[-37.646229, 176.150432], [-37.641947, 176.134039]], name: 'Maketu Jetty', area: 'harbour', notes: 'Can get amazing bumps here.',
+  { id: 'maketu-jetty', path: [[-37.646229, 176.150432], [-37.641947, 176.134039]], name: 'Matakana Island Jetty', area: 'harbour', notes: 'Can get amazing bumps here.',
     variants: [{ windMin: 250, windMax: 280, windOptMin: 255, windOptMax: 275, minWindKn: 12, tide: 'incoming', tideOffsetH: 1 }] },
   { id: 'down-the-guts', path: [[-37.673949, 176.174212], [-37.658187, 176.178289]], name: 'Down the Guts', area: 'harbour', notes: 'Main harbour channel. Reverse run on incoming tide with southerly wind.',
     variants: [
