@@ -240,7 +240,7 @@ function useWideLayout(): boolean {
 // Memoised so expanding one card (or changing the filter) doesn't
 // re-render all 14 cards and their ~1,000 hour cells — the board,
 // day groups and callbacks are all stable identities between renders.
-const RunCard = memo(function RunCard({ board, groups, open, onToggle, showTip, moveTip, hideTip }: {
+const RunCard = memo(function RunCard({ board, groups, open, onToggle, showTip, moveTip, hideTip, pillScore, pillLabel }: {
   board: RunBoard;
   groups: [string, ScoredHour[]][] | undefined;
   open: boolean;
@@ -248,6 +248,8 @@ const RunCard = memo(function RunCard({ board, groups, open, onToggle, showTip, 
   showTip: (run: Run, s: ScoredHour, x: number, y: number) => void;
   moveTip: (x: number, y: number) => void;
   hideTip: () => void;
+  pillScore: number;
+  pillLabel: string;
 }) {
   const { run, window: w, now } = board;
   const peak = w.peak;
@@ -270,8 +272,8 @@ const RunCard = memo(function RunCard({ board, groups, open, onToggle, showTip, 
             {peak.variantLabel && <> · {peak.variantLabel}</>}
           </span>
         </span>
-        <span className={`pill ${light(peak.score)}`}>
-          {peak.score}<small>{verdict(peak.score)}</small>
+        <span className={`pill ${light(pillScore)}`} title={`${pillLabel}: ${pillScore}`}>
+          {pillScore}<small>{verdict(pillScore)}</small><small className="pill-context">{pillLabel}</small>
         </span>
         <span className="chevron" aria-hidden>{open ? '▾' : '▸'}</span>
       </button>
@@ -749,7 +751,13 @@ export default function Downwind() {
               {shown.filter((_, i) => !wideLayout || i % 2 === col).map((b) => (
                 <RunCard key={b.run.id} board={b} groups={dayGroups.get(b.run.id)}
                   open={openId === b.run.id} onToggle={toggleCard}
-                  showTip={showTip} moveTip={moveTip} hideTip={hideTip} />
+                  showTip={showTip} moveTip={moveTip} hideTip={hideTip}
+                  pillScore={sort === 'today'
+                    ? Math.max(0, ...b.hours.filter((h) => h.hour.isDay && h.hour.time.getTime() + 3600_000 > Date.now() && fmtDayLabel(h.hour.time) === 'Today').map((h) => h.score))
+                    : sort === 'next2h'
+                      ? Math.max(0, ...b.hours.filter((h) => h.hour.time.getTime() + 3600_000 > Date.now() && h.hour.time.getTime() < Date.now() + 3 * 3600_000).map((h) => h.score))
+                      : b.window.peak.score}
+                  pillLabel={sort === 'today' ? 'today' : sort === 'next2h' ? 'next 2h' : 'best'} />
               ))}
             </div>
           ))}
