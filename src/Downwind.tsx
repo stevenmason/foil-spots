@@ -3,7 +3,7 @@ import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useStat
 import { useQuery } from '@tanstack/react-query';
 import { RUNS, type Run } from './runs';
 import { fetchForecast, type Hour } from './weather';
-import { scoreRun, light, type ScoredHour } from './scoring';
+import { scoreRun, light, swellComponentPenalty, type ScoredHour } from './scoring';
 import MapView from './MapView';
 import MiniMap from './MiniMap';
 import { fetchWindGrid } from './windgrid';
@@ -208,12 +208,12 @@ function whyText(run: Run, s: ScoredHour): string[] {
   out.push(`Strength ${partWord(s.parts.strength)} — ${Math.round(h.windKn)} kn (gusting ${Math.round(h.gustKn)})`);
   if (run.area === 'coast') {
     const comps = h.swells.filter((c) => c.kind !== 'wind');
-    // Same penalty as scoring.componentScore, so the component named
-    // here is the one that actually cost the points (d*height named a
-    // large cross-swell over a small opposite swell penalised more).
+    // Rank by scoring's own penalty, so the component named here is
+    // the one that actually cost the points (d*height named a large
+    // cross-swell over a small opposite swell penalised more).
     const worst = comps.reduce((a, c) => {
       const d = Math.abs(((c.dir - h.windDir + 540) % 360) - 180);
-      const penalty = (d / 180) * (30 + 55 * Math.min(1, c.heightM / 1.2));
+      const penalty = swellComponentPenalty(c.heightM, c.dir, h.windDir);
       return penalty > a.penalty ? { c, d, penalty } : a;
     }, { c: comps[0], d: 0, penalty: -1 });
     if (worst.c) {
