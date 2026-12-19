@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Component, Suspense, lazy, memo, startTransition, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { RUNS, type Run } from './runs';
@@ -266,7 +266,7 @@ function popupHtml(run: Run, s: ScoredHour): string {
 
 // State persisted to localStorage so choices survive reloads.
 // URL params (?view=map) still win on first load for shareable links.
-function useStoredState<T extends string>(key: string, initial: T, allowed: readonly T[], urlOverride?: T): [T, (v: T) => void] {
+function useStoredState<T extends string>(key: string, initial: T, allowed: readonly T[], urlOverride?: T): [T, (v: T) => void, (v: T) => void] {
   const [value, setValue] = useState<T>(() => {
     if (urlOverride) return urlOverride;
     try {
@@ -278,7 +278,10 @@ function useStoredState<T extends string>(key: string, initial: T, allowed: read
     setValue(v);
     try { localStorage.setItem(key, v); } catch { /* private mode */ }
   };
-  return [value, set];
+  // URL-driven changes apply without overwriting the stored choice,
+  // matching the first-load urlOverride behaviour.
+  const apply = (v: T) => setValue(v);
+  return [value, set, apply];
 }
 
 // Desktop list layout breakpoint, matching the CSS in styles.css.
@@ -441,7 +444,7 @@ export default function Downwind() {
       window.history.replaceState(null, '', window.location.pathname + window.location.hash);
     }
   }, []);
-  const [filter, setFilter] = useStoredState<'all' | 'harbour' | 'coast'>(
+  const [filter, setFilter, applyFilter] = useStoredState<'all' | 'harbour' | 'coast'>(
     'foil-spots:filter', 'all', ['all', 'harbour', 'coast'],
     params.get('filter') === 'harbour' || params.get('filter') === 'coast' ? (params.get('filter') as 'harbour' | 'coast') : undefined,
   );
@@ -454,7 +457,21 @@ export default function Downwind() {
   const wideLayout = useWideLayout();
   const [openId, setOpenId] = useState<string | null>(null);
   const toggleCard = useCallback((id: string) => setOpenId((prev) => (prev === id ? null : id)), []);
-  const [view, setView] = useStoredState<'list' | 'map'>('foil-spots:view', 'list', ['list', 'map'], params.get('view') === 'map' ? 'map' : params.get('view') === 'list' ? 'list' : undefined);
+  const [view, setView, applyView] = useStoredState<'list' | 'map'>('foil-spots:view', 'list', ['list', 'map'], params.get('view') === 'map' ? 'map' : params.get('view') === 'list' ? 'list' : undefined);
+  // A share link pasted into an already-open tab only changes the hash
+  // search string; the component doesn't remount, so first-load params
+  // alone would ignore it. Apply view/filter whenever the search changes.
+  const { search } = useLocation();
+  useEffect(() => {
+    const p = new URLSearchParams(search);
+    if (p.get('view') === 'map' || p.get('view') === 'list') applyView(p.get('view') as 'list' | 'map');
+    if (p.get('filter') === 'harbour' || p.get('filter') === 'coast' || p.get('filter') === 'all') {
+      applyFilter(p.get('filter') as 'all' | 'harbour' | 'coast');
+    }
+    // applyView/applyFilter are stable setState wrappers in effect terms;
+    // re-running on their identity would fight manual toggles.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search]);
   const [hourIdx, setHourIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
