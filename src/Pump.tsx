@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { fetchForecast, type Hour } from './weather';
@@ -144,12 +144,27 @@ const tideSince = (h: Hour): string | null => {
 };
 
 export default function Pump() {
-  const forecast = useQuery({ queryKey: ['forecast'], queryFn: fetchForecast, staleTime: 30 * 60_000 });
+  const forecast = useQuery({
+    queryKey: ['forecast'],
+    queryFn: fetchForecast,
+    staleTime: 30 * 60_000,
+    // Same as Downwind: a tab left open otherwise keeps showing the
+    // morning's "Right now" until manually refreshed.
+    refetchInterval: 30 * 60_000,
+    select: (d) => ({
+      harbour: d.harbour.map((h) => ({ ...h, time: new Date(h.time) })),
+      coast: d.coast.map((h) => ({ ...h, time: new Date(h.time) })),
+    }),
+  });
   const [open, setOpen] = useState<string | null>(null);
   const hours = forecast.data?.harbour ?? [];
   const now = Date.now();
   const upcoming = hours.filter((h) => h.time.getTime() + 3600_000 > now);
-  const current = upcoming[0];
+  // Nearest forecast hour, not upcoming[0] (the current clock hour's
+  // start): at 7:59pm that labelled the 7pm conditions "Right now"
+  // while 8pm was a minute away. Downwind already does this.
+  const current = upcoming.reduce<Hour | undefined>((a, b) =>
+    !a || Math.abs(b.time.getTime() - now) < Math.abs(a.time.getTime() - now) ? b : a, undefined);
   const board = SPOTS.map((spot) => {
     const scored = upcoming.map((h) => ({ h, score: scoreSpot(spot, h) }));
     const daylight = scored.filter(({ h }) => h.isDay);
@@ -168,10 +183,19 @@ export default function Pump() {
     if (!dayRows.some((d) => d.key === key)) dayRows.push({ key, label: dayFmt.format(h.time), date: h.time });
   }
   const days = dayRows.slice(0, 4);
-  const jumpTo = (name: string) => {
-    setOpen(name);
-    document.getElementById(`spot-${slug(name)}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
+  // Scroll after the expansion renders, not before: opening this card
+  // (and closing one above it) shifts the target, so scrolling in the
+  // click handler landed at the pre-expansion position.
+  const [pendingJump, setPendingJump] = useState<string | null>(null);
+  useEffect(() => {
+    if (!pendingJump) return;
+    document.getElementById(`spot-${slug(pendingJump)}`)?.scrollIntoView({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      block: 'start',
+    });
+    setPendingJump(null);
+  }, [pendingJump]);
+  const jumpTo = (name: string) => { setOpen(name); setPendingJump(name); };
   return (
     <main>
       <p className="crumbs"><Link to="/">Foil Spots</Link> / <Link to="/tauranga">Tauranga</Link> / Dock start / pump foil</p>
@@ -179,7 +203,7 @@ export default function Pump() {
       {current && bestNow && (
         <section className="overview" aria-label="Right now overview">
           <div className="ov-head"><span>Right now</span>
-              {forecast.dataUpdatedAt > 0 && <small className="updated">updated {clockFmt.format(new Date(forecast.dataUpdatedAt))}</small>}</div>
+              {forecast.dataUpdatedAt > 0 && <small className="updated">updated {dayKey(new Date(forecast.dataUpdatedAt)) === dayKey(new Date()) ? clockFmt.format(new Date(forecast.dataUpdatedAt)) : `${dayFmt.format(new Date(forecast.dataUpdatedAt))} ${clockFmt.format(new Date(forecast.dataUpdatedAt))}`}</small>}</div>
           <div className="ov-grid ov-grid-3">
             <div className="kpi"><WindCircle fromDeg={current.windDir} windKn={current.windKn} /><span className="ov-label">Wind</span>
               <strong>{Math.round(current.windKn)} kn {compass(current.windDir)}</strong>
@@ -201,21 +225,43 @@ export default function Pump() {
           </div>
         </section>
       )}
-      {forecast.isLoading && <p>Loading forecast…</p>}
-      {forecast.isError && <p className="error">Couldn't load forecast.</p>}
+      {forecast.isLoading && <p aria-live="polite">Loading forecast…</p>}
+      {forecast.isError && (
+        <p className="error" role="alert">
+          Couldn't load forecast{forecast.error instanceof Error ? `: ${forecast.error.message}` : ''}.
+          {forecast.data ? ' Showing the last forecast received.' : ''}{' '}
+          <button type="button" className="retry-btn" onClick={() => forecast.refetch()}
+            disabled={forecast.isFetching}>
+            {forecast.isFetching ? 'Retrying…' : 'Retry'}
+          </button>
+        </p>
+      )}
+      {forecast.data && upcoming.length === 0 && (
+        <p className="error" role="alert">
+          This forecast no longer covers the coming hours.{' '}
+          <button type="button" className="retry-btn" onClick={() => forecast.refetch()}
+            disabled={forecast.isFetching}>
+            {forecast.isFetching ? 'Refreshing…' : 'Refresh'}
+          </button>
+        </p>
+      )}
       <div className="card-grid">
         {board.map(({ spot, scored, best, bestToday, nowScore }) => (
           <article className="card" id={`spot-${slug(spot.name)}`} key={spot.name}>
             <button type="button" className="card-head" aria-expanded={open === spot.name}
+              aria-controls={`spot-detail-${slug(spot.name)}`}
               onClick={() => setOpen(open === spot.name ? null : spot.name)}>
-              <h2>{spot.name}</h2>
-              <span className={`pill ${light(best?.score ?? 0)}`}>{best?.score ?? '—'}<small>{verdict(best?.score ?? 0)}</small></span>
-              <span aria-hidden>{open === spot.name ? '▾' : '▸'}</span>
+              {/* span.name like Downwind: an <h2> here kept UA heading
+                  size/margins and no flex, so the pill sat beside the
+                  name instead of at the card's right edge. */}
+              <span className="name">{spot.name}</span>
+              <span className={`pill ${light(best?.score ?? 0)}`}>{best?.score ?? '—'}<small>{best ? verdict(best.score) : '—'}</small></span>
+              <span className="chevron" aria-hidden>{open === spot.name ? '▾' : '▸'}</span>
             </button>
             <p className="meta">
               {best ? `Best ${dayFmt.format(best.h.time)} ${fmtHour(best.h.time)} · ${Math.round(best.h.windKn)} kn ${compass(best.h.windDir)}` : ''}
               {bestToday ? ` · today ${fmtHour(bestToday.h.time)} (${bestToday.score})` : ''}
-              {` · now ${nowScore}`}
+              {current ? ` · now ${nowScore}` : ''}
             </p>
             {days.map((day) => (
               <div className="strip-row" key={day.key}>
@@ -243,7 +289,7 @@ export default function Pump() {
               <span style={{ left: '100%' }}>12am</span>
             </div>
             {open === spot.name && (
-              <div className="detail">
+              <div className="detail" id={`spot-detail-${slug(spot.name)}`}>
                 {best && <p className="meta">Best upcoming {dayFmt.format(best.h.time)} {fmtHour(best.h.time)} · {Math.round(best.h.windKn)} kn {compass(best.h.windDir)} · tide {best.h.tide}{tideSince(best.h) ? ` (${tideSince(best.h)})` : ''} · score {best.score}</p>}
                 <p>{spot.notes}</p>
                 <p><a href={`https://www.google.com/maps?q=${spot.lat},${spot.lng}`} target="_blank" rel="noreferrer">Open in Google Maps ↗</a></p>
