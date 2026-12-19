@@ -3,7 +3,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { Run } from './runs';
 import { light } from './scoring';
-import { sampleWind, type WindGrid } from './windgrid';
+import { meanWindSpeed, sampleWind, windParticleDensity, type WindGrid } from './windgrid';
 import { resolveToken, scoreToken, tokenAlpha, type TokenName } from './theme';
 
 export interface MapRun {
@@ -226,8 +226,18 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
       }
 
       if (!grid) return;
-      const COUNT = size.x < 640 ? 350 : 700;
-      while (particles.length < COUNT) {
+      // Windy-style density: fewer particles when it's calm, full pool
+      // once it's properly windy (see windParticleDensity). The count
+      // eases toward the target rather than jumping — excess particles
+      // retire as they age out below, new ones trickle in — so scrubbing
+      // the timeline across hours doesn't pop.
+      const MAX = size.x < 640 ? 350 : 700;
+      const target = Math.round(MAX * windParticleDensity(meanWindSpeed(grid, gridHour)));
+      // First fill (mount, pan/zoom resume, resize) goes straight to the
+      // target; after that, cap spawns per frame so a calm→windy scrub
+      // fills in over ~half a second instead of all at once.
+      const spawnCap = particles.length === 0 ? target : Math.max(2, Math.round((MAX * dt) / 45));
+      for (let spawned = 0; particles.length < target && spawned < spawnCap; spawned++) {
         particles.push({ x: Math.random() * size.x, y: Math.random() * size.y, vx: 0, vy: 0, age: Math.random() * 90 });
       }
       ctx.lineCap = 'round';
@@ -239,7 +249,9 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
       ctx.strokeStyle = tokenAlpha('white', 0.85);
       ctx.lineWidth = 1.4;
       ctx.beginPath();
-      for (const p of particles) {
+      // Backwards so retiring particles can be spliced out mid-loop.
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
         const ll = map.containerPointToLatLng([p.x, p.y]);
         const [u, v] = sampleWind(grid, ll.lat, ll.lng, gridHour);
         const scale = 0.06 * dt; // px per 60fps frame per knot (slow wind = slow particles, by design)
@@ -256,10 +268,18 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
         // should look slow; the age limit already recycles particles
         // that barely move, about every 1.5 s.
         if (p.age > 90 || nx < 0 || ny < 0 || nx > size.x || ny > size.y) {
-          p.x = Math.random() * size.x;
-          p.y = Math.random() * size.y;
-          p.vx = 0; p.vy = 0; // don't draw the old step as a halo at the new spot
-          p.age = 0;
+          if (particles.length > target) {
+            // Above the density target (wind dropped / scrubbed to a
+            // calmer hour): retire instead of respawning. The trail
+            // fade takes care of the visual exit, so nothing vanishes
+            // abruptly; the pool settles within one particle lifetime.
+            particles.splice(i, 1);
+          } else {
+            p.x = Math.random() * size.x;
+            p.y = Math.random() * size.y;
+            p.vx = 0; p.vy = 0; // don't draw the old step as a halo at the new spot
+            p.age = 0;
+          }
         }
       }
       ctx.stroke();

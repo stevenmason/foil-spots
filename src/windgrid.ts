@@ -56,6 +56,37 @@ export async function fetchWindGrid(): Promise<WindGrid> {
   return { lats: LATS, lons: LONS, times, u, v };
 }
 
+// Mean wind speed (kn) across the whole grid at a fractional hour index.
+// The grid only spans the Tauranga coast/harbour, so this is effectively
+// "how windy is it in the area right now" for the selected hour.
+export function meanWindSpeed(grid: WindGrid, hour: number): number {
+  const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
+  const h0 = clamp(Math.floor(hour), 0, grid.times.length - 1);
+  const h1 = Math.min(h0 + 1, grid.times.length - 1);
+  const th = clamp(hour - h0, 0, 1);
+  let sum = 0;
+  let count = 0;
+  for (let y = 0; y < grid.lats.length; y++) {
+    for (let x = 0; x < grid.lons.length; x++) {
+      const u = grid.u[y][x][h0] * (1 - th) + grid.u[y][x][h1] * th;
+      const v = grid.v[y][x][h0] * (1 - th) + grid.v[y][x][h1] * th;
+      sum += Math.hypot(u, v);
+      count++;
+    }
+  }
+  return count ? sum / count : 0;
+}
+
+// Fraction of the full particle pool to show at a given mean wind speed,
+// Windy-style: a calm map is sparser, a windy one is full. Deliberately
+// slight — half density at calm, easing up to full by 18 kn (smoothstep,
+// so no kink at either end). This only thins the count; particle speed
+// stays proportional to wind with no floor, so slow wind still looks slow.
+export function windParticleDensity(meanKn: number): number {
+  const t = Math.max(0, Math.min(1, meanKn / 18));
+  return 0.5 + 0.5 * t * t * (3 - 2 * t);
+}
+
 // Bilinear interpolation of u/v at a lat/lon and fractional hour index.
 export function sampleWind(grid: WindGrid, lat: number, lon: number, hour: number): [number, number] {
   const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
