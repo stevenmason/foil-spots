@@ -158,7 +158,7 @@ function Segmented<T extends string>({ options, value, onChange, label }: {
 
 interface RunBoard { run: Run; hours: ScoredHour[]; window: Window; now: ScoredHour }
 
-type SortMode = 'overall' | 'today' | 'next2h' | 'distance' | 'soonest';
+type SortMode = 'overall' | 'today' | 'next2h' | 'distance-asc' | 'distance-desc' | 'soonest';
 
 // The score a card is ranked and pilled by under the contextual sorts,
 // or null when that context has no daylight left (after sunset "best
@@ -178,28 +178,13 @@ function contextScore(b: RunBoard, sort: SortMode, now: number): number | null {
 }
 
 // Stated distances can be ranges ("12–13"); use the midpoint for both
-// the estimated time and the ability match so the two agree.
+// the distance sorts and the estimated completion time so they agree.
+// The Ability slider's job is that time estimate on each card —
+// distance ordering itself is explicit shortest/longest, not a
+// blended "match" score (Steven's UX call, 19 Dec 2026).
 function distanceKmValue(run: Run): number | null {
   const parts = run.distanceKm?.match(/[\d.]+/g)?.map(Number) ?? [];
   return parts.length ? parts.reduce((a, b) => a + b, 0) / parts.length : null;
-}
-
-// "Best match for ability": the best-window score, penalised only when
-// the run would take longer than a comfortable ~45 minutes at the
-// rider's speed. Short runs are not penalised — they can be lapped.
-// The penalty rises smoothly toward 35 points (about 9 at 1 h, 18 at
-// 1.5 h, 24 at 2.5 h), so there is no cliff at the threshold. Runs
-// with no stated distance are short harbour laps and stay unpenalised.
-// Floored at 0 like every other score in the app: a long run with a
-// poor peak otherwise pilled negative (Maketu at 12 km/h, peak 20,
-// showed -4). Floored ties still rank by peak via the sort tie-break.
-// One helper for both sort and pill, like contextScore above.
-function matchScore(b: RunBoard, speedKmh: number): number {
-  const km = distanceKmValue(b.run);
-  if (km === null) return b.window.peak.score;
-  const minutes = (km / speedKmh) * 60;
-  const penalty = minutes > 45 ? 35 * (1 - 45 / minutes) : 0;
-  return Math.max(0, b.window.peak.score - penalty);
 }
 
 // hoursSinceLow/High is 99 when no tide extremum exists in the series
@@ -452,8 +437,16 @@ export default function Downwind() {
     const v = Number(localStorage.getItem('foil-spots:speed'));
     return v >= 5 && v <= 20 ? v : 12;
   });
+  // Migrate the retired 'distance' (best match for ability) persisted
+  // sort to shortest-first so existing users keep a distance sort
+  // instead of silently falling back to overall.
+  try {
+    if (localStorage.getItem('foil-spots:sort') === 'distance') {
+      localStorage.setItem('foil-spots:sort', 'distance-asc');
+    }
+  } catch { /* private mode */ }
   const [sort, setSort] = useStoredState<SortMode>(
-    'foil-spots:sort', 'overall', ['overall', 'today', 'next2h', 'distance', 'soonest']);
+    'foil-spots:sort', 'overall', ['overall', 'today', 'next2h', 'distance-asc', 'distance-desc', 'soonest']);
   const wideLayout = useWideLayout();
   const [openId, setOpenId] = useState<string | null>(null);
   const toggleCard = useCallback((id: string) => setOpenId((prev) => (prev === id ? null : id)), []);
@@ -618,14 +611,21 @@ export default function Downwind() {
     switch (sort) {
       case 'today':
       case 'next2h': sorted.sort(byContext); break;
-      case 'distance': sorted.sort((a, b) =>
-        matchScore(b, speedKmh) - matchScore(a, speedKmh) || byPeak(a, b)); break;
+      case 'distance-asc':
+      case 'distance-desc': sorted.sort((a, b) => {
+        const da = distanceKmValue(a.run);
+        const db = distanceKmValue(b.run);
+        // No stated distance sorts last in both directions — unknown
+        // shouldn't top either list. Equal distances rank by peak.
+        if (da === null || db === null) return da === db ? byPeak(a, b) : da === null ? 1 : -1;
+        return (sort === 'distance-asc' ? da - db : db - da) || byPeak(a, b);
+      }); break;
       case 'soonest': sorted.sort((a, b) =>
         a.window.peak.hour.time.getTime() - b.window.peak.hour.time.getTime() || byPeak(a, b)); break;
       default: sorted.sort(byPeak);
     }
     return sorted;
-  }, [board, filter, sort, speedKmh]);
+  }, [board, filter, sort]);
   const dayGroups = useMemo(
     () => new Map(board.map((b) => [b.run.id, groupByDay(b.hours)])),
     [board],
@@ -734,7 +734,8 @@ export default function Downwind() {
               <option value="today">Best today</option>
               <option value="next2h">Best next 2 hours</option>
               <option value="soonest">Soonest best window</option>
-              <option value="distance">Best match for ability</option>
+              <option value="distance-asc">Distance: shortest first</option>
+              <option value="distance-desc">Distance: longest first</option>
             </select>
           </label>
           <label className="sort-label ability">Ability
@@ -851,8 +852,8 @@ export default function Downwind() {
                   <RunCard key={b.run.id} board={b} groups={dayGroups.get(b.run.id)}
                     open={openId === b.run.id} onToggle={toggleCard}
                     showTip={showTip} moveTip={moveTip} hideTip={hideTip}
-                    pillScore={sort === 'distance' ? Math.round(matchScore(b, speedKmh)) : cs ?? b.window.peak.score}
-                    pillLabel={sort === 'distance' ? 'match' : cs === null ? 'best' : sort === 'today' ? 'today' : 'next 2h'} speedKmh={speedKmh} />
+                    pillScore={cs ?? b.window.peak.score}
+                    pillLabel={cs === null ? 'best' : sort === 'today' ? 'today' : 'next 2h'} speedKmh={speedKmh} />
                 );
               })}
             </div>
