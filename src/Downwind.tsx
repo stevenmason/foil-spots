@@ -187,6 +187,18 @@ function distanceKmValue(run: Run): number | null {
   return parts.length ? parts.reduce((a, b) => a + b, 0) / parts.length : null;
 }
 
+// Estimated completion time, compact and scannable: "~45 min" under an
+// hour, "~1h 25m" over it, "~2h" exactly on the hour (no trailing 0m).
+// Round total minutes first, then split, so 59.6 min reads "~1h" and
+// never "1h 60m".
+function fmtDuration(totalMinutes: number): string {
+  const m = Math.round(totalMinutes);
+  if (m < 60) return `~${m} min`;
+  const h = Math.floor(m / 60);
+  const rem = m % 60;
+  return rem === 0 ? `~${h}h` : `~${h}h ${rem}m`;
+}
+
 // hoursSinceLow/High is 99 when no tide extremum exists in the series
 // (missing/flat sea-level data); never show that sentinel to the user.
 const tideSince = (h: Hour): string | null => {
@@ -305,7 +317,7 @@ const RunCard = memo(function RunCard({ board, groups, open, onToggle, showTip, 
       <button className="card-head" aria-expanded={open} aria-controls={`run-detail-${run.id}`} onClick={() => onToggle(run.id)}>
         <span className="name">
           {run.name}
-          {run.distanceKm && <small> {run.distanceKm} km · ~{Math.round((distanceKmValue(run) ?? 0) / speedKmh * 60)} min</small>}
+          {run.distanceKm && <small> {run.distanceKm} km · {fmtDuration((distanceKmValue(run) ?? 0) / speedKmh * 60)}</small>}
           <span className="meta">
             {fmtDayLabel(peak.hour.time)} {fmtHour(w.start.hour.time)}–
             {fmtHour(new Date(w.end.hour.time.getTime() + 3600_000))} ·{' '}
