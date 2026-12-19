@@ -165,6 +165,28 @@ function contextScore(b: RunBoard, sort: SortMode, now: number): number | null {
   return scores.length ? Math.max(...scores) : null;
 }
 
+// Stated distances can be ranges ("12–13"); use the midpoint for both
+// the estimated time and the ability match so the two agree.
+function distanceKmValue(run: Run): number | null {
+  const parts = run.distanceKm?.match(/[\d.]+/g)?.map(Number) ?? [];
+  return parts.length ? parts.reduce((a, b) => a + b, 0) / parts.length : null;
+}
+
+// "Best match for ability": the best-window score, penalised only when
+// the run would take longer than a comfortable ~45 minutes at the
+// rider's speed. Short runs are not penalised — they can be lapped.
+// The penalty rises smoothly toward 35 points (about 9 at 1 h, 18 at
+// 1.5 h, 24 at 2.5 h), so there is no cliff at the threshold. Runs
+// with no stated distance are short harbour laps and stay unpenalised.
+// One helper for both sort and pill, like contextScore above.
+function matchScore(b: RunBoard, speedKmh: number): number {
+  const km = distanceKmValue(b.run);
+  if (km === null) return b.window.peak.score;
+  const minutes = (km / speedKmh) * 60;
+  const penalty = minutes > 45 ? 35 * (1 - 45 / minutes) : 0;
+  return b.window.peak.score - penalty;
+}
+
 // hoursSinceLow/High is 99 when no tide extremum exists in the series
 // (missing/flat sea-level data); never show that sentinel to the user.
 const tideSince = (h: Hour): string | null => {
@@ -280,7 +302,7 @@ const RunCard = memo(function RunCard({ board, groups, open, onToggle, showTip, 
       <button className="card-head" aria-expanded={open} aria-controls={`run-detail-${run.id}`} onClick={() => onToggle(run.id)}>
         <span className="name">
           {run.name}
-          {run.distanceKm && <small> {run.distanceKm} km · ~{Math.round(parseFloat(run.distanceKm) / speedKmh * 60)} min</small>}
+          {run.distanceKm && <small> {run.distanceKm} km · ~{Math.round((distanceKmValue(run) ?? 0) / speedKmh * 60)} min</small>}
           <span className="meta">
             {fmtDayLabel(peak.hour.time)} {fmtHour(w.start.hour.time)}–
             {fmtHour(new Date(w.end.hour.time.getTime() + 3600_000))} ·{' '}
@@ -546,7 +568,6 @@ export default function Downwind() {
   boardRef.current = board;
   const shown = useMemo(() => {
     const now = Date.now();
-    const dist = (b: RunBoard) => parseFloat(b.run.distanceKm ?? '') || 999;
     // Ties (and contexts with no daylight left) fall back to the
     // best-window peak, so the order stays meaningful after sunset
     // instead of collapsing to board order under a persisted sort.
@@ -561,7 +582,8 @@ export default function Downwind() {
     switch (sort) {
       case 'today':
       case 'next2h': sorted.sort(byContext); break;
-      case 'distance': sorted.sort((a, b) => dist(a) - dist(b) || byPeak(a, b)); break;
+      case 'distance': sorted.sort((a, b) =>
+        matchScore(b, speedKmh) - matchScore(a, speedKmh) || byPeak(a, b)); break;
       case 'soonest': sorted.sort((a, b) =>
         a.window.peak.hour.time.getTime() - b.window.peak.hour.time.getTime() || byPeak(a, b)); break;
       default: sorted.sort(byPeak);
@@ -789,8 +811,8 @@ export default function Downwind() {
                   <RunCard key={b.run.id} board={b} groups={dayGroups.get(b.run.id)}
                     open={openId === b.run.id} onToggle={toggleCard}
                     showTip={showTip} moveTip={moveTip} hideTip={hideTip}
-                    pillScore={cs ?? b.window.peak.score}
-                    pillLabel={cs === null ? 'best' : sort === 'today' ? 'today' : 'next 2h'} speedKmh={speedKmh} />
+                    pillScore={sort === 'distance' ? Math.round(matchScore(b, speedKmh)) : cs ?? b.window.peak.score}
+                    pillLabel={sort === 'distance' ? 'match' : cs === null ? 'best' : sort === 'today' ? 'today' : 'next 2h'} speedKmh={speedKmh} />
                 );
               })}
             </div>
