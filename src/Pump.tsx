@@ -33,9 +33,27 @@ const SPOTS: Spot[] = [
     notes: 'Best on slack tide as tide rips through here; high best for water clarity. Best on non north/west wind.' },
 ];
 
-function inRanges(dir: number, ranges?: [number, number][]) {
-  if (!ranges) return false;
-  return ranges.some(([a, b]) => { const d = dir < a && b > 360 ? dir + 360 : dir; return d >= a && d <= b; });
+// How strongly a direction counts as in a good/bad range: full inside
+// the stated range, tapering to nothing 20° outside it. Shelter doesn't
+// switch on at a compass point — a binary in/out dropped Marina 18
+// points when the wind crossed 224° → 225° at 12 kn (and lifted Strand
+// 12 points at the same crossing), the direction twin of the 5 kn
+// cliff the dirFactor ramp below already smooths. Scores inside the
+// stated ranges are unchanged; only the approach to the edge softens.
+function rangeWeight(dir: number, ranges?: [number, number][]): number {
+  if (!ranges) return 0;
+  let best = 0;
+  for (const [a, b] of ranges) {
+    // Ranges may wrap past 360 (315–405 = NW through N to NE), so try
+    // the direction either side of the wrap and keep the nearest:
+    // shifting only when dir < a put 314° at 674°, 269° outside that
+    // range instead of 1° below its start.
+    for (const d of [dir, dir + 360, dir - 360]) {
+      const outside = d < a ? a - d : d > b ? d - b : 0;
+      best = Math.max(best, Math.max(0, 1 - outside / 20));
+    }
+  }
+  return best;
 }
 
 export function scoreSpot(spot: Spot, h: Hour): number {
@@ -51,8 +69,8 @@ export function scoreSpot(spot: Spot, h: Hour): number {
   // a 0.1 kn change (Marina in a westerly: 100 at 5.0 kn, 82 at 5.1).
   const dirFactor = Math.max(0, Math.min(1, (h.windKn - 5) / 5));
   if (dirFactor > 0) {
-    if (inRanges(h.windDir, spot.goodWind)) score += 12 * dirFactor;
-    if (inRanges(h.windDir, spot.badWind)) score -= 18 * dirFactor;
+    score += 12 * dirFactor * rangeWeight(h.windDir, spot.goodWind);
+    score -= 18 * dirFactor * rangeWeight(h.windDir, spot.badWind);
   }
   // Tide: near high best; high-only spots are unusable near low.
   const sinceHigh = h.hoursSinceHigh, sinceLow = h.hoursSinceLow;
