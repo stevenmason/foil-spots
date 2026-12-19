@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { fetchForecast, type Hour } from './weather';
 import { light } from './scoring';
 import { cssVar } from './theme';
+import WindGraph from './WindGraph';
 
 // Pump foil / dock start spots around Tauranga (Steven's map, Dec 2026).
 // All work best in no/little wind; mid wind from a good direction can
@@ -237,6 +238,7 @@ export default function Pump() {
             <p className="best-bet"><a className="jump-link" href="https://www.port-tauranga.co.nz/cameras/potsum.jpg" target="_blank" rel="noreferrer"
               onClick={(e) => { e.currentTarget.href = `https://www.port-tauranga.co.nz/cameras/potsum.jpg?t=${Date.now()}`; }}>Live harbour data ↗</a></p>
           </div>
+          <WindGraph hours={hours} />
         </section>
       )}
       {forecast.isLoading && <p aria-live="polite">Loading forecast…</p>}

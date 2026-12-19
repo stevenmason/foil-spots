@@ -19,6 +19,7 @@ class MapBoundary extends Component<{ fallback: ReactNode; children: ReactNode }
   render() { return this.state.failed ? this.props.fallback : this.props.children; }
 }
 import { fetchWindGrid } from './windgrid';
+import WindGraph from './WindGraph';
 import { cssVar, scoreToken, type TokenName } from './theme';
 
 const compass = (deg: number) =>
@@ -735,6 +736,7 @@ export default function Downwind() {
               </a>
             </p>
             </div>
+            {data && <WindGraph hours={data.harbour} />}
           </section>
         )}
         <nav className="list-nav">

@@ -436,3 +436,59 @@ a:focus-visible, button:focus-visible, input[type='range']:focus-visible {
    the map would have filled, with the way back stated plainly. */
 .map-unavailable { display: flex; align-items: center; justify-content: center;
   text-align: center; color: var(--muted); padding: var(--space-4); }
+
+/* Wind-by-hour graph (Right-now overview, both pages) */
+.wind-graph { border-top: 1px solid var(--border); margin-top: 14px; padding-top: 6px; }
+.wg-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%;
+  background: none; border: none; color: var(--text-2); font: inherit; font-weight: 700;
+  cursor: pointer; padding: 8px 0; min-height: 44px; text-align: left; }
+.wg-controls { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.wg-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.wg-tabs button { background: var(--surface-inset); color: var(--muted); border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill); padding: 6px 14px; font: inherit; font-size: 0.88rem; cursor: pointer; min-height: 36px; }
+.wg-tabs button.active { background: var(--accent); color: var(--white); border-color: var(--accent); font-weight: 600; }
+.wg-arrows { display: flex; gap: 4px; }
+.wg-arrows button { background: var(--surface-inset); color: var(--text-2); border: 1px solid var(--border-strong);
+  border-radius: 50%; width: 36px; height: 36px; font-size: 1.15rem; line-height: 1; cursor: pointer; }
+.wg-arrows button:disabled { opacity: 0.35; cursor: default; }
+/* One day per panel; native flick/swipe with snap. The mobile panel is
+   slightly narrower than the strip so the next day peeks in as a
+   swipe hint. */
+.wg-strip { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory;
+  scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+.wg-strip::-webkit-scrollbar { display: none; }
+.wg-strip:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+.wg-panel { flex: 0 0 100%; scroll-snap-align: start; min-width: 0; }
+@media (max-width: 640px) {
+  .wg-panel { flex-basis: calc(100% - 28px); }
+  .wg-arrows { display: none; }
+  .wg-tabs button { padding: 6px 11px; font-size: 0.82rem; }
+}
+.wg-svg { display: block; width: 100%; height: auto; }
+.wg-night { fill: color-mix(in srgb, var(--bg-deep) 55%, transparent); }
+.wg-grid { stroke: var(--border); stroke-width: 1; }
+.wg-axis { fill: var(--muted-2); font-size: 13px; }
+.wg-unit { font-size: 12px; }
+.wg-wind-area { fill: color-mix(in srgb, var(--accent-2) 32%, transparent); }
+.wg-wind-line { fill: none; stroke: var(--accent-2); stroke-width: 2.5; stroke-linejoin: round; }
+.wg-gust-band { fill: color-mix(in srgb, var(--accent-2) 12%, transparent); }
+.wg-gust-line { fill: none; stroke: color-mix(in srgb, var(--accent-2) 65%, var(--white));
+  stroke-width: 1.5; stroke-dasharray: 5 4; stroke-linejoin: round; }
+.wg-dir path { fill: var(--accent-2); }
+.wg-now line { stroke: var(--white); stroke-width: 2; }
+.wg-now text { fill: var(--white); font-size: 12px; font-weight: 700; }
+.wg-tide { fill: var(--muted); font-size: 13px; }
+.wg-cross-line { stroke: var(--white); stroke-width: 1; opacity: 0.7; }
+.wg-cross-wind { fill: var(--accent-2); stroke: var(--white); stroke-width: 1.5; }
+.wg-cross-gust { fill: var(--surface); stroke: var(--accent-2); stroke-width: 2; }
+.wg-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
+  color: var(--muted); font-size: 0.82rem; margin: 6px 0 4px; }
+.wg-key { display: inline-block; width: 18px; height: 4px; border-radius: 2px; vertical-align: middle; margin-right: -8px; }
+.wg-key-wind { background: var(--accent-2); }
+.wg-key-gust { background: repeating-linear-gradient(to right,
+  color-mix(in srgb, var(--accent-2) 65%, var(--white)) 0 5px, transparent 5px 9px); }
+.wg-legend-note { color: var(--muted-2); }
+.wg-tip { position: fixed; left: 0; top: 0; z-index: 50; width: max-content; max-width: calc(100vw - 16px);
+  will-change: transform; background: var(--surface-2); border: 1px solid var(--border-hover);
+  border-radius: var(--radius-sm); padding: 8px 11px; pointer-events: none; font-size: 0.85rem;
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--shadow) 55%, transparent); }
