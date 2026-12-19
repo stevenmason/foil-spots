@@ -52,11 +52,24 @@ function tideScore(h: Hour, v: RunVariant): number {
 // swell is heavily penalised. Aligned swell is fine at any size.
 // Multiple components: the worst dominates, others add a smaller penalty.
 // Wind wave is aligned with the wind by definition, so it never penalises.
-function componentScore(heightM: number, dir: number, windDir: number): number {
+// Exported so the "why" text in Downwind ranks components by the same
+// penalty that actually cost the points, instead of a copy of the formula.
+export function swellComponentPenalty(heightM: number, dir: number, windDir: number): number {
   const diff = Math.abs(((dir - windDir + 540) % 360) - 180); // 0 = aligned
   const misalignment = diff / 180;
-  const penalty = misalignment * (30 + 55 * Math.min(1, heightM / 1.2));
-  return Math.max(5, Math.round(100 - penalty));
+  // The flat 30-point base is what makes even small misaligned swell
+  // cost, but applied in full at any height it cliffed at the 0.02 m
+  // component filter in weather.ts: 0.020 m opposing swell was dropped
+  // (swell score 95), 0.021 m scored 69 — ~5 points off a coast run's
+  // total for 1 mm — and 2 cm scored almost the same as 10 cm. Ramp
+  // the base in with height, reaching full at 0.2 m; at and above
+  // 0.2 m scores are exactly as before.
+  const base = 30 * Math.min(1, heightM / 0.2);
+  return misalignment * (base + 55 * Math.min(1, heightM / 1.2));
+}
+
+function componentScore(heightM: number, dir: number, windDir: number): number {
+  return Math.max(5, Math.round(100 - swellComponentPenalty(heightM, dir, windDir)));
 }
 
 export function swellScore(h: Hour): number {
