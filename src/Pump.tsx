@@ -92,6 +92,9 @@ export function scoreSpot(spot: Spot, h: Hour): number {
 const fmtHour = (d: Date) => new Intl.DateTimeFormat('en-NZ', { hour: 'numeric', hourCycle: 'h12', timeZone: 'Pacific/Auckland' }).format(d).toLowerCase().replace(' ', '');
 
 const dayFmt = new Intl.DateTimeFormat('en-NZ', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Pacific/Auckland' });
+// Strip labels share downwind's narrow label column: "Mon, 21 Dec"
+// overflowed it on phones and was clipped by the cells.
+const stripDayFmt = new Intl.DateTimeFormat('en-NZ', { weekday: 'short', day: 'numeric', timeZone: 'Pacific/Auckland' });
 const verdict = (score: number) => score >= 70 ? 'ON' : score >= 40 ? 'MARGINAL' : 'OFF';
 const compass = (deg: number) => ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'][Math.round((((deg % 360) + 360) % 360) / 22.5) % 16];
 
@@ -288,7 +291,9 @@ export default function Pump() {
             </p>
             {days.map((day) => (
               <div className="strip-row" key={day.key}>
-                <span className="strip-day">{day.key === dayKey(new Date()) ? 'Today' : day.label}</span>
+                <span className="strip-day">{day.key === dayKey(new Date()) ? 'Today'
+                  : day.key === dayKey(new Date(Date.now() + 86400_000)) ? 'Tomorrow'
+                  : stripDayFmt.format(day.date)}</span>
                 <div className="strip">
                   {Array.from({ length: 24 }, (_, hr) => {
                     const cell = scored.find(({ h }) => dayKey(h.time) === day.key && nzHour(h.time) === hr);

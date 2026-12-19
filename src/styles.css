@@ -15,6 +15,8 @@
   --radius: 12px; --radius-sm: 8px; --radius-control: 10px;
   --radius-lg: 14px; --radius-pill: 999px; --radius-xs: 4px;
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-2-5: 10px; --space-5: 20px; --space-6: 24px; --space-7: 28px;
+  --day-label-w: 68px; /* strip day-label column; axis labels offset by this + gap */
   --toggle-top: 12px; /* List/Map toggle offset — identical in both views */
 }
 
@@ -498,3 +500,61 @@ a:focus-visible, button:focus-visible, input[type='range']:focus-visible {
   will-change: transform; background: var(--surface-2); border: 1px solid var(--border-hover);
   border-radius: var(--radius-sm); padding: 8px 11px; pointer-events: none; font-size: 0.85rem;
   box-shadow: 0 10px 30px color-mix(in srgb, var(--shadow) 55%, transparent); }
+
+/* List padding review (20 Dec): one spacing scale for the list views.
+   Overview/card content edges align, options sit in one desktop row,
+   paragraph margins inside cards are explicit (UA defaults made dock
+   start airier than downwind), and tap targets reach 40px. */
+main { padding: calc(var(--toggle-top) + env(safe-area-inset-top, 0px)) var(--space-4) var(--space-4); }
+.crumbs { margin-top: var(--space-2); }
+h1 { margin: var(--space-2) 0 var(--space-1); }
+.overview { padding: var(--space-4); margin-bottom: var(--space-3); }
+.ov-head { margin-bottom: var(--space-3); }
+.ov-grid { gap: var(--space-3); }
+.ov-foot { margin-top: var(--space-3); padding-top: var(--space-3); }
+.wind-graph { margin-top: var(--space-3); padding-top: var(--space-1); }
+.wg-toggle { padding: var(--space-2) 0; }
+/* The first .list-nav rule set flex-direction: column (for the centred
+   toggle stack) and the later row rule never reset it, so desktop
+   options stacked in three centred rows. Row on desktop, stack on phone. */
+.list-nav { flex-direction: row; gap: var(--space-3); margin-bottom: var(--space-4); }
+.segmented button { min-height: 40px; padding: var(--space-2) var(--space-4); }
+.sort-select { min-height: 40px; padding: var(--space-2) var(--space-3); }
+.card { padding: var(--space-3); margin-bottom: var(--space-2-5); }
+.meta { margin-top: var(--space-1); }
+/* Dock-start meta is a <p> outside the card head: kill the UA bottom
+   margin so its gap to the strips matches downwind's day-strips. */
+.card > .meta { margin-bottom: 0; }
+.day-strips { margin-top: var(--space-3); }
+.card > .meta + .strip-row { margin-top: var(--space-3); }
+.strip-row { margin-top: 3px; }
+.day-label, .strip-day { width: var(--day-label-w); }
+.strip-labels { margin: var(--space-1) 0 0 calc(var(--day-label-w) + var(--space-2)); }
+.now-note { margin: var(--space-1) 0 0 calc(var(--day-label-w) + var(--space-2)); }
+.detail { margin-top: var(--space-2); padding-top: var(--space-2); }
+.detail p { margin: 0 0 var(--space-2); }
+.detail p:last-child { margin-bottom: 0; }
+.mini-map-wrap { margin-bottom: var(--space-3); }
+footer { margin: var(--space-2) 0 var(--space-2); }
+@media (min-width: 1024px) {
+  main { padding: calc(var(--toggle-top) + env(safe-area-inset-top, 0px)) var(--space-7) var(--space-5); }
+  /* Card padding matches the overview's, so content edges line up. */
+  .card { padding: var(--space-4); margin-bottom: var(--space-4); }
+  .card-grid { gap: 0 var(--space-4); }
+}
+@media (max-width: 640px) {
+  :root { --day-label-w: 52px; }
+  .list-nav { flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-3); }
+  /* Was 32px via the header-nav rule — below a comfortable tap target. */
+  header nav .segmented button, .segmented button { min-height: 40px; padding: var(--space-2) var(--space-3); }
+  .ov-grid { gap: var(--space-3); }
+}
+@media (max-width: 640px) {
+  /* List/Map toggle keeps the list view's size in map view too, so it
+     doesn't shrink when switching. */
+  .map-controls .segmented button { min-height: 40px; padding: var(--space-2) var(--space-3); }
+}
+.map-controls .segmented { padding: 3px; }
+@media (max-width: 640px) {
+  .options-btn { min-height: 40px; padding: var(--space-2) var(--space-3); }
+}
