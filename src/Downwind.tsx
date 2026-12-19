@@ -178,13 +178,16 @@ function distanceKmValue(run: Run): number | null {
 // The penalty rises smoothly toward 35 points (about 9 at 1 h, 18 at
 // 1.5 h, 24 at 2.5 h), so there is no cliff at the threshold. Runs
 // with no stated distance are short harbour laps and stay unpenalised.
+// Floored at 0 like every other score in the app: a long run with a
+// poor peak otherwise pilled negative (Maketu at 12 km/h, peak 20,
+// showed -4). Floored ties still rank by peak via the sort tie-break.
 // One helper for both sort and pill, like contextScore above.
 function matchScore(b: RunBoard, speedKmh: number): number {
   const km = distanceKmValue(b.run);
   if (km === null) return b.window.peak.score;
   const minutes = (km / speedKmh) * 60;
   const penalty = minutes > 45 ? 35 * (1 - 45 / minutes) : 0;
-  return b.window.peak.score - penalty;
+  return Math.max(0, b.window.peak.score - penalty);
 }
 
 // hoursSinceLow/High is 99 when no tide extremum exists in the series
