@@ -558,3 +558,23 @@ footer { margin: var(--space-2) 0 var(--space-2); }
 @media (max-width: 640px) {
   .options-btn { min-height: 40px; padding: var(--space-2) var(--space-3); }
 }
+
+/* Map toggle parity (QA 20 Dec): the padding review matched the map
+   toggle's height to the list view's, but its buttons kept the compact
+   map font/padding, so it still shrank when switching (114.6 -> 103.5px
+   wide on a 390px phone, 130.6 -> 128px on desktop) — and on phones the
+   toggle+Options row was centred as a unit, shifting the toggle itself
+   43px left of its list-view centre. Same button size as the list
+   toggle, and on phones the toggle is centred on its own with Options
+   parked to its left (the right side has the zoom control; at 360px
+   Options on the right would run into it). */
+.map-controls-row .segmented button { font-size: 0.95rem; padding: var(--space-2) var(--space-4); }
+@media (max-width: 640px) {
+  .map-controls-row .segmented button { padding: var(--space-2) var(--space-3); }
+  .map-controls { left: 0; right: 0; transform: none; }
+  .map-controls-row { position: relative; }
+  .options-btn {
+    position: absolute; right: calc(100% + var(--space-2));
+    top: 50%; transform: translateY(-50%); white-space: nowrap;
+  }
+}
