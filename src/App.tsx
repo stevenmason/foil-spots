@@ -82,6 +82,7 @@ function RouteChrome() {
     window.scrollTo(0, 0);
     document.title =
       pathname === '/tauranga/downwind' ? 'Tauranga Downwind — Foil Spots'
+      : pathname === '/tauranga/dock-start' ? 'Tauranga Dock Start — Foil Spots'
       : pathname === '/tauranga' ? 'Tauranga — Foil Spots'
       : 'Foil Spots';
   }, [pathname]);
