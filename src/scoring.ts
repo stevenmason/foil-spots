@@ -25,7 +25,18 @@ function directionScore(dir: number, v: RunVariant): number {
   if (outsideOpt === 0) return 100;
   const outsideWin = inWindow(dir, v.windMin, v.windMax);
   if (outsideWin === 0) return 100 - Math.min(40, outsideOpt * 1.2);
-  return Math.max(0, 60 - outsideWin * 2);
+  // Outside the window, decay from that edge's own in-window score rather
+  // than dropping straight to 60: where the optimal range reaches (or
+  // nearly reaches) the window edge, the old formula cliffed — Matakana
+  // Island Jetty scored 93 at 250° and 83 at 249.5°, and the coast reverse
+  // runs 97 at 110° and 79 at 110.5°. In-window scores are unchanged.
+  // Shift dir beside the window (which may run past 360) to tell which
+  // edge it fell outside.
+  const mid = (v.windMin + v.windMax) / 2;
+  const d = dir + 360 * Math.round((mid - dir) / 360);
+  const edgeOutsideOpt = d < v.windMin ? v.windOptMin - v.windMin : v.windMax - v.windOptMax;
+  const edgeScore = 100 - Math.min(40, Math.max(0, edgeOutsideOpt) * 1.2);
+  return Math.max(0, edgeScore - outsideWin * 2);
 }
 
 function strengthScore(kn: number, minKn: number): number {
