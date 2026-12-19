@@ -201,6 +201,26 @@ export default function WindGraph({ hours }: { hours: Hour[] }) {
     });
   };
 
+  // A touch tap's pointer leaves the strip the moment the finger lifts,
+  // so pointerleave must not dismiss the tooltip (see below) — instead
+  // a tap outside the graph or a page scroll does, mirroring the hour
+  // tooltip in Downwind. The tip is position:fixed, so without this it
+  // would float over the cards while the page scrolls under it.
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!(e.target as Element | null)?.closest?.('.wind-graph')) hideTip();
+    };
+    window.addEventListener('pointerdown', onDown);
+    window.addEventListener('scroll', hideTip, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('scroll', hideTip);
+    };
+    // hideTip only touches refs; re-binding per render would churn.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
   // Tap/hover crosshair + tooltip, fully imperative like the strip
   // tooltip in Downwind: moving across hours never re-renders.
   const onPointer = (day: WindDay) => (e: React.PointerEvent<HTMLElement>) => {
@@ -276,7 +296,8 @@ export default function WindGraph({ hours }: { hours: Hour[] }) {
             aria-label="Wind by hour, one panel per day. Use left and right arrow keys to change day."
             onScroll={hideTip}
             onPointerDown={onDragStart} onPointerMove={onDragMove}
-            onPointerUp={onDragEnd} onPointerCancel={onDragEnd} onPointerLeave={() => { onDragEnd(); hideTip(); }}
+            onPointerUp={onDragEnd} onPointerCancel={onDragEnd}
+            onPointerLeave={(e) => { onDragEnd(); if (e.pointerType === 'mouse') hideTip(); }}
             onKeyDown={(e) => {
               if (e.key === 'ArrowRight' && active < days.length - 1) { e.preventDefault(); scrollToDay(active + 1); }
               if (e.key === 'ArrowLeft' && active > 0) { e.preventDefault(); scrollToDay(active - 1); }
