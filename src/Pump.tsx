@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { fetchForecast, type Hour } from './weather';
@@ -118,9 +118,23 @@ const tideSince = (h: Hour): string | null => {
   return since >= 99 ? null : `~${since}h after ${h.tide === 'incoming' ? 'low' : 'high'}`;
 };
 
+// Desktop list layout breakpoint, matching the CSS in styles.css
+// (same hook as Downwind).
+function useWideLayout(): boolean {
+  const [wide, setWide] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const onChange = (e: MediaQueryListEvent) => setWide(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  return wide;
+}
+
 export default function Pump() {
   const forecast = useQuery({ queryKey: ['forecast'], queryFn: fetchForecast, staleTime: 30 * 60_000 });
   const [open, setOpen] = useState<string | null>(null);
+  const wideLayout = useWideLayout();
   const hours = forecast.data?.harbour ?? [];
   const now = Date.now();
   const upcoming = hours.filter((h) => h.time.getTime() + 3600_000 > now);
@@ -178,8 +192,15 @@ export default function Pump() {
       )}
       {forecast.isLoading && <p>Loading forecast…</p>}
       {forecast.isError && <p className="error">Couldn't load forecast.</p>}
+      {/* Desktop: two independent columns dealt alternately (1,3,5… /
+          2,4,6…) like Downwind, so the ranking still reads across the
+          top row while an expanded card only pushes its own column
+          down. Plain grid rows left a card-height empty gap under the
+          neighbour of an expanded card. Mobile keeps one column. */}
       <div className="card-grid">
-        {board.map(({ spot, scored, best, bestToday, nowScore }) => (
+        {(wideLayout ? [0, 1] : [0]).map((col) => (
+          <div className="card-col" key={col}>
+            {board.filter((_, i) => !wideLayout || i % 2 === col).map(({ spot, scored, best, bestToday, nowScore }) => (
           <article className="card" id={`spot-${slug(spot.name)}`} key={spot.name}>
             <button type="button" className="card-head" aria-expanded={open === spot.name}
               onClick={() => setOpen(open === spot.name ? null : spot.name)}>
@@ -225,6 +246,8 @@ export default function Pump() {
               </div>
             )}
           </article>
+            ))}
+          </div>
         ))}
       </div>
       <footer>Best in no or little wind; mid wind from a good direction can still work, very high wind rates low everywhere. Forecast data by <a href="https://open-meteo.com">Open-Meteo</a> (CC BY 4.0; free tier is non-commercial). Tide timing is modelled, not official LINZ predictions. Scores are estimates — check depth and other water users before starting.</footer>
