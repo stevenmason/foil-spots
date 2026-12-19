@@ -1,5 +1,9 @@
 import { useEffect, useRef } from 'react';
 import L from 'leaflet';
+// Own CSS import: this component is lazy-loaded separately from MapView,
+// so expanding a card before ever opening the map must not depend on
+// MapView's stylesheet having been loaded first.
+import 'leaflet/dist/leaflet.css';
 import type { Run } from './runs';
 import { resolveToken, type TokenName } from './theme';
 
