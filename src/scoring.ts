@@ -52,7 +52,17 @@ function tideScore(h: Hour, v: RunVariant): number {
   // hoursSince* are the 99 sentinel): direction is unknown, so score
   // neutrally instead of penalising a guessed direction as "wrong tide".
   if (h.hoursSinceLow >= 99 && h.hoursSinceHigh >= 99) return 80;
-  if (h.tide !== v.tide) return 5;
+  if (h.tide !== v.tide) {
+    // Ramp in from slack water instead of switching straight to 5 at
+    // the turn: the hour before high (correct tide, far from ideal)
+    // floors at 35, so an instant 5 — plus the instant 0.55 scale
+    // below — dropped a perfect-wind harbour run ~71 → 32 in one hour
+    // while the current was still near zero. At the turn itself the
+    // tide part matches that 35 floor; by 2h after it, the wrong
+    // current is established and the part reaches 5 as before.
+    const sinceTurn = v.tide === 'incoming' ? h.hoursSinceHigh : h.hoursSinceLow;
+    return Math.max(5, 35 - 15 * sinceTurn);
+  }
   const since = v.tide === 'incoming' ? h.hoursSinceLow : h.hoursSinceHigh;
   const ideal = v.tideOffsetH ?? 2;
   return Math.max(35, 100 - Math.abs(since - ideal) * 18);
@@ -113,7 +123,12 @@ export function scoreRun(run: Run, h: Hour): ScoredHour {
     // wrong-tide hour still ranks by its wind instead of every such hour
     // piling up at one flat number (and 40 was still amber).
     if (run.area === 'harbour' && v.tide !== 'any' && h.tide !== v.tide
-      && !(h.hoursSinceLow >= 99 && h.hoursSinceHigh >= 99)) score *= 0.55;
+      && !(h.hoursSinceLow >= 99 && h.hoursSinceHigh >= 99)) {
+      // Same slack-water ramp as tideScore: full 0.55 only once the
+      // wrong current has had 2h to establish, none at the turn itself.
+      const sinceTurn = v.tide === 'incoming' ? h.hoursSinceHigh : h.hoursSinceLow;
+      score *= 1 - 0.45 * Math.min(1, sinceTurn / 2);
+    }
     // Weak wind can't be green no matter how perfect direction/tide are.
     // The ceiling rises smoothly with wind relative to the run's minimum
     // (55 at 80% of minimum, 85 at the minimum itself, gone by 120%), so
