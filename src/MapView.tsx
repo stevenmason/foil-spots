@@ -242,7 +242,6 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
       for (const p of particles) {
         const ll = map.containerPointToLatLng([p.x, p.y]);
         const [u, v] = sampleWind(grid, ll.lat, ll.lng, gridHour);
-        const speed = Math.hypot(u, v);
         const scale = 0.06 * dt; // px per 60fps frame per knot (slow wind = slow particles, by design)
         const nx = p.x + u * scale;
         const ny = p.y - v * scale;
@@ -250,9 +249,16 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
         ctx.lineTo(nx, ny);
         p.vx = nx - p.x; p.vy = ny - p.y;
         p.x = nx; p.y = ny; p.age += dt;
-        if (p.age > 90 || speed < 0.5 || nx < 0 || ny < 0 || nx > size.x || ny > size.y) {
+        // No low-speed respawn: below 0.5 kn it fired every frame, so
+        // in a calm every particle teleported to a random spot 60x a
+        // second and the map flickered with activity exactly when the
+        // wind was still (and 0.49 vs 0.50 kn was a cliff). Slow wind
+        // should look slow; the age limit already recycles particles
+        // that barely move, about every 1.5 s.
+        if (p.age > 90 || nx < 0 || ny < 0 || nx > size.x || ny > size.y) {
           p.x = Math.random() * size.x;
           p.y = Math.random() * size.y;
+          p.vx = 0; p.vy = 0; // don't draw the old step as a halo at the new spot
           p.age = 0;
         }
       }
