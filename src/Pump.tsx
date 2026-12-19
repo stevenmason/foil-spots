@@ -55,9 +55,16 @@ export function scoreSpot(spot: Spot, h: Hour): number {
     if (inRanges(h.windDir, spot.badWind)) score -= 18 * dirFactor;
   }
   // Tide: near high best; high-only spots are unusable near low.
+  // "Approaching" must be gated on tide direction: hoursSinceLow keeps
+  // counting past high (and vice versa), so a bare `>= 5` stayed true
+  // for most of the cycle — high-best spots got -12 mid-incoming and
+  // +5 on the way down to low, and Salisbury was capped at 15 in the
+  // hour before high, its best hour. Both sentinels (99) means the
+  // tide direction is unknown, so neither window applies.
   const sinceHigh = h.hoursSinceHigh, sinceLow = h.hoursSinceLow;
-  const nearHigh = sinceHigh <= 1 || sinceLow >= 5;
-  const nearLow = sinceLow <= 1 || sinceHigh >= 5;
+  const tideKnown = sinceHigh < 99 || sinceLow < 99;
+  const nearHigh = tideKnown && (sinceHigh <= 1 || (h.tide === 'incoming' && sinceLow >= 5));
+  const nearLow = tideKnown && (sinceLow <= 1 || (h.tide === 'outgoing' && sinceHigh >= 5));
   if (spot.tide === 'high-only' && nearLow) score = Math.min(score, 15);
   else if (spot.tide !== 'any') score += nearHigh ? 5 : nearLow ? -12 : 0;
   return Math.max(0, Math.min(100, Math.round(score)));
