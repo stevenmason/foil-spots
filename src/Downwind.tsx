@@ -1,11 +1,23 @@
 import { Link } from 'react-router-dom';
-import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Component, Suspense, lazy, memo, startTransition, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { RUNS, type Run } from './runs';
 import { fetchForecast, type Hour } from './weather';
 import { scoreRun, light, swellComponentPenalty, type ScoredHour } from './scoring';
-import MapView from './MapView';
-import MiniMap from './MiniMap';
+// Leaflet is ~150 kB of the bundle and only the map view / an expanded
+// card need it, so load both map components on demand instead of making
+// every list-view visit (the common case, often on a phone) download it.
+const MapView = lazy(() => import('./MapView'));
+const MiniMap = lazy(() => import('./MiniMap'));
+
+// A lazy chunk can fail to load (offline first map open, or a stale tab
+// after a deploy renamed the chunk). Without a boundary that rejection
+// unmounts the whole app; with one, the list and controls stay usable.
+class MapBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() { return this.state.failed ? this.props.fallback : this.props.children; }
+}
 import { fetchWindGrid } from './windgrid';
 import { cssVar, scoreToken, type TokenName } from './theme';
 
@@ -378,7 +390,11 @@ const RunCard = memo(function RunCard({ board, groups, open, onToggle, showTip, 
       </div>
       {open && (
         <div className="detail" id={`run-detail-${run.id}`}>
-          <MiniMap run={run} token={scoreToken(light(peak.score))} />
+          <MapBoundary fallback={<div className="mini-map-wrap"><div className="mini-map map-unavailable">Map unavailable — reload the page to retry.</div></div>}>
+            <Suspense fallback={<div className="mini-map-wrap"><div className="mini-map" aria-hidden /></div>}>
+              <MiniMap run={run} token={scoreToken(light(peak.score))} />
+            </Suspense>
+          </MapBoundary>
           <p>{run.notes}</p>
           <p>
             Ideal: {run.variants.map((v) => {
@@ -741,6 +757,8 @@ export default function Downwind() {
         const sel = shown[0].hours[idx];
         return (
           <div className="map-mode">
+            <MapBoundary fallback={<div className="map-full map-unavailable">Map unavailable — reload the page to retry, or switch back to List.</div>}>
+            <Suspense fallback={<div className="map-full" aria-label="Loading map" />}>
             <MapView
               runs={mapRuns}
               grid={windGrid.data ?? null}
@@ -755,6 +773,8 @@ export default function Downwind() {
               // area the top-ranked/filtered run happens to use.
               swells={data.coast.find((h) => h.time.getTime() === sel.hour.time.getTime())?.swells ?? sel.hour.swells}
             />
+            </Suspense>
+            </MapBoundary>
             <div className="map-controls">
               <div className="map-controls-row">
                 <Segmented options={['list', 'map'] as const} value={view} onChange={(v) => startTransition(() => setView(v))} label="View" />

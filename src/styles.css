@@ -431,3 +431,8 @@ a:focus-visible, button:focus-visible, input[type='range']:focus-visible {
   .ability input[type="range"] { flex: 1; min-width: 0; width: auto; }
   .ability-val { min-width: 48px; text-align: right; }
 }
+
+/* Lazy map chunk failed to load (offline / stale tab): keep the slot
+   the map would have filled, with the way back stated plainly. */
+.map-unavailable { display: flex; align-items: center; justify-content: center;
+  text-align: center; color: var(--muted); padding: var(--space-4); }
