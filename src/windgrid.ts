@@ -14,6 +14,17 @@ export interface WindGrid {
   v: number[][][];
 }
 
+// One location's slice of the multi-location Open-Meteo response
+// (timeformat=unixtime). `hourly` is optional because an error/partial
+// body may omit it; the shape guard in fetchWindGrid validates it.
+interface WindGridPoint {
+  hourly?: {
+    time: number[];
+    wind_speed_10m: (number | null)[];
+    wind_direction_10m: (number | null)[];
+  };
+}
+
 const LATS = [-37.45, -37.53, -37.61, -37.69, -37.77, -37.85];
 const LONS = [176.0, 176.1, 176.2, 176.3, 176.4, 176.5, 176.6];
 
@@ -27,14 +38,15 @@ export async function fetchWindGrid(): Promise<WindGrid> {
     `&timezone=Pacific%2FAuckland&forecast_days=4&past_days=1&timeformat=unixtime`;
   const res = await fetch(url, { signal: timeoutSignal() });
   if (!res.ok) throw new HttpError(res.status, `Wind grid request failed (${res.status})`);
-  const data = await res.json();
+  // Cast at the trust boundary; every point is shape-guarded below.
+  const data = (await res.json()) as WindGridPoint | WindGridPoint[];
   const list = Array.isArray(data) ? data : [data];
   // A short response would leave holes that sampleWind would crash on.
   if (list.length !== points.length) throw new Error('Wind grid response incomplete');
   const u: number[][][] = [];
   const v: number[][][] = [];
   let times: number[] = [];
-  list.forEach((point: any, i: number) => {
+  list.forEach((point, i) => {
     const latIdx = Math.floor(i / LONS.length);
     const lonIdx = i % LONS.length;
     u[latIdx] ??= [];
@@ -42,14 +54,14 @@ export async function fetchWindGrid(): Promise<WindGrid> {
     // Same shape guard as the main forecast: missing/short hourly arrays
     // would crash here or leave NaN holes sampleWind interpolates over.
     const hourly = point?.hourly;
-    if (!Array.isArray(hourly?.time) || !hourly.time.length ||
+    if (!hourly || !Array.isArray(hourly.time) || !hourly.time.length ||
         hourly.wind_speed_10m?.length !== hourly.time.length ||
         hourly.wind_direction_10m?.length !== hourly.time.length) {
       throw new Error('Wind grid response incomplete');
     }
-    times = (hourly.time as number[]).map((t) => t * 1000);
-    const speeds: (number | null)[] = hourly.wind_speed_10m;
-    const dirs: (number | null)[] = hourly.wind_direction_10m;
+    times = hourly.time.map((t) => t * 1000);
+    const speeds = hourly.wind_speed_10m;
+    const dirs = hourly.wind_direction_10m;
     u[latIdx][lonIdx] = speeds.map((sp, h) => -(sp ?? 0) * Math.sin(((dirs[h] ?? 0) * Math.PI) / 180));
     v[latIdx][lonIdx] = speeds.map((sp, h) => -(sp ?? 0) * Math.cos(((dirs[h] ?? 0) * Math.PI) / 180));
   });
