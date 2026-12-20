@@ -194,14 +194,17 @@ describe('wind strength sweep and the weak-wind ceiling', () => {
 });
 
 describe('tide', () => {
-  it('correct-tide sweep has no cliff (≤1 point per 0.1h since low)', () => {
+  it('correct-tide sweep has no cliff (≤5 points per 0.1h since low)', () => {
+    // The slack ramp (below) rises steeply but continuously from the
+    // turn to the ideal offset — a slope, not a step. 5/0.1h bounds
+    // that slope; the old instant jump at the turn was ~53 points.
     const scores = [];
     for (let t = 0; t <= 6; t += 0.1) {
       scores.push(scoreRun(sulphur, makeHour({
         tide: 'incoming', hoursSinceLow: t, hoursSinceHigh: 6 - t,
       })).score);
     }
-    expect(maxStep(scores)).toBeLessThanOrEqual(1);
+    expect(maxStep(scores)).toBeLessThanOrEqual(5);
   });
 
   it('wrong-tide ramp has no cliff at the turn (≤3 points per 0.1h)', () => {
@@ -224,6 +227,38 @@ describe('tide', () => {
       tide: 'outgoing', hoursSinceHigh: 0, hoursSinceLow: 6.2,
     })).score;
     expect(after).toBe(before);
+  });
+
+  it('score is also continuous across the wrong→correct turn', () => {
+    // The mirror cliff: established wrong tide (part 5, ×0.55) vs the
+    // slack hour itself, current still near zero. Before the slack
+    // ramp Sulphur jumped 31 → 84 here (perfect wind) and read green
+    // at low water; Tongaroa (outgoing, ideal +1h) jumped 28 → 86
+    // at high water.
+    const beforeLow = scoreRun(sulphur, makeHour({
+      tide: 'outgoing', hoursSinceHigh: 5.9, hoursSinceLow: 11.9,
+    })).score;
+    const atLow = scoreRun(sulphur, makeHour({
+      tide: 'incoming', hoursSinceLow: 0, hoursSinceHigh: 6,
+    }));
+    expect(atLow.score).toBe(beforeLow);
+    expect(light(atLow.score)).toBe('red');
+    const tongaroa = byId('tongaroa'); // outgoing, ideal +1h
+    const beforeHigh = scoreRun(tongaroa, makeHour({
+      tide: 'incoming', hoursSinceLow: 5.9, hoursSinceHigh: 11.9,
+    })).score;
+    const atHigh = scoreRun(tongaroa, makeHour({
+      tide: 'outgoing', hoursSinceHigh: 0, hoursSinceLow: 6,
+    })).score;
+    expect(atHigh).toBe(beforeHigh);
+  });
+
+  it('slack ramp reaches the taught peak at the ideal offset', () => {
+    // Peak score/timing unchanged: only pre-ideal hours move.
+    expect(scoreRun(sulphur, makeHour({ hoursSinceLow: 2 })).score).toBe(100);
+    const halfway = scoreRun(sulphur, makeHour({ hoursSinceLow: 1 })).score;
+    expect(halfway).toBeGreaterThan(scoreRun(sulphur, makeHour({ hoursSinceLow: 0 })).score);
+    expect(halfway).toBeLessThan(100);
   });
 
   it('established wrong tide scales by 0.55 and still ranks by wind', () => {

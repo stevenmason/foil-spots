@@ -98,7 +98,19 @@ function tideScore(h: Hour, v: RunVariant): number {
   }
   const since = v.tide === 'incoming' ? h.hoursSinceLow : h.hoursSinceHigh;
   const ideal = v.tideOffsetH ?? 2;
-  return Math.max(35, 100 - Math.abs(since - ideal) * 18);
+  const curve = Math.max(35, 100 - Math.abs(since - ideal) * 18);
+  // Ramp in from slack water on this side of the turn too. The
+  // wrong-tide ramp above smooths correct→wrong (the hour after high
+  // matches the hour before it), but wrong→correct still cliffed:
+  // established wrong tide floors the part at 5, then the turn hour
+  // itself scored 64 (ideal +2h) or 82 (ideal +1h) while the current
+  // was still near zero — Sulphur Point jumped 26 → 83 between 9am
+  // and the 10am low on 21 Dec 2026, Matakana 29 → 91. Starting the
+  // part at that same 5 and reaching the curve at the variant's
+  // ideal offset keeps the peak score and timing exactly as taught;
+  // only the slack hour(s) before ideal stop reading as green.
+  if (ideal > 0 && since < ideal) return 5 + (curve - 5) * (since / ideal);
+  return curve;
 }
 
 // Coast: swell that doesn't line up with the wind/run makes bumps hard to
@@ -161,6 +173,19 @@ export function scoreRun(run: Run, h: Hour): ScoredHour {
       // wrong current has had 2h to establish, none at the turn itself.
       const sinceTurn = v.tide === 'incoming' ? h.hoursSinceHigh : h.hoursSinceLow;
       score *= 1 - 0.45 * Math.min(1, sinceTurn / 2);
+    }
+    // Mirror image on the way back: the 0.55 scale must also ramp
+    // *out* after the turn into the correct tide, or removing it in
+    // one step re-creates half the cliff even with the tide part
+    // ramped above (perfect wind: 31 just before low, 57 at low).
+    // Same progress as the part ramp, so at slack the total matches
+    // the established-wrong-tide hour before the turn exactly, and
+    // by the ideal offset the scale is gone.
+    if (run.area === 'harbour' && v.tide !== 'any' && h.tide === v.tide
+      && !(h.hoursSinceLow >= 99 && h.hoursSinceHigh >= 99)) {
+      const since = v.tide === 'incoming' ? h.hoursSinceLow : h.hoursSinceHigh;
+      const ideal = v.tideOffsetH ?? 2;
+      if (ideal > 0 && since < ideal) score *= 0.55 + 0.45 * (since / ideal);
     }
     // Weak wind can't be green no matter how perfect direction/tide are.
     // The ceiling rises smoothly with wind relative to the run's minimum
