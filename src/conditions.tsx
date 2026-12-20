@@ -1,0 +1,73 @@
+import { cssVar, type TokenName } from './theme';
+import type { Hour } from './weather';
+
+// Shared condition display helpers (Weather circles,
+// tooltips): one compass/arrow/tide implementation so every surface
+// describes the same forecast the same way.
+
+export const compass = (deg: number) =>
+  ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'][
+    Math.round((((deg % 360) + 360) % 360) / 22.5) % 16
+  ];
+
+export const ft = (m: number) => `${(m * 3.28084).toFixed(1)} ft`;
+// Period is 0 when Open-Meteo omits it; "@ 0s" would read as data.
+export const periodText = (s: number) => (s > 0 ? ` @ ${Math.round(s)}s` : '');
+
+// Arrow pointing where the wind/swell is heading (from-direction + 180).
+// Length/opacity scale with strength.
+export function DirArrow({ fromDeg, strength, max, token, size = 22 }: {
+  fromDeg: number; strength: number; max: number; token: TokenName; size?: number;
+}) {
+  const scale = 0.6 + Math.min(1, strength / max) * 0.7;
+  return (
+    <svg className="dir-arrow" width={size} height={size} viewBox="0 0 24 24" aria-hidden
+      style={{ transform: `rotate(${(fromDeg + 180) % 360}deg) scale(${scale})`, opacity: 0.45 + Math.min(1, strength / max) * 0.55, color: cssVar(token) }}>
+      <path d="M12 2 L17 14 L12 11 L7 14 Z" fill="currentColor" />
+      <rect x="11" y="11" width="2" height="9" fill="currentColor" />
+    </svg>
+  );
+}
+
+// Tide as a circle whose background fills to tide height with a wave top.
+export function TideCircle({ levelM, tide, clipId }: {
+  levelM: number; tide: 'incoming' | 'outgoing'; clipId: string;
+}) {
+  const pct = Math.max(4, Math.min(96, ((levelM + 1.1) / 2.2) * 100));
+  const y = 56 - (pct / 100) * 56;
+  return (
+    <span className="kpi-icon tide-circle" aria-hidden>
+      <svg viewBox="0 0 56 56" width="56" height="56">
+        <defs><clipPath id={clipId}><circle cx="28" cy="28" r="28" /></clipPath></defs>
+        <g clipPath={`url(#${clipId})`}>
+          <path className="tide-wave" d={`M0 ${y} Q 14 ${y - 5} 28 ${y} T 56 ${y} V56 H0 Z`} />
+        </g>
+      </svg>
+      <span className="tide-circle-arrow">{tide === 'incoming' ? '▲' : '▼'}</span>
+    </span>
+  );
+}
+
+// hoursSinceLow/High is 99 when no tide extremum exists in the series
+// (missing/flat sea-level data); never show that sentinel to the user.
+export const tideSince = (h: Hour): string | null => {
+  const since = h.tide === 'incoming' ? h.hoursSinceLow : h.hoursSinceHigh;
+  return since >= 99 ? null : `~${since}h after ${h.tide === 'incoming' ? 'low' : 'high'}`;
+};
+
+// Both sentinels set means no tide extremum precedes this hour in the
+// sea-level series, so the direction itself is a default guess, not
+// data — don't present it as fact.
+export const tideKnown = (h: Hour): boolean => h.hoursSinceLow < 99 || h.hoursSinceHigh < 99;
+
+// Live harbour image: the Port regenerates it every few minutes at a
+// fixed URL, so stamp the click time on it — otherwise the browser
+// can serve a cached copy and "live" quietly goes stale.
+export function LiveHarbourLink({ className = 'jump-link' }: { className?: string }) {
+  return (
+    <a className={className} href="https://www.port-tauranga.co.nz/cameras/potsum.jpg" target="_blank" rel="noreferrer"
+      onClick={(e) => { e.currentTarget.href = `https://www.port-tauranga.co.nz/cameras/potsum.jpg?t=${Date.now()}`; }}>
+      Live harbour data ↗
+    </a>
+  );
+}
