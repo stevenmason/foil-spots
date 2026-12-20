@@ -98,3 +98,33 @@ describe('pickVerdict', () => {
     expect(pickVerdict([], later, 'today').verdict.label).toBe('Best Wed, 23 Dec');
   });
 });
+
+describe('inconvenient-access verdict penalty', () => {
+  // Steven, 21 Dec 2026: the verdict shouldn't recommend an
+  // inconvenient-access run unless it is 20+ points better.
+  const jettyIdx = RUNS.findIndex((r) => r.id === 'maketu-jetty');
+
+  it('verdict picks the convenient run unless the inconvenient one is 20+ higher', () => {
+    const convenient = board(0, [makeScored(nzTime(0, 11), 75)]);
+    const jetty90 = board(jettyIdx, [makeScored(nzTime(0, 11), 90)]);
+    const pick = pickVerdict(rankVerdictWindows([jetty90, convenient], 'today', now), jetty90, 'today');
+    expect(pick.verdict.run.id).toBe(RUNS[0].id);
+    expect(pick.verdict.score).toBe(75); // actual score, penalty is ranking-only
+
+    const convenient69 = board(0, [makeScored(nzTime(0, 11), 69)]);
+    const pick2 = pickVerdict(rankVerdictWindows([convenient69, jetty90], 'today', now), jetty90, 'today');
+    expect(pick2.verdict.run.id).toBe('maketu-jetty');
+    expect(pick2.verdict.score).toBe(90);
+  });
+
+  it('second window follows the penalised order too', () => {
+    const convenient = board(0, [makeScored(nzTime(0, 11), 95)]);
+    const jetty = board(jettyIdx, [makeScored(nzTime(0, 16), 90)]);
+    const other = board(1, [makeScored(nzTime(0, 16), 75)]);
+    const { verdict, second } = pickVerdict(
+      rankVerdictWindows([jetty, other, convenient], 'today', now), convenient, 'today');
+    expect(verdict.run.id).toBe(RUNS[0].id);
+    // Jetty 90 ranks as 70, so the convenient 75 is the second window.
+    expect(second?.run.id).toBe(RUNS[1].id);
+  });
+});

@@ -2,7 +2,7 @@ import { Suspense, lazy, memo } from 'react';
 import type { Run } from './runs';
 import { HOUR_MS, compactDayFmt, fmtDayLabel, fmtHour, nzHour, nzMinutes } from './nztime';
 import { light, type ScoredHour } from './scoring';
-import type { RunBoard } from './daylogic';
+import { distanceKmValue, type RunBoard } from './daylogic';
 import { verdictWord } from './verdict';
 import { DirArrow, compass, ft, tideKnown } from './conditions';
 import { scoreToken } from './theme';
@@ -27,15 +27,9 @@ function compactDayLabel(label: string, d: Date): string {
   return label === 'Today' || label === 'Tomorrow' ? label : compactDayFmt.format(d);
 }
 
-// Stated distances can be ranges ("12–13"); use the midpoint for both
-// the distance sorts and the estimated completion time so they agree.
-// The Ability slider's job is that time estimate on each card —
-// distance ordering itself is explicit shortest/longest, not a
+// The Ability slider's job is the estimated completion time on each
+// card — distance ordering itself is explicit shortest/longest, not a
 // blended "match" score (Steven's UX call, 19 Dec 2026).
-export function distanceKmValue(run: Run): number | null {
-  const parts = run.distanceKm?.match(/[\d.]+/g)?.map(Number) ?? [];
-  return parts.length ? parts.reduce((a, b) => a + b, 0) / parts.length : null;
-}
 
 // Estimated completion time, compact and scannable: "~45 min" under an
 // hour, "~1h 25m" over it, "~2h" exactly on the hour (no trailing 0m).

@@ -11,7 +11,7 @@ import {
 } from './nztime';
 import { scoreRun, light, directionVsIdeal, directionWord, strengthWord, swellComponentPenalty, type ScoredHour } from './scoring';
 import {
-  bestWindow, contextScore, sortDay,
+  bestWindow, byRankPeak, contextScore, sortBoards, sortDay,
   type RunBoard,
 } from './daylogic';
 import { pickVerdict, rankVerdictWindows, verdictWord } from './verdict';
@@ -25,7 +25,7 @@ import Tabs from './Tabs';
 import { LiveHarbourLink, compass, ft, periodText, tideKnown, tideSince } from './conditions';
 import { cssVar, type TokenName } from './theme';
 import MapBoundary from './MapBoundary';
-import { RunCard, distanceKmValue } from './RunCard';
+import { RunCard } from './RunCard';
 
 function groupByDay(hours: ScoredHour[]): [string, ScoredHour[]][] {
   // Group by calendar date, not display label, so distinct dates can
@@ -255,7 +255,7 @@ export default function Downwind() {
       const nowHour = hours.reduce((a, b) =>
         Math.abs(b.hour.time.getTime() - now) < Math.abs(a.hour.time.getTime() - now) ? b : a, hours[0]);
       return hours.length ? [{ run, hours, window: bestWindow(hours, now), now: nowHour }] : [];
-    }).sort((a, b) => b.window.peak.score - a.window.peak.score);
+    }).sort(byRankPeak);
   }, [data]);
 
   // Nearest hour, not first-within-an-hour (which is the previous hour
@@ -264,43 +264,16 @@ export default function Downwind() {
   const nearestHour = (hs: Hour[] | undefined) => hs?.reduce((a, b) =>
     Math.abs(b.time.getTime() - Date.now()) < Math.abs(a.time.getTime() - Date.now()) ? b : a, hs[0]);
   const current = nearestHour(data?.harbour);
-  const shown = useMemo(() => {
-    const now = Date.now();
-    // Ties (and contexts with no daylight left) fall back to the
-    // best-window peak, so the order stays meaningful after sunset
-    // instead of collapsing to board order under a persisted sort.
-    const byPeak = (a: RunBoard, b: RunBoard) => b.window.peak.score - a.window.peak.score;
-    const day = sortDay(board, now);
-    const byContext = (a: RunBoard, b: RunBoard) => {
-      const sa = contextScore(a, sort, now, day);
-      const sb = contextScore(b, sort, now, day);
-      if (sa === null || sb === null) return sa === sb ? byPeak(a, b) : sa === null ? 1 : -1;
-      return sb - sa || byPeak(a, b);
-    };
-    const sorted = board.filter((b) => filter === 'all' || b.run.area === filter);
-    switch (sort) {
-      case 'today':
-      case 'next2h': sorted.sort(byContext); break;
-      case 'distance-asc':
-      case 'distance-desc': sorted.sort((a, b) => {
-        const da = distanceKmValue(a.run);
-        const db = distanceKmValue(b.run);
-        // No stated distance sorts last in both directions — unknown
-        // shouldn't top either list. Equal distances rank by peak.
-        if (da === null || db === null) return da === db ? byPeak(a, b) : da === null ? 1 : -1;
-        return (sort === 'distance-asc' ? da - db : db - da) || byPeak(a, b);
-      }); break;
-      case 'soonest': sorted.sort((a, b) =>
-        a.window.peak.hour.time.getTime() - b.window.peak.hour.time.getTime() || byPeak(a, b)); break;
-      default: sorted.sort(byPeak);
-    }
-    return sorted;
-  }, [board, filter, sort]);
+  const shown = useMemo(() => sortBoards(
+    board.filter((b) => filter === 'all' || b.run.area === filter),
+    sort, Date.now(), sortDay(board, Date.now()),
+  ), [board, filter, sort]);
   const dayGroups = useMemo(
     () => new Map(board.map((b) => [b.run.id, groupByDay(b.hours)])),
     [board],
   );
-  const top = [...shown].sort((a, b) => b.window.peak.score - a.window.peak.score)[0];
+  // Verdict fallback peak, ranked with the access penalty like the list.
+  const top = [...shown].sort(byRankPeak)[0];
   // Verdict day windows ranked like the default sort (verdict.ts).
   const verdictDay = sortDay(board, Date.now());
   const verdictWindows = useMemo(

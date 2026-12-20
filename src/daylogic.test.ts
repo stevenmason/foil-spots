@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestDayWindow, bestWindow, contextScore, sortDay, type RunBoard } from './daylogic';
+import { bestDayWindow, bestWindow, contextScore, rankScore, sortBoards, sortDay, type RunBoard } from './daylogic';
 import { RUNS } from './runs';
 import { makeScored, nzTime } from './test-helpers';
 
@@ -154,5 +154,51 @@ describe('bestWindow', () => {
     ];
     const w = bestWindow(hours, nzTime(0, 21).getTime());
     expect(w.peak.score).toBe(75);
+  });
+});
+
+describe('inconvenient-access ranking penalty', () => {
+  // Steven, 21 Dec 2026: Matakana Island Jetty, Pink Buoy,
+  // Te Puna → Pilot Bay and Entrance DW only rank above a
+  // convenient run when 20+ points higher.
+  const jetty = RUNS.find((r) => r.id === 'maketu-jetty')!;
+  const boardFor = (run: typeof RUNS[number], score: number): RunBoard => {
+    const hours = [makeScored(nzTime(0, 10), score)]; // inside next-2h from 9am
+    return { run, hours, window: { start: hours[0], end: hours[0], peak: hours[0] }, now: hours[0] };
+  };
+  const now = nzTime(0, 9).getTime();
+  const order = (boards: RunBoard[], sort: Parameters<typeof sortBoards>[1]) =>
+    sortBoards(boards, sort, now, 'today').map((b) => b.run.id);
+
+  it('flags exactly the four inconvenient runs', () => {
+    expect(RUNS.filter((r) => r.inconvenient).map((r) => r.id).sort())
+      .toEqual(['entrance', 'maketu-jetty', 'pink-buoy', 'te-puna']);
+  });
+
+  it('rankScore subtracts 20 only for inconvenient runs', () => {
+    expect(rankScore(jetty, 90)).toBe(70);
+    expect(rankScore(RUNS[0], 90)).toBe(90);
+  });
+
+  it('inconvenient 90 ranks below convenient 75, above convenient 69', () => {
+    for (const sort of ['overall', 'today', 'next2h'] as const) {
+      expect(order([boardFor(jetty, 90), boardFor(RUNS[0], 75)], sort))
+        .toEqual([RUNS[0].id, jetty.id]);
+      expect(order([boardFor(RUNS[0], 69), boardFor(jetty, 90)], sort))
+        .toEqual([jetty.id, RUNS[0].id]);
+    }
+    // Exactly 20 higher still tops it ("20+ points higher").
+    expect(order([boardFor(RUNS[0], 70), boardFor(jetty, 90)], 'overall'))
+      .toEqual([jetty.id, RUNS[0].id]);
+  });
+
+  it('distance sorts stay by distance; soonest stays chronological', () => {
+    // Te Puna (10 km, inconvenient) vs Sulphur Point (1.2 km):
+    // shortest-first is unchanged by the penalty even at 99 vs 50.
+    const tePuna = RUNS.find((r) => r.id === 'te-puna')!;
+    expect(order([boardFor(tePuna, 99), boardFor(RUNS[0], 50)], 'distance-asc'))
+      .toEqual([RUNS[0].id, tePuna.id]);
+    expect(order([boardFor(RUNS[0], 50), boardFor(tePuna, 99)], 'distance-desc'))
+      .toEqual([tePuna.id, RUNS[0].id]);
   });
 });

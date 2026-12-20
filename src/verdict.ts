@@ -3,7 +3,7 @@
 // from Downwind.tsx (rendering stays there) so the selection rules
 // can be unit-tested without rendering (verdict.test.ts).
 import { HOUR_MS, dayKey, fmtDayLabel, fmtHour, tomorrowKey } from './nztime';
-import { bestDayWindow, type DayWindow, type RunBoard } from './daylogic';
+import { bestDayWindow, rankScore, type DayWindow, type RunBoard } from './daylogic';
 import type { Run } from './runs';
 import type { Hour } from './weather';
 
@@ -22,8 +22,13 @@ export function rankVerdictWindows(
   const key = day === 'today' ? dayKey(new Date(now)) : tomorrowKey(now);
   return shown
     .map((b) => bestDayWindow(b, key, now))
+    // Ranked by rankScore, so the verdict (and second window, picked
+    // from this order) doesn't recommend an inconvenient-access run
+    // unless it is 20+ points better than the convenient option.
+    // The score the verdict reports stays the actual score.
     .filter((w): w is DayWindow => w !== null)
-    .sort((a, b) => b.scored.score - a.scored.score);
+    .sort((a, b) => rankScore(b.run, b.scored.score) - rankScore(a.run, a.scored.score)
+      || b.scored.score - a.scored.score);
 }
 
 export interface VerdictPick {

@@ -31,6 +31,67 @@ export interface RunBoard { run: Run; hours: ScoredHour[]; window: Window; now: 
 
 export type SortMode = 'overall' | 'today' | 'next2h' | 'distance-asc' | 'distance-desc' | 'soonest';
 
+// Inconvenient-access runs (Matakana Island Jetty, Pink Buoy,
+// Te Puna → Pilot Bay, Entrance DW — Steven, 21 Dec 2026) rank as
+// if 20 points lower: they only sit above a convenient run when
+// their actual score is 20+ higher. Ranking only — pills, cards,
+// strips and popups keep showing the actual score, so this is
+// applied in comparators, never in contextScore (which also feeds
+// the pill) or the scores themselves.
+export const INCONVENIENT_PENALTY = 20;
+export const rankScore = (run: Run, score: number) =>
+  score - (run.inconvenient ? INCONVENIENT_PENALTY : 0);
+
+// Best-window-peak ranking with the access penalty. Exact rank ties
+// (an inconvenient run precisely 20 higher) fall back to the actual
+// peak, so "20+ higher" includes exactly 20.
+export const byRankPeak = (a: RunBoard, b: RunBoard) =>
+  rankScore(b.run, b.window.peak.score) - rankScore(a.run, a.window.peak.score)
+  || b.window.peak.score - a.window.peak.score;
+
+// Stated distances can be ranges ("12–13"); use the midpoint for both
+// the distance sorts and the estimated completion time so they agree.
+export function distanceKmValue(run: Run): number | null {
+  const parts = run.distanceKm?.match(/[\d.]+/g)?.map(Number) ?? [];
+  return parts.length ? parts.reduce((a, b) => a + b, 0) / parts.length : null;
+}
+
+// The Runs list order for a sort mode. Every score-based sort
+// (Best today/tomorrow, Best overall, Best next 2 hours) ranks by
+// rankScore so the access penalty is consistent wherever the list
+// is answering "where should I go?"; Soonest stays chronological
+// and distance sorts stay by distance, with the penalised peak
+// only as their tie-break. `day` is sortDay's board-wide decision.
+export function sortBoards(boards: RunBoard[], sort: SortMode, now: number, day: 'today' | 'tomorrow'): RunBoard[] {
+  const byContext = (a: RunBoard, b: RunBoard) => {
+    const sa = contextScore(a, sort, now, day);
+    const sb = contextScore(b, sort, now, day);
+    // Contexts with no daylight left sink, ties fall back to the
+    // best-window peak, so the order stays meaningful after sunset
+    // instead of collapsing to board order under a persisted sort.
+    if (sa === null || sb === null) return sa === sb ? byRankPeak(a, b) : sa === null ? 1 : -1;
+    return rankScore(b.run, sb) - rankScore(a.run, sa) || byRankPeak(a, b);
+  };
+  const sorted = [...boards];
+  switch (sort) {
+    case 'today':
+    case 'next2h': sorted.sort(byContext); break;
+    case 'distance-asc':
+    case 'distance-desc': sorted.sort((a, b) => {
+      const da = distanceKmValue(a.run);
+      const db = distanceKmValue(b.run);
+      // No stated distance sorts last in both directions — unknown
+      // shouldn't top either list. Equal distances rank by peak.
+      if (da === null || db === null) return da === db ? byRankPeak(a, b) : da === null ? 1 : -1;
+      return (sort === 'distance-asc' ? da - db : db - da) || byRankPeak(a, b);
+    }); break;
+    case 'soonest': sorted.sort((a, b) =>
+      a.window.peak.hour.time.getTime() - b.window.peak.hour.time.getTime() || byRankPeak(a, b)); break;
+    default: sorted.sort(byRankPeak);
+  }
+  return sorted;
+}
+
 // Which day the today/tomorrow sort is ranking by right now: today
 // while any daylight hour remains, tomorrow after that. One helper
 // for the option label and the pill label so they always agree.
