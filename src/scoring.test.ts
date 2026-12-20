@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { RUNS, type Run, type RunVariant } from './runs';
 import {
   directionScore, directionVsIdeal, directionWord, light, scoreRun,
-  swellComponentPenalty, swellScore,
+  strengthScore, strengthWord, swellComponentPenalty, swellScore,
 } from './scoring';
 import { makeHour } from './test-helpers';
 import type { Hour } from './weather';
@@ -158,6 +158,77 @@ describe('directionVsIdeal (why-text range)', () => {
   });
 });
 
+describe('wind strength curve (Steven bands, 21 Dec 2026)', () => {
+  it('typical run (min 12) hits the proposed probe table', () => {
+    const table: [number, number][] = [
+      [0, 0], [4, 15], [8, 35], [10, 55], [12, 75],
+      [15, 90], [20, 100], [25, 95], [30, 85], [40, 65],
+    ];
+    for (const [kn, expected] of table) {
+      expect(strengthScore(kn, 12), `${kn} kn`).toBeCloseTo(expected);
+    }
+    // No flat spots in the usable range: strictly rising to the
+    // 20 kn peak, strictly falling after it.
+    for (let kn = 0; kn < 20; kn += 0.5) {
+      expect(strengthScore(kn + 0.5, 12)).toBeGreaterThan(strengthScore(kn, 12));
+    }
+    for (let kn = 20; kn < 45; kn += 0.5) {
+      expect(strengthScore(kn + 0.5, 12)).toBeLessThan(strengthScore(kn, 12));
+    }
+  });
+
+  it('per-run minimums shift the whole curve by (minWindKn − 12)', () => {
+    // Tongaroa (20): ideal band 23–33, peak at 28.
+    expect(strengthScore(20, 20)).toBeCloseTo(75);
+    expect(strengthScore(23, 20)).toBeCloseTo(90);
+    expect(strengthScore(28, 20)).toBeCloseTo(100);
+    expect(strengthScore(33, 20)).toBeCloseTo(95);
+    // Speed Creek (18): peak at 26; 28 kn still near-full.
+    expect(strengthScore(26, 18)).toBeCloseTo(100);
+    expect(strengthScore(28, 18)).toBeCloseTo(98);
+    // Entrance / Sunbrae / Pink Buoy reverse (15): ideal 18–28.
+    for (const minKn of [15]) {
+      expect(strengthScore(15, minKn)).toBeCloseTo(75);
+      expect(strengthScore(18, minKn)).toBeCloseTo(90);
+      expect(strengthScore(23, minKn)).toBeCloseTo(100);
+      expect(strengthScore(28, minKn)).toBeCloseTo(95);
+    }
+    // Every real variant is just the typical curve shifted.
+    for (const run of RUNS) {
+      for (const v of run.variants) {
+        for (const kn of [6, 10, 14, 18, 24, 32]) {
+          expect(strengthScore(kn, v.minWindKn), `${run.id} ${kn}kn`)
+            .toBeCloseTo(strengthScore(kn - (v.minWindKn - 12), 12));
+        }
+      }
+    }
+  });
+
+  it('strength part is continuous for every minKn (≤1.1 per 0.1 kn)', () => {
+    // Steepest segment is 8–12 kn effective at 10 points/kn.
+    for (const minKn of [12, 15, 18, 20]) {
+      const scores = [];
+      for (let kn = 0; kn <= 45; kn += 0.1) scores.push(strengthScore(kn, minKn));
+      expect(maxStep(scores), `min ${minKn}`).toBeLessThanOrEqual(1.1);
+    }
+  });
+
+  it('word labels match Steven bands, shifted per run', () => {
+    expect(strengthWord(7.9, 12)).toBe('bad');
+    expect(strengthWord(8, 12)).toBe('light');
+    expect(strengthWord(10, 12)).toBe('okay');
+    expect(strengthWord(12, 12)).toBe('good');
+    expect(strengthWord(15, 12)).toBe('ideal');
+    expect(strengthWord(25, 12)).toBe('ideal');
+    expect(strengthWord(25.1, 12)).toBe('good');
+    // Tongaroa needs more: 20 kn is only "good", 23–33 ideal.
+    expect(strengthWord(20, 20)).toBe('good');
+    expect(strengthWord(23, 20)).toBe('ideal');
+    expect(strengthWord(34, 20)).toBe('good');
+    expect(strengthWord(15, 20)).toBe('bad');
+  });
+});
+
 describe('wind strength sweep and the weak-wind ceiling', () => {
   it('no run cliffs as wind rises 0–40 kn (≤2 points per 0.1 kn)', () => {
     for (const run of RUNS) {
@@ -185,7 +256,9 @@ describe('wind strength sweep and the weak-wind ceiling', () => {
     expect(atRatio(0.9)).toBe(70);
     expect(atRatio(1)).toBe(85);
     expect(atRatio(1.1)).toBe(93); // ceiling 92.5, rounded
-    expect(atRatio(1.2)).toBe(94); // uncapped again, no jump from 1.19
+    // 14.4 kn: ceiling gone, uncapped on Steven's curve
+    // (strength 87 → 100·0.3 + 87·0.25 + 100·0.45 = 96.75).
+    expect(atRatio(1.2)).toBe(97);
     expect(Math.abs(atRatio(1.2) - atRatio(1.19))).toBeLessThanOrEqual(2);
   });
 
@@ -196,8 +269,22 @@ describe('wind strength sweep and the weak-wind ceiling', () => {
     for (let i = 1; i < scores.length; i++) expect(scores[i]).toBeGreaterThan(scores[i - 1]);
   });
 
+  it('ceiling keeps light/bad wind from reading green on perfect tide', () => {
+    // Why the ceiling stays alongside the strength curve: strength
+    // is only 25% of a harbour total, so at 8 kn ("light", part 35)
+    // perfect direction+tide would total ~84 without it.
+    const at = (windKn: number) => scoreRun(sulphur, makeHour({ windKn })).score;
+    expect(light(at(8))).toBe('amber');
+    expect(at(8)).toBe(49);
+    expect(at(10)).toBe(60); // "okay" wind, amber total
+    expect(at(12)).toBe(85); // "good" wind at the minimum, green
+    expect(at(6)).toBe(42); // "bad" wind caps low-amber even if all else perfect
+    expect(light(at(4))).toBe('red');
+  });
+
   it('very strong wind is harder, not better, but stays green', () => {
     const at = (windKn: number) => scoreRun(sulphur, makeHour({ windKn })).score;
+    expect(at(20)).toBe(100); // curve peak
     expect(at(22)).toBe(100);
     expect(at(40)).toBeLessThan(at(22));
     expect(at(40)).toBeGreaterThanOrEqual(70);
@@ -205,17 +292,18 @@ describe('wind strength sweep and the weak-wind ceiling', () => {
 });
 
 describe('tide', () => {
-  it('correct-tide sweep has no cliff (≤5 points per 0.1h since low)', () => {
+  it('correct-tide sweep has no cliff (≤6 points per 0.1h since low)', () => {
     // The slack ramp (below) rises steeply but continuously from the
-    // turn to the ideal offset — a slope, not a step. 5/0.1h bounds
-    // that slope; the old instant jump at the turn was ~53 points.
+    // turn to the ideal offset — a slope, not a step. 6/0.1h bounds
+    // that slope (incl. rounding at the 99.5 peak on Steven's wind
+    // curve); the old instant jump at the turn was ~53 points.
     const scores = [];
     for (let t = 0; t <= 6; t += 0.1) {
       scores.push(scoreRun(sulphur, makeHour({
         tide: 'incoming', hoursSinceLow: t, hoursSinceHigh: 6 - t,
       })).score);
     }
-    expect(maxStep(scores)).toBeLessThanOrEqual(5);
+    expect(maxStep(scores)).toBeLessThanOrEqual(6);
   });
 
   it('wrong-tide ramp has no cliff at the turn (≤3 points per 0.1h)', () => {
@@ -273,17 +361,17 @@ describe('tide', () => {
   });
 
   it('Speed Creek peaks 1h after high (Steven-confirmed, not guide timing)', () => {
-    // Perfect wind for Speed Creek: 0° (ideal 350–10) at 28 kn
-    // (min 18 + 10 = full strength marks). With the old assumed
-    // +2h offset this read 31 / 58 / 100 at slack / +1h / +2h;
-    // the very fast current peaks at +1h, still red at slack.
+    // Near-perfect wind for Speed Creek: 0° (ideal 350–10) at 28 kn
+    // (strength 98 on Steven's curve, shifted by min 18). With the
+    // old assumed +2h offset this read 31 / 58 / 100 at slack / +1h
+    // / +2h; the very fast current peaks at +1h, still red at slack.
     const creek = byId('speed-creek');
     const at = (hoursSinceHigh: number) => scoreRun(creek, makeHour({
       windDir: 0, windKn: 28, tide: 'outgoing', hoursSinceHigh, hoursSinceLow: 6,
     })).score;
     expect(at(0)).toBe(31);
     expect(at(1)).toBe(100);
-    expect(at(2)).toBe(92);
+    expect(at(2)).toBe(91);
   });
 
   it('established wrong tide scales by 0.55 and still ranks by wind', () => {

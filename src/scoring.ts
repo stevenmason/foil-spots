@@ -72,11 +72,48 @@ export function directionWord(outsideDeg: number): string {
   return 'poor';
 }
 
-function strengthScore(kn: number, minKn: number): number {
-  if (kn < minKn * 0.6) return Math.max(0, (kn / (minKn * 0.6)) * 30);
-  if (kn < minKn) return 30 + ((kn - minKn * 0.6) / (minKn * 0.4)) * 40;
-  if (kn <= minKn + 10) return 70 + ((kn - minKn) / 10) * 30;
-  return Math.max(70, 100 - (kn - minKn - 10) * 1.5); // very strong = harder
+// Steven's wind bands (21 Dec 2026), checked against published
+// downwind advice (AFS: 15–25 kn ideal; Uni-Foil: 12–15 light,
+// 20–25 ideal experienced, 25+ expert): 15–25 ideal, 12–15 and 25+
+// good, 10–12 okay, 8–10 light, below 8 bad. Anchors are for a
+// typical run (minWindKn 12); runs needing more wind shift the whole
+// curve by (minWindKn − 12), so Tongaroa (20, "needs 20+ kn to be
+// really good") reads ideal at 23–33 kn and Speed Creek (18) at
+// 21–31 kn. Piecewise-linear between anchors: no cliffs, and no
+// flat floor in the usable range (the old curve gave a 12 kn run
+// only 79 at 15 kn and didn't reach 100 until 22 kn, underrating
+// the ideal band). Beyond 30 kn the −2/kn slope simply continues
+// (40 kn = 65, still "good" but harder), floored at 0.
+const STRENGTH_ANCHORS: [number, number][] = [
+  [0, 0], [4, 15], [8, 35], [10, 55], [12, 75],
+  [15, 90], [20, 100], [25, 95], [30, 85],
+];
+
+export function strengthScore(kn: number, minKn: number): number {
+  const eff = kn - (minKn - 12); // wind relative to a typical run
+  if (eff <= 0) return 0;
+  for (let i = 1; i < STRENGTH_ANCHORS.length; i++) {
+    const [x1, y1] = STRENGTH_ANCHORS[i];
+    if (eff <= x1) {
+      const [x0, y0] = STRENGTH_ANCHORS[i - 1];
+      return y0 + ((eff - x0) / (x1 - x0)) * (y1 - y0);
+    }
+  }
+  return Math.max(0, 85 - (eff - 30) * 2);
+}
+
+// Word for the strength why-text, from Steven's bands (on the same
+// shifted wind the score uses) rather than the part score, so the
+// label matches the knots beside it: 15 kn is "ideal" even though
+// the part is 90, and 26 kn is "good" even though the part is 93.
+export function strengthWord(kn: number, minKn: number): string {
+  const eff = kn - (minKn - 12);
+  if (eff < 8) return 'bad';
+  if (eff < 10) return 'light';
+  if (eff < 12) return 'okay';
+  if (eff < 15) return 'good';
+  if (eff <= 25) return 'ideal';
+  return 'good';
 }
 
 function tideScore(h: Hour, v: RunVariant): number {
@@ -193,6 +230,15 @@ export function scoreRun(run: Run, h: Hour): ScoredHour {
     // hours don't pile up at one flat number and there's no cliff where
     // the cap used to switch off at 80% — Maketu jumped 55 → 88 between
     // 11.9 and 12.0 kn despite needing 15.
+    // Kept alongside Steven's strength curve (Dec 2026) rather than
+    // removed as double-penalising: strength is only 25% (harbour) /
+    // 35% (coast) of the total, so the curve alone lets perfect
+    // direction+tide make 8 kn ("light") score ~84 harbour / ~76
+    // coast — green in wind that won't form bumps. The ceiling is
+    // the gate that keeps the total honest at the weak end (8 kn
+    // caps ~49 amber, 10 kn ~60, 12 kn 85, gone by 14.4 kn for a
+    // typical run, inside the ideal band); the curve still ranks
+    // hours below the ceiling whenever direction/tide aren't perfect.
     const windRatio = h.windKn / v.minWindKn;
     if (windRatio < 1.2) {
       const ceiling = windRatio < 0.8

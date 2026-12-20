@@ -9,7 +9,7 @@ import { useDownwindNav } from './useDownwindNav';
 import {
   HOUR_MS, clockFmt, dayFmt, dayKey, fmtDayLabel, fmtHour,
 } from './nztime';
-import { scoreRun, light, directionVsIdeal, directionWord, swellComponentPenalty, type ScoredHour } from './scoring';
+import { scoreRun, light, directionVsIdeal, directionWord, strengthWord, swellComponentPenalty, type ScoredHour } from './scoring';
 import {
   bestWindow, contextScore, sortDay,
   type RunBoard,
@@ -63,7 +63,7 @@ function whyText(run: Run, s: ScoredHour): string[] {
   const idealRange = `ideal ${dirFit.idealMin}–${dirFit.idealMax}°`;
   out.push(`Direction ${directionWord(dirFit.outsideDeg)} — ${Math.round(h.windDir)}° ${compass(h.windDir)}, ${
     dirFit.outsideDeg === 0 ? `inside ${idealRange}` : `${Math.round(dirFit.outsideDeg)}° outside ${idealRange}`}`);
-  out.push(`Strength ${partWord(s.parts.strength)} — ${Math.round(h.windKn)} kn (gusting ${Math.round(h.gustKn)})`);
+  out.push(`Strength ${strengthWord(h.windKn, s.variant.minWindKn)} — ${Math.round(h.windKn)} kn (gusting ${Math.round(h.gustKn)})`);
   if (run.area === 'coast') {
     const comps = h.swells.filter((c) => c.kind !== 'wind');
     // Rank by scoring's own penalty, so the component named here is
