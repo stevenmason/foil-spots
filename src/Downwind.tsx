@@ -475,7 +475,6 @@ export default function Downwind() {
   // Tooltip is fully imperative (one DOM node, no React state) so hovering
   // across hour cells never re-renders the board.
   const tipRef = useRef<HTMLDivElement>(null);
-  const boardRef = useRef<RunBoard[]>([]);
   const maxIdxRef = useRef(71);
   const moveTip = useCallback((x: number, y: number) => {
     const el = tipRef.current;
@@ -515,7 +514,7 @@ export default function Downwind() {
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('pointerdown', onPointerDown);
     };
-  }, []);
+  }, [hideTip]);
   const showTip = useCallback((run: Run, s: ScoredHour, x: number, y: number) => {
     const el = tipRef.current;
     if (!el) return;
@@ -571,7 +570,6 @@ export default function Downwind() {
   const nearestHour = (hs: Hour[] | undefined) => hs?.reduce((a, b) =>
     Math.abs(b.time.getTime() - Date.now()) < Math.abs(a.time.getTime() - Date.now()) ? b : a, hs[0]);
   const current = nearestHour(data?.harbour);
-  boardRef.current = board;
   const shown = useMemo(() => {
     const now = Date.now();
     // Ties (and contexts with no daylight left) fall back to the
@@ -624,7 +622,8 @@ export default function Downwind() {
       .sort((a, b) => b.scored.score - a.scored.score);
   }, [shown, verdictDay]);
   const mapIdx = shown.length ? Math.min(hourIdx, Math.min(...shown.map((b) => b.hours.length)) - 1) : 0;
-  maxIdxRef.current = shown.length ? Math.min(...shown.map((b) => b.hours.length)) - 1 : 71;
+  const maxIdx = shown.length ? Math.min(...shown.map((b) => b.hours.length)) - 1 : 71;
+  maxIdxRef.current = maxIdx;
   // Stable identity so MapView's effect doesn't re-run (restyle 14 lines,
   // rewrite popups, invalidateSize) on unrelated re-renders like toggling
   // the Options panel.
@@ -769,7 +768,6 @@ export default function Downwind() {
       )}
 
       {view === 'map' && data && shown.length > 0 && (() => {
-        const maxIdx = maxIdxRef.current;
         const idx = mapIdx;
         const sel = shown[0].hours[idx];
         return (
