@@ -82,7 +82,12 @@ function whyText(run: Run, s: ScoredHour): string[] {
     out.push('Tide unknown — no sea-level data for this hour, scored neutrally');
   } else {
     const sinceText = tideSince(h);
-    out.push(`Tide ${partWord(s.parts.tide)} — ${h.tide}${sinceText ? `, ${sinceText}` : ''}${s.parts.tide >= 60 ? ' (wind against tide, bumps stack up)' : ''}`);
+    // Correct direction but still inside the slack ramp (scoring.ts):
+    // the part is low because the current hasn't built yet, not
+    // because the tide is wrong — say so instead of "Tide wrong".
+    const since = h.tide === 'incoming' ? h.hoursSinceLow : h.hoursSinceHigh;
+    const building = s.variant.tide === h.tide && since < (s.variant.tideOffsetH ?? 2);
+    out.push(`Tide ${building && since === 0 ? 'slack' : partWord(s.parts.tide)} — ${h.tide}${sinceText ? `, ${sinceText}` : ''}${building ? ' (current still building after slack)' : s.parts.tide >= 60 ? ' (wind against tide, bumps stack up)' : ''}`);
   }
   if (!h.isDay) out.push('Night — excluded from best windows');
   return out;
