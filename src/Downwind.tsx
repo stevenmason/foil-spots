@@ -742,8 +742,8 @@ export default function Downwind() {
         <div className="view-toggle-top">
           <Tabs items={tabItems} label="Downwind views" />
         </div>
-        <p className="crumbs"><Link to="/">Foil Spots</Link> / <Link to="/tauranga">Tauranga</Link> / Downwind</p>
-        <h1>Tauranga Downwind Runs</h1>
+        <h1>Tauranga downwind</h1>
+        <p className="crumbs"><Link to="/">Foil Spots</Link> / <Link to="/tauranga">Tauranga</Link> / Downwind{fetchedAt && <> · updated {dayKey(fetchedAt) === dayKey(new Date()) ? clockFmt.format(fetchedAt) : `${dayLabelFmt.format(fetchedAt)} ${clockFmt.format(fetchedAt)}`}</>}</p>
         {current && top && view === 'list' && (() => {
           // Verdict-led Runs (layout A): answer "is it on, where, when"
           // in one sentence; conditions shrink to chips that lead to
@@ -804,13 +804,12 @@ export default function Downwind() {
                 </Link>
                 <LiveHarbourLink className="chip" />
               </div>
-              {fetchedAt && <small className="updated verdict-updated">updated {dayKey(fetchedAt) === dayKey(new Date()) ? clockFmt.format(fetchedAt) : `${dayLabelFmt.format(fetchedAt)} ${clockFmt.format(fetchedAt)}`}</small>}
             </section>
           );
         })()}
         <nav className="list-nav">
           <Segmented options={['all', 'harbour', 'coast'] as const} value={filter} onChange={(v) => startTransition(() => setFilter(v))} label="Area filter" />
-          <label className="sort-label">Sort
+          <label className="sort-label"><span className="sort-word">Sort</span>
             <select className="sort-select" value={sort} aria-label="Sort runs"
               onChange={(e) => startTransition(() => setSort(e.target.value as typeof sort))}>
               <option value="overall">Best overall</option>
@@ -922,7 +921,7 @@ export default function Downwind() {
 
       {view === 'list' && data && shown.length > 0 && (
         <p className="strip-legend">
-          Hourly score: <span className="legend-swatch green" /> go
+          Hourly: <span className="legend-swatch green" /> go
           <span className="legend-swatch amber" /> maybe
           <span className="legend-swatch red" /> no
           <span className="legend-now" /> white = now

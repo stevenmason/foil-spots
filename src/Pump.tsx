@@ -211,8 +211,8 @@ export default function Pump() {
             { id: 'weather', label: 'Weather', to: '/tauranga/weather?from=dock-start', active: false },
           ]} />
         </div>
-      <p className="crumbs"><Link to="/">Foil Spots</Link> / <Link to="/tauranga">Tauranga</Link> / Dock start / pump foil</p>
-      <h1>Tauranga Dock Start / Pump Foil</h1>
+      <h1>Tauranga dock start</h1>
+      <p className="crumbs"><Link to="/">Foil Spots</Link> / <Link to="/tauranga">Tauranga</Link> / Dock start / pump foil{forecast.dataUpdatedAt > 0 && <> · updated {dayKey(new Date(forecast.dataUpdatedAt)) === dayKey(new Date()) ? clockFmt.format(new Date(forecast.dataUpdatedAt)) : `${dayFmt.format(new Date(forecast.dataUpdatedAt))} ${clockFmt.format(new Date(forecast.dataUpdatedAt))}`}</>}</p>
       {current && bestNow && (() => {
         // Verdict-led like Runs; circles/graph live on the Weather tab.
         // No Map tab here: dock start has no map view yet, and a dead
@@ -250,7 +250,6 @@ export default function Pump() {
               </Link>
               <LiveHarbourLink className="chip" />
             </div>
-            {forecast.dataUpdatedAt > 0 && <small className="updated verdict-updated">updated {dayKey(new Date(forecast.dataUpdatedAt)) === dayKey(new Date()) ? clockFmt.format(new Date(forecast.dataUpdatedAt)) : `${dayFmt.format(new Date(forecast.dataUpdatedAt))} ${clockFmt.format(new Date(forecast.dataUpdatedAt))}`}</small>}
           </section>
         );
       })()}
@@ -282,7 +281,7 @@ export default function Pump() {
           neighbour of an expanded card. Mobile keeps one column. */}
       {forecast.data && board.length > 0 && (
         <p className="strip-legend">
-          Hourly score: <span className="legend-swatch green" /> go
+          Hourly: <span className="legend-swatch green" /> go
           <span className="legend-swatch amber" /> maybe
           <span className="legend-swatch red" /> no
           <span className="legend-now" /> white = now
