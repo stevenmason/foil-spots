@@ -69,5 +69,9 @@ export const RUNS: Run[] = [
   { id: 'pg-maketu', path: [[-37.629654, 176.203116], [-37.708238, 176.388797], [-37.74354, 176.449222], [-37.753448, 176.455573]], name: 'Playground → Maketu', area: 'coast', distanceKm: '28–30', notes: 'The big one. Paddle 1.5 km+ offshore east of Rabbit Island.',
     variants: coast(280) },
   { id: 'sunbrae', path: [[-37.676128, 176.243958], [-37.671031, 176.25322], [-37.703519, 176.340544], [-37.716736, 176.351581], [-37.718832, 176.350841]], name: 'Sunbrae → Papamoa East', area: 'coast', distanceKm: '11.5', notes: 'Cross-offshore; slow, size up the foil. Very organised when it lines up.',
-    variants: [{ windMin: 250, windMax: 290, windOptMin: 270, windOptMax: 280, minWindKn: 15, tide: 'any' }] },
+    // Ideal 280–290° is Steven-set 21 Dec 2026 (was 270–280°; run is
+    // more forgiving to the north wind side). Window max moved with it,
+    // 290→300, so the ideal keeps a 10° shoulder before the
+    // outside-window extra decay on the north side.
+    variants: [{ windMin: 250, windMax: 300, windOptMin: 280, windOptMax: 290, minWindKn: 15, tide: 'any' }] },
 ];

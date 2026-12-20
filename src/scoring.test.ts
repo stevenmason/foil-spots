@@ -108,6 +108,17 @@ describe('direction sweep', () => {
     }
   });
 
+  it('Sunbrae ideal is 280–290° (Steven-set 21 Dec 2026)', () => {
+    // More forgiving to the north wind side than the old 270–280°;
+    // window max moved 290→300 with it for a 10° north shoulder.
+    const v = byId('sunbrae').variants[0];
+    expect([v.windOptMin, v.windOptMax]).toEqual([280, 290]);
+    expect(directionScore(270, v)).toBeCloseTo(80); // 10° south of ideal
+    expect(directionScore(280, v)).toBe(100);
+    expect(directionScore(290, v)).toBe(100);
+    expect(directionScore(300, v)).toBeCloseTo(80); // 10° north, in window
+  });
+
   it('word labels match geometry, not the part score', () => {
     expect(directionWord(0)).toBe('ideal');
     expect(directionWord(0.5)).toBe('good');
