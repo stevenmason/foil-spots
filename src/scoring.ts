@@ -41,23 +41,34 @@ export function directionVsIdeal(dir: number, v: RunVariant): {
   };
 }
 
-function directionScore(dir: number, v: RunVariant): number {
+// Direction score is a standard rule for every run, based only on how
+// far the wind sits outside the variant's ideal (optimal) range:
+// 100 inside, −2.5 points/° to 20° out (50), then −1.8 points/°
+// (45° out ≈ 5, zero by ~48°). The previous −1.2/° with a 60 floor
+// inside the wider window was too generous — 12° outside ideal still
+// scored ~86 and read as "ideal". The wider window still matters as a
+// hard edge: beyond it an extra −0.5 points/° applies, so a
+// land-blocked side (window edge close to the ideal range) falls
+// faster than an open side, preserving the Spot Guide's asymmetry
+// without per-run tuning. The extra term is zero at the window edge,
+// so there is no cliff there.
+export function directionScore(dir: number, v: RunVariant): number {
   const outsideOpt = inWindow(dir, v.windOptMin, v.windOptMax);
-  if (outsideOpt === 0) return 100;
+  const base = outsideOpt <= 20
+    ? 100 - outsideOpt * 2.5
+    : 50 - (outsideOpt - 20) * 1.8;
   const outsideWin = inWindow(dir, v.windMin, v.windMax);
-  if (outsideWin === 0) return 100 - Math.min(40, outsideOpt * 1.2);
-  // Outside the window, decay from that edge's own in-window score rather
-  // than dropping straight to 60: where the optimal range reaches (or
-  // nearly reaches) the window edge, the old formula cliffed — Matakana
-  // Island Jetty scored 93 at 250° and 83 at 249.5°, and the coast reverse
-  // runs 97 at 110° and 79 at 110.5°. In-window scores are unchanged.
-  // Shift dir beside the window (which may run past 360) to tell which
-  // edge it fell outside.
-  const mid = (v.windMin + v.windMax) / 2;
-  const d = dir + 360 * Math.round((mid - dir) / 360);
-  const edgeOutsideOpt = d < v.windMin ? v.windOptMin - v.windMin : v.windMax - v.windOptMax;
-  const edgeScore = 100 - Math.min(40, Math.max(0, edgeOutsideOpt) * 1.2);
-  return Math.max(0, edgeScore - outsideWin * 2);
+  return Math.max(0, base - outsideWin * 0.5);
+}
+
+// Word for the direction why-text, from geometry rather than the part
+// score, so the label can never contradict the degrees beside it
+// ("ideal — 12° outside ideal" was the old partWord behaviour).
+export function directionWord(outsideDeg: number): string {
+  if (outsideDeg === 0) return 'ideal';
+  if (outsideDeg <= 5) return 'good';
+  if (outsideDeg <= 20) return 'okay';
+  return 'poor';
 }
 
 function strengthScore(kn: number, minKn: number): number {

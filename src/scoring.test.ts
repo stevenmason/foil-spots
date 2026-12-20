@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { RUNS, type Run } from './runs';
-import { directionVsIdeal, light, scoreRun, swellComponentPenalty, swellScore } from './scoring';
+import { RUNS, type Run, type RunVariant } from './runs';
+import {
+  directionScore, directionVsIdeal, directionWord, light, scoreRun,
+  swellComponentPenalty, swellScore,
+} from './scoring';
 import { makeHour } from './test-helpers';
 import type { Hour } from './weather';
 
@@ -45,6 +48,74 @@ describe('direction sweep', () => {
   it('optimal direction scores full marks, opposite scores near zero', () => {
     expect(scoreRun(sulphur, makeHour()).parts.direction).toBe(100);
     expect(scoreRun(sulphur, makeHour({ windDir: 70 })).parts.direction).toBe(0);
+  });
+
+  it('every variant scores 100 inside its ideal range', () => {
+    for (const run of RUNS) {
+      for (const v of run.variants) {
+        const mid = ((v.windOptMin + v.windOptMax) / 2) % 360;
+        expect(directionScore(mid, v), `${run.id} ${v.label ?? ''}`).toBe(100);
+        expect(directionScore(v.windOptMin % 360, v), run.id).toBe(100);
+        expect(directionScore(v.windOptMax % 360, v), run.id).toBe(100);
+      }
+    }
+  });
+
+  it('decays by degrees outside ideal: 2.5/° to 20°, then 1.8/°', () => {
+    // Synthetic wide-window variant so the table shows the base rule
+    // without the outside-window extra penalty.
+    const wide: RunVariant = {
+      windMin: 0, windMax: 360, windOptMin: 240, windOptMax: 260,
+      minWindKn: 12, tide: 'any',
+    };
+    const table: [number, number][] = [
+      [0, 100], [5, 87.5], [12, 70], [20, 50], [30, 32], [45, 5], [90, 0],
+    ];
+    for (const [outside, expected] of table) {
+      expect(directionScore(260 + outside, wide), `${outside}° out`).toBeCloseTo(expected);
+      expect(directionScore(240 - outside, wide), `${outside}° out (low side)`)
+        .toBeCloseTo(expected);
+    }
+    // No flat floor: scores keep falling through the old 60 floor.
+    expect(directionScore(290, wide)).toBeLessThan(60);
+    expect(directionScore(300, wide)).toBeLessThan(directionScore(290, wide));
+  });
+
+  it('outside the wider window decays faster, continuously at the edge', () => {
+    // Sulphur Point: ideal 240–260, window 230–290. At the window
+    // edge (290°, 30° outside ideal) the base rule gives 32; beyond
+    // it the extra −0.5/° stacks on the base −1.8/°.
+    const v = sulphur.variants[0];
+    expect(directionScore(290, v)).toBeCloseTo(32);
+    expect(directionScore(295, v)).toBeCloseTo(32 - 5 * 2.3);
+    expect(directionScore(285, v)).toBeCloseTo(41); // inside window: base only
+    // No cliff crossing the edge in either direction.
+    expect(Math.abs(directionScore(290, v) - directionScore(290.5, v)))
+      .toBeLessThanOrEqual(1.5);
+    expect(Math.abs(directionScore(230, v) - directionScore(229.5, v)))
+      .toBeLessThanOrEqual(1.5);
+  });
+
+  it('direction part itself is continuous for every run (≤1.5 per 0.5°)', () => {
+    for (const run of RUNS) {
+      for (const v of run.variants) {
+        const scores = [];
+        for (let dir = 0; dir < 360; dir += 0.5) scores.push(directionScore(dir, v));
+        expect(maxStep(scores), `${run.id} ${v.label ?? ''}`).toBeLessThanOrEqual(1.5);
+        expect(Math.abs(scores[0] - scores[scores.length - 1]), run.id)
+          .toBeLessThanOrEqual(1.5);
+      }
+    }
+  });
+
+  it('word labels match geometry, not the part score', () => {
+    expect(directionWord(0)).toBe('ideal');
+    expect(directionWord(0.5)).toBe('good');
+    expect(directionWord(5)).toBe('good');
+    expect(directionWord(5.5)).toBe('okay');
+    expect(directionWord(20)).toBe('okay');
+    expect(directionWord(20.5)).toBe('poor');
+    expect(directionWord(90)).toBe('poor');
   });
 });
 
