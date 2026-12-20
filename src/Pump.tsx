@@ -7,91 +7,9 @@ import {
   HOUR_MS, clockFmt, compactDayFmt, dayFmt, dayKey, fmtHour, nzHour, nzMinutes, tomorrowKey,
 } from './nztime';
 import { light } from './scoring';
+import { SPOTS, scoreSpot } from './pump-scoring';
 import Tabs from './Tabs';
 import { LiveHarbourLink, compass as compassShared, tideKnown as tideKnownShared, tideSince } from './conditions';
-
-// Pump foil / dock start spots around Tauranga (Steven's map, Dec 2026).
-// All work best in no/little wind; mid wind from a good direction can
-// still rate well, very high wind rates low everywhere.
-interface Spot {
-  name: string; lat: number; lng: number; notes: string;
-  // Wind directions (from, degrees) that shelter/help; empty = any.
-  goodWind?: [number, number][];
-  badWind?: [number, number][];
-  tide: 'high-best' | 'high-only' | 'any';
-}
-const SPOTS: Spot[] = [
-  { name: 'Tauranga Marina', lat: -37.673862, lng: 176.1775893, tide: 'high-best',
-    badWind: [[225, 315]],
-    notes: 'Well sheltered spot on non-westerly wind. Works on any tide, 1 hour either side of high is best. Start from the long dock wrapping the marina.' },
-  { name: 'Tauranga Strand', lat: -37.682666, lng: 176.171151, tide: 'high-best',
-    goodWind: [[225, 315]],
-    notes: 'Beginner friendly dock start. Best on westerly wind and slack tide; 1 hour either side of high best, low works but water can be murky. Busy in summer with people jumping off the wharf. Four wharfs to foil between.' },
-  { name: 'Salisbury Wharf', lat: -37.6402702, lng: 176.1809562, tide: 'high-only',
-    goodWind: [[45, 135]],
-    notes: 'Best at high tide, too shallow at low. Drop start works best, difficult for beginners. Best on easterly wind. Very busy with kids swimming in summer.' },
-  { name: 'Leisure Island Rock Start', lat: -37.6313901, lng: 176.1840826, tide: 'any',
-    badWind: [[315, 405]],
-    notes: 'Very difficult start, difficulty changes with tide; spots on both sides of the island. Fun during small swell. Non-northerly wind best. Any tide, change which rock you start from.' },
-  { name: 'Sulphur Point Boat Ramp', lat: -37.6707459, lng: 176.1644089, tide: 'high-best',
-    badWind: [[270, 405]],
-    notes: 'Best on slack tide as tide rips through here; high best for water clarity. Best on non north/west wind.' },
-];
-
-// How strongly a direction counts as in a good/bad range: full inside
-// the stated range, tapering to nothing 20° outside it. Shelter doesn't
-// switch on at a compass point — a binary in/out dropped Marina 18
-// points when the wind crossed 224° → 225° at 12 kn (and lifted Strand
-// 12 points at the same crossing), the direction twin of the 5 kn
-// cliff the dirFactor ramp below already smooths. Scores inside the
-// stated ranges are unchanged; only the approach to the edge softens.
-function rangeWeight(dir: number, ranges?: [number, number][]): number {
-  if (!ranges) return 0;
-  let best = 0;
-  for (const [a, b] of ranges) {
-    // Ranges may wrap past 360 (315–405 = NW through N to NE), so try
-    // the direction either side of the wrap and keep the nearest:
-    // shifting only when dir < a put 314° at 674°, 269° outside that
-    // range instead of 1° below its start.
-    for (const d of [dir, dir + 360, dir - 360]) {
-      const outside = d < a ? a - d : d > b ? d - b : 0;
-      best = Math.max(best, Math.max(0, 1 - outside / 20));
-    }
-  }
-  return best;
-}
-
-export function scoreSpot(spot: Spot, h: Hour): number {
-  // Calm is king: full marks to ~5 kn, fading through mid wind,
-  // poor in very high wind.
-  let score = h.windKn <= 5 ? 100
-    : h.windKn <= 12 ? 100 - (h.windKn - 5) * 4
-    : h.windKn <= 20 ? 72 - (h.windKn - 12) * 4
-    : Math.max(5, 40 - (h.windKn - 20) * 3);
-  // Mid wind from a good direction helps (shelter/assist); bad direction
-  // hurts. Ramp the modifier in from 5 to 10 kn: applying it in full the
-  // moment wind passes 5 kn dropped a bad-direction spot ~18 points for
-  // a 0.1 kn change (Marina in a westerly: 100 at 5.0 kn, 82 at 5.1).
-  const dirFactor = Math.max(0, Math.min(1, (h.windKn - 5) / 5));
-  if (dirFactor > 0) {
-    score += 12 * dirFactor * rangeWeight(h.windDir, spot.goodWind);
-    score -= 18 * dirFactor * rangeWeight(h.windDir, spot.badWind);
-  }
-  // Tide: near high best; high-only spots are unusable near low.
-  // "Approaching" must be gated on tide direction: hoursSinceLow keeps
-  // counting past high (and vice versa), so a bare `>= 5` stayed true
-  // for most of the cycle — high-best spots got -12 mid-incoming and
-  // +5 on the way down to low, and Salisbury was capped at 15 in the
-  // hour before high, its best hour. Both sentinels (99) means the
-  // tide direction is unknown, so neither window applies.
-  const sinceHigh = h.hoursSinceHigh, sinceLow = h.hoursSinceLow;
-  const tideKnown = sinceHigh < 99 || sinceLow < 99;
-  const nearHigh = tideKnown && (sinceHigh <= 1 || (h.tide === 'incoming' && sinceLow >= 5));
-  const nearLow = tideKnown && (sinceLow <= 1 || (h.tide === 'outgoing' && sinceHigh >= 5));
-  if (spot.tide === 'high-only' && nearLow) score = Math.min(score, 15);
-  else if (spot.tide !== 'any') score += nearHigh ? 5 : nearLow ? -12 : 0;
-  return Math.max(0, Math.min(100, Math.round(score)));
-}
 
 const verdict = (score: number) => score >= 70 ? 'ON' : score >= 40 ? 'MARGINAL' : 'OFF';
 const compass = compassShared;
