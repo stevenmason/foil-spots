@@ -483,14 +483,18 @@ export default function Downwind() {
   const toggleCard = useCallback((id: string) => {
     writeParams({ run: openId === id ? null : id }, true);
   }, [openId, writeParams]);
-  const [pendingJump, setPendingJump] = useState<string | null>(null);
+  // A jump waiting for its card to open. `from` is the card open when
+  // the jump was requested, so the scroll effect below can tell "the
+  // URL update hasn't rendered yet" (openId still `from`) from "the
+  // user opened/closed something else meanwhile" (openId neither).
+  const [pendingJump, setPendingJump] = useState<{ id: string; from: string | null } | null>(null);
   // "Best today/upcoming" jump: open the card and scroll to it. From
   // the map this is a view change, so it pushes like the toggle does.
   const jumpToRun = useCallback((id: string) => {
-    setPendingJump(id);
+    setPendingJump({ id, from: openId });
     if (view !== 'list') { setStoredView('list'); writeParams({ run: id, view: 'list' }, false); }
     else writeParams({ run: id }, true);
-  }, [view, setStoredView, writeParams]);
+  }, [view, openId, setStoredView, writeParams]);
 
   // Canonicalise the URL (replace, no history entry) so a copied link
   // always reproduces this screen: reflect non-default effective state
@@ -537,19 +541,35 @@ export default function Downwind() {
   const deepLinkRef = useRef(openId);
   useEffect(() => {
     if (deepLinkRef.current && data && view === 'list') {
-      setPendingJump(deepLinkRef.current);
+      setPendingJump({ id: deepLinkRef.current, from: deepLinkRef.current });
       deepLinkRef.current = null;
     }
   }, [data, view]);
   useEffect(() => {
     if (!pendingJump || view !== 'list' || !data) return;
-    document.getElementById(`run-${pendingJump}`)?.scrollIntoView({
+    // Scroll only once the jump's own expansion has rendered.
+    // setPendingJump is an urgent update, but the ?run= change goes
+    // through React Router's startTransition, so this effect first
+    // runs against the pre-jump layout: scrolling then aimed the
+    // smooth scroll at where the card sat while the previously open
+    // card above it was still expanded, and the collapse landing
+    // mid-scroll shifted the target ~380px up — the tapped verdict
+    // card ended above the viewport. Waiting for openId to become
+    // the target means the collapse/expand layout is settled before
+    // the destination is computed. If openId moved somewhere else
+    // entirely, the user intervened; drop the jump rather than
+    // scrolling later when they happen to open that card by hand.
+    if (openId !== pendingJump.id) {
+      if (openId !== pendingJump.from) setPendingJump(null);
+      return;
+    }
+    document.getElementById(`run-${pendingJump.id}`)?.scrollIntoView({
       // CSS reduced-motion rules can't override an explicit JS smooth scroll.
       behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
       block: 'start',
     });
     setPendingJump(null);
-  }, [pendingJump, view, data]);
+  }, [pendingJump, view, data, openId]);
   const windGrid = useQuery({
     queryKey: ['wind-grid'],
     queryFn: fetchWindGrid,

@@ -184,21 +184,34 @@ export default function Pump() {
   const days = dayRows.slice(0, 4);
   // Scroll after the expansion renders, not before: opening this card
   // (and closing one above it) shifts the target, so scrolling in the
-  // click handler landed at the pre-expansion position.
-  const [pendingJump, setPendingJump] = useState<string | null>(null);
+  // click handler landed at the pre-expansion position. Waiting for
+  // the click handler wasn't enough either: setPendingJump is urgent
+  // but the ?spot= change goes through React Router's
+  // startTransition, so an effect keyed only on pendingJump still
+  // scrolled against the pre-jump layout and the collapse above the
+  // target landed mid-scroll, leaving the tapped card above the
+  // viewport. Gate on `open` actually becoming the target (same fix
+  // as Downwind); `from` distinguishes "URL update not rendered yet"
+  // from the user opening/closing something else meanwhile, which
+  // cancels the jump instead of letting it fire later by surprise.
+  const [pendingJump, setPendingJump] = useState<{ name: string; from: string | null } | null>(null);
   useEffect(() => {
     if (!pendingJump) return;
-    document.getElementById(`spot-${slug(pendingJump)}`)?.scrollIntoView({
+    if (open !== pendingJump.name) {
+      if (open !== pendingJump.from) setPendingJump(null);
+      return;
+    }
+    document.getElementById(`spot-${slug(pendingJump.name)}`)?.scrollIntoView({
       behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
       block: 'start',
     });
     setPendingJump(null);
-  }, [pendingJump]);
-  const jumpTo = (name: string) => { setOpen(name); setPendingJump(name); };
+  }, [pendingJump, open]);
+  const jumpTo = (name: string) => { setOpen(name); setPendingJump({ name, from: open }); };
   const deepLinkRef = useRef(open);
   useEffect(() => {
     if (deepLinkRef.current && forecast.data) {
-      setPendingJump(deepLinkRef.current);
+      setPendingJump({ name: deepLinkRef.current, from: deepLinkRef.current });
       deepLinkRef.current = null;
     }
   }, [forecast.data]);
