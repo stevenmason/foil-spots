@@ -261,7 +261,7 @@ const RunCard = memo(function RunCard({ board, groups, open, onToggle, showTip, 
       <button className="card-head" aria-expanded={open} aria-controls={`run-detail-${run.id}`} onClick={() => onToggle(run.id)}>
         <span className="name">
           {run.name}
-          <span className="window-line">
+          <span className={`window-line ${light(peak.score)}`}>
             {fmtDayLabel(peak.hour.time)} {fmtHour(w.start.hour.time)}–
             {fmtHour(new Date(w.end.hour.time.getTime() + 3600_000))}
           </span>
@@ -333,7 +333,7 @@ const RunCard = memo(function RunCard({ board, groups, open, onToggle, showTip, 
           <span style={{ left: '75%' }}>6pm</span>
           <span style={{ left: '100%' }}>12am</span>
         </div>
-        <p className="now-note">White line = now · score {now.score}</p>
+        <p className="now-note">Now score {now.score}</p>
       </div>
       {open && (
         <div className="detail" id={`run-detail-${run.id}`}>
@@ -752,10 +752,18 @@ export default function Downwind() {
             ? { label: 'Best today', run: bestToday.run, score: bestToday.scored.score,
                 when: `${fmtHour(bestToday.start.hour.time)}–${fmtHour(new Date(bestToday.end.hour.time.getTime() + 3600_000))}`,
                 hour: bestToday.scored.hour }
-            : { label: `Best ${fmtDayLabel(top.window.peak.hour.time).toLowerCase() === 'today' ? 'today' : fmtDayLabel(top.window.peak.hour.time)}`,
+            : { label: `Best ${['today', 'tomorrow'].includes(fmtDayLabel(top.window.peak.hour.time).toLowerCase()) ? fmtDayLabel(top.window.peak.hour.time).toLowerCase() : fmtDayLabel(top.window.peak.hour.time)}`,
                 run: top.run, score: top.window.peak.score,
                 when: `${fmtHour(top.window.start.hour.time)}–${fmtHour(new Date(top.window.end.hour.time.getTime() + 3600_000))}`,
                 hour: top.window.peak.hour };
+          // Second window (mockup A): the best other run's window, so a
+          // missed first window still leaves a plan. Only when it is a
+          // genuinely different opportunity — different run, decent
+          // score, peak well away from the verdict peak.
+          const second = shown
+            .filter((b) => b.run.id !== v.run.id && b.window.peak.score >= 40
+              && Math.abs(b.window.peak.hour.time.getTime() - v.hour.time.getTime()) > 2 * 3600_000)
+            .sort((a, b) => b.window.peak.score - a.window.peak.score)[0];
           const coastComps = currentCoast?.swells ?? [];
           const swellTotal = Math.sqrt(coastComps.reduce((a, c) => a + c.heightM ** 2, 0));
           const domSwell = coastComps.length
@@ -763,19 +771,26 @@ export default function Downwind() {
           return (
             <section className="verdict" aria-label="Best run verdict">
               <button type="button" className="verdict-main" onClick={() => jumpToRun(v.run.id)}>
-                <span className="verdict-line">{v.label}: <strong>{v.run.name}, {v.score}</strong> · {v.when}</span>
+                <span className="verdict-line">{v.label}: <strong className={light(v.score)}>{v.run.name}, {v.score}</strong> · {v.when}</span>
                 <span className="verdict-sub">
                   {Math.round(v.hour.windKn)} kn {compass(v.hour.windDir)}
                   {tideKnown(v.hour) ? ` on the ${v.hour.tide} tide` : ''}
                   {v.hour.gustKn - v.hour.windKn >= 8 ? ` · gusts ${Math.round(v.hour.gustKn)} kn (score uses sustained wind)` : ''}
                 </span>
+                {second && (
+                  <span className="verdict-second">
+                    Second window: {second.run.name}, {second.window.peak.score} ·{' '}
+                    {fmtDayLabel(second.window.peak.hour.time)} {fmtHour(second.window.start.hour.time)}–{fmtHour(new Date(second.window.end.hour.time.getTime() + 3600_000))}
+                  </span>
+                )}
               </button>
               <div className="chips">
+                <span className="chips-label" aria-hidden>Now</span>
                 <Link className="chip" to="/tauranga/weather" aria-label="Weather tab: wind now">
                   <DirArrow fromDeg={current.windDir} strength={current.windKn} max={30} token="accent-2" />
                   {Math.round(current.windKn)} kn {compass(current.windDir)}
                 </Link>
-                <Link className="chip chip-gust" to="/tauranga/weather" aria-label="Weather tab: gusts now">
+                <Link className={`chip${current.gustKn - current.windKn >= 8 ? ' chip-gust' : ''}`} to="/tauranga/weather" aria-label="Weather tab: gusts now">
                   gusts {Math.round(current.gustKn)} kn
                 </Link>
                 {domSwell && (

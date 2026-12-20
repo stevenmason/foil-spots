@@ -644,3 +644,29 @@ a.chip:hover { border-color: var(--border-hover); color: var(--text); }
 .tide-time-day { color: var(--muted); min-width: 92px; }
 .tide-times strong, .swell-detail strong { margin-left: auto; color: var(--text); }
 .weather-live { margin: var(--space-3) 0 0; }
+
+/* Mockup review (20 Dec): gaps between the A/B mockups and the tabs. */
+/* Verdict/window colour follows the score — fixed green read as "go"
+   even for an amber/red best. */
+.verdict-line strong.green { color: var(--green); }
+.verdict-line strong.amber { color: var(--amber); }
+.verdict-line strong.red { color: var(--red); }
+.window-line.green { color: var(--green); }
+.window-line.amber { color: var(--amber); }
+.window-line.red { color: var(--red); }
+.verdict-second { display: block; color: var(--muted); font-size: 0.88rem; margin-top: var(--space-1); }
+/* Chips are current conditions under a future verdict — label them so
+   "9 kn, tide outgoing" doesn't read as contradicting the verdict. */
+.chips { align-items: center; }
+.chips-label { color: var(--muted-2); font-size: 0.72rem; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.06em; }
+.chip { min-height: 40px; }
+@media (max-width: 640px) {
+  /* Weather glance: 2x2 circles like mockup B, not four stacked rows
+     pushing the graph below the fold. */
+  .ov-grid { grid-template-columns: 1fr 1fr; }
+  .ov-grid strong { font-size: 1.05rem; }
+  /* Ability ends are explained by the slider's aria-label; hiding the
+     words on phone gives the slider itself the width. */
+  .ability-end { display: none; }
+}

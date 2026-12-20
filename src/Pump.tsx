@@ -228,7 +228,7 @@ export default function Pump() {
           <section className="verdict" aria-label="Best spot verdict">
             {v && (
               <button type="button" className="verdict-main" onClick={() => jumpTo(v.name)}>
-                <span className="verdict-line">{v.label}: <strong>{v.name}, {v.score}</strong> · {v.when}</span>
+                <span className="verdict-line">{v.label}: <strong className={light(v.score)}>{v.name}, {v.score}</strong> · {v.when}</span>
                 <span className="verdict-sub">
                   {Math.round(v.hour.windKn)} kn {compass(v.hour.windDir)}
                   {tideKnownShared(v.hour) ? ` · tide ${v.hour.tide}` : ''}
@@ -237,11 +237,12 @@ export default function Pump() {
               </button>
             )}
             <div className="chips">
+              <span className="chips-label" aria-hidden>Now</span>
               <Link className="chip" to="/tauranga/weather?from=dock-start" aria-label="Weather tab: wind now">
                 <DirArrow fromDeg={current.windDir} strength={current.windKn} max={30} token="accent-2" />
                 {Math.round(current.windKn)} kn {compass(current.windDir)}
               </Link>
-              <Link className="chip chip-gust" to="/tauranga/weather?from=dock-start" aria-label="Weather tab: gusts now">
+              <Link className={`chip${current.gustKn - current.windKn >= 8 ? ' chip-gust' : ''}`} to="/tauranga/weather?from=dock-start" aria-label="Weather tab: gusts now">
                 gusts {Math.round(current.gustKn)} kn
               </Link>
               <Link className="chip" to="/tauranga/weather?from=dock-start" aria-label="Weather tab: tide now">
@@ -299,7 +300,7 @@ export default function Pump() {
                   size/margins and no flex, so the pill sat beside the
                   name instead of at the card's right edge. */}
               <span className="name">{spot.name}
-                {best && <span className="window-line">Best {dayFmt.format(best.h.time)} {fmtHour(best.h.time)}</span>}
+                {best && <span className={`window-line ${light(best.score)}`}>Best {dayFmt.format(best.h.time)} {fmtHour(best.h.time)}</span>}
               </span>
               <span className={`pill ${light(best?.score ?? 0)}`}>{best?.score ?? '—'}<small>{best ? verdict(best.score) : '—'}</small></span>
               <span className="chevron" aria-hidden>{open === spot.name ? '▾' : '▸'}</span>
