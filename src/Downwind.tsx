@@ -11,7 +11,7 @@ import {
 } from './nztime';
 import { scoreRun, light, directionVsIdeal, directionWord, strengthWord, swellComponentPenalty, type ScoredHour } from './scoring';
 import {
-  bestWindow, byRankPeak, contextScore, sortBoards, sortDay,
+  accessNote, bestWindow, byRankPeak, contextScore, isScoreSort, sortBoards, sortDay,
   type RunBoard,
 } from './daylogic';
 import { pickVerdict, rankVerdictWindows, verdictWord } from './verdict';
@@ -345,11 +345,18 @@ export default function Downwind() {
                   {Math.round(v.hour.windKn)} kn {compass(v.hour.windDir)}
                   {tideKnown(v.hour) ? ` on the ${v.hour.tide} tide` : ''}
                   {v.hour.gustKn - v.hour.windKn >= 8 ? ` · gusts ${Math.round(v.hour.gustKn)} kn (score uses sustained wind)` : ''}
+                  {/* Verdict/second are always rankScore-ordered, so
+                      the marker always claims the −20 here: it
+                      explains a second window outscoring the verdict,
+                      and flags access when an inconvenient run wins
+                      anyway. Scores shown stay actual. */}
+                  {accessNote(v.run, true) && <> · <span className="access-note">{accessNote(v.run, true)}</span></>}
                 </span>
                 {second && (
                   <span className="verdict-second">
                     Second window: {second.run.name}, {second.scored.score} ·{' '}
                     {fmtDayLabel(second.scored.hour.time)} {fmtHour(second.start.hour.time)}–{fmtHour(new Date(second.end.hour.time.getTime() + HOUR_MS))}
+                    {accessNote(second.run, true) && <> · <span className="access-note">{accessNote(second.run, true)}</span></>}
                   </span>
                 )}
               </button>
@@ -505,7 +512,8 @@ export default function Downwind() {
                     open={openId === b.run.id} onToggle={toggleCard}
                     showTip={showTip} moveTip={moveTip} hideTip={hideTip}
                     pillScore={cs ?? b.window.peak.score}
-                    pillLabel={cs === null ? 'best' : sort === 'today' ? sortDayLabel : 'next 2h'} speedKmh={speedKmh} />
+                    pillLabel={cs === null ? 'best' : sort === 'today' ? sortDayLabel : 'next 2h'} speedKmh={speedKmh}
+                    ranked={isScoreSort(sort)} />
                 );
               })}
             </div>

@@ -2,7 +2,7 @@ import { Suspense, lazy, memo } from 'react';
 import type { Run } from './runs';
 import { HOUR_MS, compactDayFmt, fmtDayLabel, fmtHour, nzHour, nzMinutes } from './nztime';
 import { light, type ScoredHour } from './scoring';
-import { distanceKmValue, type RunBoard } from './daylogic';
+import { INCONVENIENT_PENALTY, accessNote, distanceKmValue, type RunBoard } from './daylogic';
 import { verdictWord } from './verdict';
 import { DirArrow, compass, ft, tideKnown } from './conditions';
 import { scoreToken } from './theme';
@@ -46,7 +46,7 @@ function fmtDuration(totalMinutes: number): string {
 // Memoised so expanding one card (or changing the filter) doesn't
 // re-render all 14 cards and their ~1,000 hour cells — the board,
 // day groups and callbacks are all stable identities between renders.
-export const RunCard = memo(function RunCard({ board, groups, open, onToggle, showTip, moveTip, hideTip, pillScore, pillLabel, speedKmh }: {
+export const RunCard = memo(function RunCard({ board, groups, open, onToggle, showTip, moveTip, hideTip, pillScore, pillLabel, speedKmh, ranked }: {
   board: RunBoard;
   groups: [string, ScoredHour[]][] | undefined;
   open: boolean;
@@ -57,9 +57,14 @@ export const RunCard = memo(function RunCard({ board, groups, open, onToggle, sh
   pillScore: number;
   pillLabel: string;
   speedKmh: number;
+  // True in the score sorts, where list order is the penalised
+  // score; false in Soonest/distance, whose order the penalty
+  // doesn't decide (daylogic isScoreSort/accessNote).
+  ranked: boolean;
 }) {
   const { run, window: w, now } = board;
   const peak = w.peak;
+  const access = accessNote(run, ranked);
   // Combined swell (by energy), matching the Right-now overview.
   const peakSwellM = Math.sqrt(peak.hour.swells.reduce((a, c) => a + c.heightM ** 2, 0));
   return (
@@ -80,9 +85,12 @@ export const RunCard = memo(function RunCard({ board, groups, open, onToggle, sh
                 ? <>tide {peak.hour.tide} {peak.hour.tide === 'incoming' ? '▲' : '▼'}</>
                 : <>tide unknown</>}
             {peak.variantLabel && <> · {peak.variantLabel}</>}
+            {access && <> · <span className="access-note">{access}</span></>}
           </span>
         </span>
-        <span className={`pill ${light(pillScore)}`} title={`${pillLabel}: ${pillScore}`}>
+        <span className={`pill ${light(pillScore)}`} title={access
+          ? `${pillLabel}: ${pillScore} actual · hard access, ranked −${INCONVENIENT_PENALTY}${ranked ? '' : ' in Best sorts'}`
+          : `${pillLabel}: ${pillScore}`}>
           {pillScore}<small>{verdictWord(pillScore)}</small><small className="pill-context">{pillLabel}</small>
         </span>
         <span className="chevron" aria-hidden>{open ? '▾' : '▸'}</span>

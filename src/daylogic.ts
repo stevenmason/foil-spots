@@ -42,6 +42,25 @@ export const INCONVENIENT_PENALTY = 20;
 export const rankScore = (run: Run, score: number) =>
   score - (run.inconvenient ? INCONVENIENT_PENALTY : 0);
 
+// Sorts whose list order is the penalised score. Soonest and the
+// distance sorts keep their chronological/distance primary key (the
+// penalty is only their tie-break), so UI wording must not claim
+// "ranked −20" for the list order there.
+export const isScoreSort = (sort: SortMode) =>
+  sort === 'today' || sort === 'overall' || sort === 'next2h';
+
+// The legible marker for the demotion, so a 99 pill sitting below a
+// 96 (or a verdict naming the 96) explains itself instead of reading
+// as a contradiction. `ranked` is true only where the penalty
+// actually decides the order being looked at: the score sorts, and
+// the verdict/second window (always rankScore-ordered). Elsewhere
+// just "hard access" — true in every sort, claims nothing about
+// this list's order.
+export function accessNote(run: Run, ranked: boolean): string | null {
+  if (!run.inconvenient) return null;
+  return ranked ? `hard access · ranked −${INCONVENIENT_PENALTY}` : 'hard access';
+}
+
 // Best-window-peak ranking with the access penalty. Exact rank ties
 // (an inconvenient run precisely 20 higher) fall back to the actual
 // peak, so "20+ higher" includes exactly 20.
