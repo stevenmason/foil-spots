@@ -33,7 +33,8 @@ export function DirArrow({ fromDeg, strength, max, token, size = 22 }: {
 export function TideCircle({ levelM, tide, clipId }: {
   levelM: number; tide: 'incoming' | 'outgoing'; clipId: string;
 }) {
-  const pct = Math.max(4, Math.min(96, ((levelM + 1.1) / 2.2) * 100));
+  // levelM is metres above chart datum; Tauranga LAT ≈ 0, HAT ≈ 2.2 m.
+  const pct = Math.max(4, Math.min(96, (levelM / 2.2) * 100));
   const y = 56 - (pct / 100) * 56;
   return (
     <span className="kpi-icon tide-circle" aria-hidden>
@@ -48,16 +49,16 @@ export function TideCircle({ levelM, tide, clipId }: {
   );
 }
 
-// hoursSinceLow/High is 99 when no tide extremum exists in the series
-// (missing/flat sea-level data); never show that sentinel to the user.
+// hoursSinceLow/High is fractional (harmonic turning points) and 99
+// only as an unknown sentinel; never show that sentinel to the user.
 export const tideSince = (h: Hour): string | null => {
   const since = h.tide === 'incoming' ? h.hoursSinceLow : h.hoursSinceHigh;
-  return since >= 99 ? null : `~${since}h after ${h.tide === 'incoming' ? 'low' : 'high'}`;
+  return since >= 99 ? null : `~${Math.round(since)}h after ${h.tide === 'incoming' ? 'low' : 'high'}`;
 };
 
-// Both sentinels set means no tide extremum precedes this hour in the
-// sea-level series, so the direction itself is a default guess, not
-// data — don't present it as fact.
+// Both sentinels set means no tide extremum precedes this hour, so
+// the direction itself is a default guess, not data — don't present
+// it as fact.
 export const tideKnown = (h: Hour): boolean => h.hoursSinceLow < 99 || h.hoursSinceHigh < 99;
 
 // Live harbour image: the Port regenerates it every few minutes at a

@@ -1,5 +1,8 @@
-// Free data: Open-Meteo (no key; non-commercial free tier, CC BY 4.0).
-// Weather: wind. Marine: swell/waves + modelled sea level for tide timing.
+// Free data: Open-Meteo (no key; non-commercial free tier, CC BY 4.0)
+// for wind and swell. Tide is computed locally from LINZ harmonic
+// constituents (src/tide.ts) — Open-Meteo's modelled sea level ran
+// ~50 min early against LINZ predictions.
+import { tideExtremaBetween, tideStateAt } from './tide';
 
 export interface SwellComponent {
   kind: 'primary' | 'secondary' | 'wind';
@@ -17,7 +20,7 @@ export interface Hour {
   swellM: number;
   swellDir: number;
   swellPeriodS: number;
-  seaLevelM: number;
+  seaLevelM: number; // tide height, metres above Tauranga chart datum (LINZ harmonic)
   tide: 'incoming' | 'outgoing';
   hoursSinceLow: number;
   hoursSinceHigh: number;
@@ -53,7 +56,6 @@ interface MarineResponse {
     wind_wave_height: NumSeries;
     wind_wave_direction: NumSeries;
     wind_wave_period: NumSeries;
-    sea_level_height_msl: NumSeries;
   };
 }
 
@@ -98,7 +100,7 @@ async function fetchPoint(p: { lat: number; lon: number }): Promise<Hour[]> {
     `&timezone=${encodeURIComponent(TZ)}&forecast_days=4&past_days=1&timeformat=unixtime`;
   const marineUrl =
     `https://marine-api.open-meteo.com/v1/marine?latitude=${p.lat}&longitude=${p.lon}` +
-    `&hourly=swell_wave_height,swell_wave_direction,swell_wave_period,secondary_swell_wave_height,secondary_swell_wave_direction,secondary_swell_wave_period,wind_wave_height,wind_wave_direction,wind_wave_period,sea_level_height_msl` +
+    `&hourly=swell_wave_height,swell_wave_direction,swell_wave_period,secondary_swell_wave_height,secondary_swell_wave_direction,secondary_swell_wave_period,wind_wave_height,wind_wave_direction,wind_wave_period` +
     `&timezone=${encodeURIComponent(TZ)}&forecast_days=4&past_days=1&timeformat=unixtime`;
   const [w, m] = await Promise.all([
     getJson<WeatherResponse>(weatherUrl),
@@ -112,35 +114,27 @@ async function fetchPoint(p: { lat: number; lon: number }): Promise<Hour[]> {
   const wh = w?.hourly;
   const mh = m?.hourly;
   if (!wh || !mh || !isNumArray(wh.time) || !isNumArray(wh.wind_speed_10m) ||
-      !isNumArray(wh.wind_direction_10m) || !isNumArray(mh.time) ||
-      !isNumArray(mh.sea_level_height_msl)) {
+      !isNumArray(wh.wind_direction_10m) || !isNumArray(mh.time)) {
     throw new Error('Open-Meteo returned an unexpected response');
   }
 
   const times = wh.time;
-  const sea = mh.sea_level_height_msl;
   // Marine and weather series should line up hour-for-hour, but don't
   // assume it: index marine rows by timestamp and look each hour up.
   const marineIdx = new Map<number, number>(mh.time.map((t, i) => [t, i]));
-
-  // Tide extrema from modelled sea level.
-  const extrema: { i: number; type: 'high' | 'low' }[] = [];
-  for (let i = 1; i < sea.length - 1; i++) {
-    // Nulls coerce to 0 in comparisons and sea level hovers near 0, so a
-    // missing value could otherwise register as a false high/low.
-    const [prevSea, curSea, nextSea] = [sea[i - 1], sea[i], sea[i + 1]];
-    if (curSea == null || prevSea == null || nextSea == null) continue;
-    if (curSea >= prevSea && curSea > nextSea) extrema.push({ i, type: 'high' });
-    if (curSea <= prevSea && curSea < nextSea) extrema.push({ i, type: 'low' });
-  }
+  // Harmonic tide extrema bracketing the whole series (±14 h so the
+  // first/last hours still have a previous high and low), computed
+  // once and shared by every hour's tide state.
+  const extrema = tideExtremaBetween(
+    new Date((times[0] - 14 * 3600) * 1000),
+    new Date((times[times.length - 1] + 14 * 3600) * 1000),
+  );
 
   return times.map((t, i) => {
-    // No marine row for this timestamp: leave swell/tide missing rather
+    // No marine row for this timestamp: leave swell missing rather
     // than borrowing the same-index row, which may be a different hour.
     const mi = marineIdx.get(t);
-    const prev = mi === undefined ? undefined : [...extrema].reverse().find((e) => e.i <= mi);
-    const sinceLow = mi === undefined ? undefined : [...extrema].reverse().find((e) => e.i <= mi && e.type === 'low');
-    const sinceHigh = mi === undefined ? undefined : [...extrema].reverse().find((e) => e.i <= mi && e.type === 'high');
+    const tide = tideStateAt(new Date(t * 1000), extrema);
     // Drop a component with no direction rather than defaulting to 0°:
     // a fake northerly swell would be displayed as fact and penalised
     // in coast scoring as misaligned.
@@ -172,10 +166,10 @@ async function fetchPoint(p: { lat: number; lon: number }): Promise<Hour[]> {
       swellM: mi === undefined ? 0 : mh.swell_wave_height[mi] ?? 0,
       swellDir: mi === undefined ? 0 : mh.swell_wave_direction[mi] ?? 0,
       swellPeriodS: mi === undefined ? 0 : mh.swell_wave_period[mi] ?? 0,
-      seaLevelM: mi === undefined ? 0 : sea[mi] ?? 0,
-      tide: prev?.type === 'low' ? 'incoming' : 'outgoing',
-      hoursSinceLow: sinceLow && mi !== undefined ? mi - sinceLow.i : 99,
-      hoursSinceHigh: sinceHigh && mi !== undefined ? mi - sinceHigh.i : 99,
+      seaLevelM: tide.heightM,
+      tide: tide.tide,
+      hoursSinceLow: tide.hoursSinceLow,
+      hoursSinceHigh: tide.hoursSinceHigh,
       isDay: (wh.is_day?.[i] ?? 1) === 1,
     };
   });

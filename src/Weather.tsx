@@ -64,7 +64,7 @@ export default function Weather() {
   // Shared helpers so the circle, swell graph and tooltips agree.
   const swellTotalFt = currentCoast ? combinedSwellFt(currentCoast) : 0;
   const dom = currentCoast ? dominantSwell(currentCoast) : null;
-  // Upcoming modelled tide extrema (next ~2 days), grouped by day.
+  // Upcoming harmonic tide extrema (next ~2 days), grouped by day.
   const extrema = data
     ? tideExtrema(data.harbour).filter((m) => m.time.getTime() > Date.now() - HOUR_MS).slice(0, 8)
     : [];
@@ -117,7 +117,7 @@ export default function Weather() {
             </div>
             <div className="kpi">{tideKnown(current)
               ? <><TideCircle levelM={current.seaLevelM} tide={current.tide} clipId="weather-tide-clip" /><span className="ov-label">Tide</span><strong>{current.tide}</strong><small>{tideSince(current) ?? ''}</small></>
-              : <><span className="kpi-icon">—</span><span className="ov-label">Tide</span><strong>—</strong><small>no sea-level data</small></>}</div>
+              : <><span className="kpi-icon">—</span><span className="ov-label">Tide</span><strong>—</strong><small>no tide data</small></>}</div>
           </div>
           <p className="forecast-live"><LiveHarbourLink /></p>
         </section>
@@ -133,7 +133,7 @@ export default function Weather() {
         <section className="overview graph-card" aria-label="Swell by hour">
           {/* Coast point: swell is a coast story, harbour marine grid
               is sheltered/coarse. Tide marks ride along from the same
-              series' sea level. */}
+              series' tide. */}
           <SwellGraph hours={data.coast} defaultOpen />
         </section>
       )}
@@ -153,13 +153,13 @@ export default function Weather() {
       )}
 
       {extrema.length > 0 && (
-        <CollapsibleCard title="Tide times" note="modelled, not official LINZ" storageKey="foil-spots:tide-times">
+        <CollapsibleCard title="Tide times" note="LINZ harmonic · m above chart datum" storageKey="foil-spots:tide-times">
           <ul className="tide-times">
             {extrema.map((m) => (
               <li key={m.time.getTime()}>
                 <span className="tide-time-day">{dayLabel(m.time)}</span>
                 <span>{m.type === 'high' ? '▲ High' : '▼ Low'}</span>
-                <strong>{fmtClock(m.time)}</strong>
+                <strong>{fmtClock(m.time)} · {m.heightM.toFixed(1)} m</strong>
               </li>
             ))}
           </ul>
@@ -168,7 +168,7 @@ export default function Weather() {
 
       <footer>
         Forecast data by <a href="https://open-meteo.com">Open-Meteo</a> (CC BY 4.0; free tier is
-        non-commercial). Tide timing is modelled from sea level, not official LINZ predictions.
+        non-commercial). Tide computed locally from LINZ harmonic constituents (CC BY 4.0); astronomical prediction only, not for navigation.
         Arrows point where wind and swell are heading.
       </footer>
     </main>

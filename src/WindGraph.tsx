@@ -365,7 +365,7 @@ const windConfig: GraphConfig = {
     <>
       <span className="wg-key wg-key-wind" /> Wind
       <span className="wg-key wg-key-gust" /> Gusts
-      <span className="wg-legend-note">arrows head where the wind blows · ▲▼ modelled tide high/low</span>
+      <span className="wg-legend-note">arrows head where the wind blows · ▲▼ tide high/low (LINZ harmonic)</span>
     </>
   ),
   summary: (day) => {
@@ -412,7 +412,7 @@ const swellConfig: GraphConfig = {
           <span className={`wg-key sg-key sg-key-${kind}`} /> {SWELL_LABEL[kind]}
         </span>
       ))}
-      <span className="wg-legend-note">stacked heights · arrows head where the swell travels · ▲▼ modelled tide high/low</span>
+      <span className="wg-legend-note">stacked heights · arrows head where the swell travels · ▲▼ tide high/low (LINZ harmonic)</span>
     </>
   ),
   summary: (day) => {

@@ -35,7 +35,7 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <PersistQueryClientProvider
       client={queryClient}
-      persistOptions={{ persister, maxAge: 6 * 3600_000, buster: 'v3' }}
+      persistOptions={{ persister, maxAge: 6 * 3600_000, buster: 'v4' }}
     >
       <App />
     </PersistQueryClientProvider>

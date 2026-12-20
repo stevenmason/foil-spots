@@ -16,9 +16,11 @@ npm run build    # production build into dist/ (deploy anywhere static)
 
 - `src/runs.ts` — the 14 runs from the Tauranga DW Spot Guide, each with wind
   window, optimal angle, minimum wind, and tide preference/offset.
-- `src/weather.ts` — fetches Open-Meteo weather (wind) + marine (swell,
-  modelled sea level) APIs for a harbour point and a coast point; derives
-  tide state and hours since high/low from sea-level extrema.
+- `src/weather.ts` — fetches Open-Meteo weather (wind) + marine (swell)
+  APIs for a harbour point and a coast point.
+- `src/tide.ts` — Tauranga tide height/state computed locally from LINZ
+  harmonic constituents (station 073); replaces Open-Meteo modelled sea
+  level, which ran ~50 min early against LINZ predictions.
 - `src/scoring.ts` — scores each run hourly (0–100) from direction, strength
   and tide; green ≥70, amber ≥40.
 - `src/App.tsx` — current conditions, run cards sorted by best upcoming
@@ -28,8 +30,13 @@ npm run build    # production build into dist/ (deploy anywhere static)
 
 - Open-Meteo free tier: non-commercial use, CC BY 4.0 attribution required.
   Commercial use needs a paid plan (from ~€29/month).
-- Tide timing is modelled from sea level, not official LINZ predictions.
-  For production, compute tides from LINZ harmonic constituents (CC BY 4.0).
+- Tide: this work is based on Toitū Te Whenua Land Information New Zealand
+  data which are licensed by Toitū Te Whenua Land Information New Zealand
+  for re-use under the Creative Commons Attribution 4.0 International
+  licence (harmonic constituents, station 073 Tauranga, analysis
+  2006–2025, via https://www.linz.govt.nz/products-services/data/types-linz-data/sea-level-data/tide-constituents).
+  Heights are metres above Tauranga chart datum. Astronomical prediction
+  only — not for navigation.
 - Scores are estimates — tune thresholds in `src/scoring.ts` / `src/runs.ts`
   against real sessions.
 

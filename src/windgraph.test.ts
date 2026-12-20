@@ -133,27 +133,20 @@ describe('swell stack / combined / dominant', () => {
 });
 
 describe('tideExtrema', () => {
-  const series = (seaLevels: number[]): Hour[] => seaLevels.map((seaLevelM, i) =>
-    makeHour({ seaLevelM, time: new Date(Date.UTC(2026, 11, 20, i)) }));
-
-  it('finds high and low turning points', () => {
-    const marks = tideExtrema(series([0, 0.5, 1, 0.5, 0, -0.5, -1, -0.5, 0]));
-    expect(marks.map((m) => m.type)).toEqual(['high', 'low']);
-    expect(marks[0].time.getUTCHours()).toBe(2);
-    expect(marks[1].time.getUTCHours()).toBe(6);
+  it('returns LINZ harmonic turning points over the series span', () => {
+    // Hourly series through 21 Dec 2026 NZDT (UTC+13); LINZ table:
+    // high 04:50, low 10:52, high 17:06, low 23:26.
+    const hours = Array.from({ length: 25 }, (_, i) =>
+      makeHour({ time: new Date(Date.UTC(2026, 11, 20, 11 + i)) }));
+    const marks = tideExtrema(hours);
+    expect(marks.map((m) => m.type)).toEqual(['high', 'low', 'high', 'low']);
+    const nzMinutes = marks.map((m) =>
+      (m.time.getUTCHours() + 13) % 24 * 60 + m.time.getUTCMinutes());
+    expect(Math.abs(nzMinutes[1] - (10 * 60 + 52))).toBeLessThanOrEqual(5);
+    expect(marks[0].heightM).toBeGreaterThan(1.6);
   });
 
-  it('plateau marks the last flat hour; endpoints never mark', () => {
-    const marks = tideExtrema(series([0, 1, 1, 0]));
-    expect(marks).toHaveLength(1);
-    expect(marks[0]).toMatchObject({ type: 'high' });
-    expect(marks[0].time.getUTCHours()).toBe(2);
-    expect(tideExtrema(series([1, 0, -1]))).toEqual([]); // monotonic
-  });
-
-  it('flat or absent sea level yields no fake tides', () => {
-    expect(tideExtrema(series([0, 0, 0, 0]))).toEqual([]);
-    expect(tideExtrema(series([0.5, 0.5, 0.5]))).toEqual([]);
+  it('empty series yields no marks', () => {
     expect(tideExtrema([])).toEqual([]);
   });
 });

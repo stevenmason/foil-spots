@@ -3,6 +3,7 @@
 // React-free so the maths can be probed directly, like scoring.
 import type { Hour, SwellComponent } from './weather';
 import { compactDayFmt, dayKey, tomorrowKey } from './nztime';
+import { tideExtremaBetween, type TideExtreme } from './tide';
 
 export interface WindDay {
   key: string;
@@ -105,20 +106,13 @@ export function axisMaxFt(days: WindDay[]): number {
   return Math.max(6, Math.ceil(peak / 2) * 2);
 }
 
-export interface TideMark { time: Date; type: 'high' | 'low' }
+export type TideMark = TideExtreme;
 
-// High/low turning points from modelled sea level, detected over the
-// full series (neighbours outside the shown days still count) with the
-// same plateau rule as weather.ts. Flat/absent sea level (all zeros
-// when marine data is missing) yields no marks rather than fake tides.
+// High/low turning points from the LINZ harmonic prediction
+// (src/tide.ts) over the series' span — exact turning times, not
+// snapped to forecast hours.
 export function tideExtrema(hours: Hour[]): TideMark[] {
-  const sorted = [...hours].sort((a, b) => a.time.getTime() - b.time.getTime());
-  const sea = sorted.map((h) => h.seaLevelM);
-  if (!sea.some((v) => v !== 0)) return [];
-  const marks: TideMark[] = [];
-  for (let i = 1; i < sea.length - 1; i++) {
-    if (sea[i] >= sea[i - 1] && sea[i] > sea[i + 1]) marks.push({ time: sorted[i].time, type: 'high' });
-    else if (sea[i] <= sea[i - 1] && sea[i] < sea[i + 1]) marks.push({ time: sorted[i].time, type: 'low' });
-  }
-  return marks;
+  if (hours.length === 0) return [];
+  const times = hours.map((h) => h.time.getTime());
+  return tideExtremaBetween(new Date(Math.min(...times)), new Date(Math.max(...times)));
 }

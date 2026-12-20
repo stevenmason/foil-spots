@@ -218,7 +218,7 @@ export default function Downwind() {
       const op = 0.45 + Math.min(1, strength / max) * 0.55;
       return `<svg class="dir-arrow" width="22" height="22" viewBox="0 0 24 24" style="transform:rotate(${(from + 180) % 360}deg) scale(${scale});opacity:${op};color:${cssVar(token)}"><path d="M12 2 L17 14 L12 11 L7 14 Z" fill="currentColor"/><rect x="11" y="11" width="2" height="9" fill="currentColor"/></svg>`;
     };
-    const tidePct = Math.max(4, Math.min(96, ((h.seaLevelM + 1.1) / 2.2) * 100));
+    const tidePct = Math.max(4, Math.min(96, (h.seaLevelM / 2.2) * 100)); // m above chart datum, HAT ≈ 2.2
     const bar = (name: string, v: number) =>
       `<div class="tip-bar"><span>${name}</span><span class="bar"><span class="${light(v)}" style="width:${Math.round(v)}%"></span></span><span>${Math.round(v)}</span></div>`;
     el.innerHTML = `
@@ -545,7 +545,7 @@ export default function Downwind() {
       <footer>
         Best windows use daylight hours only (sunrise–sunset); night hours are dimmed in the strip.
         Forecast data by <a href="https://open-meteo.com">Open-Meteo</a> (CC BY 4.0; free tier is
-        non-commercial). Tide timing is modelled, not official LINZ predictions. Scores are
+        non-commercial). Tide from LINZ harmonic constituents (CC BY 4.0), computed locally; not for navigation. Scores are
         estimates from the Tauranga DW Spot Guide — tune them against your sessions. Not for navigation.
       </footer>
     </main>
