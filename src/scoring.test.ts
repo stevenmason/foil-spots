@@ -1,0 +1,251 @@
+import { describe, expect, it } from 'vitest';
+import { RUNS, type Run } from './runs';
+import { light, scoreRun, swellComponentPenalty, swellScore } from './scoring';
+import { makeHour } from './test-helpers';
+import type { Hour } from './weather';
+
+const byId = (id: string): Run => RUNS.find((r) => r.id === id)!;
+const sulphur = byId('sulphur-point'); // harbour, 230–290° (opt 240–260), 12 kn, incoming +2h
+const coast = byId('pg-arataki'); // coast, NW 310–360 / reverse SE 70–110, 12 kn, any tide
+
+// The recurring scoring bug class in this app is a cliff or a flat spot:
+// a tiny input change jumping the score (Matakana 93→83 across 0.5°,
+// Maketu 55→88 across 0.1 kn, a harbour run 71→32 across the tide turn),
+// or different conditions piling up at one identical rating. These
+// sweeps pin the maximum step size across the whole input range, for
+// every real run, so a formula tweak can't quietly reintroduce one.
+function maxStep(values: number[]): number {
+  let max = 0;
+  for (let i = 1; i < values.length; i++) max = Math.max(max, Math.abs(values[i] - values[i - 1]));
+  return max;
+}
+
+describe('direction sweep', () => {
+  it('no run cliffs as wind direction rotates (≤1 point per 0.5°)', () => {
+    for (const run of RUNS) {
+      const scores = [];
+      for (let dir = 0; dir < 360; dir += 0.5) {
+        scores.push(scoreRun(run, makeHour({ windDir: dir })).score);
+      }
+      expect(maxStep(scores), run.id).toBeLessThanOrEqual(1);
+      // Wrap-around is continuous too (windows running past 360°).
+      expect(Math.abs(scores[0] - scores[scores.length - 1]), run.id).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('historical cliff edges are smooth', () => {
+    // Matakana Island Jetty window edge at 250°, coast reverse at 110°.
+    const jetty = byId('maketu-jetty');
+    const at = (run: Run, windDir: number) =>
+      scoreRun(run, makeHour({ windDir, hoursSinceLow: 1 })).score;
+    expect(Math.abs(at(jetty, 250) - at(jetty, 249.5))).toBeLessThanOrEqual(1);
+    expect(Math.abs(at(coast, 110) - at(coast, 110.5))).toBeLessThanOrEqual(1);
+  });
+
+  it('optimal direction scores full marks, opposite scores near zero', () => {
+    expect(scoreRun(sulphur, makeHour()).parts.direction).toBe(100);
+    expect(scoreRun(sulphur, makeHour({ windDir: 70 })).parts.direction).toBe(0);
+  });
+});
+
+describe('wind strength sweep and the weak-wind ceiling', () => {
+  it('no run cliffs as wind rises 0–40 kn (≤2 points per 0.1 kn)', () => {
+    for (const run of RUNS) {
+      const v = run.variants[0];
+      const dir = ((v.windOptMin + v.windOptMax) / 2) % 360;
+      const scores = [];
+      for (let kn = 0; kn <= 40; kn += 0.1) {
+        scores.push(scoreRun(run, makeHour({
+          windDir: dir,
+          windKn: kn,
+          tide: v.tide === 'any' ? 'incoming' : v.tide,
+          hoursSinceLow: 2,
+          hoursSinceHigh: 2,
+        })).score);
+      }
+      expect(maxStep(scores), run.id).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it('ceiling is 55 at 80% of minimum wind, 85 at the minimum, gone by 120%', () => {
+    // Perfect direction/tide, so the uncapped score is above the
+    // ceiling throughout and the score *is* the ceiling.
+    const atRatio = (ratio: number) => scoreRun(sulphur, makeHour({ windKn: 12 * ratio })).score;
+    expect(atRatio(0.8)).toBe(55);
+    expect(atRatio(0.9)).toBe(70);
+    expect(atRatio(1)).toBe(85);
+    expect(atRatio(1.1)).toBe(93); // ceiling 92.5, rounded
+    expect(atRatio(1.2)).toBe(94); // uncapped again, no jump from 1.19
+    expect(Math.abs(atRatio(1.2) - atRatio(1.19))).toBeLessThanOrEqual(2);
+  });
+
+  it('weak-wind hours do not pile up at one flat rating', () => {
+    const scores = [0.5, 0.6, 0.7, 0.8, 0.9, 1].map(
+      (ratio) => scoreRun(sulphur, makeHour({ windKn: 12 * ratio })).score,
+    );
+    for (let i = 1; i < scores.length; i++) expect(scores[i]).toBeGreaterThan(scores[i - 1]);
+  });
+
+  it('very strong wind is harder, not better, but stays green', () => {
+    const at = (windKn: number) => scoreRun(sulphur, makeHour({ windKn })).score;
+    expect(at(22)).toBe(100);
+    expect(at(40)).toBeLessThan(at(22));
+    expect(at(40)).toBeGreaterThanOrEqual(70);
+  });
+});
+
+describe('tide', () => {
+  it('correct-tide sweep has no cliff (≤1 point per 0.1h since low)', () => {
+    const scores = [];
+    for (let t = 0; t <= 6; t += 0.1) {
+      scores.push(scoreRun(sulphur, makeHour({
+        tide: 'incoming', hoursSinceLow: t, hoursSinceHigh: 6 - t,
+      })).score);
+    }
+    expect(maxStep(scores)).toBeLessThanOrEqual(1);
+  });
+
+  it('wrong-tide ramp has no cliff at the turn (≤3 points per 0.1h)', () => {
+    const scores = [];
+    for (let t = 0; t <= 4; t += 0.1) {
+      scores.push(scoreRun(sulphur, makeHour({
+        tide: 'outgoing', hoursSinceHigh: t, hoursSinceLow: 6 - t,
+      })).score);
+    }
+    expect(maxStep(scores)).toBeLessThanOrEqual(3);
+  });
+
+  it('score is continuous across the tide turn itself', () => {
+    // Just before high water (correct tide, far from ideal) vs just
+    // after it (wrong tide, current still near zero at slack).
+    const before = scoreRun(sulphur, makeHour({
+      tide: 'incoming', hoursSinceLow: 6.2, hoursSinceHigh: 99,
+    })).score;
+    const after = scoreRun(sulphur, makeHour({
+      tide: 'outgoing', hoursSinceHigh: 0, hoursSinceLow: 6.2,
+    })).score;
+    expect(after).toBe(before);
+  });
+
+  it('established wrong tide scales by 0.55 and still ranks by wind', () => {
+    // Perfect wind/direction, tide part floored at 5:
+    // (100·0.3 + 100·0.25 + 5·0.45) · 0.55 = 31.5 → 31.
+    const wrong = (windKn: number) => scoreRun(sulphur, makeHour({
+      windKn, tide: 'outgoing', hoursSinceHigh: 2, hoursSinceLow: 4,
+    })).score;
+    expect(wrong(22)).toBe(31);
+    expect(wrong(22)).toBeGreaterThan(wrong(14)); // scaled, not flat-capped
+    expect(light(wrong(22))).toBe('red');
+  });
+
+  it('unknown tide (99 sentinel) scores neutrally with no wrong-tide scale', () => {
+    const scored = scoreRun(sulphur, makeHour({
+      tide: 'outgoing', hoursSinceLow: 99, hoursSinceHigh: 99,
+    }));
+    expect(scored.parts.tide).toBe(80);
+    expect(scored.score).toBe(91); // 100·0.3 + 100·0.25 + 80·0.45
+  });
+
+  it('coast runs ignore tide entirely', () => {
+    const incoming = scoreRun(coast, makeHour({ windDir: 325, tide: 'incoming' })).score;
+    const outgoing = scoreRun(coast, makeHour({ windDir: 325, tide: 'outgoing' })).score;
+    expect(outgoing).toBe(incoming);
+  });
+});
+
+describe('swell', () => {
+  const swellHour = (heightM: number, dir: number): Hour => makeHour({
+    windDir: 325,
+    swells: [{ kind: 'primary', heightM, dir, periodS: 10 }],
+  });
+
+  it('penalty is zero aligned, half cross, full opposing', () => {
+    expect(swellComponentPenalty(1, 250, 250)).toBe(0);
+    const cross = swellComponentPenalty(1, 340, 250);
+    const opposing = swellComponentPenalty(1, 70, 250);
+    expect(cross).toBeCloseTo(opposing / 2);
+    expect(opposing).toBeGreaterThan(70);
+  });
+
+  it('even small misaligned swell costs, but the cost ramps in with height', () => {
+    // The 0.02 m component filter in weather.ts must not cliff: 1 mm
+    // either side of it changes the penalty by a fraction of a point.
+    const below = swellComponentPenalty(0.02, 70, 250);
+    const above = swellComponentPenalty(0.021, 70, 250);
+    expect(below).toBeGreaterThan(0);
+    expect(above - below).toBeLessThan(0.5);
+    expect(swellComponentPenalty(0.2, 70, 250)).toBeGreaterThan(below * 5);
+  });
+
+  it('coast score has no cliff across swell height or direction', () => {
+    const byHeight = [];
+    for (let h = 0; h <= 2; h += 0.01) byHeight.push(scoreRun(coast, swellHour(h, 145)).score);
+    expect(maxStep(byHeight)).toBeLessThanOrEqual(1);
+    const byDir = [];
+    for (let dir = 0; dir < 360; dir += 1) byDir.push(scoreRun(coast, swellHour(1, dir)).score);
+    expect(maxStep(byDir)).toBeLessThanOrEqual(1);
+  });
+
+  it('swellScore: none and wind-wave-only are near-full, aligned is full', () => {
+    expect(swellScore(makeHour())).toBe(95);
+    expect(swellScore(makeHour({
+      swells: [{ kind: 'wind', heightM: 1, dir: 70, periodS: 5 }],
+    }))).toBe(95); // wind wave is aligned by definition, never penalises
+    expect(swellScore(makeHour({
+      swells: [{ kind: 'primary', heightM: 2, dir: 250, periodS: 12 }],
+    }))).toBe(100);
+  });
+
+  it('swellScore: worst component dominates, extras add a smaller penalty', () => {
+    const opposing = { kind: 'primary' as const, heightM: 1.2, dir: 70, periodS: 12 };
+    const aligned = { kind: 'secondary' as const, heightM: 2, dir: 250, periodS: 9 };
+    expect(swellScore(makeHour({ swells: [opposing] }))).toBe(15);
+    expect(swellScore(makeHour({ swells: [opposing, aligned] }))).toBe(15);
+    expect(swellScore(makeHour({
+      swells: [opposing, { ...opposing, kind: 'secondary' as const }],
+    }))).toBe(5); // floored
+  });
+});
+
+describe('scoreRun variants and bounds', () => {
+  it('picks the best variant and labels it', () => {
+    const guts = byId('down-the-guts');
+    const north = scoreRun(guts, makeHour({
+      windDir: 5, tide: 'outgoing', hoursSinceHigh: 2, hoursSinceLow: 8,
+    }));
+    const south = scoreRun(guts, makeHour({ windDir: 190, tide: 'incoming' }));
+    expect(north.variantLabel).toBe('Outgoing (N wind)');
+    expect(south.variantLabel).toBe('Reverse (S wind)');
+    expect(north.score).toBeGreaterThanOrEqual(90);
+    expect(south.score).toBeGreaterThanOrEqual(90);
+  });
+
+  it('scores and parts stay within 0–100 across a coarse grid', () => {
+    for (const run of RUNS) {
+      for (const windDir of [0, 45, 90, 180, 270, 359]) {
+        for (const windKn of [0, 8, 15, 25, 45]) {
+          const scored = scoreRun(run, makeHour({
+            windDir,
+            windKn,
+            swells: [{ kind: 'primary', heightM: 1.5, dir: (windDir + 180) % 360, periodS: 10 }],
+          }));
+          expect(scored.score).toBeGreaterThanOrEqual(0);
+          expect(scored.score).toBeLessThanOrEqual(100);
+          for (const part of Object.values(scored.parts)) {
+            expect(part).toBeGreaterThanOrEqual(0);
+            expect(part).toBeLessThanOrEqual(100);
+          }
+        }
+      }
+    }
+  });
+
+  it('light thresholds are 70 green / 40 amber', () => {
+    expect(light(100)).toBe('green');
+    expect(light(70)).toBe('green');
+    expect(light(69)).toBe('amber');
+    expect(light(40)).toBe('amber');
+    expect(light(39)).toBe('red');
+    expect(light(0)).toBe('red');
+  });
+});
