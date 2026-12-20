@@ -1,3 +1,4 @@
+import { useId, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import type { Hour } from './weather';
 import { useForecast } from './useForecast';
@@ -8,13 +9,44 @@ import { DirArrow, LiveHarbourLink, TideCircle, compass, ft, periodText, tideKno
 import { combinedSwellFt, dominantSwell, tideExtrema } from './windgraph';
 
 // Weather tab: the "what's it doing?" job, split out of the runs list
-// (20 Dec 2026) so Runs can lead with the verdict. Right-now circles
-// with direction arrows, wind-by-hour graph expanded by default, tide
-// high/low times, swell detail, live harbour link. Shared by downwind
-// and dock start; ?from=dock-start keeps the tab bar pointing back at
-// the spots list instead of the runs.
+// (20 Dec 2026) so Runs can lead with the verdict. Forecast-now
+// circles with direction arrows, wind/swell-by-hour graphs, swell
+// detail, tide high/low times. Every card except Forecast now is
+// collapsible with the choice remembered, same toggle as the graphs.
+// Shared by downwind and dock start; ?from=dock-start keeps the tab
+// bar pointing back at the spots list instead of the runs.
 
 const dayLabel = (d: Date) => (dayKey(d) === dayKey(new Date()) ? 'Today' : dayFmt.format(d));
+
+// Collapsible Weather card, mirroring the graph toggle (WindGraph):
+// starts open, a remembered choice always wins over the default.
+function CollapsibleCard({ title, note, storageKey, children }: {
+  title: string; note?: string; storageKey: string; children: ReactNode;
+}) {
+  const [open, setOpen] = useState(() => {
+    try {
+      const stored = localStorage.getItem(storageKey);
+      if (stored === 'open' || stored === 'closed') return stored === 'open';
+    } catch { /* private mode */ }
+    return true;
+  });
+  const panelId = useId();
+  const toggle = () => {
+    setOpen((prev) => {
+      try { localStorage.setItem(storageKey, prev ? 'closed' : 'open'); } catch { /* private mode */ }
+      return !prev;
+    });
+  };
+  return (
+    <section className="overview collapsible-card" aria-label={title}>
+      <button type="button" className="wg-toggle" aria-expanded={open} aria-controls={panelId} onClick={toggle}>
+        <span>{title}{note && <> <small className="updated">{note}</small></>}</span>
+        <span className="chevron" aria-hidden>{open ? '▾' : '▸'}</span>
+      </button>
+      {open && <div id={panelId}>{children}</div>}
+    </section>
+  );
+}
 
 export default function Weather() {
   const [searchParams] = useSearchParams();
@@ -79,7 +111,7 @@ export default function Weather() {
               {dom ? (
                 <>
                   <strong>{swellTotalFt.toFixed(1)} ft {compass(dom.dir)}</strong>
-                  <small>{dom.periodS > 0 ? `@ ${Math.round(dom.periodS)}s` : 'coast'}</small>
+                  <small>{dom.periodS > 0 ? `@ ${Math.round(dom.periodS)}s` : 'combined'}</small>
                 </>
               ) : <strong>—</strong>}
             </div>
@@ -87,6 +119,7 @@ export default function Weather() {
               ? <><TideCircle levelM={current.seaLevelM} tide={current.tide} clipId="weather-tide-clip" /><span className="ov-label">Tide</span><strong>{current.tide}</strong><small>{tideSince(current) ?? ''}</small></>
               : <><span className="kpi-icon">—</span><span className="ov-label">Tide</span><strong>—</strong><small>no sea-level data</small></>}</div>
           </div>
+          <p className="forecast-live"><LiveHarbourLink /></p>
         </section>
       )}
 
@@ -105,24 +138,8 @@ export default function Weather() {
         </section>
       )}
 
-      {extrema.length > 0 && (
-        <section className="overview" aria-label="Tide times">
-          <div className="ov-head"><span>Tide times</span><small className="updated">modelled, not official LINZ</small></div>
-          <ul className="tide-times">
-            {extrema.map((m) => (
-              <li key={m.time.getTime()}>
-                <span className="tide-time-day">{dayLabel(m.time)}</span>
-                <span>{m.type === 'high' ? '▲ High' : '▼ Low'}</span>
-                <strong>{fmtClock(m.time)}</strong>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
       {comps.length > 0 && (
-        <section className="overview" aria-label="Swell detail">
-          <div className="ov-head"><span>Swell detail (coast)</span></div>
+        <CollapsibleCard title="Swell detail" storageKey="foil-spots:swell-detail">
           <ul className="swell-detail">
             {comps.map((c) => (
               <li key={c.kind}>
@@ -132,10 +149,22 @@ export default function Weather() {
               </li>
             ))}
           </ul>
-        </section>
+        </CollapsibleCard>
       )}
 
-      <p className="weather-live"><LiveHarbourLink /></p>
+      {extrema.length > 0 && (
+        <CollapsibleCard title="Tide times" note="modelled, not official LINZ" storageKey="foil-spots:tide-times">
+          <ul className="tide-times">
+            {extrema.map((m) => (
+              <li key={m.time.getTime()}>
+                <span className="tide-time-day">{dayLabel(m.time)}</span>
+                <span>{m.type === 'high' ? '▲ High' : '▼ Low'}</span>
+                <strong>{fmtClock(m.time)}</strong>
+              </li>
+            ))}
+          </ul>
+        </CollapsibleCard>
+      )}
 
       <footer>
         Forecast data by <a href="https://open-meteo.com">Open-Meteo</a> (CC BY 4.0; free tier is

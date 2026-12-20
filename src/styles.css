@@ -268,7 +268,8 @@ a.location-card:hover { border-color: var(--border-hover); }
 .tide-circle-arrow { position: relative; color: var(--text); font-size: 0.95rem; }
 .jump-link { background: none; border: none; padding: 0; font: inherit; font-weight: 700;
   color: var(--green); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
-.weather-live { margin: var(--space-3) 0 0; }
+/* Live harbour link centred at the foot of the Forecast now card. */
+.forecast-live { text-align: center; margin: var(--space-3) 0 0; }
 .tide-times, .swell-detail { list-style: none; margin: 0; padding: 0; }
 .tide-times li, .swell-detail li { display: flex; align-items: center; gap: var(--space-3);
   padding: var(--space-2) 0; border-top: 1px solid var(--border); color: var(--text-2); }
@@ -287,10 +288,12 @@ a.location-card:hover { border-color: var(--border-hover); }
    Trim the card's top padding so titles align; collapsed, balance
    top/bottom instead. Legend margin likewise double-counted the
    card's bottom padding. */
-.graph-card { padding-top: var(--space-1); }
-.graph-card:has(.wg-toggle[aria-expanded='false']) {
+.graph-card, .collapsible-card { padding-top: var(--space-1); }
+.graph-card:has(.wg-toggle[aria-expanded='false']),
+.collapsible-card:has(.wg-toggle[aria-expanded='false']) {
   padding-top: var(--space-2); padding-bottom: var(--space-2);
 }
+.collapsible-card .wg-toggle .updated { margin-left: var(--space-2); }
 .graph-card .wind-graph { border-top: none; margin-top: 0; padding-top: 0; }
 .graph-card .wg-legend { margin-bottom: 0; }
 .wg-controls { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2-5); margin-bottom: var(--space-1-5); }
@@ -378,14 +381,21 @@ a.location-card:hover { border-color: var(--border-hover); }
 .map-controls-row { display: flex; gap: var(--space-1-5); align-items: center; }
 .map-controls .segmented { pointer-events: auto; padding: 3px;
   background: color-mix(in srgb, var(--surface-inset) 92%, transparent); }
+/* Cog button (mobile): icon-only so it fits top-left beside the
+   centred tab bar; the panel it opens is a non-modal popover. */
 .options-btn {
   pointer-events: auto;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 40px; height: 40px; padding: 0;
   background: color-mix(in srgb, var(--surface-inset) 92%, transparent);
   border: 1px solid var(--border-strong); border-radius: var(--radius-control);
-  color: var(--text-2); padding: var(--space-2) var(--space-3); font-size: 0.9rem;
-  cursor: pointer; min-height: 38px;
+  color: var(--text-2); cursor: pointer;
 }
+.options-btn[aria-expanded='true'] { background: var(--accent); color: var(--white); }
+.cog-icon { display: block; }
 .map-options { display: flex; gap: var(--space-1-5); flex-wrap: wrap; justify-content: center; }
+.map-options-label { color: var(--muted); font-size: 0.72rem; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.05em; }
 .map-note {
   pointer-events: auto; background: color-mix(in srgb, var(--surface-inset) 92%, transparent);
   border: 1px solid var(--amber); border-radius: var(--radius-pill); color: var(--amber-text);
@@ -443,7 +453,14 @@ a.location-card:hover { border-color: var(--border-hover); }
   .map-controls { left: 0; right: 0; transform: none; }
   .options-btn { display: none; }
   .map-options { position: fixed; top: var(--space-3); left: var(--space-3);
-    flex-direction: column; align-items: flex-start; }
+    flex-direction: column; align-items: stretch; gap: var(--space-2);
+    pointer-events: auto;
+    background: color-mix(in srgb, var(--surface-2) 94%, transparent);
+    border: 1px solid var(--border-strong); border-radius: var(--radius);
+    padding: var(--space-3);
+    box-shadow: 0 10px 30px color-mix(in srgb, var(--shadow) 45%, transparent); }
+  .map-options .segmented { display: flex; }
+  .map-options .segmented button { flex: 1; }
 }
 
 /* Desktop list: use the width — wider page, two-column card grid,
@@ -495,21 +512,33 @@ a.location-card:hover { border-color: var(--border-hover); }
   .wg-arrows { display: none; }
   .wg-tabs button { padding: var(--space-1-5) 11px; font-size: 0.82rem; }
 
-  /* Map: tab bar centred on its own (same size/place as list view);
-     three tabs are too wide for Options to sit beside the bar on a
-     phone, so Options parks below-left instead of shifting the bar
-     off-centre (right side has the zoom control). Options collapse
-     behind the button. */
+  /* Map: tab bar centred on its own (same size/place as list view).
+     The cog is icon-only (40px) so it fits top-left beside the bar
+     without shifting it off-centre — even at 320px the centred bar
+     leaves ~53px each side (zoom control mirrors it on the right).
+     Options open as a non-modal popover anchored under the cog:
+     the map stays visible/tappable around it, outside tap or Esc
+     dismisses (see Downwind). */
   .map-controls { left: 0; right: 0; transform: none; }
-  .map-controls-row { position: relative; }
+  .map-controls-row { position: static; }
   .map-controls .segmented { border-radius: var(--radius-sm); justify-content: center; }
   .map-controls .segmented button { flex: none; padding: var(--space-2) var(--space-3);
     font-size: 0.8rem; min-height: 40px; border-radius: 6px; }
-  .options-btn { position: absolute; left: 0; top: calc(100% + var(--space-2));
-    transform: none; white-space: nowrap; font-size: 0.8rem; min-height: 40px;
+  .options-btn { position: absolute; left: var(--space-3); top: var(--space-1);
     border-radius: var(--radius-sm); }
-  .map-options { display: none; flex-direction: column; align-items: center; }
-  .map-options.open { display: flex; }
+  .map-options { display: none; }
+  .map-options.open {
+    display: flex; flex-direction: column; align-items: stretch;
+    position: absolute; left: var(--space-3);
+    top: calc(var(--control-h) + var(--space-4));
+    gap: var(--space-2); pointer-events: auto; z-index: 1001;
+    background: color-mix(in srgb, var(--surface-2) 96%, transparent);
+    border: 1px solid var(--border-strong); border-radius: var(--radius);
+    padding: var(--space-3);
+    box-shadow: 0 10px 30px color-mix(in srgb, var(--shadow) 55%, transparent);
+  }
+  .map-options .segmented { display: flex; }
+  .map-options .segmented button { flex: 1; }
   .timeline-label { font-size: 0.82rem; }
   .timeline-label span { overflow: hidden; text-overflow: ellipsis; }
 }

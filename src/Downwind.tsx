@@ -120,13 +120,36 @@ export default function Downwind() {
   const [hourIdx, setHourIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const optionsBtnRef = useRef<HTMLButtonElement>(null);
+  // Mobile map options are a non-modal popover anchored to the cog
+  // (top-left): a dialog would block the map for two small settings,
+  // and map apps (Google/Windy) keep layer controls as anchored
+  // popovers. Dismiss on outside tap or Esc, returning focus to the
+  // cog; desktop shows the options inline and never opens this.
+  useEffect(() => {
+    if (!optionsOpen) return;
+    const onDown = (e: PointerEvent) => {
+      if (!(e.target as Element | null)?.closest?.('.options-btn, .map-options')) {
+        setOptionsOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { setOptionsOpen(false); optionsBtnRef.current?.focus(); }
+    };
+    window.addEventListener('pointerdown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [optionsOpen]);
   const windGrid = useQuery({
     queryKey: ['wind-grid'],
     queryFn: fetchWindGrid,
     enabled: view === 'map' && layer === 'wind',
     refetchInterval: 30 * 60_000,
   });
-  useEffect(() => { if (view !== 'map') setPlaying(false); }, [view]);
+  useEffect(() => { if (view !== 'map') { setPlaying(false); setOptionsOpen(false); } }, [view]);
   useEffect(() => {
     if (!playing) return;
     const t = setInterval(
@@ -430,14 +453,20 @@ export default function Downwind() {
             <div className="map-controls">
               <div className="map-controls-row">
                 <Tabs items={tabItems} label="Downwind views" />
-                <button type="button" className="options-btn" aria-expanded={optionsOpen}
-                  aria-controls="map-options"
-                  aria-label="Map options" onClick={() => setOptionsOpen(!optionsOpen)}>
-                  Options {optionsOpen ? '▴' : '▾'}
+                <button type="button" ref={optionsBtnRef} className="options-btn" aria-expanded={optionsOpen}
+                  aria-controls="map-options" aria-haspopup="true"
+                  aria-label="Map options" title="Map options" onClick={() => setOptionsOpen(!optionsOpen)}>
+                  <svg className="cog-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden
+                    fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="12" cy="12" r="3.2" />
+                    <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.51 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.24.6.86 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1Z" />
+                  </svg>
                 </button>
               </div>
-              <div id="map-options" className={`map-options${optionsOpen ? ' open' : ''}`}>
+              <div id="map-options" className={`map-options${optionsOpen ? ' open' : ''}`} aria-label="Map options">
+                <span className="map-options-label">Area</span>
                 <Segmented options={['all', 'harbour', 'coast'] as const} value={filter} onChange={(v) => startTransition(() => setFilter(v))} label="Area filter" />
+                <span className="map-options-label">Animation</span>
                 <Segmented options={['wind', 'swell', 'off'] as const} value={layer} onChange={setLayer} label="Animation layer" />
               </div>
               {layer === 'wind' && windGrid.isError && (
