@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestDayWindow, bestWindow, contextScore, rankScore, sortBoards, sortDay, type RunBoard } from './daylogic';
+import { accessNote, bestDayWindow, bestWindow, contextScore, isScoreSort, rankScore, sortBoards, sortDay, type RunBoard } from './daylogic';
 import { RUNS } from './runs';
 import { makeScored, nzTime } from './test-helpers';
 
@@ -200,5 +200,22 @@ describe('inconvenient-access ranking penalty', () => {
       .toEqual([RUNS[0].id, tePuna.id]);
     expect(order([boardFor(RUNS[0], 50), boardFor(tePuna, 99)], 'distance-desc'))
       .toEqual([tePuna.id, RUNS[0].id]);
+  });
+
+  it('accessNote only claims ranked −20 where the penalty orders the list', () => {
+    // Score sorts are rankScore-ordered; Soonest/distance keep their
+    // primary key, so the marker there must not claim the −20.
+    for (const sort of ['today', 'overall', 'next2h'] as const) {
+      expect(isScoreSort(sort)).toBe(true);
+      expect(accessNote(jetty, isScoreSort(sort))).toBe('hard access · ranked −20');
+    }
+    for (const sort of ['soonest', 'distance-asc', 'distance-desc'] as const) {
+      expect(isScoreSort(sort)).toBe(false);
+      expect(accessNote(jetty, isScoreSort(sort))).toBe('hard access');
+    }
+    // Verdict/second window are always rankScore-ordered.
+    expect(accessNote(jetty, true)).toBe('hard access · ranked −20');
+    expect(accessNote(RUNS[0], true)).toBeNull();
+    expect(accessNote(RUNS[0], false)).toBeNull();
   });
 });
