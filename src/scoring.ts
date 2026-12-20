@@ -4,6 +4,10 @@ import type { Hour } from './weather';
 export interface ScoredHour {
   hour: Hour;
   score: number; // 0-100
+  // The variant that produced this score, kept so the "why" text can
+  // name its actual ideal direction range instead of vaguely referring
+  // to an "ideal window" the reader can't see.
+  variant: RunVariant;
   variantLabel?: string;
   parts: { direction: number; strength: number; tide: number; swell: number };
 }
@@ -18,6 +22,23 @@ function inWindow(dir: number, min: number, max: number): number {
     best = Math.min(best, Math.abs(d - min), Math.abs(d - max));
   }
   return best;
+}
+
+// How a wind direction sits against a variant's ideal (optimal) range,
+// for display: degrees outside it (0 = inside) and the range itself
+// normalised for reading — a range stored as 355–375 (wrapping past
+// north) displays as 355–15, while one ending exactly at 360 stays 360
+// rather than collapsing to a confusing 0.
+export function directionVsIdeal(dir: number, v: RunVariant): {
+  outsideDeg: number; idealMin: number; idealMax: number;
+} {
+  const norm = (x: number) => ((x % 360) + 360) % 360;
+  const idealMax = norm(v.windOptMax) || (v.windOptMax > 0 ? 360 : 0);
+  return {
+    outsideDeg: inWindow(dir, v.windOptMin, v.windOptMax),
+    idealMin: norm(v.windOptMin),
+    idealMax,
+  };
 }
 
 function directionScore(dir: number, v: RunVariant): number {
@@ -144,7 +165,7 @@ export function scoreRun(run: Run, h: Hour): ScoredHour {
           : 85 + (windRatio - 1) * 75;
       score = Math.min(score, ceiling);
     }
-    if (!best || score > best.score) best = { hour: h, score: Math.round(score), variantLabel: v.label, parts };
+    if (!best || score > best.score) best = { hour: h, score: Math.round(score), variant: v, variantLabel: v.label, parts };
   }
   return best!;
 }

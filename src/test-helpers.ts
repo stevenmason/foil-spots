@@ -27,6 +27,7 @@ export function makeScored(time: Date, score: number, isDay = true): ScoredHour 
   return {
     hour: makeHour({ time, isDay }),
     score,
+    variant: { windMin: 230, windMax: 290, windOptMin: 240, windOptMax: 260, minWindKn: 12, tide: 'incoming', tideOffsetH: 2 },
     parts: { direction: score, strength: score, tide: score, swell: score },
   };
 }

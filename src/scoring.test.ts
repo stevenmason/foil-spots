@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RUNS, type Run } from './runs';
-import { light, scoreRun, swellComponentPenalty, swellScore } from './scoring';
+import { directionVsIdeal, light, scoreRun, swellComponentPenalty, swellScore } from './scoring';
 import { makeHour } from './test-helpers';
 import type { Hour } from './weather';
 
@@ -45,6 +45,34 @@ describe('direction sweep', () => {
   it('optimal direction scores full marks, opposite scores near zero', () => {
     expect(scoreRun(sulphur, makeHour()).parts.direction).toBe(100);
     expect(scoreRun(sulphur, makeHour({ windDir: 70 })).parts.direction).toBe(0);
+  });
+});
+
+describe('directionVsIdeal (why-text range)', () => {
+  it('inside the ideal range is 0° outside, with the range as stored', () => {
+    // Sulphur Point ideal 240–260°.
+    expect(directionVsIdeal(258, sulphur.variants[0]))
+      .toEqual({ outsideDeg: 0, idealMin: 240, idealMax: 260 });
+  });
+
+  it('outside reports degrees to the nearest ideal edge', () => {
+    expect(directionVsIdeal(180, sulphur.variants[0]).outsideDeg).toBe(60);
+    expect(directionVsIdeal(285, sulphur.variants[0]).outsideDeg).toBe(25);
+  });
+
+  it('wrap-around ranges normalise for display and measure across north', () => {
+    // Down the Guts north variant: ideal 355–375, displayed 355–15.
+    const north = byId('down-the-guts').variants[0];
+    expect(directionVsIdeal(5, north))
+      .toEqual({ outsideDeg: 0, idealMin: 355, idealMax: 15 });
+    expect(directionVsIdeal(340, north).outsideDeg).toBe(15);
+    expect(directionVsIdeal(30, north).outsideDeg).toBe(15);
+  });
+
+  it('a range ending exactly at 360 displays 360, not 0', () => {
+    // Entrance DW ideal 345–360.
+    expect(directionVsIdeal(350, byId('entrance').variants[0]))
+      .toEqual({ outsideDeg: 0, idealMin: 345, idealMax: 360 });
   });
 });
 
@@ -216,6 +244,10 @@ describe('scoreRun variants and bounds', () => {
     const south = scoreRun(guts, makeHour({ windDir: 190, tide: 'incoming' }));
     expect(north.variantLabel).toBe('Outgoing (N wind)');
     expect(south.variantLabel).toBe('Reverse (S wind)');
+    // The chosen variant travels with the score so why-text can name
+    // its ideal range (north variant wraps past 360: opt 355–375).
+    expect(north.variant.windOptMin).toBe(355);
+    expect(south.variant.windOptMin).toBe(185);
     expect(north.score).toBeGreaterThanOrEqual(90);
     expect(south.score).toBeGreaterThanOrEqual(90);
   });

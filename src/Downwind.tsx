@@ -9,7 +9,7 @@ import { useDownwindNav } from './useDownwindNav';
 import {
   HOUR_MS, clockFmt, dayFmt, dayKey, fmtDayLabel, fmtHour,
 } from './nztime';
-import { scoreRun, light, swellComponentPenalty, type ScoredHour } from './scoring';
+import { scoreRun, light, directionVsIdeal, swellComponentPenalty, type ScoredHour } from './scoring';
 import {
   bestWindow, contextScore, sortDay,
   type RunBoard,
@@ -59,7 +59,10 @@ const partWord = (v: number) => (v >= 80 ? 'ideal' : v >= 60 ? 'good' : v >= 40 
 function whyText(run: Run, s: ScoredHour): string[] {
   const h = s.hour;
   const out: string[] = [];
-  out.push(`Direction ${partWord(s.parts.direction)} — ${Math.round(h.windDir)}° ${compass(h.windDir)} vs ideal window`);
+  const dirFit = directionVsIdeal(h.windDir, s.variant);
+  const idealRange = `ideal ${dirFit.idealMin}–${dirFit.idealMax}°`;
+  out.push(`Direction ${partWord(s.parts.direction)} — ${Math.round(h.windDir)}° ${compass(h.windDir)}, ${
+    dirFit.outsideDeg === 0 ? `inside ${idealRange}` : `${Math.round(dirFit.outsideDeg)}° outside ${idealRange}`}`);
   out.push(`Strength ${partWord(s.parts.strength)} — ${Math.round(h.windKn)} kn (gusting ${Math.round(h.gustKn)})`);
   if (run.area === 'coast') {
     const comps = h.swells.filter((c) => c.kind !== 'wind');
