@@ -1,5 +1,5 @@
 /* Design tokens — single source of truth for colour/spacing/radius.
-   Components reference these variables; no hard-coded values below. */
+   Components reference these variables; no hard-coded colours below. */
 :root {
   --bg: #0b1620; --bg-deep: #08131c;
   --surface: #122334; --surface-2: #0e2233; --surface-3: #1a2f42;
@@ -20,85 +20,194 @@
   --toggle-top: 12px; --control-h: 40px; --control-h-sm: 34px; /* List/Map toggle offset — identical in both views */
 }
 
+/* Base layout */
 * { box-sizing: border-box; }
 body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
-main { max-width: 720px; margin: 0 auto; padding: calc(var(--toggle-top) + env(safe-area-inset-top, 0px)) 16px 16px; }
-h1 { font-size: 1.4rem; margin: 8px 0 4px; }
+main { max-width: 720px; margin: 0 auto; padding: calc(var(--toggle-top) + env(safe-area-inset-top, 0px)) var(--space-4) var(--space-4); }
+h1 { font-size: 1.35rem; line-height: 1.15; letter-spacing: -0.01em; margin: var(--space-3) 0 var(--space-1); }
 /* Route-change focus target (see RouteChrome): programmatic focus for
    keyboard/SR users shouldn't paint a heading outline. */
 h1:focus { outline: none; }
-.current { color: var(--muted); margin: 4px 0 6px; }
+.current { color: var(--muted); margin: var(--space-1) 0 var(--space-1-5); }
+.crumbs { color: var(--muted-2); font-size: 0.8rem; margin: 0 0 var(--space-3); }
+.crumbs a { color: var(--muted); }
+footer { color: var(--muted-2); font-size: 0.8rem; margin: var(--space-2) 0; }
+footer a { color: var(--muted); }
+.error { color: var(--error-text); }
+.retry-btn {
+  background: var(--accent); color: var(--white); border: none; border-radius: var(--radius-sm);
+  padding: var(--space-1-5) 14px; font-size: 0.9rem; cursor: pointer; min-height: 36px;
+}
+.retry-btn:disabled { opacity: 0.6; cursor: default; }
+/* Visible focus everywhere interactive. Strip cells get their own
+   white outline below (higher specificity, wins over this). */
+a:focus-visible, button:focus-visible, input[type='range']:focus-visible,
+.wg-strip:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
 
-/* Segmented controls */
-nav { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; margin-bottom: 16px; }
+/* Segmented controls + Runs | Weather | Map tab bar. Tab links share
+   the button look; the bar is centred at --toggle-top in every view
+   (same spot, same size — switching views must not move it). */
+nav { display: flex; flex-wrap: wrap; gap: var(--space-2-5); justify-content: space-between; margin-bottom: var(--space-4); }
 .segmented { display: inline-flex; background: var(--surface-inset); border: 1px solid var(--border-strong); border-radius: var(--radius-control); padding: 3px; gap: 2px; }
-.segmented button {
-  background: transparent; color: var(--muted); border: none; border-radius: 7px;
-  padding: 7px 16px; font-size: 0.95rem; cursor: pointer; min-height: 36px;
+.segmented button, .segmented a {
+  color: var(--muted); border-radius: 7px; padding: var(--space-2) var(--space-4);
+  font-size: 0.95rem; min-height: 40px; cursor: pointer;
   transition: background 0.15s, color 0.15s;
 }
-.segmented button.active { background: var(--accent); color: var(--white); font-weight: 600; box-shadow: 0 1px 4px color-mix(in srgb, var(--shadow) 40%, transparent); }
-.segmented button:focus-visible, .card-head:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+.segmented button { background: transparent; border: none; }
+.segmented a {
+  /* Always semibold: bolding only the active tab widened the bar 1px
+     between views. */
+  font-weight: 600; text-decoration: none; display: inline-flex; align-items: center;
+}
+.segmented button.active, .segmented a.active {
+  background: var(--accent); color: var(--white); font-weight: 600;
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--shadow) 40%, transparent);
+}
+.view-toggle-top { display: flex; justify-content: center; }
 
-/* Run cards */
-.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; margin-bottom: 10px; }
-.card-head { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: none; color: inherit; cursor: pointer; text-align: left; padding: 0; font-size: 1rem; min-height: 44px; }
+/* Verdict-led Runs/Spots header (layout A) */
+.verdict { background: var(--surface); border: 1px solid var(--border-strong);
+  border-radius: var(--radius); padding: var(--space-4); margin-bottom: var(--space-3); }
+.verdict-main { display: block; width: 100%; background: none; border: none; padding: 0;
+  color: inherit; font: inherit; text-align: left; cursor: pointer; min-height: 44px; }
+.verdict-line { display: block; font-size: 1.15rem; font-weight: 600; line-height: 1.3; }
+/* Verdict/window colour follows the score — fixed green read as "go"
+   even for an amber/red best. */
+.verdict-line strong.green { color: var(--green); }
+.verdict-line strong.amber { color: var(--amber); }
+.verdict-line strong.red { color: var(--red); }
+.verdict-sub { display: block; color: var(--muted); font-size: 0.9rem; margin-top: var(--space-1); }
+.verdict-second { display: block; color: var(--muted); font-size: 0.88rem; margin-top: var(--space-1); }
+/* Slim tap path to Weather + live harbour, replacing the old NOW pills
+   (duplicated the Weather tab, contradicted a future verdict, and
+   wrapped to ~100px tall on phones). */
+.verdict-links { display: flex; align-items: center; gap: var(--space-2);
+  margin: var(--space-2) 0 0; font-size: 0.85rem; color: var(--muted-2); }
+.verdict-links a { color: var(--muted); text-decoration: underline;
+  text-underline-offset: 3px; padding: var(--space-1) 0; }
+.verdict-links a:hover { color: var(--text); }
+
+/* List options row: area filter + sort + ability, one desktop row.
+   Filter group and sort select share one height at every width: the
+   segmented track is the control, its buttons fill it. */
+.list-nav { display: flex; flex-direction: row; flex-wrap: wrap; gap: var(--space-3);
+  align-items: center; justify-content: center; margin-bottom: var(--space-4); }
+.list-nav .segmented { height: var(--control-h); padding: 2px; align-items: stretch; }
+.list-nav .segmented button { min-height: 0; height: 100%; display: inline-flex; align-items: center; }
+.sort-label { display: flex; align-items: center; gap: var(--space-2); color: var(--muted); font-size: 0.9rem; }
+.sort-select { background: var(--surface); color: var(--text); border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3); font: inherit; min-height: 40px; }
+.list-nav .sort-select { height: var(--control-h); min-height: 0; }
+.ability input[type='range'] { width: 130px; accent-color: var(--accent-2); }
+.ability-end { font-size: 0.78rem; }
+.ability-val { color: var(--text); font-weight: 600; min-width: 52px; }
+
+/* Strip legend (shown once, not per card) */
+.strip-legend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2);
+  color: var(--muted); font-size: 0.75rem; margin: 0 0 var(--space-2); }
+.legend-swatch { display: inline-block; width: 12px; height: 9px; border-radius: 2px; margin-left: var(--space-2); }
+.legend-swatch:first-child { margin-left: 0; }
+.legend-swatch.green { background: var(--green); }
+.legend-swatch.amber { background: var(--amber); }
+.legend-swatch.red { background: var(--red); }
+.legend-now { display: inline-block; width: 2px; height: 12px; background: var(--white);
+  border-radius: 1px; margin-left: var(--space-2); vertical-align: middle; }
+
+/* Run/spot cards. Desktop columns are dealt alternately in TSX so the
+   ranking reads across while columns pack independently. */
+.card-grid { display: grid; grid-template-columns: 1fr; }
+.card-col { min-width: 0; }
+/* content-visibility skips off-screen card rendering (long lists). */
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: var(--space-3); margin-bottom: var(--space-2-5);
+  content-visibility: auto; contain-intrinsic-size: auto 220px; }
+.card-head { display: flex; align-items: center; gap: var(--space-2-5); width: 100%; background: none;
+  border: none; color: inherit; cursor: pointer; text-align: left; padding: 0;
+  font-size: 1rem; min-height: 44px; }
 .name { font-weight: 600; flex: 1; min-width: 0; }
 .name small { color: var(--muted); font-weight: 400; }
-.meta { display: block; font-weight: 400; color: var(--muted); font-size: 0.85rem; margin-top: 3px; }
+.meta { display: block; font-weight: 400; color: var(--muted); font-size: 0.85rem; margin-top: var(--space-1); }
+/* Dock-start meta is a <p> outside the card head: kill the UA bottom
+   margin so its gap to the strips matches downwind's day-strips. */
+.card > .meta { margin-bottom: 0; }
+.window-line { display: block; color: var(--green); font-weight: 600; font-size: 0.9rem; margin-top: 2px; }
+.window-line.green { color: var(--green); }
+.window-line.amber { color: var(--amber); }
+.window-line.red { color: var(--red); }
 .pill {
-  flex: none; text-align: center; border-radius: var(--radius-control); padding: 5px 10px;
+  flex: none; text-align: center; border-radius: var(--radius-control); padding: 5px var(--space-2-5);
   font-weight: 700; font-size: 1.05rem; line-height: 1.1; color: var(--bg-deep);
 }
 .pill small { display: block; font-size: 0.65rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
 .pill.green { background: var(--green); }
 .pill.amber { background: var(--amber); }
 .pill.red { background: var(--red); color: var(--white); }
+.pill-context { opacity: 0.75; font-size: 0.58rem; }
 .chevron { color: var(--muted-2); flex: none; }
 
-.day-strips { margin-top: 10px; }
-.day-row { display: flex; align-items: center; gap: 8px; margin-bottom: 3px; }
-.day-label { flex: none; width: 68px; color: var(--muted); font-size: 0.72rem; text-align: right; white-space: nowrap; }
+/* Hourly score strips */
+.day-strips { margin-top: var(--space-3); }
+.day-row { display: flex; align-items: center; gap: var(--space-2); margin-bottom: 3px; }
+.strip-row { display: flex; align-items: center; gap: var(--space-2); margin-top: 3px; }
+.card > .meta + .strip-row { margin-top: var(--space-3); }
+/* One shared day-label column so the strip axis labels (offset by
+   --day-label-w + gap) line up with the cells on both pages. */
+.day-label, .strip-day { flex: none; width: var(--day-label-w); color: var(--muted);
+  font-size: 0.72rem; text-align: right; white-space: nowrap; }
 .strip { display: flex; gap: 1px; flex: 1; position: relative; }
-.now-marker { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: var(--white); border-radius: 1px; box-shadow: 0 0 3px color-mix(in srgb, var(--shadow) 80%, transparent); }
+.now-marker { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px;
+  background: var(--white); border-radius: 1px;
+  box-shadow: 0 0 3px color-mix(in srgb, var(--shadow) 80%, transparent); }
 .cell { flex: 1; height: 12px; border-radius: 2px; }
 .cell.green { background: var(--green); }
 .cell.amber { background: var(--amber); }
 .cell.red { background: var(--red); }
-.cell.night { opacity: 0.22; }
+.cell.night { opacity: 0.35; }
 .cell.empty { background: var(--surface-3); opacity: 0.5; }
-.strip-labels { position: relative; height: 1em; color: var(--muted-2); font-size: 0.72rem; margin: 4px 0 0 76px; }
+button.cell { border: none; padding: 0; cursor: pointer; }
+button.cell:hover, button.cell:focus-visible { outline: 2px solid var(--white); outline-offset: 0; opacity: 1; }
+.strip-labels { position: relative; height: 1em; color: var(--muted-2); font-size: 0.72rem;
+  margin: var(--space-1) 0 0 calc(var(--day-label-w) + var(--space-2)); }
 .strip-labels span { position: absolute; transform: translateX(-50%); }
 .strip-labels span:first-child { transform: none; }
 .strip-labels span:last-child { transform: translateX(-100%); }
-.now-note { color: var(--muted-2); font-size: 0.72rem; margin: 2px 0 0 76px; }
+.now-note { color: var(--muted-2); font-size: 0.72rem;
+  margin: var(--space-1) 0 0 calc(var(--day-label-w) + var(--space-2)); }
 
-.detail { color: var(--text-2); font-size: 0.9rem; border-top: 1px solid var(--border); margin-top: 10px; padding-top: 8px; }
-.error { color: var(--error-text); }
-footer { color: var(--muted-2); font-size: 0.8rem; margin: 24px 0 8px; }
-footer a { color: var(--muted); }
-.map { height: 65vh; border-radius: var(--radius); border: 1px solid var(--border); margin-bottom: 10px; z-index: 0; }
-
-/* Right-now overview */
-.overview { background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius); padding: 12px; margin-bottom: 14px; }
-.ov-head { display: flex; justify-content: space-between; align-items: center; font-weight: 700; margin-bottom: 10px; }
-.ov-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
-.ov-grid .ov-label { display: block; color: var(--muted-2); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; }
-.ov-grid strong { display: block; font-size: 1.05rem; margin: 2px 0; }
-.ov-grid small { color: var(--muted); }
-/* Interactive strip cells + tooltip */
-button.cell { border: none; padding: 0; cursor: pointer; }
-button.cell:hover, button.cell:focus-visible { outline: 2px solid var(--white); outline-offset: 0; opacity: 1; }
-.tooltip {
-  position: fixed; left: 0; top: 0; z-index: 50; width: 260px; will-change: transform;
-  background: var(--surface-2); border: 1px solid var(--border-hover); border-radius: var(--radius); padding: 12px;
-  box-shadow: 0 10px 30px color-mix(in srgb, var(--shadow) 55%, transparent); pointer-events: none; font-size: 0.88rem;
+/* Expanded card detail + mini map */
+.detail { color: var(--text-2); font-size: 0.9rem; border-top: 1px solid var(--border);
+  margin-top: var(--space-2); padding-top: var(--space-2); }
+/* Explicit paragraph margins: UA defaults made dock start airier
+   than downwind. */
+.detail p { margin: 0 0 var(--space-2); }
+.detail p:last-child { margin-bottom: 0; }
+.mini-map-wrap { position: relative; margin-bottom: var(--space-3); }
+.mini-map { height: 180px; border-radius: var(--radius-control); overflow: hidden;
+  border: 1px solid var(--border); z-index: 0; }
+.mini-map-attr {
+  position: absolute; right: 6px; bottom: 4px; z-index: 500;
+  font-size: 0.65rem; color: var(--attribution-text);
+  background: color-mix(in srgb, var(--white) 75%, transparent);
+  padding: 1px 5px; border-radius: var(--radius-xs); pointer-events: none;
 }
-.tip-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.tip-time { color: var(--muted); margin: 4px 0 8px; }
-.tooltip ul { margin: 0 0 8px; padding-left: 18px; }
-.tip-bars { margin-bottom: 8px; }
-.tip-bar { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; margin-bottom: 4px; }
+
+/* Strip-cell tooltip + map popup (same inner markup) */
+.tooltip {
+  position: fixed; left: 0; top: 0; z-index: 50; width: 260px;
+  max-width: calc(100vw - 16px); /* fits narrow viewports */
+  will-change: transform;
+  background: var(--surface-2); border: 1px solid var(--border-hover); border-radius: var(--radius);
+  padding: var(--space-3);
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--shadow) 55%, transparent);
+  pointer-events: none; font-size: 0.88rem;
+}
+.tip-head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); }
+.tip-time { color: var(--muted); margin: var(--space-1) 0 var(--space-2); }
+.tooltip ul { margin: 0 0 var(--space-2); padding-left: 18px; }
+.tooltip li { list-style: none; margin-left: -18px; margin-bottom: 3px; }
+.tip-bars { margin-bottom: var(--space-2); }
+.tip-bar { display: flex; align-items: center; gap: var(--space-2); font-size: 0.8rem; margin-bottom: var(--space-1); }
 .tip-bar > span:first-child { width: 64px; color: var(--muted); }
 .tip-bar .bar { flex: 1; height: 8px; background: var(--surface-3); border-radius: var(--radius-xs); overflow: hidden; }
 .tip-bar .bar > span { display: block; height: 100%; }
@@ -106,8 +215,11 @@ button.cell:hover, button.cell:focus-visible { outline: 2px solid var(--white); 
 .tip-bar .bar .amber { background: var(--amber); }
 .tip-bar .bar .red { background: var(--red); }
 .tip-why { color: var(--text-2); margin-bottom: 0; }
+.map-popup { font-size: 0.88rem; color: var(--text); }
+.map-popup ul { margin: 0 0 var(--space-2); padding-left: 18px; }
+.map-popup .tip-notes { color: var(--muted); margin: var(--space-2) 0 0; }
 
-/* Direction / tide visuals */
+/* Direction / tide visuals (also in tooltip/popup HTML strings) */
 .dir-arrow { vertical-align: -5px; flex: none; }
 .tide-gauge {
   position: relative; display: inline-block; width: 14px; height: 22px; vertical-align: -5px;
@@ -116,347 +228,87 @@ button.cell:hover, button.cell:focus-visible { outline: 2px solid var(--white); 
 .tide-fill { position: absolute; left: 0; right: 0; bottom: 0; background: var(--accent); }
 .tide-arrow {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-  font-size: 9px; color: var(--text-bright); text-shadow: 0 1px 2px color-mix(in srgb, var(--shadow) 80%, transparent);
-}
-.tooltip li { list-style: none; margin-left: -18px; margin-bottom: 3px; }
-.ov-grid .swell-line { font-size: 0.98rem; }
-
-/* Overview polish */
-.ov-grid { grid-template-columns: repeat(4, 1fr); align-items: start; }
-@media (max-width: 640px) { .ov-grid { grid-template-columns: 1fr 1fr; } }
-.ov-grid .swell-line {
-  display: flex; align-items: center; gap: 5px; white-space: nowrap;
-  font-size: 0.98rem; margin: 2px 0;
-}
-.ov-grid .swell-line strong { display: inline; margin: 0; }
-.ov-grid .swell-line em {
-  font-style: normal; font-size: 0.68rem; color: var(--muted);
-  border: 1px solid var(--border-strong); border-radius: var(--radius-pill); padding: 1px 6px;
-}
-.score-chip { border-radius: var(--radius-pill); padding: 2px 9px; font-weight: 700; color: var(--bg-deep); font-size: 0.82rem; }
-.score-chip.green { background: var(--green); }
-.score-chip.amber { background: var(--amber); }
-.score-chip.red { background: var(--red); color: var(--white); }
-.tide-gauge.big { width: 22px; height: 34px; vertical-align: -9px; }
-.tide-gauge.big .tide-arrow { font-size: 13px; }
-.ov-grid strong .dir-arrow { vertical-align: -10px; }
-.updated { color: var(--muted-2); font-weight: 400; font-size: 0.8rem; }
-.jump-link { background: none; border: none; padding: 0; font: inherit; font-weight: 700; color: var(--green); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
-
-/* Full-screen map mode + timeline */
-.map-mode { position: fixed; inset: 0; z-index: 40; background: var(--bg); }
-.map-full { position: absolute; inset: 0; }
-.map-controls {
-  position: absolute; top: 12px; left: 12px; right: 60px; z-index: 1000;
-  display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; pointer-events: none;
-}
-.map-controls .segmented { pointer-events: auto; background: color-mix(in srgb, var(--surface-inset) 92%, transparent); }
-.timeline {
-  position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 1000;
-  display: flex; gap: 12px; align-items: center;
-  background: color-mix(in srgb, var(--surface-inset) 94%, transparent); border: 1px solid var(--border-strong); border-radius: var(--radius-lg);
-  padding: 10px 14px; color: var(--text);
-}
-.play-btn {
-  flex: none; width: 44px; height: 44px; border-radius: 50%; border: none;
-  background: var(--accent); color: var(--white); font-size: 1rem; cursor: pointer;
-}
-.timeline-main { flex: 1; min-width: 0; }
-.timeline-label { display: flex; justify-content: space-between; gap: 10px; font-size: 0.9rem; margin-bottom: 4px; }
-.timeline-label span { color: var(--muted); white-space: nowrap; }
-.timeline input[type='range'] { width: 100%; accent-color: var(--green); height: 28px; cursor: pointer; }
-.timeline-days { display: flex; color: var(--muted-2); font-size: 0.72rem; }
-.timeline-days span {
-  text-align: center; border-left: 1px solid var(--border-strong);
-  overflow: hidden; white-space: nowrap; min-width: 0;
-}
-/* Keep the OSM attribution clear of the timeline bar. */
-.map-mode .leaflet-control-attribution { margin-bottom: 110px; }
-.timeline-label strong { white-space: nowrap; }
-.timeline-label span { min-width: 0; }
-/* Popup overrides carry .leaflet-container for specificity: Leaflet's
-   stylesheet is lazy-loaded with the map chunk and lands AFTER this
-   file, so equal-specificity rules here would lose the cascade and
-   popups would render Leaflet-white with our light text on top. */
-.leaflet-container .leaflet-popup-content { max-height: 55dvh; overflow-y: auto; }
-@media (max-width: 640px) {
-  /* One row of controls on a phone, clear of the zoom buttons. */
-  .map-controls { gap: 6px; flex-wrap: nowrap; }
-  .map-controls .segmented button { padding: 7px 10px; font-size: 0.85rem; }
-  .timeline-label { font-size: 0.82rem; }
-  .timeline-label span { overflow: hidden; text-overflow: ellipsis; }
-}
-.map-popup { font-size: 0.88rem; color: var(--text); }
-.map-popup ul { margin: 0 0 8px; padding-left: 18px; }
-.map-popup .tip-notes { color: var(--muted); margin: 8px 0 0; }
-.leaflet-container .leaflet-popup-content-wrapper { background: var(--surface-2); color: var(--text); border: 1px solid var(--border-hover); }
-.leaflet-container .leaflet-popup-tip { background: var(--surface-2); }
-.leaflet-container .leaflet-popup a.leaflet-popup-close-button { color: var(--muted); }
-.leaflet-container .leaflet-popup a.leaflet-popup-close-button:hover,
-.leaflet-container .leaflet-popup a.leaflet-popup-close-button:focus { color: var(--text); }
-.wind-canvas { position: absolute; inset: 0; z-index: 500; pointer-events: none; }
-.map-legend {
-  position: absolute; left: 12px; bottom: 96px; z-index: 1000;
-  background: color-mix(in srgb, var(--surface-inset) 88%, transparent); border: 1px solid var(--border-strong); border-radius: var(--radius-pill);
-  padding: 5px 12px; font-size: 0.78rem; color: var(--text-2); pointer-events: none;
-  max-width: calc(100vw - 24px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-@media (max-width: 640px) {
-  .map-controls { right: 12px; }
-  .map-controls .segmented button { padding: 6px 10px; font-size: 0.88rem; }
-}
-/* Canvas lives in a Leaflet pane now; keep it filling the map */
-.wind-canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
-.leaflet-container .leaflet-popup-content { margin: 12px 14px; line-height: 1.35; }
-@media (max-width: 640px) {
-  .map-controls { flex-direction: column; align-items: stretch; right: 12px; }
-  .map-controls .segmented { justify-content: center; }
-  .map-controls .segmented button { flex: 1; }
-}
-/* Compact mobile map controls: one slim row each, minimal height */
-@media (max-width: 640px) {
-  .map-controls { flex-direction: row; flex-wrap: wrap; gap: 6px; top: 8px; left: 8px; right: 52px; }
-  .map-controls .segmented { padding: 2px; border-radius: var(--radius-sm); }
-  .map-controls .segmented button {
-    flex: none; padding: 4px 9px; font-size: 0.8rem; min-height: 28px; border-radius: 6px;
-  }
-}
-/* Whole-app UX review fixes */
-.wind-canvas { outline: none; border: none; }
-.map-legend { bottom: 112px; }
-.timeline-label { flex-wrap: wrap; }
-.timeline-label span { white-space: normal; }
-@media (max-width: 640px) {
-  header nav { flex-wrap: nowrap; gap: 6px; }
-  header nav .segmented { padding: 2px; }
-  header nav .segmented button { padding: 6px 10px; font-size: 0.88rem; min-height: 32px; }
-  .name { font-size: 0.98rem; }
-  .meta { font-size: 0.8rem; }
-  .day-label { width: 52px; font-size: 0.7rem; }
-  .strip-labels { margin-left: 60px; }
+  font-size: 9px; color: var(--text-bright);
+  text-shadow: 0 1px 2px color-mix(in srgb, var(--shadow) 80%, transparent);
 }
 
-/* Router pages */
-.crumbs { color: var(--muted-2); font-size: 0.85rem; margin: 8px 0 0; }
-.crumbs a { color: var(--muted); }
+/* Router pages (home / disciplines) */
 .location-card {
-  display: flex; align-items: center; gap: 10px;
+  display: flex; align-items: center; gap: var(--space-2-5);
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-  padding: 16px; margin-bottom: 10px; color: inherit; text-decoration: none;
+  padding: var(--space-4); margin-bottom: var(--space-2-5); color: inherit; text-decoration: none;
 }
 a.location-card:hover { border-color: var(--border-hover); }
 .location-card.disabled { opacity: 0.55; }
 
-/* Clean map controls: List/Map top-left, options collapsed by default */
-.map-controls {
-  top: var(--toggle-top); left: 12px; right: auto;
-  flex-direction: column; align-items: flex-start; gap: 6px;
-}
-.map-controls-row { display: flex; gap: 6px; align-items: center; }
-.options-btn {
-  background: color-mix(in srgb, var(--surface-inset) 92%, transparent); border: 1px solid var(--border-strong); border-radius: var(--radius-control);
-  color: var(--text-2); padding: 8px 12px; font-size: 0.9rem; cursor: pointer; min-height: 38px;
-}
-@media (max-width: 640px) {
-  .map-controls { top: 8px; left: 8px; right: auto; }
-  .options-btn { padding: 4px 10px; font-size: 0.8rem; min-height: 32px; border-radius: var(--radius-sm); }
-}
-
-/* Centred List/Map toggle, same spot in both views; options fix */
-.list-nav { display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.map-controls {
-  left: 50%; right: auto; transform: translateX(-50%);
-  align-items: center;
-}
-.options-btn { pointer-events: auto; }
-.map-options { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
-@media (min-width: 641px) {
-  .options-btn { display: none; }
-}
-@media (max-width: 640px) {
-  .map-controls { left: 50%; right: auto; }
-  .map-options { display: none; flex-direction: column; align-items: center; }
-  .map-options.open { display: flex; }
-}
-
-/* Perf: skip off-screen card rendering */
-.card { content-visibility: auto; contain-intrinsic-size: auto 220px; }
-
-/* Overnight review: visible focus everywhere, bigger tap targets on
-   touch screens, and honour reduced-motion for transitions. */
-a:focus-visible, button:focus-visible, input[type='range']:focus-visible {
-  outline: 2px solid var(--accent-2); outline-offset: 2px;
-}
-@media (pointer: coarse) {
-  .cell { height: 20px; }
-  .segmented button { min-height: 40px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  * { transition: none !important; scroll-behavior: auto !important; }
-}
-
-/* Overnight review (2): retry affordances for failed/stale forecasts */
-.retry-btn {
-  background: var(--accent); color: var(--white); border: none; border-radius: var(--radius-sm);
-  padding: 6px 14px; font-size: 0.9rem; cursor: pointer; min-height: 36px;
-}
-.retry-btn:disabled { opacity: 0.6; cursor: default; }
-.map-note {
-  pointer-events: auto; background: color-mix(in srgb, var(--surface-inset) 92%, transparent);
-  border: 1px solid var(--amber); border-radius: var(--radius-pill); color: var(--amber-text);
-  padding: 6px 14px; font-size: 0.82rem; cursor: pointer; min-height: 34px;
-}
-.map-note:disabled { opacity: 0.6; cursor: default; }
-
-/* Overnight review (3): tooltip fits narrow viewports; map chrome
-   clears the phone home-indicator/notch safe areas. */
-.tooltip { max-width: calc(100vw - 16px); }
-.timeline { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
-.map-controls { top: calc(var(--toggle-top) + env(safe-area-inset-top, 0px)); }
-@media (max-width: 640px) {
-  .map-controls { top: calc(var(--toggle-top) + env(safe-area-inset-top, 0px)); }
-}
-
-/* Expanded-card mini map */
-.mini-map-wrap { position: relative; margin-bottom: 10px; }
-.mini-map { height: 180px; border-radius: var(--radius-control); overflow: hidden; border: 1px solid var(--border); z-index: 0; }
-.mini-map-attr {
-  position: absolute; right: 6px; bottom: 4px; z-index: 500;
-  font-size: 0.65rem; color: var(--attribution-text); background: color-mix(in srgb, var(--white) 75%, transparent);
-  padding: 1px 5px; border-radius: var(--radius-xs); pointer-events: none;
-}
-
-/* Desktop: options top-left, List/Map stays centred.
-   .map-controls is centred with translateX(-50%) on mobile; a transform
-   makes it the containing block for fixed descendants, so the options
-   were positioned from the centred box (overlapping List/Map) instead
-   of the viewport. On desktop, stretch the container full-width and
-   drop the transform so fixed really means viewport-relative. */
-@media (min-width: 641px) {
-  .map-controls {
-    left: 0; right: 0; transform: none;
-  }
-  .map-options {
-    position: fixed; top: 12px; left: 12px;
-    flex-direction: column; align-items: flex-start;
-  }
-}
-
-/* List/Map toggle at very top of list view, centred like map view */
-.view-toggle-top { display: flex; justify-content: center; }
-
-/* Desktop list: use the width — wider page, two-column card grid */
-.card-grid { display: grid; grid-template-columns: 1fr; }
-@media (min-width: 1024px) {
-  main { max-width: 1180px; padding: calc(var(--toggle-top) + env(safe-area-inset-top, 0px)) 28px 20px; }
-  .card-grid { grid-template-columns: 1fr 1fr; gap: 0 16px; align-items: start; }
-  .card { margin-bottom: 16px; }
-  h1 { font-size: 2rem; }
-}
-@media (min-width: 1600px) {
-  main { max-width: 1320px; }
-}
-
-/* Desktop card columns are dealt alternately in Downwind.tsx so the
-   ranking reads across while columns pack independently. */
-.card-col { min-width: 0; }
-
-/* Right now as KPI stats (icon-forward, label caps, big value) */
-.ov-grid > div { display: flex; flex-direction: column; gap: 2px; }
-.ov-label { text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.7rem; font-weight: 700; }
-.ov-grid strong { font-size: 1.45rem; line-height: 1.15; display: flex; align-items: center; gap: 8px; }
-.ov-grid small { font-size: 0.82rem; }
-.overview { padding: 18px 20px; }
-
-/* KPI icon circles: arrows/tide-wave inside tinted circles */
-.ov-grid > div.kpi { display: grid; grid-template-columns: 56px 1fr; column-gap: 14px; align-content: start; }
-.kpi-icon { grid-row: 1 / 4; width: 56px; height: 56px; border-radius: 50%;
-  background: var(--surface-3); display: flex; align-items: center; justify-content: center; }
-.kpi-score { font-size: 1.25rem; font-weight: 800; color: var(--bg-deep); }
-.kpi-score.green { background: var(--green); }
-.kpi-score.amber { background: var(--amber); }
-.kpi-score.red { background: var(--red); color: var(--white); }
-/* Same disc as the other circles, so the unfilled part still reads as a
-   circle; the wave is a light fill inside it, not the whole shape. */
-.tide-circle { position: relative; overflow: hidden; background: var(--surface-3); }
-.tide-circle svg { position: absolute; inset: 0; }
+/* Weather tab: Forecast-now KPI circles + section cards.
+   Three stats inline, arrows inside bordered circles; the tide
+   circle's wave fill is the water level, arrow centred. */
+.overview { background: var(--surface); border: 1px solid var(--border-strong);
+  border-radius: var(--radius); padding: var(--space-4); margin-bottom: var(--space-3); }
+.ov-head { display: flex; justify-content: space-between; align-items: center;
+  font-weight: 700; margin-bottom: var(--space-3); }
+.updated { color: var(--muted-2); font-weight: 400; font-size: 0.8rem; }
+/* Capped + centred so desktop stats don't spread across the card. */
+.ov-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-3);
+  align-items: start; max-width: 640px; margin-inline: auto; }
+.ov-grid > div.kpi { display: flex; flex-direction: column; align-items: center;
+  text-align: center; gap: 2px; }
+.ov-grid .ov-label { display: block; color: var(--muted-2); font-size: 0.72rem;
+  font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+.ov-grid strong { display: flex; align-items: center; justify-content: center; gap: var(--space-2);
+  font-size: 1rem; line-height: 1.15; margin: 2px 0; }
+.ov-grid small { color: var(--muted); font-size: 0.78rem; line-height: 1.3; }
+.kpi-icon { width: 48px; height: 48px; border-radius: 50%; background: transparent;
+  border: 2px solid var(--accent-2);
+  display: flex; align-items: center; justify-content: center; }
+.tide-circle { position: relative; overflow: hidden; background: transparent; }
+.tide-circle svg { position: absolute; inset: 0; width: 48px; height: 48px; }
 .tide-wave { fill: color-mix(in srgb, var(--accent-2) 38%, transparent); }
 .tide-circle-arrow { position: relative; color: var(--text); font-size: 0.95rem; }
-@media (max-width: 640px) {
-  /* Two columns plus a circle leaves ~110px for text: shrink both so
-     values like "6 kn WSW" stay on one line instead of stacking. */
-  .ov-grid > div.kpi { grid-template-columns: 40px 1fr; column-gap: 8px; }
-  .kpi-icon { width: 40px; height: 40px; }
-  .tide-circle svg { width: 40px; height: 40px; }
-  .ov-grid strong { font-size: 1.15rem; }
-  .ov-label { letter-spacing: 0.04em; }
-}
+.jump-link { background: none; border: none; padding: 0; font: inherit; font-weight: 700;
+  color: var(--green); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.weather-live { margin: var(--space-3) 0 0; }
+.tide-times, .swell-detail { list-style: none; margin: 0; padding: 0; }
+.tide-times li, .swell-detail li { display: flex; align-items: center; gap: var(--space-3);
+  padding: var(--space-2) 0; border-top: 1px solid var(--border); color: var(--text-2); }
+.tide-times li:first-child, .swell-detail li:first-child { border-top: none; }
+.tide-time-day { color: var(--muted); min-width: 92px; }
+.tide-times strong, .swell-detail strong { margin-left: auto; color: var(--text); }
 
-/* Mobile Right now: one stat per line */
-@media (max-width: 640px) {
-  .ov-grid { grid-template-columns: 1fr; gap: 14px; }
-}
-
-.strip-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
-.strip-day { width: 74px; flex: none; text-align: right; color: var(--muted); font-size: 0.78rem; }
-.cell.night { opacity: 0.35; }
-
-/* Match the downwind day-label column so the shared strip axis labels
-   (margin-left 76px / 60px mobile) line up with the cells. */
-.strip-day { width: 68px; font-size: 0.72rem; white-space: nowrap; }
-@media (max-width: 640px) { .strip-day { width: 52px; font-size: 0.7rem; } }
-
-.list-nav { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; }
-.sort-label { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 0.9rem; }
-.sort-select { background: var(--surface); color: var(--text); border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm); padding: 9px 10px; font: inherit; }
-.pill-context { opacity: 0.75; font-size: 0.58rem; }
-.ability input[type="range"] { width: 130px; accent-color: var(--accent-2); }
-.ability-end { font-size: 0.78rem; }
-.ability-val { color: var(--text); font-weight: 600; min-width: 52px; }
-
-/* Mobile options: stack, no horizontal overflow */
-@media (max-width: 640px) {
-  .list-nav { flex-direction: column; align-items: stretch; }
-  .list-nav .segmented { align-self: center; }
-  .sort-label { justify-content: space-between; width: 100%; }
-  .sort-select { flex: 1; min-width: 0; }
-  .ability input[type="range"] { flex: 1; min-width: 0; width: auto; }
-  .ability-val { min-width: 48px; text-align: right; }
-}
-
-/* Lazy map chunk failed to load (offline / stale tab): keep the slot
-   the map would have filled, with the way back stated plainly. */
-.map-unavailable { display: flex; align-items: center; justify-content: center;
-  text-align: center; color: var(--muted); padding: var(--space-4); }
-
-/* Wind-by-hour graph (Right-now overview, both pages) */
-.wind-graph { border-top: 1px solid var(--border); margin-top: 14px; padding-top: 6px; }
+/* Wind/swell-by-hour graphs (own card on Weather) */
+.wind-graph { border-top: 1px solid var(--border); margin-top: var(--space-3); padding-top: var(--space-1); }
 .wg-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%;
   background: none; border: none; color: var(--text-2); font: inherit; font-weight: 700;
-  cursor: pointer; padding: 8px 0; min-height: 44px; text-align: left; }
-.wg-controls { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
-.wg-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+  cursor: pointer; padding: var(--space-2) 0; min-height: 44px; text-align: left; }
+/* The toggle row is 44px tall (tap target) with the title centred in
+   it, so the card's full top padding stacked on that centring and the
+   title sat 28px from the card edge vs 17px on neighbouring cards.
+   Trim the card's top padding so titles align; collapsed, balance
+   top/bottom instead. Legend margin likewise double-counted the
+   card's bottom padding. */
+.graph-card { padding-top: var(--space-1); }
+.graph-card:has(.wg-toggle[aria-expanded='false']) {
+  padding-top: var(--space-2); padding-bottom: var(--space-2);
+}
+.graph-card .wind-graph { border-top: none; margin-top: 0; padding-top: 0; }
+.graph-card .wg-legend { margin-bottom: 0; }
+.wg-controls { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2-5); margin-bottom: var(--space-1-5); }
+.wg-tabs { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .wg-tabs button { background: var(--surface-inset); color: var(--muted); border: 1px solid var(--border-strong);
-  border-radius: var(--radius-pill); padding: 6px 14px; font: inherit; font-size: 0.88rem; cursor: pointer; min-height: 36px; }
+  border-radius: var(--radius-pill); padding: var(--space-1-5) 14px; font: inherit; font-size: 0.88rem; cursor: pointer; min-height: 36px; }
 .wg-tabs button.active { background: var(--accent); color: var(--white); border-color: var(--accent); font-weight: 600; }
-.wg-arrows { display: flex; gap: 4px; }
+.wg-arrows { display: flex; gap: var(--space-1); }
 .wg-arrows button { background: var(--surface-inset); color: var(--text-2); border: 1px solid var(--border-strong);
   border-radius: 50%; width: 36px; height: 36px; font-size: 1.15rem; line-height: 1; cursor: pointer; }
 .wg-arrows button:disabled { opacity: 0.35; cursor: default; }
 /* One day per panel; native flick/swipe with snap. The mobile panel is
    slightly narrower than the strip so the next day peeks in as a
    swipe hint. */
-.wg-strip { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory;
+.wg-strip { display: flex; gap: var(--space-3); overflow-x: auto; scroll-snap-type: x mandatory;
   scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
 .wg-strip::-webkit-scrollbar { display: none; }
-.wg-strip:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
 .wg-panel { flex: 0 0 100%; scroll-snap-align: start; min-width: 0; }
-@media (max-width: 640px) {
-  .wg-panel { flex-basis: calc(100% - 28px); }
-  .wg-arrows { display: none; }
-  .wg-tabs button { padding: 6px 11px; font-size: 0.82rem; }
-}
 .wg-svg { display: block; width: 100%; height: auto; }
 .wg-night { fill: color-mix(in srgb, var(--bg-deep) 55%, transparent); }
 .wg-grid { stroke: var(--border); stroke-width: 1; }
@@ -474,8 +326,8 @@ a:focus-visible, button:focus-visible, input[type='range']:focus-visible {
 .wg-cross-line { stroke: var(--white); stroke-width: 1; opacity: 0.7; }
 .wg-cross-wind { fill: var(--accent-2); stroke: var(--white); stroke-width: 1.5; }
 .wg-cross-gust { fill: var(--surface); stroke: var(--accent-2); stroke-width: 2; }
-.wg-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
-  color: var(--muted); font-size: 0.82rem; margin: 6px 0 4px; }
+.wg-legend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1-5) 14px;
+  color: var(--muted); font-size: 0.82rem; margin: var(--space-1-5) 0 var(--space-1); }
 .wg-key { display: inline-block; width: 18px; height: 4px; border-radius: 2px; vertical-align: middle; margin-right: -8px; }
 .wg-key-wind { background: var(--accent-2); }
 .wg-key-gust { background: repeating-linear-gradient(to right,
@@ -483,252 +335,8 @@ a:focus-visible, button:focus-visible, input[type='range']:focus-visible {
 .wg-legend-note { color: var(--muted-2); }
 .wg-tip { position: fixed; left: 0; top: 0; z-index: 50; width: max-content; max-width: calc(100vw - 16px);
   will-change: transform; background: var(--surface-2); border: 1px solid var(--border-hover);
-  border-radius: var(--radius-sm); padding: 8px 11px; pointer-events: none; font-size: 0.85rem;
+  border-radius: var(--radius-sm); padding: var(--space-2) 11px; pointer-events: none; font-size: 0.85rem;
   box-shadow: 0 10px 30px color-mix(in srgb, var(--shadow) 55%, transparent); }
-
-/* List padding review (20 Dec): one spacing scale for the list views.
-   Overview/card content edges align, options sit in one desktop row,
-   paragraph margins inside cards are explicit (UA defaults made dock
-   start airier than downwind), and tap targets reach 40px. */
-main { padding: calc(var(--toggle-top) + env(safe-area-inset-top, 0px)) var(--space-4) var(--space-4); }
-.crumbs { margin-top: var(--space-2); }
-h1 { margin: var(--space-2) 0 var(--space-1); }
-.overview { padding: var(--space-4); margin-bottom: var(--space-3); }
-.ov-head { margin-bottom: var(--space-3); }
-.ov-grid { gap: var(--space-3); }
-.wind-graph { margin-top: var(--space-3); padding-top: var(--space-1); }
-.wg-toggle { padding: var(--space-2) 0; }
-/* The first .list-nav rule set flex-direction: column (for the centred
-   toggle stack) and the later row rule never reset it, so desktop
-   options stacked in three centred rows. Row on desktop, stack on phone. */
-.list-nav { flex-direction: row; gap: var(--space-3); margin-bottom: var(--space-4); }
-.segmented button { min-height: 40px; padding: var(--space-2) var(--space-4); }
-.sort-select { min-height: 40px; padding: var(--space-2) var(--space-3); }
-.card { padding: var(--space-3); margin-bottom: var(--space-2-5); }
-.meta { margin-top: var(--space-1); }
-/* Dock-start meta is a <p> outside the card head: kill the UA bottom
-   margin so its gap to the strips matches downwind's day-strips. */
-.card > .meta { margin-bottom: 0; }
-.day-strips { margin-top: var(--space-3); }
-.card > .meta + .strip-row { margin-top: var(--space-3); }
-.strip-row { margin-top: 3px; }
-.day-label, .strip-day { width: var(--day-label-w); }
-.strip-labels { margin: var(--space-1) 0 0 calc(var(--day-label-w) + var(--space-2)); }
-.now-note { margin: var(--space-1) 0 0 calc(var(--day-label-w) + var(--space-2)); }
-.detail { margin-top: var(--space-2); padding-top: var(--space-2); }
-.detail p { margin: 0 0 var(--space-2); }
-.detail p:last-child { margin-bottom: 0; }
-.mini-map-wrap { margin-bottom: var(--space-3); }
-footer { margin: var(--space-2) 0 var(--space-2); }
-@media (min-width: 1024px) {
-  main { padding: calc(var(--toggle-top) + env(safe-area-inset-top, 0px)) var(--space-7) var(--space-5); }
-  /* Card padding matches the overview's, so content edges line up. */
-  .card { padding: var(--space-4); margin-bottom: var(--space-4); }
-  .card-grid { gap: 0 var(--space-4); }
-}
-@media (max-width: 640px) {
-  :root { --day-label-w: 52px; }
-  .list-nav { flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-3); }
-  /* Was 32px via the header-nav rule — below a comfortable tap target. */
-  header nav .segmented button, .segmented button { min-height: 40px; padding: var(--space-2) var(--space-3); }
-  .ov-grid { gap: var(--space-3); }
-}
-@media (max-width: 640px) {
-  /* List/Map toggle keeps the list view's size in map view too, so it
-     doesn't shrink when switching. */
-  .map-controls .segmented button { min-height: 40px; padding: var(--space-2) var(--space-3); }
-}
-.map-controls .segmented { padding: 3px; }
-@media (max-width: 640px) {
-  .options-btn { min-height: 40px; padding: var(--space-2) var(--space-3); }
-}
-
-/* Map toggle parity (QA 20 Dec): the padding review matched the map
-   toggle's height to the list view's, but its buttons kept the compact
-   map font/padding, so it still shrank when switching (114.6 -> 103.5px
-   wide on a 390px phone, 130.6 -> 128px on desktop) — and on phones the
-   toggle+Options row was centred as a unit, shifting the toggle itself
-   43px left of its list-view centre. Same button size as the list
-   toggle, and on phones the toggle is centred on its own with Options
-   parked to its left (the right side has the zoom control; at 360px
-   Options on the right would run into it). */
-.map-controls-row .segmented button { font-size: 0.95rem; padding: var(--space-2) var(--space-4); }
-@media (max-width: 640px) {
-  .map-controls-row .segmented button { padding: var(--space-2) var(--space-3); }
-  .map-controls { left: 0; right: 0; transform: none; }
-  .map-controls-row { position: relative; }
-  .options-btn {
-    position: absolute; right: calc(100% + var(--space-2));
-    top: 50%; transform: translateY(-50%); white-space: nowrap;
-  }
-}
-
-/* Runs | Weather | Map tabs (20 Dec): tab links share the segmented
-   button look; the bar is centred at --toggle-top in every view. */
-.segmented a {
-  color: var(--muted); border-radius: 7px; text-decoration: none;
-  padding: var(--space-2) var(--space-4); font-size: 0.95rem; min-height: 40px;
-  display: inline-flex; align-items: center;
-  transition: background 0.15s, color 0.15s;
-}
-.segmented a.active { background: var(--accent); color: var(--white); font-weight: 600;
-  box-shadow: 0 1px 4px color-mix(in srgb, var(--shadow) 40%, transparent); }
-.segmented a:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
-@media (max-width: 640px) {
-  .segmented a { padding: var(--space-2) var(--space-3); }
-  .map-controls-row .segmented a { font-size: 0.95rem; padding: var(--space-2) var(--space-3); }
-}
-/* Three tabs are wider than List/Map: on phones Options no longer fits
-   beside the centred bar (320px leaves ~55px), so it parks below-left
-   of the bar instead of shifting the bar off-centre. */
-@media (max-width: 640px) {
-  .options-btn {
-    right: auto; left: 0; top: calc(100% + var(--space-2));
-    transform: none;
-  }
-}
-
-/* Verdict-led Runs/Spots header (layout A) */
-.verdict { background: var(--surface); border: 1px solid var(--border-strong);
-  border-radius: var(--radius); padding: var(--space-4); margin-bottom: var(--space-3); }
-.verdict-main { display: block; width: 100%; background: none; border: none; padding: 0;
-  color: inherit; font: inherit; text-align: left; cursor: pointer; min-height: 44px; }
-.verdict-line { display: block; font-size: 1.15rem; font-weight: 600; line-height: 1.3; }
-.verdict-line strong { color: var(--green); }
-.verdict-sub { display: block; color: var(--muted); font-size: 0.9rem; margin-top: var(--space-1); }
-/* Slim tap path to Weather + live harbour, replacing the NOW pills
-   (duplicated the Weather tab, contradicted a future verdict, and
-   wrapped to ~100px tall on phones). */
-.verdict-links { display: flex; align-items: center; gap: var(--space-2);
-  margin: var(--space-2) 0 0; font-size: 0.85rem; color: var(--muted-2); }
-.verdict-links a { color: var(--muted); text-decoration: underline;
-  text-underline-offset: 3px; padding: var(--space-1) 0; }
-.verdict-links a:hover { color: var(--text); }
-
-/* Card window line + strip legend (shown once, not per card) */
-.window-line { display: block; color: var(--green); font-weight: 600; font-size: 0.9rem; margin-top: 2px; }
-.strip-legend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2);
-  color: var(--muted); font-size: 0.8rem; margin: 0 0 var(--space-2-5); }
-.legend-swatch { display: inline-block; width: 14px; height: 10px; border-radius: 2px; margin-left: var(--space-2); }
-.legend-swatch:first-child { margin-left: 0; }
-.legend-swatch.green { background: var(--green); }
-.legend-swatch.amber { background: var(--amber); }
-.legend-swatch.red { background: var(--red); }
-.legend-now { display: inline-block; width: 2px; height: 12px; background: var(--white);
-  border-radius: 1px; margin-left: var(--space-2); vertical-align: middle; }
-
-/* Weather tab sections */
-.tide-times, .swell-detail { list-style: none; margin: 0; padding: 0; }
-.tide-times li, .swell-detail li { display: flex; align-items: center; gap: var(--space-3);
-  padding: var(--space-2) 0; border-top: 1px solid var(--border); color: var(--text-2); }
-.tide-times li:first-child, .swell-detail li:first-child { border-top: none; }
-.tide-time-day { color: var(--muted); min-width: 92px; }
-.tide-times strong, .swell-detail strong { margin-left: auto; color: var(--text); }
-.weather-live { margin: var(--space-3) 0 0; }
-
-/* Mockup review (20 Dec): gaps between the A/B mockups and the tabs. */
-/* Verdict/window colour follows the score — fixed green read as "go"
-   even for an amber/red best. */
-.verdict-line strong.green { color: var(--green); }
-.verdict-line strong.amber { color: var(--amber); }
-.verdict-line strong.red { color: var(--red); }
-.window-line.green { color: var(--green); }
-.window-line.amber { color: var(--amber); }
-.window-line.red { color: var(--red); }
-.verdict-second { display: block; color: var(--muted); font-size: 0.88rem; margin-top: var(--space-1); }
-@media (max-width: 640px) {
-  /* Weather glance: 2x2 circles like mockup B, not four stacked rows
-     pushing the graph below the fold. */
-  .ov-grid { grid-template-columns: 1fr 1fr; }
-  .ov-grid strong { font-size: 1.05rem; }
-  /* Ability ends are explained by the slider's aria-label; hiding the
-     words on phone gives the slider itself the width. */
-  .ability-end { display: none; }
-}
-
-/* Mockup preferences (20 Dec): compact heading + subline, concise
-   filter row, tidier Right-now circles (tide wave fill kept). */
-h1 { font-size: 1.35rem; line-height: 1.15; letter-spacing: -0.01em;
-  margin: var(--space-3) 0 var(--space-1); }
-.crumbs { font-size: 0.8rem; margin: 0 0 var(--space-3); }
-@media (min-width: 1024px) { h1 { font-size: 1.6rem; } }
-
-/* Right-now stats centred like mockup B: circle, label, value, sub.
-   The tide circle keeps its wave fill = water level, arrow centred. */
-.ov-grid > div.kpi { display: flex; flex-direction: column; align-items: center;
-  text-align: center; gap: 2px; }
-.kpi-icon { width: 52px; height: 52px; }
-.tide-circle svg { width: 52px; height: 52px; }
-.ov-grid strong { font-size: 1.05rem; justify-content: center; }
-.ov-grid small { font-size: 0.78rem; line-height: 1.3; }
-.ov-head { margin-bottom: var(--space-3); }
-@media (max-width: 640px) {
-  .kpi-icon, .tide-circle svg { width: 48px; height: 48px; }
-  .ov-grid { gap: var(--space-3) var(--space-2); }
-  .ov-grid strong { font-size: 1rem; }
-}
-
-/* Concise filters: area + sort share one phone row like mockup A
-   (the select keeps its aria-label; the word "Sort" is desktop-only),
-   ability takes its own slim row underneath. */
-.strip-legend { font-size: 0.75rem; margin-bottom: var(--space-2); }
-.legend-swatch { width: 12px; height: 9px; }
-@media (max-width: 640px) {
-  .list-nav { flex-direction: row; flex-wrap: wrap; align-items: center;
-    gap: var(--space-2); margin-bottom: var(--space-2-5); }
-  .list-nav .segmented { align-self: auto; }
-  .list-nav .segmented button { padding: var(--space-2) var(--space-2-5); font-size: 0.88rem; }
-  .sort-word { display: none; }
-  .sort-label:not(.ability) { flex: 1; min-width: 0; width: auto; }
-  .sort-select { font-size: 0.88rem; padding: var(--space-2); }
-  .ability { flex-basis: 100%; }
-}
-@media (max-width: 400px) {
-  .list-nav .segmented button { padding: var(--space-2) var(--space-2); font-size: 0.84rem; }
-  .sort-select { font-size: 0.84rem; }
-}
-
-/* Steven refinements (20 Dec): compact common-height filter controls,
-   slimmer condition pills, Forecast-now inline bordered circles,
-   wind graph in its own card. */
-/* Filter group + sort select share one height at every width: the
-   segmented track is the control, its buttons fill it. */
-.list-nav .segmented { height: var(--control-h); padding: 2px; align-items: stretch; }
-.list-nav .segmented button { min-height: 0; height: 100%; display: inline-flex; align-items: center; }
-.list-nav .sort-select { height: var(--control-h); min-height: 0; }
-@media (max-width: 640px) {
-  .list-nav .segmented { height: var(--control-h-sm); }
-  .list-nav .segmented button { padding: 0 var(--space-2-5); font-size: 0.85rem; }
-  .list-nav .sort-select { height: var(--control-h-sm); padding: 0 var(--space-2); font-size: 0.85rem; }
-}
-/* Forecast now: three stats inline in one row, arrows inside bordered
-   circles like mockup B; tide keeps its water-level wave fill. */
-.ov-grid { grid-template-columns: repeat(3, 1fr); }
-.kpi-icon { width: 48px; height: 48px; background: transparent;
-  border: 2px solid var(--accent-2); }
-.tide-circle { background: transparent; }
-.tide-circle svg { width: 48px; height: 48px; }
-.ov-grid strong { font-size: 1rem; }
-@media (max-width: 640px) {
-  .ov-grid { grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
-  .kpi-icon, .tide-circle svg { width: 44px; height: 44px; }
-  .ov-grid strong { font-size: 0.92rem; }
-  .ov-grid small { font-size: 0.72rem; }
-}
-/* Wind by hour stands alone in its own card on Weather. The toggle
-   row is 44px tall (tap target) with the title centred in it, so the
-   card's full top padding stacked on top of that centring and the
-   title sat 28px from the card edge vs 17px on neighbouring cards.
-   Trim the card's top padding so titles align; collapsed, balance
-   top/bottom instead. Legend margin likewise double-counted the
-   card's bottom padding. */
-.graph-card { padding-top: var(--space-1); }
-.graph-card:has(.wg-toggle[aria-expanded="false"]) {
-  padding-top: var(--space-2); padding-bottom: var(--space-2);
-}
-.graph-card .wind-graph { border-top: none; margin-top: 0; padding-top: 0; }
-.graph-card .wg-legend { margin-bottom: 0; }
-
 /* Swell by hour: stacked component areas in the swell tokens (same
    colours as the map swell layer), legend swatches labelled so the
    layers aren't colour-only. */
@@ -752,8 +360,165 @@ h1 { font-size: 1.35rem; line-height: 1.15; letter-spacing: -0.01em;
 .sg-key-secondary { background: color-mix(in srgb, var(--swell-secondary) 65%, transparent); }
 .sg-key-wind { background: color-mix(in srgb, var(--swell-wind) 65%, transparent); }
 
-/* Review pass: desktop Forecast-now stats shouldn't spread across the
-   full card width; tab bar width must not change with the active tab
-   (bold active label widened it 1px between views). */
-.ov-grid { max-width: 640px; margin-inline: auto; }
-.segmented a { font-weight: 600; }
+/* Full-screen map mode + timeline. Controls are centred at the same
+   --toggle-top as the list view; safe-area insets clear the phone
+   notch/home indicator. */
+.map-mode { position: fixed; inset: 0; z-index: 40; background: var(--bg); }
+.map-full { position: absolute; inset: 0; }
+/* Lazy map chunk failed to load (offline / stale tab): keep the slot
+   the map would have filled, with the way back stated plainly. */
+.map-unavailable { display: flex; align-items: center; justify-content: center;
+  text-align: center; color: var(--muted); padding: var(--space-4); }
+.map-controls {
+  position: absolute; top: calc(var(--toggle-top) + env(safe-area-inset-top, 0px));
+  left: 50%; transform: translateX(-50%); z-index: 1000;
+  display: flex; flex-direction: column; flex-wrap: wrap; gap: var(--space-1-5);
+  align-items: center; justify-content: space-between; pointer-events: none;
+}
+.map-controls-row { display: flex; gap: var(--space-1-5); align-items: center; }
+.map-controls .segmented { pointer-events: auto; padding: 3px;
+  background: color-mix(in srgb, var(--surface-inset) 92%, transparent); }
+.options-btn {
+  pointer-events: auto;
+  background: color-mix(in srgb, var(--surface-inset) 92%, transparent);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-control);
+  color: var(--text-2); padding: var(--space-2) var(--space-3); font-size: 0.9rem;
+  cursor: pointer; min-height: 38px;
+}
+.map-options { display: flex; gap: var(--space-1-5); flex-wrap: wrap; justify-content: center; }
+.map-note {
+  pointer-events: auto; background: color-mix(in srgb, var(--surface-inset) 92%, transparent);
+  border: 1px solid var(--amber); border-radius: var(--radius-pill); color: var(--amber-text);
+  padding: var(--space-1-5) 14px; font-size: 0.82rem; cursor: pointer; min-height: 34px;
+}
+.map-note:disabled { opacity: 0.6; cursor: default; }
+.timeline {
+  position: absolute; left: var(--space-3); right: var(--space-3);
+  bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px)); z-index: 1000;
+  display: flex; gap: var(--space-3); align-items: center;
+  background: color-mix(in srgb, var(--surface-inset) 94%, transparent);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-lg);
+  padding: var(--space-2-5) 14px; color: var(--text);
+}
+.play-btn {
+  flex: none; width: 44px; height: 44px; border-radius: 50%; border: none;
+  background: var(--accent); color: var(--white); font-size: 1rem; cursor: pointer;
+}
+.timeline-main { flex: 1; min-width: 0; }
+.timeline-label { display: flex; flex-wrap: wrap; justify-content: space-between;
+  gap: var(--space-2-5); font-size: 0.9rem; margin-bottom: var(--space-1); }
+.timeline-label strong { white-space: nowrap; }
+.timeline-label span { color: var(--muted); white-space: normal; min-width: 0; }
+.timeline input[type='range'] { width: 100%; accent-color: var(--green); height: 28px; cursor: pointer; }
+.timeline-days { display: flex; color: var(--muted-2); font-size: 0.72rem; }
+.timeline-days span {
+  text-align: center; border-left: 1px solid var(--border-strong);
+  overflow: hidden; white-space: nowrap; min-width: 0;
+}
+/* Keep the OSM attribution clear of the timeline bar. */
+.map-mode .leaflet-control-attribution { margin-bottom: 110px; }
+/* Popup overrides carry .leaflet-container for specificity: Leaflet's
+   stylesheet is lazy-loaded with the map chunk and lands AFTER this
+   file, so equal-specificity rules here would lose the cascade and
+   popups would render Leaflet-white with our light text on top. */
+.leaflet-container .leaflet-popup-content { max-height: 55dvh; overflow-y: auto;
+  margin: var(--space-3) 14px; line-height: 1.35; }
+.leaflet-container .leaflet-popup-content-wrapper { background: var(--surface-2); color: var(--text); border: 1px solid var(--border-hover); }
+.leaflet-container .leaflet-popup-tip { background: var(--surface-2); }
+.leaflet-container .leaflet-popup a.leaflet-popup-close-button { color: var(--muted); }
+.leaflet-container .leaflet-popup a.leaflet-popup-close-button:hover,
+.leaflet-container .leaflet-popup a.leaflet-popup-close-button:focus { color: var(--text); }
+/* Wind particle canvas lives in a Leaflet pane, filling the map. */
+.wind-canvas { position: absolute; inset: 0; z-index: 500; pointer-events: none;
+  outline: none; border: none; }
+
+/* Desktop: options top-left, tab bar stays centred. .map-controls is
+   centred with translateX(-50%) on mobile; a transform makes it the
+   containing block for fixed descendants, so the options were
+   positioned from the centred box (overlapping the tab bar) instead
+   of the viewport. On desktop, stretch the container full-width and
+   drop the transform so fixed really means viewport-relative. The
+   Options button is mobile-only; desktop options are always shown. */
+@media (min-width: 641px) {
+  .map-controls { left: 0; right: 0; transform: none; }
+  .options-btn { display: none; }
+  .map-options { position: fixed; top: var(--space-3); left: var(--space-3);
+    flex-direction: column; align-items: flex-start; }
+}
+
+/* Desktop list: use the width — wider page, two-column card grid,
+   card padding matches the overview's so content edges line up. */
+@media (min-width: 1024px) {
+  main { max-width: 1180px; padding: calc(var(--toggle-top) + env(safe-area-inset-top, 0px)) var(--space-7) var(--space-5); }
+  h1 { font-size: 1.6rem; }
+  .card-grid { grid-template-columns: 1fr 1fr; gap: 0 var(--space-4); align-items: start; }
+  .card { padding: var(--space-4); margin-bottom: var(--space-4); }
+}
+@media (min-width: 1600px) {
+  main { max-width: 1320px; }
+}
+
+/* Phone */
+@media (max-width: 640px) {
+  :root { --day-label-w: 52px; }
+  header .tab-bar { flex-wrap: nowrap; }
+  .segmented button, .segmented a { padding: var(--space-2) var(--space-3); }
+  .name { font-size: 0.98rem; }
+  .meta { font-size: 0.8rem; }
+  .day-label, .strip-day { font-size: 0.7rem; }
+
+  /* Concise filters: area + sort share one phone row (the select keeps
+     its aria-label; the word "Sort" is desktop-only), ability takes
+     its own slim row underneath. Ability end labels are explained by
+     the slider's aria-label; hiding them gives the slider the width.
+     No horizontal overflow. */
+  .list-nav { gap: var(--space-2); margin-bottom: var(--space-2-5); }
+  .list-nav .segmented { height: var(--control-h-sm); }
+  .list-nav .segmented button { padding: 0 var(--space-2-5); font-size: 0.85rem; }
+  .sort-word { display: none; }
+  .sort-label { justify-content: space-between; width: 100%; }
+  .sort-label:not(.ability) { flex: 1; min-width: 0; width: auto; }
+  .sort-select { flex: 1; min-width: 0; font-size: 0.88rem; padding: var(--space-2); }
+  .list-nav .sort-select { height: var(--control-h-sm); padding: 0 var(--space-2); font-size: 0.85rem; }
+  .ability { flex-basis: 100%; }
+  .ability-end { display: none; }
+  .ability input[type='range'] { flex: 1; min-width: 0; width: auto; }
+  .ability-val { min-width: 48px; text-align: right; }
+
+  /* Forecast-now circles: three across, smaller. */
+  .ov-grid { gap: var(--space-2); }
+  .kpi-icon, .tide-circle svg { width: 44px; height: 44px; }
+  .ov-grid strong { font-size: 0.92rem; }
+  .ov-grid small { font-size: 0.72rem; }
+
+  .wg-panel { flex-basis: calc(100% - 28px); }
+  .wg-arrows { display: none; }
+  .wg-tabs button { padding: var(--space-1-5) 11px; font-size: 0.82rem; }
+
+  /* Map: tab bar centred on its own (same size/place as list view);
+     three tabs are too wide for Options to sit beside the bar on a
+     phone, so Options parks below-left instead of shifting the bar
+     off-centre (right side has the zoom control). Options collapse
+     behind the button. */
+  .map-controls { left: 0; right: 0; transform: none; }
+  .map-controls-row { position: relative; }
+  .map-controls .segmented { border-radius: var(--radius-sm); justify-content: center; }
+  .map-controls .segmented button { flex: none; padding: var(--space-2) var(--space-3);
+    font-size: 0.8rem; min-height: 40px; border-radius: 6px; }
+  .options-btn { position: absolute; left: 0; top: calc(100% + var(--space-2));
+    transform: none; white-space: nowrap; font-size: 0.8rem; min-height: 40px;
+    border-radius: var(--radius-sm); }
+  .map-options { display: none; flex-direction: column; align-items: center; }
+  .map-options.open { display: flex; }
+  .timeline-label { font-size: 0.82rem; }
+  .timeline-label span { overflow: hidden; text-overflow: ellipsis; }
+}
+
+/* Bigger strip tap targets on touch screens. */
+@media (pointer: coarse) {
+  .cell { height: 20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; scroll-behavior: auto !important; }
+}
