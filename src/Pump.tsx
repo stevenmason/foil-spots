@@ -171,17 +171,24 @@ export default function Pump() {
   // while 8pm was a minute away. Downwind already does this.
   const current = upcoming.reduce<Hour | undefined>((a, b) =>
     !a || Math.abs(b.time.getTime() - now) < Math.abs(a.time.getTime() - now) ? b : a, undefined);
+  const todayKey = dayKey(new Date());
+  const [ty, tm, td] = todayKey.split('-').map(Number);
+  const tomorrowKey = new Date(Date.UTC(ty, tm - 1, td + 1)).toISOString().slice(0, 10);
   const board = SPOTS.map((spot) => {
     const scored = upcoming.map((h) => ({ h, score: scoreSpot(spot, h) }));
     const daylight = scored.filter(({ h }) => h.isDay);
     const best = [...daylight].sort((a, b) => b.score - a.score)[0];
-    const bestToday = daylight.filter(({ h }) => dayKey(h.time) === dayKey(new Date()))
+    const bestToday = daylight.filter(({ h }) => dayKey(h.time) === todayKey)
       .sort((a, b) => b.score - a.score)[0];
-    return { spot, scored, best, bestToday, nowScore: current ? scoreSpot(spot, current) : 0 };
+    const bestTomorrow = daylight.filter(({ h }) => dayKey(h.time) === tomorrowKey)
+      .sort((a, b) => b.score - a.score)[0];
+    return { spot, scored, best, bestToday, bestTomorrow, nowScore: current ? scoreSpot(spot, current) : 0 };
   }).sort((a, b) => (b.best?.score ?? 0) - (a.best?.score ?? 0));
   const bestNow = [...board].sort((a, b) => b.nowScore - a.nowScore)[0];
   const bestToday = board.filter((b) => b.bestToday)
     .sort((a, b) => (b.bestToday?.score ?? 0) - (a.bestToday?.score ?? 0))[0];
+  const bestTomorrow = board.filter((b) => b.bestTomorrow)
+    .sort((a, b) => (b.bestTomorrow?.score ?? 0) - (a.bestTomorrow?.score ?? 0))[0];
   // Group by NZ calendar date (not display label) so rows never merge.
   const dayRows: { key: string; label: string; date: Date }[] = [];
   for (const h of upcoming) {
@@ -237,13 +244,18 @@ export default function Pump() {
         // Verdict-led like Runs; circles/graph live on the Weather tab.
         // No Map tab here: dock start has no map view yet, and a dead
         // tab would be worse than a two-tab bar.
+        // Today while daylight remains, tomorrow after sunset —
+        // same verdict logic as Runs, not best upcoming overall.
         const v = bestToday?.bestToday
           ? { label: 'Best today', name: bestToday.spot.name, score: bestToday.bestToday.score,
               when: fmtHour(bestToday.bestToday.h.time), hour: bestToday.bestToday.h }
-          : board[0]?.best
-            ? { label: `Best ${verdictDay(board[0].best.h.time)}`, name: board[0].spot.name,
-                score: board[0].best.score, when: fmtHour(board[0].best.h.time), hour: board[0].best.h }
-            : null;
+          : bestTomorrow?.bestTomorrow
+            ? { label: 'Best tomorrow', name: bestTomorrow.spot.name, score: bestTomorrow.bestTomorrow.score,
+                when: fmtHour(bestTomorrow.bestTomorrow.h.time), hour: bestTomorrow.bestTomorrow.h }
+            : board[0]?.best
+              ? { label: `Best ${verdictDay(board[0].best.h.time)}`, name: board[0].spot.name,
+                  score: board[0].best.score, when: fmtHour(board[0].best.h.time), hour: board[0].best.h }
+              : null;
         return (
           <section className="verdict" aria-label="Best spot verdict">
             {v && (

@@ -171,6 +171,32 @@ function contextScore(b: RunBoard, sort: SortMode, now: number, day: 'today' | '
   return scores.length ? Math.max(...scores) : null;
 }
 
+// A run's best daylight window on one NZ calendar day: peak hour plus
+// the contiguous near-peak run around it, so the verdict can say
+// "11am–1pm" not just "11am". Hours already ended don't count (the
+// current hour does, until it ends). The verdict and its second
+// window both rank by this on the sort's day (today while daylight
+// remains, tomorrow after sunset — Steven, 20 Dec 2026), so the
+// verdict, the second window and the default-sorted list all answer
+// the same question; later peaks stay reachable via Best overall.
+interface DayWindow { run: Run; scored: ScoredHour; start: ScoredHour; end: ScoredHour }
+function bestDayWindow(b: RunBoard, key: string, now: number): DayWindow | null {
+  let best: DayWindow | null = null;
+  for (const h of b.hours) {
+    if (!h.hour.isDay || h.hour.time.getTime() + 3600_000 <= now) continue;
+    if (dayKey(h.hour.time) !== key) continue;
+    if (best && h.score <= best.scored.score) continue;
+    const threshold = Math.max(40, h.score - 15);
+    let i = b.hours.indexOf(h), j = i;
+    const inWindow = (x: ScoredHour) => x.score >= threshold && x.hour.isDay
+      && dayKey(x.hour.time) === key && x.hour.time.getTime() + 3600_000 > now;
+    while (i > 0 && inWindow(b.hours[i - 1])) i--;
+    while (j < b.hours.length - 1 && inWindow(b.hours[j + 1])) j++;
+    best = { run: b.run, scored: h, start: b.hours[i], end: b.hours[j] };
+  }
+  return best;
+}
+
 // Stated distances can be ranges ("12–13"); use the midpoint for both
 // the distance sorts and the estimated completion time so they agree.
 // The Ability slider's job is that time estimate on each card —
@@ -436,9 +462,21 @@ export default function Downwind() {
     if (localStorage.getItem('foil-spots:sort') === 'distance') {
       localStorage.setItem('foil-spots:sort', 'distance-asc');
     }
+    // One-time migration to the today/tomorrow default (Steven,
+    // 20 Dec 2026): a stored 'overall' was the old default, written
+    // whenever the dropdown was touched, so it can't be told apart
+    // from a deliberate choice — switch it once, flag it, and anyone
+    // who re-chooses Best overall afterwards keeps it. Other stored
+    // sorts are untouched.
+    if (!localStorage.getItem('foil-spots:sort-today-default-migrated')) {
+      if (localStorage.getItem('foil-spots:sort') === 'overall') {
+        localStorage.setItem('foil-spots:sort', DEFAULT_SORT);
+      }
+      localStorage.setItem('foil-spots:sort-today-default-migrated', '1');
+    }
   } catch { /* private mode */ }
   // Initial value is only for new users (no stored pref); an existing
-  // stored choice — including the old 'overall' default — is respected.
+  // stored choice is respected (post-migration above).
   const [storedSort, setStoredSort] = useStoredState<SortMode>(
     'foil-spots:sort', DEFAULT_SORT, ['overall', 'today', 'next2h', 'distance-asc', 'distance-desc', 'soonest']);
   const wideLayout = useWideLayout();
@@ -734,30 +772,20 @@ export default function Downwind() {
     [board],
   );
   const top = [...shown].sort((a, b) => b.window.peak.score - a.window.peak.score)[0];
-  // Best remaining daylight hour today, across shown runs.
-  const bestToday = useMemo(() => {
+  // Verdict day windows, ranked like the default sort: today while
+  // daylight remains, tomorrow after sunset — not best upcoming
+  // overall, which could jump to Wednesday while the list below
+  // ranks tomorrow. One entry per shown run, best first; the verdict
+  // is the head, the second window the best other run's entry.
+  const verdictDay = sortDay(board, Date.now());
+  const verdictWindows = useMemo(() => {
     const now = Date.now();
-    let best: { run: Run; scored: ScoredHour; start: ScoredHour; end: ScoredHour } | null = null;
-    for (const b of shown) {
-      for (const h of b.hours) {
-        if (!h.hour.isDay || h.hour.time.getTime() + 3600_000 <= now) continue;
-        if (fmtDayLabel(h.hour.time) !== 'Today') continue;
-        if (!best || h.score > best.scored.score) {
-          // Contiguous near-peak window today, same threshold rule as
-          // bestWindow, so the verdict can say "11am–1pm" not just "11am".
-          const threshold = Math.max(40, h.score - 15);
-          let i = b.hours.indexOf(h), j = i;
-          while (i > 0 && b.hours[i - 1].score >= threshold && b.hours[i - 1].hour.isDay
-            && fmtDayLabel(b.hours[i - 1].hour.time) === 'Today'
-            && b.hours[i - 1].hour.time.getTime() + 3600_000 > now) i--;
-          while (j < b.hours.length - 1 && b.hours[j + 1].score >= threshold && b.hours[j + 1].hour.isDay
-            && fmtDayLabel(b.hours[j + 1].hour.time) === 'Today') j++;
-          best = { run: b.run, scored: h, start: b.hours[i], end: b.hours[j] };
-        }
-      }
-    }
-    return best;
-  }, [shown]);
+    const key = verdictDay === 'today' ? dayKey(new Date(now)) : tomorrowKey(now);
+    return shown
+      .map((b) => bestDayWindow(b, key, now))
+      .filter((w): w is DayWindow => w !== null)
+      .sort((a, b) => b.scored.score - a.scored.score);
+  }, [shown, verdictDay]);
   const mapIdx = shown.length ? Math.min(hourIdx, Math.min(...shown.map((b) => b.hours.length)) - 1) : 0;
   maxIdxRef.current = shown.length ? Math.min(...shown.map((b) => b.hours.length)) - 1 : 71;
   // Stable identity so MapView's effect doesn't re-run (restyle 14 lines,
@@ -794,7 +822,7 @@ export default function Downwind() {
   };
   // Label for the default sort + its pills: Best today while daylight
   // remains, Best tomorrow after (same helper the ranking uses).
-  const sortDayLabel = sortDay(board, Date.now());
+  const sortDayLabel = verdictDay;
   const tabItems = [
     { id: 'runs', label: 'Runs', to: tabHref('list'), active: view === 'list', onClick: () => setStoredView('list') },
     { id: 'weather', label: 'Weather', to: '/tauranga/weather', active: false },
@@ -813,22 +841,25 @@ export default function Downwind() {
           // Verdict-led Runs (layout A): answer "is it on, where, when"
           // in one sentence, with the window's own conditions. Current
           // conditions live on the Weather tab, not as pills here.
-          const v = bestToday
-            ? { label: 'Best today', run: bestToday.run, score: bestToday.scored.score,
-                when: `${fmtHour(bestToday.start.hour.time)}–${fmtHour(new Date(bestToday.end.hour.time.getTime() + 3600_000))}`,
-                hour: bestToday.scored.hour }
+          const best = verdictWindows[0];
+          const v = best
+            ? { label: `Best ${verdictDay}`, run: best.run, score: best.scored.score,
+                when: `${fmtHour(best.start.hour.time)}–${fmtHour(new Date(best.end.hour.time.getTime() + 3600_000))}`,
+                hour: best.scored.hour }
+            // No daylight window on the verdict day (data gap): fall
+            // back to the best upcoming peak rather than no verdict.
             : { label: `Best ${['today', 'tomorrow'].includes(fmtDayLabel(top.window.peak.hour.time).toLowerCase()) ? fmtDayLabel(top.window.peak.hour.time).toLowerCase() : fmtDayLabel(top.window.peak.hour.time)}`,
                 run: top.run, score: top.window.peak.score,
                 when: `${fmtHour(top.window.start.hour.time)}–${fmtHour(new Date(top.window.end.hour.time.getTime() + 3600_000))}`,
                 hour: top.window.peak.hour };
-          // Second window (mockup A): the best other run's window, so a
-          // missed first window still leaves a plan. Only when it is a
-          // genuinely different opportunity — different run, decent
-          // score, peak well away from the verdict peak.
-          const second = shown
-            .filter((b) => b.run.id !== v.run.id && b.window.peak.score >= 40
-              && Math.abs(b.window.peak.hour.time.getTime() - v.hour.time.getTime()) > 2 * 3600_000)
-            .sort((a, b) => b.window.peak.score - a.window.peak.score)[0];
+          // Second window (mockup A): the best other run's window on
+          // the same verdict day, so a missed first window still
+          // leaves a plan. Only when it is a genuinely different
+          // opportunity — different run, decent score, peak well
+          // away from the verdict peak.
+          const second = verdictWindows
+            .find((w) => w.run.id !== v.run.id && w.scored.score >= 40
+              && Math.abs(w.scored.hour.time.getTime() - v.hour.time.getTime()) > 2 * 3600_000);
           return (
             <section className="verdict" aria-label="Best run verdict">
               <button type="button" className="verdict-main" onClick={() => jumpToRun(v.run.id)}>
@@ -840,8 +871,8 @@ export default function Downwind() {
                 </span>
                 {second && (
                   <span className="verdict-second">
-                    Second window: {second.run.name}, {second.window.peak.score} ·{' '}
-                    {fmtDayLabel(second.window.peak.hour.time)} {fmtHour(second.window.start.hour.time)}–{fmtHour(new Date(second.window.end.hour.time.getTime() + 3600_000))}
+                    Second window: {second.run.name}, {second.scored.score} ·{' '}
+                    {fmtDayLabel(second.scored.hour.time)} {fmtHour(second.start.hour.time)}–{fmtHour(new Date(second.end.hour.time.getTime() + 3600_000))}
                   </span>
                 )}
               </button>
