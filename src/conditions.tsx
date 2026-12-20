@@ -1,7 +1,7 @@
 import { cssVar, type TokenName } from './theme';
 import type { Hour } from './weather';
 
-// Shared condition display helpers (Runs chips, Weather circles,
+// Shared condition display helpers (Weather circles,
 // tooltips): one compass/arrow/tide implementation so every surface
 // describes the same forecast the same way.
 

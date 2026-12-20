@@ -634,7 +634,6 @@ export default function Downwind() {
   const nearestHour = (hs: Hour[] | undefined) => hs?.reduce((a, b) =>
     Math.abs(b.time.getTime() - Date.now()) < Math.abs(a.time.getTime() - Date.now()) ? b : a, hs[0]);
   const current = nearestHour(data?.harbour);
-  const currentCoast = nearestHour(data?.coast);
   boardRef.current = board;
   const shown = useMemo(() => {
     const now = Date.now();
@@ -746,8 +745,8 @@ export default function Downwind() {
         <p className="crumbs"><Link to="/">Foil Spots</Link> / <Link to="/tauranga">Tauranga</Link> / Downwind{fetchedAt && <> · updated {dayKey(fetchedAt) === dayKey(new Date()) ? clockFmt.format(fetchedAt) : `${dayLabelFmt.format(fetchedAt)} ${clockFmt.format(fetchedAt)}`}</>}</p>
         {current && top && view === 'list' && (() => {
           // Verdict-led Runs (layout A): answer "is it on, where, when"
-          // in one sentence; conditions shrink to chips that lead to
-          // the Weather tab, where the circles/graph now live.
+          // in one sentence, with the window's own conditions. Current
+          // conditions live on the Weather tab, not as pills here.
           const v = bestToday
             ? { label: 'Best today', run: bestToday.run, score: bestToday.scored.score,
                 when: `${fmtHour(bestToday.start.hour.time)}–${fmtHour(new Date(bestToday.end.hour.time.getTime() + 3600_000))}`,
@@ -764,10 +763,6 @@ export default function Downwind() {
             .filter((b) => b.run.id !== v.run.id && b.window.peak.score >= 40
               && Math.abs(b.window.peak.hour.time.getTime() - v.hour.time.getTime()) > 2 * 3600_000)
             .sort((a, b) => b.window.peak.score - a.window.peak.score)[0];
-          const coastComps = currentCoast?.swells ?? [];
-          const swellTotal = Math.sqrt(coastComps.reduce((a, c) => a + c.heightM ** 2, 0));
-          const domSwell = coastComps.length
-            ? coastComps.reduce((a, c) => (c.heightM * c.periodS > a.heightM * a.periodS ? c : a), coastComps[0]) : null;
           return (
             <section className="verdict" aria-label="Best run verdict">
               <button type="button" className="verdict-main" onClick={() => jumpToRun(v.run.id)}>
@@ -784,26 +779,14 @@ export default function Downwind() {
                   </span>
                 )}
               </button>
-              <div className="chips">
-                <span className="chips-label" aria-hidden>Now</span>
-                <Link className="chip" to="/tauranga/weather" aria-label="Weather tab: wind now">
-                  <DirArrow fromDeg={current.windDir} strength={current.windKn} max={30} token="accent-2" />
-                  {Math.round(current.windKn)} kn {compass(current.windDir)}
-                </Link>
-                <Link className={`chip${current.gustKn - current.windKn >= 8 ? ' chip-gust' : ''}`} to="/tauranga/weather" aria-label="Weather tab: gusts now">
-                  gusts {Math.round(current.gustKn)} kn
-                </Link>
-                {domSwell && (
-                  <Link className="chip" to="/tauranga/weather" aria-label="Weather tab: swell now">
-                    <DirArrow fromDeg={domSwell.dir} strength={swellTotal} max={2} token="green" />
-                    {ft(swellTotal)} {compass(domSwell.dir)}
-                  </Link>
-                )}
-                <Link className="chip" to="/tauranga/weather" aria-label="Weather tab: tide now">
-                  {tideKnown(current) ? `${current.tide === 'incoming' ? '▲' : '▼'} tide ${current.tide}` : 'tide unknown'}
-                </Link>
-                <LiveHarbourLink className="chip" />
-              </div>
+              {/* No NOW condition pills here: they duplicated the
+                  Weather tab and read as contradicting a future
+                  verdict. One slim link row keeps the tap path. */}
+              <p className="verdict-links">
+                <Link to="/tauranga/weather">Forecast now →</Link>
+                <span aria-hidden>·</span>
+                <LiveHarbourLink className="verdict-live" />
+              </p>
             </section>
           );
         })()}

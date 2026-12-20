@@ -616,13 +616,14 @@ footer { margin: var(--space-2) 0 var(--space-2); }
 .verdict-line strong { color: var(--green); }
 .verdict-sub { display: block; color: var(--muted); font-size: 0.9rem; margin-top: var(--space-1); }
 .verdict-updated { display: block; margin-top: var(--space-2); }
-.chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
-.chip { display: inline-flex; align-items: center; gap: var(--space-1);
-  background: var(--surface-inset); border: 1px solid var(--border-strong);
-  border-radius: var(--radius-pill); padding: var(--space-1) var(--space-3);
-  color: var(--text-2); font-size: 0.85rem; text-decoration: none; min-height: 36px; }
-a.chip:hover { border-color: var(--border-hover); color: var(--text); }
-.chip-gust { color: var(--amber-text); border-color: color-mix(in srgb, var(--amber) 55%, var(--border-strong)); }
+/* Slim tap path to Weather + live harbour, replacing the NOW pills
+   (duplicated the Weather tab, contradicted a future verdict, and
+   wrapped to ~100px tall on phones). */
+.verdict-links { display: flex; align-items: center; gap: var(--space-2);
+  margin: var(--space-2) 0 0; font-size: 0.85rem; color: var(--muted-2); }
+.verdict-links a { color: var(--muted); text-decoration: underline;
+  text-underline-offset: 3px; padding: var(--space-1) 0; }
+.verdict-links a:hover { color: var(--text); }
 
 /* Card window line + strip legend (shown once, not per card) */
 .window-line { display: block; color: var(--green); font-weight: 600; font-size: 0.9rem; margin-top: 2px; }
@@ -655,12 +656,6 @@ a.chip:hover { border-color: var(--border-hover); color: var(--text); }
 .window-line.amber { color: var(--amber); }
 .window-line.red { color: var(--red); }
 .verdict-second { display: block; color: var(--muted); font-size: 0.88rem; margin-top: var(--space-1); }
-/* Chips are current conditions under a future verdict — label them so
-   "9 kn, tide outgoing" doesn't read as contradicting the verdict. */
-.chips { align-items: center; }
-.chips-label { color: var(--muted-2); font-size: 0.72rem; font-weight: 700;
-  text-transform: uppercase; letter-spacing: 0.06em; }
-.chip { min-height: 40px; }
 @media (max-width: 640px) {
   /* Weather glance: 2x2 circles like mockup B, not four stacked rows
      pushing the graph below the fold. */
@@ -726,9 +721,6 @@ h1 { font-size: 1.35rem; line-height: 1.15; letter-spacing: -0.01em;
   .list-nav .segmented { height: var(--control-h-sm); }
   .list-nav .segmented button { padding: 0 var(--space-2-5); font-size: 0.85rem; }
   .list-nav .sort-select { height: var(--control-h-sm); padding: 0 var(--space-2); font-size: 0.85rem; }
-  /* Condition pills: mockup-A height, not button height. */
-  .chips { gap: var(--space-1-5); margin-top: var(--space-2-5); }
-  .chip { min-height: 28px; padding: 2px var(--space-2-5); font-size: 0.8rem; }
 }
 /* Forecast now: three stats inline in one row, arrows inside bordered
    circles like mockup B; tide keeps its water-level wave fill. */
@@ -744,8 +736,19 @@ h1 { font-size: 1.35rem; line-height: 1.15; letter-spacing: -0.01em;
   .ov-grid strong { font-size: 0.92rem; }
   .ov-grid small { font-size: 0.72rem; }
 }
-/* Wind by hour stands alone in its own card on Weather. */
+/* Wind by hour stands alone in its own card on Weather. The toggle
+   row is 44px tall (tap target) with the title centred in it, so the
+   card's full top padding stacked on top of that centring and the
+   title sat 28px from the card edge vs 17px on neighbouring cards.
+   Trim the card's top padding so titles align; collapsed, balance
+   top/bottom instead. Legend margin likewise double-counted the
+   card's bottom padding. */
+.wind-card { padding-top: var(--space-1); }
+.wind-card:has(.wg-toggle[aria-expanded="false"]) {
+  padding-top: var(--space-2); padding-bottom: var(--space-2);
+}
 .wind-card .wind-graph { border-top: none; margin-top: 0; padding-top: 0; }
+.wind-card .wg-legend { margin-bottom: 0; }
 
 /* Review pass: desktop Forecast-now stats shouldn't spread across the
    full card width; tab bar width must not change with the active tab

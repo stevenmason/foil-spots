@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { fetchForecast, type Hour } from './weather';
 import { light } from './scoring';
 import Tabs from './Tabs';
-import { DirArrow, LiveHarbourLink, compass as compassShared, tideKnown as tideKnownShared, tideSince } from './conditions';
+import { LiveHarbourLink, compass as compassShared, tideKnown as tideKnownShared, tideSince } from './conditions';
 
 // Pump foil / dock start spots around Tauranga (Steven's map, Dec 2026).
 // All work best in no/little wind; mid wind from a good direction can
@@ -236,20 +236,11 @@ export default function Pump() {
                 </span>
               </button>
             )}
-            <div className="chips">
-              <span className="chips-label" aria-hidden>Now</span>
-              <Link className="chip" to="/tauranga/weather?from=dock-start" aria-label="Weather tab: wind now">
-                <DirArrow fromDeg={current.windDir} strength={current.windKn} max={30} token="accent-2" />
-                {Math.round(current.windKn)} kn {compass(current.windDir)}
-              </Link>
-              <Link className={`chip${current.gustKn - current.windKn >= 8 ? ' chip-gust' : ''}`} to="/tauranga/weather?from=dock-start" aria-label="Weather tab: gusts now">
-                gusts {Math.round(current.gustKn)} kn
-              </Link>
-              <Link className="chip" to="/tauranga/weather?from=dock-start" aria-label="Weather tab: tide now">
-                {tideKnownShared(current) ? `${current.tide === 'incoming' ? '▲' : '▼'} tide ${current.tide}` : 'tide unknown'}
-              </Link>
-              <LiveHarbourLink className="chip" />
-            </div>
+            <p className="verdict-links">
+              <Link to="/tauranga/weather?from=dock-start">Forecast now →</Link>
+              <span aria-hidden>·</span>
+              <LiveHarbourLink className="verdict-live" />
+            </p>
           </section>
         );
       })()}
