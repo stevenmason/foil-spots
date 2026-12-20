@@ -7,13 +7,14 @@ import { useForecast } from './useForecast';
 import { useStoredState, useWideLayout } from './hooks';
 import {
   HOUR_MS, clockFmt, compactDayFmt, dayFmt, dayKey, fmtDayLabel, fmtHour,
-  nzHour, nzMinutes, tomorrowKey,
+  nzHour, nzMinutes,
 } from './nztime';
 import { scoreRun, light, swellComponentPenalty, type ScoredHour } from './scoring';
 import {
-  bestDayWindow, bestWindow, contextScore, sortDay,
-  type DayWindow, type RunBoard, type SortMode,
+  bestWindow, contextScore, sortDay,
+  type RunBoard, type SortMode,
 } from './daylogic';
+import { pickVerdict, rankVerdictWindows, verdictWord } from './verdict';
 // Leaflet is ~150 kB of the bundle and only the map view / an expanded
 // card need it, so load both map components on demand instead of making
 // every list-view visit (the common case, often on a phone) download it.
@@ -39,8 +40,6 @@ import { cssVar, scoreToken, type TokenName } from './theme';
 function compactDayLabel(label: string, d: Date): string {
   return label === 'Today' || label === 'Tomorrow' ? label : compactDayFmt.format(d);
 }
-
-const verdict = (score: number) => (score >= 70 ? 'On' : score >= 40 ? 'Marginal' : 'Off');
 
 function groupByDay(hours: ScoredHour[]): [string, ScoredHour[]][] {
   // Group by calendar date, not display label, so distinct dates can
@@ -137,7 +136,7 @@ function popupHtml(run: Run, s: ScoredHour): string {
     `<div class="tip-bar"><span>${name}</span><span class="bar"><span class="${light(v)}" style="width:${Math.round(v)}%"></span></span><span>${Math.round(v)}</span></div>`;
   return `<div class="map-popup">
     <div class="tip-head"><strong>${run.name}</strong>
-      <span class="pill ${light(s.score)}">${s.score}<small>${verdict(s.score)}</small></span></div>
+      <span class="pill ${light(s.score)}">${s.score}<small>${verdictWord(s.score)}</small></span></div>
     <p class="tip-time">${fmtDayLabel(h.time)} ${fmtHour(h.time)}${s.variantLabel ? ` · ${s.variantLabel}` : ''}${run.distanceKm ? ` · ${run.distanceKm} km` : ''}</p>
     <ul>
       <li>Wind ${Math.round(h.windKn)} kn ${compass(h.windDir)} (${Math.round(h.windDir)}°), gusting ${Math.round(h.gustKn)} kn</li>
@@ -190,7 +189,7 @@ const RunCard = memo(function RunCard({ board, groups, open, onToggle, showTip, 
           </span>
         </span>
         <span className={`pill ${light(pillScore)}`} title={`${pillLabel}: ${pillScore}`}>
-          {pillScore}<small>{verdict(pillScore)}</small><small className="pill-context">{pillLabel}</small>
+          {pillScore}<small>{verdictWord(pillScore)}</small><small className="pill-context">{pillLabel}</small>
         </span>
         <span className="chevron" aria-hidden>{open ? '▾' : '▸'}</span>
       </button>
@@ -529,7 +528,7 @@ export default function Downwind() {
       `<div class="tip-bar"><span>${name}</span><span class="bar"><span class="${light(v)}" style="width:${Math.round(v)}%"></span></span><span>${Math.round(v)}</span></div>`;
     el.innerHTML = `
       <div class="tip-head"><strong>${run.name}</strong>
-        <span class="pill ${light(s.score)}">${s.score}<small>${verdict(s.score)}</small></span></div>
+        <span class="pill ${light(s.score)}">${s.score}<small>${verdictWord(s.score)}</small></span></div>
       <p class="tip-time">${fmtDayLabel(h.time)} ${fmtHour(h.time)}${s.variantLabel ? ` · ${s.variantLabel}` : ''}</p>
       <ul>
         <li>${arrow(h.windDir, h.windKn, 30, 'accent-2')} Wind ${Math.round(h.windKn)} kn ${compass(h.windDir)} (${Math.round(h.windDir)}°), gusting ${Math.round(h.gustKn)} kn</li>
@@ -607,20 +606,12 @@ export default function Downwind() {
     [board],
   );
   const top = [...shown].sort((a, b) => b.window.peak.score - a.window.peak.score)[0];
-  // Verdict day windows, ranked like the default sort: today while
-  // daylight remains, tomorrow after sunset — not best upcoming
-  // overall, which could jump to Wednesday while the list below
-  // ranks tomorrow. One entry per shown run, best first; the verdict
-  // is the head, the second window the best other run's entry.
+  // Verdict day windows ranked like the default sort (verdict.ts).
   const verdictDay = sortDay(board, Date.now());
-  const verdictWindows = useMemo(() => {
-    const now = Date.now();
-    const key = verdictDay === 'today' ? dayKey(new Date(now)) : tomorrowKey(now);
-    return shown
-      .map((b) => bestDayWindow(b, key, now))
-      .filter((w): w is DayWindow => w !== null)
-      .sort((a, b) => b.scored.score - a.scored.score);
-  }, [shown, verdictDay]);
+  const verdictWindows = useMemo(
+    () => rankVerdictWindows(shown, verdictDay, Date.now()),
+    [shown, verdictDay],
+  );
   const mapIdx = shown.length ? Math.min(hourIdx, Math.min(...shown.map((b) => b.hours.length)) - 1) : 0;
   const maxIdx = shown.length ? Math.min(...shown.map((b) => b.hours.length)) - 1 : 71;
   maxIdxRef.current = maxIdx;
@@ -677,25 +668,7 @@ export default function Downwind() {
           // Verdict-led Runs (layout A): answer "is it on, where, when"
           // in one sentence, with the window's own conditions. Current
           // conditions live on the Weather tab, not as pills here.
-          const best = verdictWindows[0];
-          const v = best
-            ? { label: `Best ${verdictDay}`, run: best.run, score: best.scored.score,
-                when: `${fmtHour(best.start.hour.time)}–${fmtHour(new Date(best.end.hour.time.getTime() + HOUR_MS))}`,
-                hour: best.scored.hour }
-            // No daylight window on the verdict day (data gap): fall
-            // back to the best upcoming peak rather than no verdict.
-            : { label: `Best ${['today', 'tomorrow'].includes(fmtDayLabel(top.window.peak.hour.time).toLowerCase()) ? fmtDayLabel(top.window.peak.hour.time).toLowerCase() : fmtDayLabel(top.window.peak.hour.time)}`,
-                run: top.run, score: top.window.peak.score,
-                when: `${fmtHour(top.window.start.hour.time)}–${fmtHour(new Date(top.window.end.hour.time.getTime() + HOUR_MS))}`,
-                hour: top.window.peak.hour };
-          // Second window (mockup A): the best other run's window on
-          // the same verdict day, so a missed first window still
-          // leaves a plan. Only when it is a genuinely different
-          // opportunity — different run, decent score, peak well
-          // away from the verdict peak.
-          const second = verdictWindows
-            .find((w) => w.run.id !== v.run.id && w.scored.score >= 40
-              && Math.abs(w.scored.hour.time.getTime() - v.hour.time.getTime()) > 2 * HOUR_MS);
+          const { verdict: v, second } = pickVerdict(verdictWindows, top, verdictDay);
           return (
             <section className="verdict" aria-label="Best run verdict">
               <button type="button" className="verdict-main" onClick={() => jumpToRun(v.run.id)}>
