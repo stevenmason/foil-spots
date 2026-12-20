@@ -1,13 +1,12 @@
 import { Link, useSearchParams } from 'react-router-dom';
-import { Component, Suspense, lazy, memo, startTransition, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Suspense, lazy, startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { RUNS, type Run } from './runs';
 import type { Hour } from './weather';
 import { useForecast } from './useForecast';
 import { useStoredState, useWideLayout } from './hooks';
 import {
-  HOUR_MS, clockFmt, compactDayFmt, dayFmt, dayKey, fmtDayLabel, fmtHour,
-  nzHour, nzMinutes,
+  HOUR_MS, clockFmt, dayFmt, dayKey, fmtDayLabel, fmtHour,
 } from './nztime';
 import { scoreRun, light, swellComponentPenalty, type ScoredHour } from './scoring';
 import {
@@ -15,31 +14,17 @@ import {
   type RunBoard, type SortMode,
 } from './daylogic';
 import { pickVerdict, rankVerdictWindows, verdictWord } from './verdict';
-// Leaflet is ~150 kB of the bundle and only the map view / an expanded
-// card need it, so load both map components on demand instead of making
-// every list-view visit (the common case, often on a phone) download it.
+// Leaflet is ~150 kB of the bundle and only the map view (here) / an
+// expanded card's mini-map (RunCard.tsx) need it, so load both on
+// demand instead of making every list-view visit (the common case,
+// often on a phone) download it.
 const MapView = lazy(() => import('./MapView'));
-const MiniMap = lazy(() => import('./MiniMap'));
-
-// A lazy chunk can fail to load (offline first map open, or a stale tab
-// after a deploy renamed the chunk). Without a boundary that rejection
-// unmounts the whole app; with one, the list and controls stay usable.
-class MapBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError() { return { failed: true }; }
-  render() { return this.state.failed ? this.props.fallback : this.props.children; }
-}
 import { fetchWindGrid } from './windgrid';
 import Tabs from './Tabs';
-import { DirArrow, LiveHarbourLink, compass, ft, periodText, tideKnown, tideSince } from './conditions';
-import { cssVar, scoreToken, type TokenName } from './theme';
-
-// Day-row label: "Sat 20 Dec" overflows the fixed label column on phones
-// and spills into the strip; weekday + day number fits and the card meta
-// already carries the full date.
-function compactDayLabel(label: string, d: Date): string {
-  return label === 'Today' || label === 'Tomorrow' ? label : compactDayFmt.format(d);
-}
+import { LiveHarbourLink, compass, ft, periodText, tideKnown, tideSince } from './conditions';
+import { cssVar, type TokenName } from './theme';
+import MapBoundary from './MapBoundary';
+import { RunCard, distanceKmValue } from './RunCard';
 
 function groupByDay(hours: ScoredHour[]): [string, ScoredHour[]][] {
   // Group by calendar date, not display label, so distinct dates can
@@ -76,28 +61,6 @@ function Segmented<T extends string>({ options, value, onChange, label }: {
 // canonicalises out of the URL, and ?sort=overall is written instead).
 const DEFAULT_SORT: SortMode = 'today';
 
-
-// Stated distances can be ranges ("12–13"); use the midpoint for both
-// the distance sorts and the estimated completion time so they agree.
-// The Ability slider's job is that time estimate on each card —
-// distance ordering itself is explicit shortest/longest, not a
-// blended "match" score (Steven's UX call, 19 Dec 2026).
-function distanceKmValue(run: Run): number | null {
-  const parts = run.distanceKm?.match(/[\d.]+/g)?.map(Number) ?? [];
-  return parts.length ? parts.reduce((a, b) => a + b, 0) / parts.length : null;
-}
-
-// Estimated completion time, compact and scannable: "~45 min" under an
-// hour, "~1h 25m" over it, "~2h" exactly on the hour (no trailing 0m).
-// Round total minutes first, then split, so 59.6 min reads "~1h" and
-// never "1h 60m".
-function fmtDuration(totalMinutes: number): string {
-  const m = Math.round(totalMinutes);
-  if (m < 60) return `~${m} min`;
-  const h = Math.floor(m / 60);
-  const rem = m % 60;
-  return rem === 0 ? `~${h}h` : `~${h}h ${rem}m`;
-}
 
 const partWord = (v: number) => (v >= 80 ? 'ideal' : v >= 60 ? 'good' : v >= 40 ? 'okay' : v >= 20 ? 'poor' : 'wrong');
 
@@ -148,132 +111,6 @@ function popupHtml(run: Run, s: ScoredHour): string {
     <p class="tip-notes">${run.notes}</p>
   </div>`;
 }
-
-// Memoised so expanding one card (or changing the filter) doesn't
-// re-render all 14 cards and their ~1,000 hour cells — the board,
-// day groups and callbacks are all stable identities between renders.
-const RunCard = memo(function RunCard({ board, groups, open, onToggle, showTip, moveTip, hideTip, pillScore, pillLabel, speedKmh }: {
-  board: RunBoard;
-  groups: [string, ScoredHour[]][] | undefined;
-  open: boolean;
-  onToggle: (id: string) => void;
-  showTip: (run: Run, s: ScoredHour, x: number, y: number) => void;
-  moveTip: (x: number, y: number) => void;
-  hideTip: () => void;
-  pillScore: number;
-  pillLabel: string;
-  speedKmh: number;
-}) {
-  const { run, window: w, now } = board;
-  const peak = w.peak;
-  // Combined swell (by energy), matching the Right-now overview.
-  const peakSwellM = Math.sqrt(peak.hour.swells.reduce((a, c) => a + c.heightM ** 2, 0));
-  return (
-    <article id={`run-${run.id}`} className={`card ${light(peak.score)}`}>
-      <button className="card-head" aria-expanded={open} aria-controls={`run-detail-${run.id}`} onClick={() => onToggle(run.id)}>
-        <span className="name">
-          {run.name}
-          <span className={`window-line ${light(peak.score)}`}>
-            {fmtDayLabel(peak.hour.time)} {fmtHour(w.start.hour.time)}–
-            {fmtHour(new Date(w.end.hour.time.getTime() + HOUR_MS))}
-          </span>
-          <span className="meta">
-            {run.area === 'coast' ? 'Coast' : 'Harbour'}
-            {run.distanceKm && <> · {run.distanceKm} km · {fmtDuration((distanceKmValue(run) ?? 0) / speedKmh * 60)}</>} ·{' '}
-            <DirArrow fromDeg={peak.hour.windDir} strength={peak.hour.windKn} max={30} token="accent-2" /> {Math.round(peak.hour.windKn)} kn {compass(peak.hour.windDir)} · {run.area === 'coast'
-              ? <>swell {ft(peakSwellM)}</>
-              : tideKnown(peak.hour)
-                ? <>tide {peak.hour.tide} {peak.hour.tide === 'incoming' ? '▲' : '▼'}</>
-                : <>tide unknown</>}
-            {peak.variantLabel && <> · {peak.variantLabel}</>}
-          </span>
-        </span>
-        <span className={`pill ${light(pillScore)}`} title={`${pillLabel}: ${pillScore}`}>
-          {pillScore}<small>{verdictWord(pillScore)}</small><small className="pill-context">{pillLabel}</small>
-        </span>
-        <span className="chevron" aria-hidden>{open ? '▾' : '▸'}</span>
-      </button>
-      <div className="day-strips">
-        {(groups ?? []).map(([label, dayHours]) => {
-          // One tab stop per day row (roving tabindex + arrow keys):
-          // 14 runs × ~72 hour cells would otherwise be ~1,000 stops.
-          const firstH = dayHours.length ? Math.min(...dayHours.map((x) => nzHour(x.hour.time))) : -1;
-          return (
-          <div className="day-row" key={label}>
-            <span className="day-label">{dayHours[0] ? compactDayLabel(label, dayHours[0].hour.time) : label}</span>
-            <div className="strip">
-              {Array.from({ length: 24 }, (_, h) => {
-                const s = dayHours[h]?.hour && nzHour(dayHours[h].hour.time) === h ? dayHours[h] : dayHours.find((x) => nzHour(x.hour.time) === h);
-                return s ? (
-                  <button key={h} type="button" tabIndex={h === firstH ? 0 : -1}
-                    aria-label={`${run.name} ${label} ${fmtHour(s.hour.time)} score ${s.score}. Arrow keys move between hours.`}
-                    className={`cell ${light(s.score)}${s.hour.isDay ? '' : ' night'}`}
-                    onMouseEnter={(e) => showTip(run, s, e.clientX, e.clientY)}
-                    onMouseMove={(e) => moveTip(e.clientX, e.clientY)}
-                    onMouseLeave={hideTip}
-                    onFocus={(e) => { const r = e.currentTarget.getBoundingClientRect(); showTip(run, s, r.left + r.width / 2, r.top); }}
-                    onBlur={hideTip}
-                    onKeyDown={(e) => {
-                      if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
-                      // Arrows cross midnight into the adjacent day row;
-                      // Home/End stay within the row.
-                      const rowCells = [...(e.currentTarget.closest('.strip')?.querySelectorAll<HTMLButtonElement>('button.cell') ?? [])];
-                      const cardCells = [...(e.currentTarget.closest('.card')?.querySelectorAll<HTMLButtonElement>('button.cell') ?? rowCells)];
-                      const i = cardCells.indexOf(e.currentTarget);
-                      const next = e.key === 'Home' ? rowCells[0]
-                        : e.key === 'End' ? rowCells[rowCells.length - 1]
-                        : cardCells[i + (e.key === 'ArrowRight' ? 1 : -1)];
-                      if (next) { e.preventDefault(); next.focus(); }
-                    }}
-                    onClick={(e) => showTip(run, s, e.clientX, e.clientY)} />
-                ) : (
-                  <span key={h} className="cell empty" />
-                );
-              })}
-              {label === 'Today' && (
-                <span className="now-marker" title={`Now — ${now.score}`}
-                  style={{ left: `${((nzHour(new Date()) + nzMinutes(new Date()) / 60) / 24) * 100}%` }} />
-              )}
-            </div>
-          </div>
-          );
-        })}
-        <div className="strip-labels" aria-hidden>
-          <span style={{ left: '0%' }}>12am</span>
-          <span style={{ left: '25%' }}>6am</span>
-          <span style={{ left: '50%' }}>12pm</span>
-          <span style={{ left: '75%' }}>6pm</span>
-          <span style={{ left: '100%' }}>12am</span>
-        </div>
-        <p className="now-note">Now score {now.score}</p>
-      </div>
-      {open && (
-        <div className="detail" id={`run-detail-${run.id}`}>
-          <MapBoundary fallback={<div className="mini-map-wrap"><div className="mini-map map-unavailable">Map unavailable — reload the page to retry.</div></div>}>
-            <Suspense fallback={<div className="mini-map-wrap"><div className="mini-map" aria-hidden /></div>}>
-              <MiniMap run={run} token={scoreToken(light(peak.score))} />
-            </Suspense>
-          </MapBoundary>
-          <p>{run.notes}</p>
-          <p>
-            Ideal: {run.variants.map((v) => {
-              // Windows may run past 360 (350–380 = 350–20), but an
-              // exact 360 should stay 360, not collapse to 0.
-              const deg = (d: number) => (d === 360 ? 360 : d % 360);
-              return `${v.label ? v.label + ': ' : ''}wind ${deg(v.windMin)}–${deg(v.windMax)}° (best ${deg(v.windOptMin)}–${deg(v.windOptMax)}°), ${v.minWindKn}+ kn, tide ${v.tide}${v.tideOffsetH ? ` ~${v.tideOffsetH}h after ${v.tide === 'incoming' ? 'low' : 'high'}` : ''}`;
-            }).join(' · ')}
-          </p>
-          <p>
-            At peak ({fmtDayLabel(peak.hour.time)} {fmtHour(peak.hour.time)}): direction{' '}
-            {Math.round(peak.parts.direction)}, strength {Math.round(peak.parts.strength)},
-            {run.area === 'coast' ? `swell ${Math.round(peak.parts.swell)}` : `tide ${Math.round(peak.parts.tide)}`} · gusts {Math.round(peak.hour.gustKn)} kn
-            {run.area === 'coast' && <> · swell {ft(peakSwellM)} combined</>}
-          </p>
-        </div>
-      )}
-    </article>
-  );
-});
 
 export default function Downwind() {
   const forecast = useForecast();
