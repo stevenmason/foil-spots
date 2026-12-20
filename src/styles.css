@@ -15,7 +15,7 @@
   --radius: 12px; --radius-sm: 8px; --radius-control: 10px;
   --radius-lg: 14px; --radius-pill: 999px; --radius-xs: 4px;
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
-  --space-2-5: 10px; --space-5: 20px; --space-6: 24px; --space-7: 28px;
+  --space-1-5: 6px; --space-2-5: 10px; --space-5: 20px; --space-6: 24px; --space-7: 28px;
   --day-label-w: 68px; /* strip day-label column; axis labels offset by this + gap */
   --toggle-top: 12px; /* List/Map toggle offset — identical in both views */
 }
@@ -712,3 +712,43 @@ h1 { font-size: 1.35rem; line-height: 1.15; letter-spacing: -0.01em;
   .list-nav .segmented button { padding: var(--space-2) var(--space-2); font-size: 0.84rem; }
   .sort-select { font-size: 0.84rem; }
 }
+
+/* Steven refinements (20 Dec): compact common-height filter controls,
+   slimmer condition pills, Forecast-now inline bordered circles,
+   wind graph in its own card. */
+:root { --control-h: 40px; --control-h-sm: 34px; }
+/* Filter group + sort select share one height at every width: the
+   segmented track is the control, its buttons fill it. */
+.list-nav .segmented { height: var(--control-h); padding: 2px; align-items: stretch; }
+.list-nav .segmented button { min-height: 0; height: 100%; display: inline-flex; align-items: center; }
+.list-nav .sort-select { height: var(--control-h); min-height: 0; }
+@media (max-width: 640px) {
+  .list-nav .segmented { height: var(--control-h-sm); }
+  .list-nav .segmented button { padding: 0 var(--space-2-5); font-size: 0.85rem; }
+  .list-nav .sort-select { height: var(--control-h-sm); padding: 0 var(--space-2); font-size: 0.85rem; }
+  /* Condition pills: mockup-A height, not button height. */
+  .chips { gap: var(--space-1-5); margin-top: var(--space-2-5); }
+  .chip { min-height: 28px; padding: 2px var(--space-2-5); font-size: 0.8rem; }
+}
+/* Forecast now: three stats inline in one row, arrows inside bordered
+   circles like mockup B; tide keeps its water-level wave fill. */
+.ov-grid { grid-template-columns: repeat(3, 1fr); }
+.kpi-icon { width: 48px; height: 48px; background: transparent;
+  border: 2px solid var(--accent-2); }
+.tide-circle { background: transparent; }
+.tide-circle svg { width: 48px; height: 48px; }
+.ov-grid strong { font-size: 1rem; }
+@media (max-width: 640px) {
+  .ov-grid { grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
+  .kpi-icon, .tide-circle svg { width: 44px; height: 44px; }
+  .ov-grid strong { font-size: 0.92rem; }
+  .ov-grid small { font-size: 0.72rem; }
+}
+/* Wind by hour stands alone in its own card on Weather. */
+.wind-card .wind-graph { border-top: none; margin-top: 0; padding-top: 0; }
+
+/* Review pass: desktop Forecast-now stats shouldn't spread across the
+   full card width; tab bar width must not change with the active tab
+   (bold active label widened it 1px between views). */
+.ov-grid { max-width: 640px; margin-inline: auto; }
+.segmented a { font-weight: 600; }

@@ -87,24 +87,28 @@ export default function Weather() {
       {!data && !error && <p aria-live="polite">Loading forecast…</p>}
 
       {current && (
-        <section className="overview" aria-label="Right now overview">
-          <div className="ov-head"><span>Right now</span></div>
+        <section className="overview" aria-label="Forecast now overview">
+          <div className="ov-head"><span>Forecast now</span></div>
           <div className="ov-grid">
-            <div className="kpi"><span className="kpi-icon"><DirArrow fromDeg={current.windDir} strength={current.windKn} max={30} token="accent-2" size={34} /></span><span className="ov-label">Wind</span><strong>{Math.round(current.windKn)} kn {compass(current.windDir)}</strong><small>{Math.round(current.windDir)}° · gusts {Math.round(current.gustKn)} kn</small></div>
+            <div className="kpi"><span className="kpi-icon"><DirArrow fromDeg={current.windDir} strength={current.windKn} max={30} token="accent-2" size={34} /></span><span className="ov-label">Wind</span><strong>{Math.round(current.windKn)} kn {compass(current.windDir)}</strong><small>gusts {Math.round(current.gustKn)} kn</small></div>
             <div className="kpi"><span className="kpi-icon">{dom ? <DirArrow fromDeg={dom.dir} strength={swellTotal} max={2} token="green" size={34} /> : '—'}</span><span className="ov-label">Swell</span>
               {dom ? (
                 <>
                   <strong>{ft(swellTotal)} {compass(dom.dir)}</strong>
-                  <small>{dom.periodS > 0 ? `@ ${Math.round(dom.periodS)}s` : ''}{comps.length > 1 ? `${dom.periodS > 0 ? ' · ' : ''}${comps.length} components` : ''}</small>
+                  <small>{dom.periodS > 0 ? `@ ${Math.round(dom.periodS)}s` : 'coast'}</small>
                 </>
               ) : <strong>—</strong>}
             </div>
             <div className="kpi">{tideKnown(current)
               ? <><TideCircle levelM={current.seaLevelM} tide={current.tide} clipId="weather-tide-clip" /><span className="ov-label">Tide</span><strong>{current.tide}</strong><small>{tideSince(current) ?? ''}</small></>
               : <><span className="kpi-icon">—</span><span className="ov-label">Tide</span><strong>—</strong><small>no sea-level data</small></>}</div>
-            <div className="kpi"><span className="kpi-icon"><DirArrow fromDeg={current.windDir} strength={current.gustKn} max={45} token="amber" size={34} /></span><span className="ov-label">Gusts</span><strong>{Math.round(current.gustKn)} kn</strong><small>{current.gustKn - current.windKn >= 8 ? 'score uses sustained wind' : 'near sustained wind'}</small></div>
           </div>
-          {data && <WindGraph hours={data.harbour} defaultOpen />}
+        </section>
+      )}
+
+      {current && data && (
+        <section className="overview wind-card" aria-label="Wind by hour">
+          <WindGraph hours={data.harbour} defaultOpen />
         </section>
       )}
 
