@@ -261,6 +261,20 @@ describe('tide', () => {
     expect(halfway).toBeLessThan(100);
   });
 
+  it('Speed Creek peaks 1h after high (Steven-confirmed, not guide timing)', () => {
+    // Perfect wind for Speed Creek: 0° (ideal 350–10) at 28 kn
+    // (min 18 + 10 = full strength marks). With the old assumed
+    // +2h offset this read 31 / 58 / 100 at slack / +1h / +2h;
+    // the very fast current peaks at +1h, still red at slack.
+    const creek = byId('speed-creek');
+    const at = (hoursSinceHigh: number) => scoreRun(creek, makeHour({
+      windDir: 0, windKn: 28, tide: 'outgoing', hoursSinceHigh, hoursSinceLow: 6,
+    })).score;
+    expect(at(0)).toBe(31);
+    expect(at(1)).toBe(100);
+    expect(at(2)).toBe(92);
+  });
+
   it('established wrong tide scales by 0.55 and still ranks by wind', () => {
     // Perfect wind/direction, tide part floored at 5:
     // (100·0.3 + 100·0.25 + 5·0.45) · 0.55 = 31.5 → 31.

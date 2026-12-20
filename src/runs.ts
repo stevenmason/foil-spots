@@ -54,7 +54,10 @@ export const RUNS: Run[] = [
   { id: 'entrance', path: [[-37.637104, 176.16556], [-37.631114, 176.163007]], name: 'Entrance DW', area: 'harbour', notes: 'Extreme — experienced riders only. Current ~7 kn, expect wash-outs and paddle-backs along the rocks. Watch vessel movements.',
     variants: [{ windMin: 340, windMax: 370, windOptMin: 345, windOptMax: 360, minWindKn: 15, tide: 'outgoing', tideOffsetH: 1 }] },
   { id: 'speed-creek', path: [[-37.658332, 176.166408], [-37.659058, 176.164181], [-37.661704, 176.164058]], name: 'Speed Creek', area: 'harbour', notes: 'Very fast current, technical close-period bumps. Enter/exit at Sulphur Point yacht club.',
-    variants: [{ windMin: 340, windMax: 380, windOptMin: 350, windOptMax: 370, minWindKn: 18, tide: 'outgoing', tideOffsetH: 2 }] },
+    // tideOffsetH 1 is Steven-confirmed 21 Dec 2026 (peaks earlier
+    // than +2h; very fast current), not from the Spot Guide notes,
+    // which give no timing for this run.
+    variants: [{ windMin: 340, windMax: 380, windOptMin: 350, windOptMax: 370, minWindKn: 18, tide: 'outgoing', tideOffsetH: 1 }] },
   { id: 'te-puna', path: [[-37.653529, 176.073781], [-37.642015, 176.12773], [-37.647685, 176.150557], [-37.637626, 176.178366]], name: 'Te Puna → Pilot Bay', area: 'harbour', distanceKm: '10', notes: 'Slow-moving bay run; best bumps in Western Channel. Big paddle if wind drops.',
     variants: [{ windMin: 225, windMax: 270, windOptMin: 235, windOptMax: 260, minWindKn: 12, tide: 'incoming', tideOffsetH: 2 }] },
   { id: 'pg-arataki', path: [[-37.634004, 176.186894], [-37.632101, 176.189555], [-37.633053, 176.192345], [-37.633053, 176.194319], [-37.629654, 176.203116], [-37.666488, 176.236762], [-37.672272, 176.237467]], name: 'Playground → Arataki', area: 'coast', distanceKm: '7.5', notes: 'Paddle 1.5 km+ offshore east of Rabbit Island into the wind line.',
