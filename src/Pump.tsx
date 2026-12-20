@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
-import { fetchForecast, type Hour } from './weather';
+import type { Hour } from './weather';
+import { useForecast } from './useForecast';
+import { useWideLayout } from './hooks';
+import {
+  HOUR_MS, clockFmt, compactDayFmt, dayFmt, dayKey, fmtHour, nzHour, nzMinutes, tomorrowKey,
+} from './nztime';
 import { light } from './scoring';
 import Tabs from './Tabs';
 import { LiveHarbourLink, compass as compassShared, tideKnown as tideKnownShared, tideSince } from './conditions';
@@ -89,61 +93,16 @@ export function scoreSpot(spot: Spot, h: Hour): number {
   return Math.max(0, Math.min(100, Math.round(score)));
 }
 
-const fmtHour = (d: Date) => new Intl.DateTimeFormat('en-NZ', { hour: 'numeric', hourCycle: 'h12', timeZone: 'Pacific/Auckland' }).format(d).toLowerCase().replace(' ', '');
-
-const dayFmt = new Intl.DateTimeFormat('en-NZ', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Pacific/Auckland' });
-// Strip labels share downwind's narrow label column: "Mon, 21 Dec"
-// overflowed it on phones and was clipped by the cells.
-const stripDayFmt = new Intl.DateTimeFormat('en-NZ', { weekday: 'short', day: 'numeric', timeZone: 'Pacific/Auckland' });
 const verdict = (score: number) => score >= 70 ? 'ON' : score >= 40 ? 'MARGINAL' : 'OFF';
 const compass = compassShared;
-
-// NZ calendar-day key, so "today" is Tauranga's today even if the
-// viewer's device is in another timezone (matches Downwind).
-const nzDateFmt = new Intl.DateTimeFormat('en-NZ', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Pacific/Auckland' });
-const dayKey = (d: Date): string => {
-  const parts = Object.fromEntries(nzDateFmt.formatToParts(d).map((x) => [x.type, x.value]));
-  return `${parts.year}-${parts.month}-${parts.day}`;
-};
-const nzHourFmt = new Intl.DateTimeFormat('en-NZ', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Pacific/Auckland' });
-const nzMinuteFmt = new Intl.DateTimeFormat('en-NZ', { minute: 'numeric', timeZone: 'Pacific/Auckland' });
-const nzHour = (d: Date) => Number(nzHourFmt.format(d)) % 24;
-const clockFmt = new Intl.DateTimeFormat('en-NZ', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Pacific/Auckland' });
 // "tomorrow" wording for the verdict, matching Downwind (dayFmt alone
 // said "Best Sun, 21 Dec" the evening before).
-const verdictDay = (d: Date): string => {
-  const [y, m, dd] = dayKey(new Date()).split('-').map(Number);
-  const tomorrow = new Date(Date.UTC(y, m - 1, dd + 1)).toISOString().slice(0, 10);
-  return dayKey(d) === tomorrow ? 'tomorrow' : dayFmt.format(d);
-};
+const verdictDay = (d: Date): string =>
+  dayKey(d) === tomorrowKey(Date.now()) ? 'tomorrow' : dayFmt.format(d);
 const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
-// Desktop list layout breakpoint, matching the CSS in styles.css
-// (same hook as Downwind).
-function useWideLayout(): boolean {
-  const [wide, setWide] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
-  useEffect(() => {
-    const mq = window.matchMedia('(min-width: 1024px)');
-    const onChange = (e: MediaQueryListEvent) => setWide(e.matches);
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, []);
-  return wide;
-}
-
 export default function Pump() {
-  const forecast = useQuery({
-    queryKey: ['forecast'],
-    queryFn: fetchForecast,
-    staleTime: 30 * 60_000,
-    // Same as Downwind: a tab left open otherwise keeps showing the
-    // morning's "Right now" until manually refreshed.
-    refetchInterval: 30 * 60_000,
-    select: (d) => ({
-      harbour: d.harbour.map((h) => ({ ...h, time: new Date(h.time) })),
-      coast: d.coast.map((h) => ({ ...h, time: new Date(h.time) })),
-    }),
-  });
+  const forecast = useForecast();
   // Open spot in the URL (?spot=tauranga-strand) so a spot can be
   // shared/bookmarked, matching downwind's ?run=. Replace, not push:
   // expanding cards shouldn't bury the previous page in history.
@@ -165,22 +124,21 @@ export default function Pump() {
   const wideLayout = useWideLayout();
   const hours = forecast.data?.harbour ?? [];
   const now = Date.now();
-  const upcoming = hours.filter((h) => h.time.getTime() + 3600_000 > now);
+  const upcoming = hours.filter((h) => h.time.getTime() + HOUR_MS > now);
   // Nearest forecast hour, not upcoming[0] (the current clock hour's
   // start): at 7:59pm that labelled the 7pm conditions "Right now"
   // while 8pm was a minute away. Downwind already does this.
   const current = upcoming.reduce<Hour | undefined>((a, b) =>
     !a || Math.abs(b.time.getTime() - now) < Math.abs(a.time.getTime() - now) ? b : a, undefined);
   const todayKey = dayKey(new Date());
-  const [ty, tm, td] = todayKey.split('-').map(Number);
-  const tomorrowKey = new Date(Date.UTC(ty, tm - 1, td + 1)).toISOString().slice(0, 10);
+  const tomorrow = tomorrowKey(Date.now());
   const board = SPOTS.map((spot) => {
     const scored = upcoming.map((h) => ({ h, score: scoreSpot(spot, h) }));
     const daylight = scored.filter(({ h }) => h.isDay);
     const best = [...daylight].sort((a, b) => b.score - a.score)[0];
     const bestToday = daylight.filter(({ h }) => dayKey(h.time) === todayKey)
       .sort((a, b) => b.score - a.score)[0];
-    const bestTomorrow = daylight.filter(({ h }) => dayKey(h.time) === tomorrowKey)
+    const bestTomorrow = daylight.filter(({ h }) => dayKey(h.time) === tomorrow)
       .sort((a, b) => b.score - a.score)[0];
     return { spot, scored, best, bestToday, bestTomorrow, nowScore: current ? scoreSpot(spot, current) : 0 };
   }).sort((a, b) => (b.best?.score ?? 0) - (a.best?.score ?? 0));
@@ -336,7 +294,7 @@ export default function Pump() {
               <div className="strip-row" key={day.key}>
                 <span className="strip-day">{day.key === dayKey(new Date()) ? 'Today'
                   : day.key === dayKey(new Date(Date.now() + 86400_000)) ? 'Tomorrow'
-                  : stripDayFmt.format(day.date)}</span>
+                  : compactDayFmt.format(day.date)}</span>
                 <div className="strip">
                   {Array.from({ length: 24 }, (_, hr) => {
                     const cell = scored.find(({ h }) => dayKey(h.time) === day.key && nzHour(h.time) === hr);
@@ -347,7 +305,7 @@ export default function Pump() {
                   })}
                   {day.key === dayKey(new Date()) && (
                     <span className="now-marker" title={`Now — ${nowScore}`}
-                      style={{ left: `${((nzHour(new Date()) + Number(nzMinuteFmt.format(new Date())) / 60) / 24) * 100}%` }} />
+                      style={{ left: `${((nzHour(new Date()) + nzMinutes(new Date()) / 60) / 24) * 100}%` }} />
                   )}
                 </div>
               </div>

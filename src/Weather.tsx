@@ -1,10 +1,11 @@
 import { Link, useSearchParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { fetchForecast, type Hour } from './weather';
+import type { Hour } from './weather';
+import { useForecast } from './useForecast';
+import { HOUR_MS, clockFmt, dayFmt, dayKey, fmtClock } from './nztime';
 import WindGraph, { SwellGraph } from './WindGraph';
 import Tabs from './Tabs';
 import { DirArrow, LiveHarbourLink, TideCircle, compass, ft, periodText, tideKnown, tideSince } from './conditions';
-import { combinedSwellFt, dominantSwell, nzDayKey, tideExtrema } from './windgraph';
+import { combinedSwellFt, dominantSwell, tideExtrema } from './windgraph';
 
 // Weather tab: the "what's it doing?" job, split out of the runs list
 // (20 Dec 2026) so Runs can lead with the verdict. Right-now circles
@@ -13,24 +14,12 @@ import { combinedSwellFt, dominantSwell, nzDayKey, tideExtrema } from './windgra
 // and dock start; ?from=dock-start keeps the tab bar pointing back at
 // the spots list instead of the runs.
 
-const clockFmt = new Intl.DateTimeFormat('en-NZ', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Pacific/Auckland' });
-const dayFmt = new Intl.DateTimeFormat('en-NZ', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Pacific/Auckland' });
-const dayKey = nzDayKey;
-const fmtClock = (d: Date) => clockFmt.format(d).replace(' ', '').toLowerCase();
 const dayLabel = (d: Date) => (dayKey(d) === dayKey(new Date()) ? 'Today' : dayFmt.format(d));
 
 export default function Weather() {
   const [searchParams] = useSearchParams();
   const fromDock = searchParams.get('from') === 'dock-start';
-  const forecast = useQuery({
-    queryKey: ['forecast'],
-    queryFn: fetchForecast,
-    refetchInterval: 30 * 60_000,
-    select: (d) => ({
-      harbour: d.harbour.map((h) => ({ ...h, time: new Date(h.time) })),
-      coast: d.coast.map((h) => ({ ...h, time: new Date(h.time) })),
-    }),
-  });
+  const forecast = useForecast();
   const data = forecast.data ?? null;
   const error = forecast.error instanceof Error ? forecast.error.message : forecast.error ? String(forecast.error) : null;
   // Nearest forecast hour, matching the old Right-now overview.
@@ -45,7 +34,7 @@ export default function Weather() {
   const dom = currentCoast ? dominantSwell(currentCoast) : null;
   // Upcoming modelled tide extrema (next ~2 days), grouped by day.
   const extrema = data
-    ? tideExtrema(data.harbour).filter((m) => m.time.getTime() > Date.now() - 3600_000).slice(0, 8)
+    ? tideExtrema(data.harbour).filter((m) => m.time.getTime() > Date.now() - HOUR_MS).slice(0, 8)
     : [];
 
   return (

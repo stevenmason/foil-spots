@@ -3,9 +3,10 @@ import type { Hour } from './weather';
 import { compass, ft, periodText } from './conditions';
 import {
   areaPath, axisMaxFt, axisMaxKn, bandPath, combinedSwellFt, dominantSwell,
-  groupWindDays, linePath, nzDayFraction, nzDayKey, swellComponent,
+  groupWindDays, linePath, swellComponent,
   swellStackFt, SWELL_KINDS, tideExtrema, type Pt, type WindDay,
 } from './windgraph';
+import { dayKey, fmtHour, nzDayFraction } from './nztime';
 
 // By-hour graphs for the Weather tab: Wind by hour (sustained area,
 // gust line above, gap shaded — the gap is the gustiness story) and
@@ -26,9 +27,6 @@ const GEO_PHONE: Geo = { w: 380, h: 264, left: 32, right: 8, top: 34, bottom: 44
 const plotW = (g: Geo) => g.w - g.left - g.right;
 const plotH = (g: Geo) => g.h - g.top - g.bottom;
 const baseY = (g: Geo) => g.top + plotH(g);
-
-const hourFmt = new Intl.DateTimeFormat('en-NZ', { hour: 'numeric', hour12: true, timeZone: 'Pacific/Auckland' });
-const fmtHour = (d: Date) => hourFmt.format(d).replace(' ', '').toLowerCase();
 
 const xFor = (d: Date, g: Geo) => g.left + (nzDayFraction(d) / 24) * plotW(g);
 const yFor = (v: number, axisMax: number, g: Geo) =>
@@ -182,7 +180,7 @@ function HourGraph({ config, hours, defaultOpen = false }: {
   const marksByDay = useMemo(() => {
     const map = new Map<string, { time: Date; type: 'high' | 'low' }[]>();
     if (open) for (const m of tideExtrema(hours)) {
-      const key = nzDayKey(m.time);
+      const key = dayKey(m.time);
       if (!map.has(key)) map.set(key, []);
       map.get(key)!.push(m);
     }
@@ -338,7 +336,7 @@ function HourGraph({ config, hours, defaultOpen = false }: {
                 aria-label={day.label}
                 onPointerMove={onPointer(day)} onPointerDown={onPointer(day)}>
                 <DayPanel config={config} day={day} axisMax={axisMax} marks={marksByDay.get(day.key) ?? []}
-                  isToday={day.key === nzDayKey(now)} now={now} geo={geo}
+                  isToday={day.key === dayKey(now)} now={now} geo={geo}
                   registerSvg={(key, el) => { if (el) svgRefs.current.set(key, el); else svgRefs.current.delete(key); }} />
               </section>
             ))}

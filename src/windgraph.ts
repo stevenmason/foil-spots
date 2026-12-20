@@ -2,33 +2,7 @@
 // day grouping, axis scales, SVG paths and tide extrema. Kept
 // React-free so the maths can be probed directly, like scoring.
 import type { Hour, SwellComponent } from './weather';
-
-const nzDateFmt = new Intl.DateTimeFormat('en-NZ', {
-  year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Pacific/Auckland',
-});
-const nzHourFmt = new Intl.DateTimeFormat('en-NZ', {
-  hour: 'numeric', hourCycle: 'h23', timeZone: 'Pacific/Auckland',
-});
-const nzMinuteFmt = new Intl.DateTimeFormat('en-NZ', {
-  minute: 'numeric', timeZone: 'Pacific/Auckland',
-});
-const dayLabelFmt = new Intl.DateTimeFormat('en-NZ', {
-  weekday: 'short', day: 'numeric', timeZone: 'Pacific/Auckland',
-});
-
-// NZ calendar-day key (YYYY-MM-DD), so "today" is Tauranga's today even
-// on a device in another timezone (same approach as Downwind/Pump).
-export function nzDayKey(d: Date): string {
-  const parts = Object.fromEntries(nzDateFmt.formatToParts(d).map((x) => [x.type, x.value]));
-  return `${parts.year}-${parts.month}-${parts.day}`;
-}
-
-// Clock position within the NZ day, 0–24. On the autumn DST fall-back
-// the repeated hour maps to the same x twice; the line just doubles
-// back over one hour slot rather than shifting the whole day.
-export function nzDayFraction(d: Date): number {
-  return (Number(nzHourFmt.format(d)) % 24) + Number(nzMinuteFmt.format(d)) / 60;
-}
+import { compactDayFmt, dayKey, tomorrowKey } from './nztime';
 
 export interface WindDay {
   key: string;
@@ -41,19 +15,18 @@ export interface WindDay {
 // and the full today is kept — past hours give the curve its shape and
 // the now-marker something to sit on.
 export function groupWindDays(hours: Hour[], now: Date, maxDays = 4): WindDay[] {
-  const todayKey = nzDayKey(now);
-  const [y, m, dd] = todayKey.split('-').map(Number);
-  const tomorrowKey = new Date(Date.UTC(y, m - 1, dd + 1)).toISOString().slice(0, 10);
+  const todayKey = dayKey(now);
+  const tomorrow = tomorrowKey(now.getTime());
   const byKey = new Map<string, Hour[]>();
   for (const h of [...hours].sort((a, b) => a.time.getTime() - b.time.getTime())) {
-    const key = nzDayKey(h.time);
+    const key = dayKey(h.time);
     if (key < todayKey) continue;
     if (!byKey.has(key)) byKey.set(key, []);
     byKey.get(key)!.push(h);
   }
   return [...byKey.entries()].slice(0, maxDays).map(([key, dayHours]) => ({
     key,
-    label: key === todayKey ? 'Today' : key === tomorrowKey ? 'Tomorrow' : dayLabelFmt.format(dayHours[0].time),
+    label: key === todayKey ? 'Today' : key === tomorrow ? 'Tomorrow' : compactDayFmt.format(dayHours[0].time),
     hours: dayHours,
   }));
 }

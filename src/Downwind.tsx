@@ -2,7 +2,13 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Component, Suspense, lazy, memo, startTransition, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { RUNS, type Run } from './runs';
-import { fetchForecast, type Hour } from './weather';
+import type { Hour } from './weather';
+import { useForecast } from './useForecast';
+import { useStoredState, useWideLayout } from './hooks';
+import {
+  HOUR_MS, clockFmt, compactDayFmt, dayFmt, dayKey, fmtDayLabel, fmtHour,
+  nzHour, nzMinutes, tomorrowKey,
+} from './nztime';
 import { scoreRun, light, swellComponentPenalty, type ScoredHour } from './scoring';
 // Leaflet is ~150 kB of the bundle and only the map view / an expanded
 // card need it, so load both map components on demand instead of making
@@ -23,43 +29,6 @@ import Tabs from './Tabs';
 import { DirArrow, LiveHarbourLink, compass, ft, periodText, tideKnown, tideSince } from './conditions';
 import { cssVar, scoreToken, type TokenName } from './theme';
 
-// Cached formatters: constructing Intl options per call is slow, and the
-// strips call these ~1,000 times per board render.
-const hourFmt = new Intl.DateTimeFormat('en-NZ', { hour: 'numeric', hour12: true, timeZone: 'Pacific/Auckland' });
-const nzDateFmt = new Intl.DateTimeFormat('en-NZ', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Pacific/Auckland' });
-const dayLabelFmt = new Intl.DateTimeFormat('en-NZ', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Pacific/Auckland' });
-const compactDayFmt = new Intl.DateTimeFormat('en-NZ', { weekday: 'short', day: 'numeric', timeZone: 'Pacific/Auckland' });
-const clockFmt = new Intl.DateTimeFormat('en-NZ', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Pacific/Auckland' });
-
-const fmtHour = (d: Date) => hourFmt.format(d).replace(' ', '');
-// NZ calendar-day key (YYYY-MM-DD). "Tomorrow = now + 24h" lands on the
-// wrong date late in the evening before a DST transition (a 23h day).
-// Cached by timestamp: sort/verdict logic calls this per forecast hour
-// per card, and Intl formatToParts is far too slow for that (~1,000
-// calls a render). Forecast hours repeat across runs, so hit rate is high.
-const dayKeyCache = new Map<number, string>();
-const dayKey = (d: Date): string => {
-  const t = d.getTime();
-  let key = dayKeyCache.get(t);
-  if (!key) {
-    const parts = Object.fromEntries(nzDateFmt.formatToParts(d).map((x) => [x.type, x.value]));
-    key = `${parts.year}-${parts.month}-${parts.day}`;
-    if (dayKeyCache.size > 512) dayKeyCache.clear();
-    dayKeyCache.set(t, key);
-  }
-  return key;
-};
-
-function fmtDayLabel(d: Date): string {
-  const key = dayKey(d);
-  const today = dayKey(new Date());
-  if (key === today) return 'Today';
-  const [y, m, dd] = today.split('-').map(Number);
-  const tomorrow = new Date(Date.UTC(y, m - 1, dd + 1)).toISOString().slice(0, 10);
-  if (key === tomorrow) return 'Tomorrow';
-  return dayLabelFmt.format(d);
-}
-
 // Day-row label: "Sat 20 Dec" overflows the fixed label column on phones
 // and spills into the strip; weekday + day number fits and the card meta
 // already carries the full date.
@@ -68,11 +37,6 @@ function compactDayLabel(label: string, d: Date): string {
 }
 
 const verdict = (score: number) => (score >= 70 ? 'On' : score >= 40 ? 'Marginal' : 'Off');
-
-const nzHourFmt = new Intl.DateTimeFormat('en-NZ', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Pacific/Auckland' });
-const nzMinuteFmt = new Intl.DateTimeFormat('en-NZ', { minute: 'numeric', timeZone: 'Pacific/Auckland' });
-const nzHour = (d: Date) => Number(nzHourFmt.format(d)) % 24;
-const nzMinutes = (d: Date) => Number(nzMinuteFmt.format(d));
 
 function groupByDay(hours: ScoredHour[]): [string, ScoredHour[]][] {
   // Group by calendar date, not display label, so distinct dates can
@@ -94,7 +58,7 @@ function bestWindow(hours: ScoredHour[], nowMs: number): Window {
   // ended are excluded too: the board keeps up to an hour of past for
   // the strip/now marker, and a peak (or window start) in that hour
   // would make "Best upcoming" point at a window that's already over.
-  const upcoming = (h: ScoredHour) => h.hour.time.getTime() + 3600_000 > nowMs;
+  const upcoming = (h: ScoredHour) => h.hour.time.getTime() + HOUR_MS > nowMs;
   const day = hours.filter((h) => h.hour.isDay && upcoming(h));
   const pool = day.length ? day : hours.filter(upcoming).length ? hours.filter(upcoming) : hours;
   const peak = pool.reduce((a, b) => (b.score > a.score ? b : a), pool[0]);
@@ -133,11 +97,6 @@ type SortMode = 'overall' | 'today' | 'next2h' | 'distance-asc' | 'distance-desc
 // canonicalises out of the URL, and ?sort=overall is written instead).
 const DEFAULT_SORT: SortMode = 'today';
 
-const tomorrowKey = (now: number): string => {
-  const [y, m, dd] = dayKey(new Date(now)).split('-').map(Number);
-  return new Date(Date.UTC(y, m - 1, dd + 1)).toISOString().slice(0, 10);
-};
-
 // Which day the today/tomorrow sort is ranking by right now: today
 // while any daylight hour remains, tomorrow after that. One helper
 // for the option label and the pill label so they always agree.
@@ -145,7 +104,7 @@ function sortDay(board: RunBoard[], now: number): 'today' | 'tomorrow' {
   if (!board.length) return 'today'; // pre-load: don't flash "Best tomorrow"
   const today = dayKey(new Date(now));
   return board.some((b) => b.hours.some((h) =>
-    h.hour.isDay && h.hour.time.getTime() + 3600_000 > now && dayKey(h.hour.time) === today))
+    h.hour.isDay && h.hour.time.getTime() + HOUR_MS > now && dayKey(h.hour.time) === today))
     ? 'today' : 'tomorrow';
 }
 
@@ -159,13 +118,13 @@ function sortDay(board: RunBoard[], now: number): 'today' | 'tomorrow' {
 // the best-window peak, labelled "best".
 function contextScore(b: RunBoard, sort: SortMode, now: number, day: 'today' | 'tomorrow' = 'today'): number | null {
   if (sort !== 'today' && sort !== 'next2h') return null;
-  const daylight = b.hours.filter((h) => h.hour.isDay && h.hour.time.getTime() + 3600_000 > now);
+  const daylight = b.hours.filter((h) => h.hour.isDay && h.hour.time.getTime() + HOUR_MS > now);
   // The day is decided once for the whole board (sortDay) and passed
   // in, so every card ranks by the same day even if one source point
   // has a data gap at the daylight boundary.
   const key = day === 'today' ? dayKey(new Date(now)) : tomorrowKey(now);
   const scores = (sort === 'next2h'
-    ? daylight.filter((h) => h.hour.time.getTime() < now + 2 * 3600_000)
+    ? daylight.filter((h) => h.hour.time.getTime() < now + 2 * HOUR_MS)
     : daylight.filter((h) => dayKey(h.hour.time) === key)
   ).map((h) => h.score);
   return scores.length ? Math.max(...scores) : null;
@@ -183,13 +142,13 @@ interface DayWindow { run: Run; scored: ScoredHour; start: ScoredHour; end: Scor
 function bestDayWindow(b: RunBoard, key: string, now: number): DayWindow | null {
   let best: DayWindow | null = null;
   for (const h of b.hours) {
-    if (!h.hour.isDay || h.hour.time.getTime() + 3600_000 <= now) continue;
+    if (!h.hour.isDay || h.hour.time.getTime() + HOUR_MS <= now) continue;
     if (dayKey(h.hour.time) !== key) continue;
     if (best && h.score <= best.scored.score) continue;
     const threshold = Math.max(40, h.score - 15);
     let i = b.hours.indexOf(h), j = i;
     const inWindow = (x: ScoredHour) => x.score >= threshold && x.hour.isDay
-      && dayKey(x.hour.time) === key && x.hour.time.getTime() + 3600_000 > now;
+      && dayKey(x.hour.time) === key && x.hour.time.getTime() + HOUR_MS > now;
     while (i > 0 && inWindow(b.hours[i - 1])) i--;
     while (j < b.hours.length - 1 && inWindow(b.hours[j + 1])) j++;
     best = { run: b.run, scored: h, start: b.hours[i], end: b.hours[j] };
@@ -269,40 +228,6 @@ function popupHtml(run: Run, s: ScoredHour): string {
   </div>`;
 }
 
-// Persisted preference (localStorage) used as the fallback when the URL
-// doesn't specify a value. The URL is the shareable source of truth for
-// view/filter/sort/layer/open-card: a copied link must reproduce what
-// the sender was looking at, which localStorage alone never could (the
-// recipient got their own stored choices, and toggling after arriving
-// on a ?view=map link was undone by reload because the stale param
-// still won). Ability speed stays localStorage-only by design: it's a
-// personal attribute, not content state a shared link should impose.
-function useStoredState<T extends string>(key: string, initial: T, allowed: readonly T[]): [T, (v: T) => void] {
-  const [value, setValue] = useState<T>(() => {
-    try {
-      const stored = localStorage.getItem(key) as T | null;
-      return stored && allowed.includes(stored) ? stored : initial;
-    } catch { return initial; }
-  });
-  const set = (v: T) => {
-    setValue(v);
-    try { localStorage.setItem(key, v); } catch { /* private mode */ }
-  };
-  return [value, set];
-}
-
-// Desktop list layout breakpoint, matching the CSS in styles.css.
-function useWideLayout(): boolean {
-  const [wide, setWide] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
-  useEffect(() => {
-    const mq = window.matchMedia('(min-width: 1024px)');
-    const onChange = (e: MediaQueryListEvent) => setWide(e.matches);
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, []);
-  return wide;
-}
-
 // Memoised so expanding one card (or changing the filter) doesn't
 // re-render all 14 cards and their ~1,000 hour cells — the board,
 // day groups and callbacks are all stable identities between renders.
@@ -329,7 +254,7 @@ const RunCard = memo(function RunCard({ board, groups, open, onToggle, showTip, 
           {run.name}
           <span className={`window-line ${light(peak.score)}`}>
             {fmtDayLabel(peak.hour.time)} {fmtHour(w.start.hour.time)}–
-            {fmtHour(new Date(w.end.hour.time.getTime() + 3600_000))}
+            {fmtHour(new Date(w.end.hour.time.getTime() + HOUR_MS))}
           </span>
           <span className="meta">
             {run.area === 'coast' ? 'Coast' : 'Harbour'}
@@ -430,17 +355,7 @@ const RunCard = memo(function RunCard({ board, groups, open, onToggle, showTip, 
 });
 
 export default function Downwind() {
-  const forecast = useQuery({
-    queryKey: ['forecast'],
-    queryFn: fetchForecast,
-    // A tab left open all day otherwise keeps showing the morning's
-    // "Right now" until manually refreshed (staleTime is also 30 min).
-    refetchInterval: 30 * 60_000,
-    select: (d) => ({
-      harbour: d.harbour.map((h) => ({ ...h, time: new Date(h.time) })),
-      coast: d.coast.map((h) => ({ ...h, time: new Date(h.time) })),
-    }),
-  });
+  const forecast = useForecast();
   const data = forecast.data ?? null;
   const error = forecast.error instanceof Error ? forecast.error.message : forecast.error ? String(forecast.error) : null;
   // Navigation state in the URL (hash search), persisted prefs as
@@ -717,7 +632,7 @@ export default function Downwind() {
     return RUNS.flatMap((run) => {
       const src = run.area === 'coast' ? data.coast : data.harbour;
       const hours = src
-        .filter((h) => h.time.getTime() >= now - 3600_000 && h.time.getTime() < now + 72 * 3600_000)
+        .filter((h) => h.time.getTime() >= now - HOUR_MS && h.time.getTime() < now + 72 * HOUR_MS)
         .map((h) => scoreRun(run, h));
       // "Now" is the nearest forecast hour, not hours[0]: the window
       // starts up to an hour in the past, so at 10:59 hours[0] is the
@@ -836,7 +751,7 @@ export default function Downwind() {
           <Tabs items={tabItems} label="Downwind views" />
         </div>
         <h1>Tauranga downwind</h1>
-        <p className="crumbs"><Link to="/">Foil Spots</Link> / <Link to="/tauranga">Tauranga</Link> / Downwind{fetchedAt && <> · updated {dayKey(fetchedAt) === dayKey(new Date()) ? clockFmt.format(fetchedAt) : `${dayLabelFmt.format(fetchedAt)} ${clockFmt.format(fetchedAt)}`}</>}</p>
+        <p className="crumbs"><Link to="/">Foil Spots</Link> / <Link to="/tauranga">Tauranga</Link> / Downwind{fetchedAt && <> · updated {dayKey(fetchedAt) === dayKey(new Date()) ? clockFmt.format(fetchedAt) : `${dayFmt.format(fetchedAt)} ${clockFmt.format(fetchedAt)}`}</>}</p>
         {current && top && view === 'list' && (() => {
           // Verdict-led Runs (layout A): answer "is it on, where, when"
           // in one sentence, with the window's own conditions. Current
@@ -844,13 +759,13 @@ export default function Downwind() {
           const best = verdictWindows[0];
           const v = best
             ? { label: `Best ${verdictDay}`, run: best.run, score: best.scored.score,
-                when: `${fmtHour(best.start.hour.time)}–${fmtHour(new Date(best.end.hour.time.getTime() + 3600_000))}`,
+                when: `${fmtHour(best.start.hour.time)}–${fmtHour(new Date(best.end.hour.time.getTime() + HOUR_MS))}`,
                 hour: best.scored.hour }
             // No daylight window on the verdict day (data gap): fall
             // back to the best upcoming peak rather than no verdict.
             : { label: `Best ${['today', 'tomorrow'].includes(fmtDayLabel(top.window.peak.hour.time).toLowerCase()) ? fmtDayLabel(top.window.peak.hour.time).toLowerCase() : fmtDayLabel(top.window.peak.hour.time)}`,
                 run: top.run, score: top.window.peak.score,
-                when: `${fmtHour(top.window.start.hour.time)}–${fmtHour(new Date(top.window.end.hour.time.getTime() + 3600_000))}`,
+                when: `${fmtHour(top.window.start.hour.time)}–${fmtHour(new Date(top.window.end.hour.time.getTime() + HOUR_MS))}`,
                 hour: top.window.peak.hour };
           // Second window (mockup A): the best other run's window on
           // the same verdict day, so a missed first window still
@@ -859,7 +774,7 @@ export default function Downwind() {
           // away from the verdict peak.
           const second = verdictWindows
             .find((w) => w.run.id !== v.run.id && w.scored.score >= 40
-              && Math.abs(w.scored.hour.time.getTime() - v.hour.time.getTime()) > 2 * 3600_000);
+              && Math.abs(w.scored.hour.time.getTime() - v.hour.time.getTime()) > 2 * HOUR_MS);
           return (
             <section className="verdict" aria-label="Best run verdict">
               <button type="button" className="verdict-main" onClick={() => jumpToRun(v.run.id)}>
@@ -872,7 +787,7 @@ export default function Downwind() {
                 {second && (
                   <span className="verdict-second">
                     Second window: {second.run.name}, {second.scored.score} ·{' '}
-                    {fmtDayLabel(second.scored.hour.time)} {fmtHour(second.start.hour.time)}–{fmtHour(new Date(second.end.hour.time.getTime() + 3600_000))}
+                    {fmtDayLabel(second.scored.hour.time)} {fmtHour(second.start.hour.time)}–{fmtHour(new Date(second.end.hour.time.getTime() + HOUR_MS))}
                   </span>
                 )}
               </button>
