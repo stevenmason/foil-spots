@@ -12,6 +12,18 @@ export interface MapRun {
   popupHtml: string;
 }
 
+// Leaflet evaluates function popup content when the popup opens, and
+// setPopupContent accepts the same function at runtime — but its
+// types only admit that for bindPopup, not setPopupContent. This
+// wrapper is the one place that bridges the gap, typed to exactly
+// the lazy-content shape used here instead of `as any`.
+type LazyPopupLayer = L.Polyline & {
+  setPopupContent(content: string | (() => string)): L.Polyline;
+};
+const setLazyPopupContent = (layer: L.Polyline, content: () => string): void => {
+  (layer as LazyPopupLayer).setPopupContent(content);
+};
+
 // Per-run Leaflet layers kept together, rather than stashing extra
 // properties on the polyline objects with `as any`.
 interface RunLayers {
@@ -87,9 +99,9 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
               popup.update(); // popupopen fires after first layout
             }
           });
-          // Leaflet evaluates function content on open; its types only
-          // admit that for bindPopup, not setPopupContent.
-          layer.on('popupclose', () => (layer as any).setPopupContent(content));
+          // Reset to the lazy function on close so the next open
+          // re-evaluates it (see setLazyPopupContent above).
+          layer.on('popupclose', () => setLazyPopupContent(layer, content));
         };
         bindLazy(line);
         // A 5px line is a hard tap target on a phone; an invisible wider

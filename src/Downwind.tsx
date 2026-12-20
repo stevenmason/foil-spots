@@ -1,42 +1,31 @@
-import { Link, useSearchParams } from 'react-router-dom';
-import { Component, Suspense, lazy, memo, startTransition, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { Suspense, lazy, startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { RUNS, type Run } from './runs';
 import type { Hour } from './weather';
 import { useForecast } from './useForecast';
-import { useStoredState, useWideLayout } from './hooks';
+import { useWideLayout } from './hooks';
+import { useDownwindNav } from './useDownwindNav';
 import {
-  HOUR_MS, clockFmt, compactDayFmt, dayFmt, dayKey, fmtDayLabel, fmtHour,
-  nzHour, nzMinutes, tomorrowKey,
+  HOUR_MS, clockFmt, dayFmt, dayKey, fmtDayLabel, fmtHour,
 } from './nztime';
 import { scoreRun, light, swellComponentPenalty, type ScoredHour } from './scoring';
-// Leaflet is ~150 kB of the bundle and only the map view / an expanded
-// card need it, so load both map components on demand instead of making
-// every list-view visit (the common case, often on a phone) download it.
+import {
+  bestWindow, contextScore, sortDay,
+  type RunBoard,
+} from './daylogic';
+import { pickVerdict, rankVerdictWindows, verdictWord } from './verdict';
+// Leaflet is ~150 kB of the bundle and only the map view (here) / an
+// expanded card's mini-map (RunCard.tsx) need it, so load both on
+// demand instead of making every list-view visit (the common case,
+// often on a phone) download it.
 const MapView = lazy(() => import('./MapView'));
-const MiniMap = lazy(() => import('./MiniMap'));
-
-// A lazy chunk can fail to load (offline first map open, or a stale tab
-// after a deploy renamed the chunk). Without a boundary that rejection
-// unmounts the whole app; with one, the list and controls stay usable.
-class MapBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError() { return { failed: true }; }
-  render() { return this.state.failed ? this.props.fallback : this.props.children; }
-}
 import { fetchWindGrid } from './windgrid';
 import Tabs from './Tabs';
-import { DirArrow, LiveHarbourLink, compass, ft, periodText, tideKnown, tideSince } from './conditions';
-import { cssVar, scoreToken, type TokenName } from './theme';
-
-// Day-row label: "Sat 20 Dec" overflows the fixed label column on phones
-// and spills into the strip; weekday + day number fits and the card meta
-// already carries the full date.
-function compactDayLabel(label: string, d: Date): string {
-  return label === 'Today' || label === 'Tomorrow' ? label : compactDayFmt.format(d);
-}
-
-const verdict = (score: number) => (score >= 70 ? 'On' : score >= 40 ? 'Marginal' : 'Off');
+import { LiveHarbourLink, compass, ft, periodText, tideKnown, tideSince } from './conditions';
+import { cssVar, type TokenName } from './theme';
+import MapBoundary from './MapBoundary';
+import { RunCard, distanceKmValue } from './RunCard';
 
 function groupByDay(hours: ScoredHour[]): [string, ScoredHour[]][] {
   // Group by calendar date, not display label, so distinct dates can
@@ -48,26 +37,6 @@ function groupByDay(hours: ScoredHour[]): [string, ScoredHour[]][] {
     groups.get(key)![1].push(h);
   }
   return [...groups.values()];
-}
-
-interface Window { start: ScoredHour; end: ScoredHour; peak: ScoredHour }
-
-function bestWindow(hours: ScoredHour[], nowMs: number): Window {
-  // Daylight hours only: a 2am "best window" helps nobody. Night stays
-  // visible (dimmed) in the strip for context. Hours that have already
-  // ended are excluded too: the board keeps up to an hour of past for
-  // the strip/now marker, and a peak (or window start) in that hour
-  // would make "Best upcoming" point at a window that's already over.
-  const upcoming = (h: ScoredHour) => h.hour.time.getTime() + HOUR_MS > nowMs;
-  const day = hours.filter((h) => h.hour.isDay && upcoming(h));
-  const pool = day.length ? day : hours.filter(upcoming).length ? hours.filter(upcoming) : hours;
-  const peak = pool.reduce((a, b) => (b.score > a.score ? b : a), pool[0]);
-  const threshold = Math.max(40, peak.score - 15);
-  const idx = hours.indexOf(peak);
-  let s = idx, e = idx;
-  while (s > 0 && hours[s - 1].score >= threshold && hours[s - 1].hour.isDay && upcoming(hours[s - 1])) s--;
-  while (e < hours.length - 1 && hours[e + 1].score >= threshold && hours[e + 1].hour.isDay) e++;
-  return { start: hours[s], end: hours[e], peak };
 }
 
 function Segmented<T extends string>({ options, value, onChange, label }: {
@@ -83,99 +52,6 @@ function Segmented<T extends string>({ options, value, onChange, label }: {
       ))}
     </div>
   );
-}
-
-interface RunBoard { run: Run; hours: ScoredHour[]; window: Window; now: ScoredHour }
-
-type SortMode = 'overall' | 'today' | 'next2h' | 'distance-asc' | 'distance-desc' | 'soonest';
-
-// Default sort (Steven, 20 Dec 2026): the verdict's today/tomorrow
-// logic, not best overall — "what's best for the rest of today, or
-// tomorrow once today's daylight is done" is the question the list
-// opens with. The 'today' value is kept for URL/stored-pref
-// compatibility (?sort=today still works; as the default it now
-// canonicalises out of the URL, and ?sort=overall is written instead).
-const DEFAULT_SORT: SortMode = 'today';
-
-// Which day the today/tomorrow sort is ranking by right now: today
-// while any daylight hour remains, tomorrow after that. One helper
-// for the option label and the pill label so they always agree.
-function sortDay(board: RunBoard[], now: number): 'today' | 'tomorrow' {
-  if (!board.length) return 'today'; // pre-load: don't flash "Best tomorrow"
-  const today = dayKey(new Date(now));
-  return board.some((b) => b.hours.some((h) =>
-    h.hour.isDay && h.hour.time.getTime() + HOUR_MS > now && dayKey(h.hour.time) === today))
-    ? 'today' : 'tomorrow';
-}
-
-// The score a card is ranked and pilled by under the contextual sorts,
-// or null when that context has no daylight (a night hour must not
-// rank as a green "next 2h"). 'today' follows the verdict logic: best
-// remaining daylight today, falling back to tomorrow's best daylight
-// once today is done — so after sunset the list plans tomorrow
-// instead of collapsing to overall peaks. One helper for both sort
-// and pill so the two can never drift apart. Callers fall back to
-// the best-window peak, labelled "best".
-function contextScore(b: RunBoard, sort: SortMode, now: number, day: 'today' | 'tomorrow' = 'today'): number | null {
-  if (sort !== 'today' && sort !== 'next2h') return null;
-  const daylight = b.hours.filter((h) => h.hour.isDay && h.hour.time.getTime() + HOUR_MS > now);
-  // The day is decided once for the whole board (sortDay) and passed
-  // in, so every card ranks by the same day even if one source point
-  // has a data gap at the daylight boundary.
-  const key = day === 'today' ? dayKey(new Date(now)) : tomorrowKey(now);
-  const scores = (sort === 'next2h'
-    ? daylight.filter((h) => h.hour.time.getTime() < now + 2 * HOUR_MS)
-    : daylight.filter((h) => dayKey(h.hour.time) === key)
-  ).map((h) => h.score);
-  return scores.length ? Math.max(...scores) : null;
-}
-
-// A run's best daylight window on one NZ calendar day: peak hour plus
-// the contiguous near-peak run around it, so the verdict can say
-// "11am–1pm" not just "11am". Hours already ended don't count (the
-// current hour does, until it ends). The verdict and its second
-// window both rank by this on the sort's day (today while daylight
-// remains, tomorrow after sunset — Steven, 20 Dec 2026), so the
-// verdict, the second window and the default-sorted list all answer
-// the same question; later peaks stay reachable via Best overall.
-interface DayWindow { run: Run; scored: ScoredHour; start: ScoredHour; end: ScoredHour }
-function bestDayWindow(b: RunBoard, key: string, now: number): DayWindow | null {
-  let best: DayWindow | null = null;
-  for (const h of b.hours) {
-    if (!h.hour.isDay || h.hour.time.getTime() + HOUR_MS <= now) continue;
-    if (dayKey(h.hour.time) !== key) continue;
-    if (best && h.score <= best.scored.score) continue;
-    const threshold = Math.max(40, h.score - 15);
-    let i = b.hours.indexOf(h), j = i;
-    const inWindow = (x: ScoredHour) => x.score >= threshold && x.hour.isDay
-      && dayKey(x.hour.time) === key && x.hour.time.getTime() + HOUR_MS > now;
-    while (i > 0 && inWindow(b.hours[i - 1])) i--;
-    while (j < b.hours.length - 1 && inWindow(b.hours[j + 1])) j++;
-    best = { run: b.run, scored: h, start: b.hours[i], end: b.hours[j] };
-  }
-  return best;
-}
-
-// Stated distances can be ranges ("12–13"); use the midpoint for both
-// the distance sorts and the estimated completion time so they agree.
-// The Ability slider's job is that time estimate on each card —
-// distance ordering itself is explicit shortest/longest, not a
-// blended "match" score (Steven's UX call, 19 Dec 2026).
-function distanceKmValue(run: Run): number | null {
-  const parts = run.distanceKm?.match(/[\d.]+/g)?.map(Number) ?? [];
-  return parts.length ? parts.reduce((a, b) => a + b, 0) / parts.length : null;
-}
-
-// Estimated completion time, compact and scannable: "~45 min" under an
-// hour, "~1h 25m" over it, "~2h" exactly on the hour (no trailing 0m).
-// Round total minutes first, then split, so 59.6 min reads "~1h" and
-// never "1h 60m".
-function fmtDuration(totalMinutes: number): string {
-  const m = Math.round(totalMinutes);
-  if (m < 60) return `~${m} min`;
-  const h = Math.floor(m / 60);
-  const rem = m % 60;
-  return rem === 0 ? `~${h}h` : `~${h}h ${rem}m`;
 }
 
 const partWord = (v: number) => (v >= 80 ? 'ideal' : v >= 60 ? 'good' : v >= 40 ? 'okay' : v >= 20 ? 'poor' : 'wrong');
@@ -215,7 +91,7 @@ function popupHtml(run: Run, s: ScoredHour): string {
     `<div class="tip-bar"><span>${name}</span><span class="bar"><span class="${light(v)}" style="width:${Math.round(v)}%"></span></span><span>${Math.round(v)}</span></div>`;
   return `<div class="map-popup">
     <div class="tip-head"><strong>${run.name}</strong>
-      <span class="pill ${light(s.score)}">${s.score}<small>${verdict(s.score)}</small></span></div>
+      <span class="pill ${light(s.score)}">${s.score}<small>${verdictWord(s.score)}</small></span></div>
     <p class="tip-time">${fmtDayLabel(h.time)} ${fmtHour(h.time)}${s.variantLabel ? ` · ${s.variantLabel}` : ''}${run.distanceKm ? ` · ${run.distanceKm} km` : ''}</p>
     <ul>
       <li>Wind ${Math.round(h.windKn)} kn ${compass(h.windDir)} (${Math.round(h.windDir)}°), gusting ${Math.round(h.gustKn)} kn</li>
@@ -228,313 +104,22 @@ function popupHtml(run: Run, s: ScoredHour): string {
   </div>`;
 }
 
-// Memoised so expanding one card (or changing the filter) doesn't
-// re-render all 14 cards and their ~1,000 hour cells — the board,
-// day groups and callbacks are all stable identities between renders.
-const RunCard = memo(function RunCard({ board, groups, open, onToggle, showTip, moveTip, hideTip, pillScore, pillLabel, speedKmh }: {
-  board: RunBoard;
-  groups: [string, ScoredHour[]][] | undefined;
-  open: boolean;
-  onToggle: (id: string) => void;
-  showTip: (run: Run, s: ScoredHour, x: number, y: number) => void;
-  moveTip: (x: number, y: number) => void;
-  hideTip: () => void;
-  pillScore: number;
-  pillLabel: string;
-  speedKmh: number;
-}) {
-  const { run, window: w, now } = board;
-  const peak = w.peak;
-  // Combined swell (by energy), matching the Right-now overview.
-  const peakSwellM = Math.sqrt(peak.hour.swells.reduce((a, c) => a + c.heightM ** 2, 0));
-  return (
-    <article id={`run-${run.id}`} className={`card ${light(peak.score)}`}>
-      <button className="card-head" aria-expanded={open} aria-controls={`run-detail-${run.id}`} onClick={() => onToggle(run.id)}>
-        <span className="name">
-          {run.name}
-          <span className={`window-line ${light(peak.score)}`}>
-            {fmtDayLabel(peak.hour.time)} {fmtHour(w.start.hour.time)}–
-            {fmtHour(new Date(w.end.hour.time.getTime() + HOUR_MS))}
-          </span>
-          <span className="meta">
-            {run.area === 'coast' ? 'Coast' : 'Harbour'}
-            {run.distanceKm && <> · {run.distanceKm} km · {fmtDuration((distanceKmValue(run) ?? 0) / speedKmh * 60)}</>} ·{' '}
-            <DirArrow fromDeg={peak.hour.windDir} strength={peak.hour.windKn} max={30} token="accent-2" /> {Math.round(peak.hour.windKn)} kn {compass(peak.hour.windDir)} · {run.area === 'coast'
-              ? <>swell {ft(peakSwellM)}</>
-              : tideKnown(peak.hour)
-                ? <>tide {peak.hour.tide} {peak.hour.tide === 'incoming' ? '▲' : '▼'}</>
-                : <>tide unknown</>}
-            {peak.variantLabel && <> · {peak.variantLabel}</>}
-          </span>
-        </span>
-        <span className={`pill ${light(pillScore)}`} title={`${pillLabel}: ${pillScore}`}>
-          {pillScore}<small>{verdict(pillScore)}</small><small className="pill-context">{pillLabel}</small>
-        </span>
-        <span className="chevron" aria-hidden>{open ? '▾' : '▸'}</span>
-      </button>
-      <div className="day-strips">
-        {(groups ?? []).map(([label, dayHours]) => {
-          // One tab stop per day row (roving tabindex + arrow keys):
-          // 14 runs × ~72 hour cells would otherwise be ~1,000 stops.
-          const firstH = dayHours.length ? Math.min(...dayHours.map((x) => nzHour(x.hour.time))) : -1;
-          return (
-          <div className="day-row" key={label}>
-            <span className="day-label">{dayHours[0] ? compactDayLabel(label, dayHours[0].hour.time) : label}</span>
-            <div className="strip">
-              {Array.from({ length: 24 }, (_, h) => {
-                const s = dayHours[h]?.hour && nzHour(dayHours[h].hour.time) === h ? dayHours[h] : dayHours.find((x) => nzHour(x.hour.time) === h);
-                return s ? (
-                  <button key={h} type="button" tabIndex={h === firstH ? 0 : -1}
-                    aria-label={`${run.name} ${label} ${fmtHour(s.hour.time)} score ${s.score}. Arrow keys move between hours.`}
-                    className={`cell ${light(s.score)}${s.hour.isDay ? '' : ' night'}`}
-                    onMouseEnter={(e) => showTip(run, s, e.clientX, e.clientY)}
-                    onMouseMove={(e) => moveTip(e.clientX, e.clientY)}
-                    onMouseLeave={hideTip}
-                    onFocus={(e) => { const r = e.currentTarget.getBoundingClientRect(); showTip(run, s, r.left + r.width / 2, r.top); }}
-                    onBlur={hideTip}
-                    onKeyDown={(e) => {
-                      if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
-                      // Arrows cross midnight into the adjacent day row;
-                      // Home/End stay within the row.
-                      const rowCells = [...(e.currentTarget.closest('.strip')?.querySelectorAll<HTMLButtonElement>('button.cell') ?? [])];
-                      const cardCells = [...(e.currentTarget.closest('.card')?.querySelectorAll<HTMLButtonElement>('button.cell') ?? rowCells)];
-                      const i = cardCells.indexOf(e.currentTarget);
-                      const next = e.key === 'Home' ? rowCells[0]
-                        : e.key === 'End' ? rowCells[rowCells.length - 1]
-                        : cardCells[i + (e.key === 'ArrowRight' ? 1 : -1)];
-                      if (next) { e.preventDefault(); next.focus(); }
-                    }}
-                    onClick={(e) => showTip(run, s, e.clientX, e.clientY)} />
-                ) : (
-                  <span key={h} className="cell empty" />
-                );
-              })}
-              {label === 'Today' && (
-                <span className="now-marker" title={`Now — ${now.score}`}
-                  style={{ left: `${((nzHour(new Date()) + nzMinutes(new Date()) / 60) / 24) * 100}%` }} />
-              )}
-            </div>
-          </div>
-          );
-        })}
-        <div className="strip-labels" aria-hidden>
-          <span style={{ left: '0%' }}>12am</span>
-          <span style={{ left: '25%' }}>6am</span>
-          <span style={{ left: '50%' }}>12pm</span>
-          <span style={{ left: '75%' }}>6pm</span>
-          <span style={{ left: '100%' }}>12am</span>
-        </div>
-        <p className="now-note">Now score {now.score}</p>
-      </div>
-      {open && (
-        <div className="detail" id={`run-detail-${run.id}`}>
-          <MapBoundary fallback={<div className="mini-map-wrap"><div className="mini-map map-unavailable">Map unavailable — reload the page to retry.</div></div>}>
-            <Suspense fallback={<div className="mini-map-wrap"><div className="mini-map" aria-hidden /></div>}>
-              <MiniMap run={run} token={scoreToken(light(peak.score))} />
-            </Suspense>
-          </MapBoundary>
-          <p>{run.notes}</p>
-          <p>
-            Ideal: {run.variants.map((v) => {
-              // Windows may run past 360 (350–380 = 350–20), but an
-              // exact 360 should stay 360, not collapse to 0.
-              const deg = (d: number) => (d === 360 ? 360 : d % 360);
-              return `${v.label ? v.label + ': ' : ''}wind ${deg(v.windMin)}–${deg(v.windMax)}° (best ${deg(v.windOptMin)}–${deg(v.windOptMax)}°), ${v.minWindKn}+ kn, tide ${v.tide}${v.tideOffsetH ? ` ~${v.tideOffsetH}h after ${v.tide === 'incoming' ? 'low' : 'high'}` : ''}`;
-            }).join(' · ')}
-          </p>
-          <p>
-            At peak ({fmtDayLabel(peak.hour.time)} {fmtHour(peak.hour.time)}): direction{' '}
-            {Math.round(peak.parts.direction)}, strength {Math.round(peak.parts.strength)},
-            {run.area === 'coast' ? `swell ${Math.round(peak.parts.swell)}` : `tide ${Math.round(peak.parts.tide)}`} · gusts {Math.round(peak.hour.gustKn)} kn
-            {run.area === 'coast' && <> · swell {ft(peakSwellM)} combined</>}
-          </p>
-        </div>
-      )}
-    </article>
-  );
-});
-
 export default function Downwind() {
   const forecast = useForecast();
   const data = forecast.data ?? null;
   const error = forecast.error instanceof Error ? forecast.error.message : forecast.error ? String(forecast.error) : null;
-  // Navigation state in the URL (hash search), persisted prefs as
-  // fallback. History policy: view toggle PUSHES (Back from the map
-  // returns to the list — the platform norm for a major view change);
-  // filter/sort/layer/open-card REPLACE (faceted state; pushing each
-  // tweak would bury the previous page under history entries).
-  const [searchParams, setSearchParams] = useSearchParams();
-  const [storedFilter, setStoredFilter] = useStoredState<'all' | 'harbour' | 'coast'>(
-    'foil-spots:filter', 'all', ['all', 'harbour', 'coast']);
+  const {
+    searchParams, view, filter, sort, layer, openId,
+    setFilter, setSort, setLayer, toggleCard, jumpToRun, setStoredView,
+  } = useDownwindNav(data !== null);
   const [speedKmh, setSpeedKmh] = useState(() => {
     const v = Number(localStorage.getItem('foil-spots:speed'));
     return v >= 5 && v <= 20 ? v : 12;
   });
-  // Migrate the retired 'distance' (best match for ability) persisted
-  // sort to shortest-first so existing users keep a distance sort
-  // instead of silently falling back to overall.
-  try {
-    if (localStorage.getItem('foil-spots:sort') === 'distance') {
-      localStorage.setItem('foil-spots:sort', 'distance-asc');
-    }
-    // One-time migration to the today/tomorrow default (Steven,
-    // 20 Dec 2026): a stored 'overall' was the old default, written
-    // whenever the dropdown was touched, so it can't be told apart
-    // from a deliberate choice — switch it once, flag it, and anyone
-    // who re-chooses Best overall afterwards keeps it. Other stored
-    // sorts are untouched.
-    if (!localStorage.getItem('foil-spots:sort-today-default-migrated')) {
-      if (localStorage.getItem('foil-spots:sort') === 'overall') {
-        localStorage.setItem('foil-spots:sort', DEFAULT_SORT);
-      }
-      localStorage.setItem('foil-spots:sort-today-default-migrated', '1');
-    }
-  } catch { /* private mode */ }
-  // Initial value is only for new users (no stored pref); an existing
-  // stored choice is respected (post-migration above).
-  const [storedSort, setStoredSort] = useStoredState<SortMode>(
-    'foil-spots:sort', DEFAULT_SORT, ['overall', 'today', 'next2h', 'distance-asc', 'distance-desc', 'soonest']);
   const wideLayout = useWideLayout();
-  const [storedView, setStoredView] = useStoredState<'list' | 'map'>('foil-spots:view', 'list', ['list', 'map']);
-  const [storedLayer, setStoredLayer] = useStoredState<'wind' | 'swell' | 'off'>('foil-spots:layer', 'wind', ['wind', 'swell', 'off']);
-
-  const param = <T extends string>(name: string, allowed: readonly T[]): T | null => {
-    const v = searchParams.get(name) as T | null;
-    return v && allowed.includes(v) ? v : null;
-  };
-  // Stored prefs seed only a clean-URL first mount (a fresh visit or
-  // plain bookmark), then canonicalisation writes them into the URL.
-  // If the URL carries any state, an absent param means the default:
-  // otherwise Back to the pre-toggle entry (no view param) would
-  // resurrect the stored 'map' and trap the user there, reloading a
-  // ?filter=coast list link would flip it to the stored map view, and
-  // a shared link would leak the recipient's prefs into the gaps.
-  const [booted, setBooted] = useState(false);
-  const seed = !booted && searchParams.toString() === '';
-  const view = param('view', ['list', 'map'] as const) ?? (seed ? storedView : 'list');
-  const rawFilter = param('filter', ['all', 'harbour', 'coast'] as const) ?? (seed ? storedFilter : 'all');
-  const sort = param('sort', ['overall', 'today', 'next2h', 'distance-asc', 'distance-desc', 'soonest'] as const) ?? (seed ? storedSort : DEFAULT_SORT);
-  const layer = param('layer', ['wind', 'swell', 'off'] as const) ?? (seed ? storedLayer : 'wind');
-  const openId = RUNS.some((r) => r.id === searchParams.get('run')) ? searchParams.get('run') : null;
-  // A deep-linked run must be visible: if the effective filter would
-  // hide it, show all areas for this link (stored pref untouched).
-  const openRun = RUNS.find((r) => r.id === openId);
-  const filter = openRun && rawFilter !== 'all' && openRun.area !== rawFilter ? 'all' : rawFilter;
-
-  // Write state changes to the URL; null removes the param (defaults
-  // stay out of the URL so the common link stays clean).
-  const writeParams = useCallback((updates: Record<string, string | null>, replace: boolean) => {
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      for (const [k, v] of Object.entries(updates)) {
-        if (v === null) next.delete(k); else next.set(k, v);
-      }
-      return next;
-    }, { replace });
-  }, [setSearchParams]);
-
-  const setFilter = useCallback((v: 'all' | 'harbour' | 'coast') => {
-    setStoredFilter(v);
-    writeParams({ filter: v === 'all' ? null : v }, true);
-  }, [setStoredFilter, writeParams]);
-  const setSort = useCallback((v: SortMode) => {
-    setStoredSort(v);
-    writeParams({ sort: v === DEFAULT_SORT ? null : v }, true);
-  }, [setStoredSort, writeParams]);
-  const setLayer = useCallback((v: 'wind' | 'swell' | 'off') => {
-    setStoredLayer(v);
-    writeParams({ layer: v === 'wind' ? null : v }, true);
-  }, [setStoredLayer, writeParams]);
-  const toggleCard = useCallback((id: string) => {
-    writeParams({ run: openId === id ? null : id }, true);
-  }, [openId, writeParams]);
-  // A jump waiting for its card to open. `from` is the card open when
-  // the jump was requested, so the scroll effect below can tell "the
-  // URL update hasn't rendered yet" (openId still `from`) from "the
-  // user opened/closed something else meanwhile" (openId neither).
-  const [pendingJump, setPendingJump] = useState<{ id: string; from: string | null } | null>(null);
-  // "Best today/upcoming" jump: open the card and scroll to it. From
-  // the map this is a view change, so it pushes like the toggle does.
-  const jumpToRun = useCallback((id: string) => {
-    setPendingJump({ id, from: openId });
-    if (view !== 'list') { setStoredView('list'); writeParams({ run: id, view: 'list' }, false); }
-    else writeParams({ run: id }, true);
-  }, [view, openId, setStoredView, writeParams]);
-
-  // Canonicalise the URL (replace, no history entry) so a copied link
-  // always reproduces this screen: reflect non-default effective state
-  // that came from stored prefs, and strip malformed/default params
-  // instead of letting them linger and override later choices.
-  useEffect(() => {
-    const desired = new URLSearchParams(searchParams);
-    const put = (k: string, v: string | null) => { if (v === null) desired.delete(k); else desired.set(k, v); };
-    put('view', view === 'map' || searchParams.has('view') ? view : null);
-    put('filter', filter === 'all' ? null : filter);
-    put('sort', sort === DEFAULT_SORT ? null : sort);
-    put('layer', layer === 'wind' ? null : layer);
-    put('run', openId);
-    if (desired.toString() !== searchParams.toString()) {
-      setSearchParams(desired, { replace: true });
-    }
-    if (!booted) setBooted(true);
-  }, [searchParams, view, filter, sort, layer, openId, setSearchParams, booted]);
-
-  // Legacy pre-router links carry state in the real search string
-  // (/?view=map#/tauranga/downwind). Merge into the hash params (hash
-  // wins) and strip it, so it can't override later toggles on reload
-  // or bounce a later visit home back here.
-  useEffect(() => {
-    if (!window.location.search) return;
-    const legacy = new URLSearchParams(window.location.search);
-    const merged: Record<string, string> = {};
-    for (const k of ['view', 'filter', 'sort', 'layer', 'run']) {
-      const v = legacy.get(k);
-      if (v && !searchParams.has(k)) merged[k] = v;
-    }
-    window.history.replaceState(null, '', window.location.pathname + window.location.hash);
-    if (Object.keys(merged).length) writeParams(merged, true);
-    // Once on mount; searchParams identity changes would re-merge.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   const [hourIdx, setHourIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
-  // Deep link (?run=…): open is derived from the URL; scroll the card
-  // into view once forecast data renders it. Once only — expanding a
-  // card by hand must not yank the scroll position.
-  const deepLinkRef = useRef(openId);
-  useEffect(() => {
-    if (deepLinkRef.current && data && view === 'list') {
-      setPendingJump({ id: deepLinkRef.current, from: deepLinkRef.current });
-      deepLinkRef.current = null;
-    }
-  }, [data, view]);
-  useEffect(() => {
-    if (!pendingJump || view !== 'list' || !data) return;
-    // Scroll only once the jump's own expansion has rendered.
-    // setPendingJump is an urgent update, but the ?run= change goes
-    // through React Router's startTransition, so this effect first
-    // runs against the pre-jump layout: scrolling then aimed the
-    // smooth scroll at where the card sat while the previously open
-    // card above it was still expanded, and the collapse landing
-    // mid-scroll shifted the target ~380px up — the tapped verdict
-    // card ended above the viewport. Waiting for openId to become
-    // the target means the collapse/expand layout is settled before
-    // the destination is computed. If openId moved somewhere else
-    // entirely, the user intervened; drop the jump rather than
-    // scrolling later when they happen to open that card by hand.
-    if (openId !== pendingJump.id) {
-      if (openId !== pendingJump.from) setPendingJump(null);
-      return;
-    }
-    document.getElementById(`run-${pendingJump.id}`)?.scrollIntoView({
-      // CSS reduced-motion rules can't override an explicit JS smooth scroll.
-      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-      block: 'start',
-    });
-    setPendingJump(null);
-  }, [pendingJump, view, data, openId]);
   const windGrid = useQuery({
     queryKey: ['wind-grid'],
     queryFn: fetchWindGrid,
@@ -553,7 +138,6 @@ export default function Downwind() {
   // Tooltip is fully imperative (one DOM node, no React state) so hovering
   // across hour cells never re-renders the board.
   const tipRef = useRef<HTMLDivElement>(null);
-  const boardRef = useRef<RunBoard[]>([]);
   const maxIdxRef = useRef(71);
   const moveTip = useCallback((x: number, y: number) => {
     const el = tipRef.current;
@@ -593,7 +177,7 @@ export default function Downwind() {
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('pointerdown', onPointerDown);
     };
-  }, []);
+  }, [hideTip]);
   const showTip = useCallback((run: Run, s: ScoredHour, x: number, y: number) => {
     const el = tipRef.current;
     if (!el) return;
@@ -608,7 +192,7 @@ export default function Downwind() {
       `<div class="tip-bar"><span>${name}</span><span class="bar"><span class="${light(v)}" style="width:${Math.round(v)}%"></span></span><span>${Math.round(v)}</span></div>`;
     el.innerHTML = `
       <div class="tip-head"><strong>${run.name}</strong>
-        <span class="pill ${light(s.score)}">${s.score}<small>${verdict(s.score)}</small></span></div>
+        <span class="pill ${light(s.score)}">${s.score}<small>${verdictWord(s.score)}</small></span></div>
       <p class="tip-time">${fmtDayLabel(h.time)} ${fmtHour(h.time)}${s.variantLabel ? ` · ${s.variantLabel}` : ''}</p>
       <ul>
         <li>${arrow(h.windDir, h.windKn, 30, 'accent-2')} Wind ${Math.round(h.windKn)} kn ${compass(h.windDir)} (${Math.round(h.windDir)}°), gusting ${Math.round(h.gustKn)} kn</li>
@@ -649,7 +233,6 @@ export default function Downwind() {
   const nearestHour = (hs: Hour[] | undefined) => hs?.reduce((a, b) =>
     Math.abs(b.time.getTime() - Date.now()) < Math.abs(a.time.getTime() - Date.now()) ? b : a, hs[0]);
   const current = nearestHour(data?.harbour);
-  boardRef.current = board;
   const shown = useMemo(() => {
     const now = Date.now();
     // Ties (and contexts with no daylight left) fall back to the
@@ -687,22 +270,15 @@ export default function Downwind() {
     [board],
   );
   const top = [...shown].sort((a, b) => b.window.peak.score - a.window.peak.score)[0];
-  // Verdict day windows, ranked like the default sort: today while
-  // daylight remains, tomorrow after sunset — not best upcoming
-  // overall, which could jump to Wednesday while the list below
-  // ranks tomorrow. One entry per shown run, best first; the verdict
-  // is the head, the second window the best other run's entry.
+  // Verdict day windows ranked like the default sort (verdict.ts).
   const verdictDay = sortDay(board, Date.now());
-  const verdictWindows = useMemo(() => {
-    const now = Date.now();
-    const key = verdictDay === 'today' ? dayKey(new Date(now)) : tomorrowKey(now);
-    return shown
-      .map((b) => bestDayWindow(b, key, now))
-      .filter((w): w is DayWindow => w !== null)
-      .sort((a, b) => b.scored.score - a.scored.score);
-  }, [shown, verdictDay]);
+  const verdictWindows = useMemo(
+    () => rankVerdictWindows(shown, verdictDay, Date.now()),
+    [shown, verdictDay],
+  );
   const mapIdx = shown.length ? Math.min(hourIdx, Math.min(...shown.map((b) => b.hours.length)) - 1) : 0;
-  maxIdxRef.current = shown.length ? Math.min(...shown.map((b) => b.hours.length)) - 1 : 71;
+  const maxIdx = shown.length ? Math.min(...shown.map((b) => b.hours.length)) - 1 : 71;
+  maxIdxRef.current = maxIdx;
   // Stable identity so MapView's effect doesn't re-run (restyle 14 lines,
   // rewrite popups, invalidateSize) on unrelated re-renders like toggling
   // the Options panel.
@@ -756,25 +332,7 @@ export default function Downwind() {
           // Verdict-led Runs (layout A): answer "is it on, where, when"
           // in one sentence, with the window's own conditions. Current
           // conditions live on the Weather tab, not as pills here.
-          const best = verdictWindows[0];
-          const v = best
-            ? { label: `Best ${verdictDay}`, run: best.run, score: best.scored.score,
-                when: `${fmtHour(best.start.hour.time)}–${fmtHour(new Date(best.end.hour.time.getTime() + HOUR_MS))}`,
-                hour: best.scored.hour }
-            // No daylight window on the verdict day (data gap): fall
-            // back to the best upcoming peak rather than no verdict.
-            : { label: `Best ${['today', 'tomorrow'].includes(fmtDayLabel(top.window.peak.hour.time).toLowerCase()) ? fmtDayLabel(top.window.peak.hour.time).toLowerCase() : fmtDayLabel(top.window.peak.hour.time)}`,
-                run: top.run, score: top.window.peak.score,
-                when: `${fmtHour(top.window.start.hour.time)}–${fmtHour(new Date(top.window.end.hour.time.getTime() + HOUR_MS))}`,
-                hour: top.window.peak.hour };
-          // Second window (mockup A): the best other run's window on
-          // the same verdict day, so a missed first window still
-          // leaves a plan. Only when it is a genuinely different
-          // opportunity — different run, decent score, peak well
-          // away from the verdict peak.
-          const second = verdictWindows
-            .find((w) => w.run.id !== v.run.id && w.scored.score >= 40
-              && Math.abs(w.scored.hour.time.getTime() - v.hour.time.getTime()) > 2 * HOUR_MS);
+          const { verdict: v, second } = pickVerdict(verdictWindows, top, verdictDay);
           return (
             <section className="verdict" aria-label="Best run verdict">
               <button type="button" className="verdict-main" onClick={() => jumpToRun(v.run.id)}>
@@ -847,7 +405,6 @@ export default function Downwind() {
       )}
 
       {view === 'map' && data && shown.length > 0 && (() => {
-        const maxIdx = maxIdxRef.current;
         const idx = mapIdx;
         const sel = shown[0].hours[idx];
         return (

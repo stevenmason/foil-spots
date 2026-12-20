@@ -174,6 +174,10 @@ function HourGraph({ config, hours, defaultOpen = false }: {
     return () => mq.removeEventListener('change', onChange);
   }, []);
   const geo = phone ? GEO_PHONE : GEO_DESKTOP;
+  // 'open' is a deliberate dep despite not being read in the callback:
+  // reopening the graph must refresh "now" (now-marker, day grouping),
+  // not reuse the moment it was first opened.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   const now = useMemo(() => new Date(), [open]);
   const days = useMemo(() => (open ? groupWindDays(hours, now) : []), [hours, now, open]);
   const axisMax = useMemo(() => config.axisMax(days), [config, days]);
@@ -246,8 +250,8 @@ function HourGraph({ config, hours, defaultOpen = false }: {
       window.removeEventListener('pointerdown', onDown);
       window.removeEventListener('scroll', hideTip);
     };
-    // hideTip only touches refs; re-binding per render would churn.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // hideTip only touches refs, so it needs no dep; re-binding the
+    // listeners per render would churn.
   }, [open]);
 
   // Tap/hover crosshair + tooltip, fully imperative like the strip
