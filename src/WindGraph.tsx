@@ -1,17 +1,21 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Hour } from './weather';
+import { compass, ft, periodText } from './conditions';
 import {
-  areaPath, axisMaxKn, groupWindDays, linePath, nzDayFraction, nzDayKey,
-  tideExtrema, type WindDay,
+  areaPath, axisMaxFt, axisMaxKn, bandPath, combinedSwellFt, dominantSwell,
+  groupWindDays, linePath, nzDayFraction, nzDayKey, swellComponent,
+  swellStackFt, SWELL_KINDS, tideExtrema, type Pt, type WindDay,
 } from './windgraph';
 
-// Wind-by-hour graph for the Right-now overview (shared by Downwind and
-// Dock start): sustained wind as a filled area, gusts as a line above
-// it with the gap shaded — the gap is the gustiness story. One panel
-// per day in a scroll-snap strip so days flick/swipe like Windy, on
-// one fixed y-scale so the comparison stays honest. Custom SVG, no
-// chart package: token colours, viewBox scaling, pure path helpers in
-// windgraph.ts. Hidable, collapsed by default, choice remembered.
+// By-hour graphs for the Weather tab: Wind by hour (sustained area,
+// gust line above, gap shaded — the gap is the gustiness story) and
+// Swell by hour (stacked component areas in feet). Both share one
+// shell — hidable toggle, one panel per day in a scroll-snap strip so
+// days flick/swipe like Windy, day tabs/arrows/keyboard, imperative
+// tap/hover tooltip — and differ only in series config, so the two
+// can't drift apart. One fixed y-scale across days so comparison
+// stays honest. Custom SVG, no chart package: token colours, viewBox
+// scaling, pure path helpers in windgraph.ts.
 
 // Two geometries: one viewBox for both would shrink axis text to ~5px
 // on a phone (720 units into ~290px) or balloon it on desktop. The
@@ -25,16 +29,45 @@ const baseY = (g: Geo) => g.top + plotH(g);
 
 const hourFmt = new Intl.DateTimeFormat('en-NZ', { hour: 'numeric', hour12: true, timeZone: 'Pacific/Auckland' });
 const fmtHour = (d: Date) => hourFmt.format(d).replace(' ', '').toLowerCase();
-const compass = (deg: number) =>
-  ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'][
-    Math.round((((deg % 360) + 360) % 360) / 22.5) % 16
-  ];
 
 const xFor = (d: Date, g: Geo) => g.left + (nzDayFraction(d) / 24) * plotW(g);
-const yFor = (kn: number, axisMax: number, g: Geo) =>
-  baseY(g) - (Math.min(kn, axisMax) / axisMax) * plotH(g);
+const yFor = (v: number, axisMax: number, g: Geo) =>
+  baseY(g) - (Math.min(v, axisMax) / axisMax) * plotH(g);
 
-function DayPanel({ day, axisMax, marks, isToday, now, geo, registerSvg }: {
+// What a series config gets to draw with: point mapping on the shared
+// axes, plus the flat-to-midnight extension so fills reach the edge
+// instead of dropping at the 11pm point.
+interface SeriesCtx {
+  geo: Geo;
+  axisMax: number;
+  baseY: number;
+  pts: (day: WindDay, pick: (h: Hour) => number) => Pt[];
+  extend: (p: Pt[]) => Pt[];
+}
+
+interface GraphConfig {
+  title: string;
+  className: string;
+  storageKey: string;
+  unit: string;
+  gridStep: number;
+  axisMax: (days: WindDay[]) => number;
+  stripLabel: string;
+  legend: ReactNode;
+  summary: (day: WindDay) => string;
+  // Direction arrow every 3h: from-direction, 0–1 strength for
+  // size/opacity, extra class for colour. Null = no arrow that hour.
+  arrow: (h: Hour, axisMax: number) => { fromDeg: number; strength: number; className: string } | null;
+  series: (day: WindDay, ctx: SeriesCtx) => ReactNode;
+  // Crosshair dots, top first; classes fixed so the imperative
+  // pointer handler can move them without re-rendering.
+  dotClasses: string[];
+  dots: (h: Hour) => number[];
+  tooltip: (day: WindDay, h: Hour) => string;
+}
+
+function DayPanel({ config, day, axisMax, marks, isToday, now, geo, registerSvg }: {
+  config: GraphConfig;
   day: WindDay;
   geo: Geo;
   axisMax: number;
@@ -44,17 +77,11 @@ function DayPanel({ day, axisMax, marks, isToday, now, geo, registerSvg }: {
   registerSvg: (key: string, el: SVGSVGElement | null) => void;
 }) {
   const LEFT = geo.left, TOP = geo.top, PLOT_W = plotW(geo), PLOT_H = plotH(geo), BASE_Y = baseY(geo);
-  const pts = (pick: (h: Hour) => number) =>
-    day.hours.map((h) => ({ x: xFor(h.time, geo), y: yFor(pick(h), axisMax, geo) }));
-  const windPts = pts((h) => h.windKn);
-  const gustPts = pts((h) => h.gustKn);
-  // Extend both series flat to midnight so the fill reaches the edge
-  // instead of dropping at the 11pm point.
-  const extend = (p: { x: number; y: number }[]) =>
-    p.length ? [...p, { x: LEFT + PLOT_W, y: p[p.length - 1].y }] : p;
-  const gustBand = gustPts.length
-    ? `${linePath(extend(gustPts))} ${[...extend(windPts)].reverse().map((p) => `L${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')} Z`
-    : '';
+  const ctx: SeriesCtx = {
+    geo, axisMax, baseY: BASE_Y,
+    pts: (d, pick) => d.hours.map((h) => ({ x: xFor(h.time, geo), y: yFor(pick(h), axisMax, geo) })),
+    extend: (p) => (p.length ? [...p, { x: LEFT + PLOT_W, y: p[p.length - 1].y }] : p),
+  };
   // Contiguous night runs (is_day), each hour spanning to the next.
   const nightRects: { x: number; w: number }[] = [];
   for (const h of day.hours) {
@@ -64,35 +91,30 @@ function DayPanel({ day, axisMax, marks, isToday, now, geo, registerSvg }: {
     if (prev && Math.abs(prev.x + prev.w - x) < 1) prev.w += w;
     else nightRects.push({ x, w });
   }
-  const peak = day.hours.reduce((a, b) => (b.windKn > a.windKn ? b : a), day.hours[0]);
-  const summary = peak
-    ? `${day.label}: wind up to ${Math.round(peak.windKn)} knots ${compass(peak.windDir)} at ${fmtHour(peak.time)}, gusting ${Math.round(Math.max(...day.hours.map((h) => h.gustKn)))} knots`
-    : day.label;
   return (
     <svg ref={(el) => registerSvg(day.key, el)} className="wg-svg" viewBox={`0 0 ${geo.w} ${geo.h}`}
-      role="img" aria-label={summary} data-day={day.key}>
+      role="img" aria-label={config.summary(day)} data-day={day.key}>
       {nightRects.map((r, i) => (
         <rect key={i} className="wg-night" x={r.x} y={TOP - 14} width={r.w} height={PLOT_H + 14} />
       ))}
-      {Array.from({ length: axisMax / 10 + 1 }, (_, i) => i * 10).map((kn) => (
-        <g key={kn}>
-          <line className="wg-grid" x1={LEFT} x2={LEFT + PLOT_W} y1={yFor(kn, axisMax, geo)} y2={yFor(kn, axisMax, geo)} />
-          <text className="wg-axis" x={LEFT - 6} y={yFor(kn, axisMax, geo) + 4} textAnchor="end">{kn}</text>
+      {Array.from({ length: axisMax / config.gridStep + 1 }, (_, i) => i * config.gridStep).map((v) => (
+        <g key={v}>
+          <line className="wg-grid" x1={LEFT} x2={LEFT + PLOT_W} y1={yFor(v, axisMax, geo)} y2={yFor(v, axisMax, geo)} />
+          <text className="wg-axis" x={LEFT - 6} y={yFor(v, axisMax, geo) + 4} textAnchor="end">{v}</text>
         </g>
       ))}
-      <text className="wg-axis wg-unit" x={LEFT - 6} y={TOP - 22} textAnchor="end">kn</text>
-      {gustBand && <path className="wg-gust-band" d={gustBand} />}
-      {windPts.length > 0 && <path className="wg-wind-area" d={areaPath(extend(windPts), BASE_Y)} />}
-      {gustPts.length > 0 && <path className="wg-gust-line" d={linePath(extend(gustPts))} />}
-      {windPts.length > 0 && <path className="wg-wind-line" d={linePath(extend(windPts))} />}
-      {/* Direction arrows every 3h, pointing where the wind heads
+      <text className="wg-axis wg-unit" x={LEFT - 6} y={TOP - 22} textAnchor="end">{config.unit}</text>
+      {config.series(day, ctx)}
+      {/* Direction arrows every 3h, pointing where it heads
           (from + 180), sized/faded by strength like the KPI arrows. */}
       {day.hours.filter((h) => { const hr = Math.round(nzDayFraction(h.time)); return hr % 3 === 0 && hr > 0; }).map((h) => {
-        const scale = 0.7 + Math.min(1, h.windKn / 30) * 0.55;
+        const a = config.arrow(h, axisMax);
+        if (!a) return null;
+        const scale = 0.7 + a.strength * 0.55;
         return (
-          <g key={h.time.getTime()} className="wg-dir"
-            transform={`translate(${xFor(h.time, geo)},${TOP - 22}) rotate(${(h.windDir + 180) % 360}) scale(${scale})`}
-            opacity={0.55 + Math.min(1, h.windKn / 30) * 0.45}>
+          <g key={h.time.getTime()} className={`wg-dir ${a.className}`}
+            transform={`translate(${xFor(h.time, geo)},${TOP - 22}) rotate(${(a.fromDeg + 180) % 360}) scale(${scale})`}
+            opacity={0.55 + a.strength * 0.45}>
             <path d="M0,-9 L4.5,4 L0,1.5 L-4.5,4 Z" />
           </g>
         );
@@ -119,24 +141,25 @@ function DayPanel({ day, axisMax, marks, isToday, now, geo, registerSvg }: {
       {/* Imperative crosshair, moved by pointer handlers — no re-render. */}
       <g className="wg-cross" style={{ display: 'none' }}>
         <line className="wg-cross-line" y1={TOP - 14} y2={BASE_Y} />
-        <circle className="wg-cross-gust" r={4} />
-        <circle className="wg-cross-wind" r={4} />
+        {config.dotClasses.map((cls) => <circle key={cls} className={cls} r={4} />)}
       </g>
     </svg>
   );
 }
 
-export default function WindGraph({ hours, defaultOpen = false }: { hours: Hour[]; defaultOpen?: boolean }) {
+function HourGraph({ config, hours, defaultOpen = false }: {
+  config: GraphConfig; hours: Hour[]; defaultOpen?: boolean;
+}) {
   // On the Weather tab the graph is the point of the page, so it starts
-  // expanded regardless of the remembered list-view preference; the
-  // toggle still hides it for this visit.
+  // expanded regardless of the remembered preference; the toggle still
+  // hides it for this visit.
   const [open, setOpen] = useState(() => {
     if (defaultOpen) return true;
-    try { return localStorage.getItem('foil-spots:wind-graph') === 'open'; } catch { return false; }
+    try { return localStorage.getItem(config.storageKey) === 'open'; } catch { return false; }
   });
   const toggle = () => {
     setOpen((prev) => {
-      try { localStorage.setItem('foil-spots:wind-graph', prev ? 'closed' : 'open'); } catch { /* private mode */ }
+      try { localStorage.setItem(config.storageKey, prev ? 'closed' : 'open'); } catch { /* private mode */ }
       return !prev;
     });
   };
@@ -151,7 +174,7 @@ export default function WindGraph({ hours, defaultOpen = false }: { hours: Hour[
   const geo = phone ? GEO_PHONE : GEO_DESKTOP;
   const now = useMemo(() => new Date(), [open]);
   const days = useMemo(() => (open ? groupWindDays(hours, now) : []), [hours, now, open]);
-  const axisMax = useMemo(() => axisMaxKn(days), [days]);
+  const axisMax = useMemo(() => config.axisMax(days), [config, days]);
   const marksByDay = useMemo(() => {
     const map = new Map<string, { time: Date; type: 'high' | 'low' }[]>();
     if (open) for (const m of tideExtrema(hours)) {
@@ -243,14 +266,13 @@ export default function WindGraph({ hours, defaultOpen = false }: { hours: Hour[
       const x = xFor(hour.time, geo);
       const line = cross.querySelector('.wg-cross-line');
       line?.setAttribute('x1', String(x)); line?.setAttribute('x2', String(x));
-      const gust = cross.querySelector('.wg-cross-gust');
-      gust?.setAttribute('cx', String(x)); gust?.setAttribute('cy', String(yFor(hour.gustKn, axisMax, geo)));
-      const wind = cross.querySelector('.wg-cross-wind');
-      wind?.setAttribute('cx', String(x)); wind?.setAttribute('cy', String(yFor(hour.windKn, axisMax, geo)));
+      const dots = cross.querySelectorAll('circle');
+      config.dots(hour).forEach((v, i) => {
+        dots[i]?.setAttribute('cx', String(x));
+        dots[i]?.setAttribute('cy', String(yFor(v, axisMax, geo)));
+      });
     }
-    tip.innerHTML = `<strong>${day.label} ${fmtHour(hour.time)}</strong><br>` +
-      `Wind ${Math.round(hour.windKn)} kn ${compass(hour.windDir)} (${Math.round(hour.windDir)}°)<br>` +
-      `Gusting ${Math.round(hour.gustKn)} kn${hour.isDay ? '' : ' · night'}`;
+    tip.innerHTML = config.tooltip(day, hour);
     tip.style.display = 'block';
     const cx = Math.min(Math.max(e.clientX, 84), Math.max(84, window.innerWidth - 84));
     const top = e.clientY - tip.offsetHeight - 14 >= 8
@@ -273,9 +295,9 @@ export default function WindGraph({ hours, defaultOpen = false }: { hours: Hour[
   const onDragEnd = () => { dragRef.current = null; };
 
   return (
-    <div className="wind-graph">
+    <div className={`wind-graph ${config.className}`}>
       <button type="button" className="wg-toggle" aria-expanded={open} aria-controls={panelId} onClick={toggle}>
-        <span>Wind by hour</span>
+        <span>{config.title}</span>
         <span className="chevron" aria-hidden>{open ? '▾' : '▸'}</span>
       </button>
       {open && days.length > 0 && (
@@ -297,7 +319,7 @@ export default function WindGraph({ hours, defaultOpen = false }: { hours: Hour[
             </div>
           </div>
           <div ref={stripRef} className="wg-strip" tabIndex={0}
-            aria-label="Wind by hour, one panel per day. Use left and right arrow keys to change day."
+            aria-label={config.stripLabel}
             onScroll={hideTip}
             onPointerDown={onDragStart} onPointerMove={onDragMove}
             onPointerUp={onDragEnd} onPointerCancel={onDragEnd}
@@ -311,20 +333,132 @@ export default function WindGraph({ hours, defaultOpen = false }: { hours: Hour[
                 ref={(el) => { panelRefs.current[i] = el; }}
                 aria-label={day.label}
                 onPointerMove={onPointer(day)} onPointerDown={onPointer(day)}>
-                <DayPanel day={day} axisMax={axisMax} marks={marksByDay.get(day.key) ?? []}
+                <DayPanel config={config} day={day} axisMax={axisMax} marks={marksByDay.get(day.key) ?? []}
                   isToday={day.key === nzDayKey(now)} now={now} geo={geo}
                   registerSvg={(key, el) => { if (el) svgRefs.current.set(key, el); else svgRefs.current.delete(key); }} />
               </section>
             ))}
           </div>
-          <p className="wg-legend">
-            <span className="wg-key wg-key-wind" /> Wind
-            <span className="wg-key wg-key-gust" /> Gusts
-            <span className="wg-legend-note">arrows head where the wind blows · ▲▼ modelled tide high/low</span>
-          </p>
+          <p className="wg-legend">{config.legend}</p>
           <div ref={tipRef} className="wg-tip" style={{ display: 'none' }} />
         </div>
       )}
     </div>
   );
+}
+
+const windConfig: GraphConfig = {
+  title: 'Wind by hour',
+  className: '',
+  storageKey: 'foil-spots:wind-graph',
+  unit: 'kn',
+  gridStep: 10,
+  axisMax: axisMaxKn,
+  stripLabel: 'Wind by hour, one panel per day. Use left and right arrow keys to change day.',
+  legend: (
+    <>
+      <span className="wg-key wg-key-wind" /> Wind
+      <span className="wg-key wg-key-gust" /> Gusts
+      <span className="wg-legend-note">arrows head where the wind blows · ▲▼ modelled tide high/low</span>
+    </>
+  ),
+  summary: (day) => {
+    const peak = day.hours.reduce((a, b) => (b.windKn > a.windKn ? b : a), day.hours[0]);
+    return peak
+      ? `${day.label}: wind up to ${Math.round(peak.windKn)} knots ${compass(peak.windDir)} at ${fmtHour(peak.time)}, gusting ${Math.round(Math.max(...day.hours.map((h) => h.gustKn)))} knots`
+      : day.label;
+  },
+  arrow: (h) => ({ fromDeg: h.windDir, strength: Math.min(1, h.windKn / 30), className: '' }),
+  series: (day, { pts, extend, baseY: base }) => {
+    const windPts = pts(day, (h) => h.windKn);
+    const gustPts = pts(day, (h) => h.gustKn);
+    return (
+      <>
+        {gustPts.length > 0 && <path className="wg-gust-band" d={bandPath(extend(gustPts), extend(windPts))} />}
+        {windPts.length > 0 && <path className="wg-wind-area" d={areaPath(extend(windPts), base)} />}
+        {gustPts.length > 0 && <path className="wg-gust-line" d={linePath(extend(gustPts))} />}
+        {windPts.length > 0 && <path className="wg-wind-line" d={linePath(extend(windPts))} />}
+      </>
+    );
+  },
+  dotClasses: ['wg-cross-gust', 'wg-cross-wind'],
+  dots: (h) => [h.gustKn, h.windKn],
+  tooltip: (day, hour) =>
+    `<strong>${day.label} ${fmtHour(hour.time)}</strong><br>` +
+    `Wind ${Math.round(hour.windKn)} kn ${compass(hour.windDir)} (${Math.round(hour.windDir)}°)<br>` +
+    `Gusting ${Math.round(hour.gustKn)} kn${hour.isDay ? '' : ' · night'}`,
+};
+
+const SWELL_LABEL = { primary: 'Swell', secondary: 'Swell 2', wind: 'Wind wave' } as const;
+
+const swellConfig: GraphConfig = {
+  title: 'Swell by hour',
+  className: 'swell-graph',
+  storageKey: 'foil-spots:swell-graph',
+  unit: 'ft',
+  gridStep: 2,
+  axisMax: axisMaxFt,
+  stripLabel: 'Swell by hour, one panel per day. Use left and right arrow keys to change day.',
+  legend: (
+    <>
+      {SWELL_KINDS.map((kind) => (
+        <span key={kind} className="wg-legend-item">
+          <span className={`wg-key sg-key sg-key-${kind}`} /> {SWELL_LABEL[kind]}
+        </span>
+      ))}
+      <span className="wg-legend-note">stacked heights · arrows head where the swell travels · ▲▼ modelled tide high/low</span>
+    </>
+  ),
+  summary: (day) => {
+    const peak = day.hours.reduce((a, b) => (combinedSwellFt(b) > combinedSwellFt(a) ? b : a), day.hours[0]);
+    const dom = peak ? dominantSwell(peak) : null;
+    if (!peak || !dom || combinedSwellFt(peak) <= 0) return `${day.label}: no swell forecast`;
+    return `${day.label}: swell up to ${combinedSwellFt(peak).toFixed(1)} feet ${compass(dom.dir)}` +
+      `${periodText(dom.periodS)} at ${fmtHour(peak.time)}`;
+  },
+  arrow: (h, axisMax) => {
+    const dom = dominantSwell(h);
+    return dom
+      ? { fromDeg: dom.dir, strength: Math.min(1, combinedSwellFt(h) / axisMax), className: `sg-dir-${dom.kind}` }
+      : null;
+  },
+  series: (day, { pts, extend }) => {
+    // One band per component between successive cumulative boundaries;
+    // a top line per boundary keeps layers readable where a component
+    // is thin. Primary at the bottom, wind wave on top.
+    const bounds = SWELL_KINDS.map((_, i) => extend(pts(day, (h) => swellStackFt(h)[i])));
+    const zero = extend(pts(day, () => 0));
+    return (
+      <>
+        {SWELL_KINDS.map((kind, i) => (
+          <path key={`area-${kind}`} className={`sg-area sg-area-${kind}`}
+            d={bandPath(bounds[i], i === 0 ? zero : bounds[i - 1])} />
+        ))}
+        {SWELL_KINDS.map((kind, i) => (
+          <path key={`line-${kind}`} className={`sg-line sg-line-${kind}`} d={linePath(bounds[i])} />
+        ))}
+      </>
+    );
+  },
+  dotClasses: ['sg-cross sg-cross-wind', 'sg-cross sg-cross-secondary', 'sg-cross sg-cross-primary'],
+  dots: (h) => { const s = swellStackFt(h); return [s[2], s[1], s[0]]; },
+  tooltip: (day, hour) => {
+    const lines = SWELL_KINDS.flatMap((kind) => {
+      const c = swellComponent(hour, kind);
+      return c
+        ? [`${SWELL_LABEL[kind]} ${ft(c.heightM)} ${compass(c.dir)} (${Math.round(c.dir)}°)${periodText(c.periodS)}`]
+        : [];
+    });
+    return `<strong>${day.label} ${fmtHour(hour.time)}</strong><br>` +
+      (lines.length ? `${lines.join('<br>')}<br>` : 'No swell components<br>') +
+      `Combined ${combinedSwellFt(hour).toFixed(1)} ft${hour.isDay ? '' : ' · night'}`;
+  },
+};
+
+export default function WindGraph({ hours, defaultOpen = false }: { hours: Hour[]; defaultOpen?: boolean }) {
+  return <HourGraph config={windConfig} hours={hours} defaultOpen={defaultOpen} />;
+}
+
+export function SwellGraph({ hours, defaultOpen = false }: { hours: Hour[]; defaultOpen?: boolean }) {
+  return <HourGraph config={swellConfig} hours={hours} defaultOpen={defaultOpen} />;
 }

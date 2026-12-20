@@ -1,7 +1,7 @@
-// Pure helpers for the wind-by-hour graph (WindGraph.tsx): day grouping,
-// axis scale, SVG paths and tide extrema. Kept React-free so the maths
-// can be probed directly, like scoring.
-import type { Hour } from './weather';
+// Pure helpers for the by-hour graphs (WindGraph.tsx: wind + swell):
+// day grouping, axis scales, SVG paths and tide extrema. Kept
+// React-free so the maths can be probed directly, like scoring.
+import type { Hour, SwellComponent } from './weather';
 
 const nzDateFmt = new Intl.DateTimeFormat('en-NZ', {
   year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Pacific/Auckland',
@@ -82,6 +82,54 @@ export function areaPath(points: Pt[], baseY: number): string {
   if (!points.length) return '';
   const last = points[points.length - 1];
   return `${linePath(points)} L${last.x.toFixed(1)},${baseY.toFixed(1)} L${points[0].x.toFixed(1)},${baseY.toFixed(1)} Z`;
+}
+
+// Filled band between two lines (stacked swell layers, gust band):
+// along the top edge, back along the bottom edge, closed.
+export function bandPath(top: Pt[], bottom: Pt[]): string {
+  if (!top.length || !bottom.length) return '';
+  return `${linePath(top)} ${[...bottom].reverse().map((p) => `L${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')} Z`;
+}
+
+// --- Swell by hour -------------------------------------------------
+// Steven reads swell in feet everywhere, so the graph works in feet
+// from the start rather than converting at render.
+export const M_TO_FT = 3.28084;
+export const swellFt = (m: number) => m * M_TO_FT;
+
+// Stack order bottom→top: groundswell first (the story), then the
+// secondary, wind wave on top where its chop belongs.
+export const SWELL_KINDS = ['primary', 'secondary', 'wind'] as const;
+export type SwellKind = (typeof SWELL_KINDS)[number];
+export const swellComponent = (h: Hour, kind: SwellKind): SwellComponent | undefined =>
+  h.swells.find((c) => c.kind === kind);
+
+// Cumulative stack heights in feet at each layer boundary:
+// [primary, primary+secondary, all three]. Absent components (filtered
+// out as negligible in weather.ts, or marine data missing) count 0.
+export function swellStackFt(h: Hour): [number, number, number] {
+  let acc = 0;
+  return SWELL_KINDS.map((kind) => (acc += swellFt(swellComponent(h, kind)?.heightM ?? 0))) as
+    [number, number, number];
+}
+
+// Combined height by energy, as shown in Forecast now / tooltips —
+// deliberately not the stacked sum, which overstates the total.
+export const combinedSwellFt = (h: Hour) =>
+  swellFt(Math.sqrt(h.swells.reduce((a, c) => a + c.heightM ** 2, 0)));
+
+// Dominant component for the direction arrows: height × period, the
+// same pick as the Forecast-now swell circle, so surfaces agree.
+export function dominantSwell(h: Hour): SwellComponent | null {
+  if (!h.swells.length) return null;
+  return h.swells.reduce((a, c) => (c.heightM * c.periodS > a.heightM * a.periodS ? c : a), h.swells[0]);
+}
+
+// Fixed scale across day panels like the wind axis: 0–6 ft normally,
+// stepping up in 2s only when a stacked total would clip.
+export function axisMaxFt(days: WindDay[]): number {
+  const peak = Math.max(0, ...days.flatMap((d) => d.hours.map((h) => swellStackFt(h)[2])));
+  return Math.max(6, Math.ceil(peak / 2) * 2);
 }
 
 export interface TideMark { time: Date; type: 'high' | 'low' }

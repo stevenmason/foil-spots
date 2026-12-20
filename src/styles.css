@@ -743,12 +743,35 @@ h1 { font-size: 1.35rem; line-height: 1.15; letter-spacing: -0.01em;
    Trim the card's top padding so titles align; collapsed, balance
    top/bottom instead. Legend margin likewise double-counted the
    card's bottom padding. */
-.wind-card { padding-top: var(--space-1); }
-.wind-card:has(.wg-toggle[aria-expanded="false"]) {
+.graph-card { padding-top: var(--space-1); }
+.graph-card:has(.wg-toggle[aria-expanded="false"]) {
   padding-top: var(--space-2); padding-bottom: var(--space-2);
 }
-.wind-card .wind-graph { border-top: none; margin-top: 0; padding-top: 0; }
-.wind-card .wg-legend { margin-bottom: 0; }
+.graph-card .wind-graph { border-top: none; margin-top: 0; padding-top: 0; }
+.graph-card .wg-legend { margin-bottom: 0; }
+
+/* Swell by hour: stacked component areas in the swell tokens (same
+   colours as the map swell layer), legend swatches labelled so the
+   layers aren't colour-only. */
+.sg-area-primary { fill: color-mix(in srgb, var(--swell-primary) 42%, transparent); }
+.sg-area-secondary { fill: color-mix(in srgb, var(--swell-secondary) 42%, transparent); }
+.sg-area-wind { fill: color-mix(in srgb, var(--swell-wind) 42%, transparent); }
+.sg-line { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.sg-line-primary { stroke: var(--swell-primary); }
+.sg-line-secondary { stroke: var(--swell-secondary); }
+.sg-line-wind { stroke: var(--swell-wind); }
+.sg-dir-primary path { fill: var(--swell-primary); }
+.sg-dir-secondary path { fill: var(--swell-secondary); }
+.sg-dir-wind path { fill: var(--swell-wind); }
+.sg-cross { stroke: var(--white); stroke-width: 1.5; }
+.sg-cross-primary { fill: var(--swell-primary); }
+.sg-cross-secondary { fill: var(--swell-secondary); }
+.sg-cross-wind { fill: var(--swell-wind); }
+.wg-legend-item { display: inline-flex; align-items: center; gap: var(--space-1-5); }
+.sg-key { height: 10px; margin-right: 0; }
+.sg-key-primary { background: color-mix(in srgb, var(--swell-primary) 65%, transparent); }
+.sg-key-secondary { background: color-mix(in srgb, var(--swell-secondary) 65%, transparent); }
+.sg-key-wind { background: color-mix(in srgb, var(--swell-wind) 65%, transparent); }
 
 /* Review pass: desktop Forecast-now stats shouldn't spread across the
    full card width; tab bar width must not change with the active tab

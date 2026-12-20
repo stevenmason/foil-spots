@@ -1,7 +1,7 @@
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { fetchForecast, type Hour } from './weather';
-import WindGraph from './WindGraph';
+import WindGraph, { SwellGraph } from './WindGraph';
 import Tabs from './Tabs';
 import { DirArrow, LiveHarbourLink, TideCircle, compass, ft, periodText, tideKnown, tideSince } from './conditions';
 import { tideExtrema } from './windgraph';
@@ -107,8 +107,17 @@ export default function Weather() {
       )}
 
       {current && data && (
-        <section className="overview wind-card" aria-label="Wind by hour">
+        <section className="overview graph-card" aria-label="Wind by hour">
           <WindGraph hours={data.harbour} defaultOpen />
+        </section>
+      )}
+
+      {current && data && (
+        <section className="overview graph-card" aria-label="Swell by hour">
+          {/* Coast point: swell is a coast story, harbour marine grid
+              is sheltered/coarse. Tide marks ride along from the same
+              series' sea level. */}
+          <SwellGraph hours={data.coast} defaultOpen />
         </section>
       )}
 
