@@ -1,4 +1,4 @@
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Component, Suspense, lazy, memo, startTransition, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { RUNS, type Run } from './runs';
@@ -262,11 +262,16 @@ function popupHtml(run: Run, s: ScoredHour): string {
   </div>`;
 }
 
-// State persisted to localStorage so choices survive reloads.
-// URL params (?view=map) still win on first load for shareable links.
-function useStoredState<T extends string>(key: string, initial: T, allowed: readonly T[], urlOverride?: T): [T, (v: T) => void, (v: T) => void] {
+// Persisted preference (localStorage) used as the fallback when the URL
+// doesn't specify a value. The URL is the shareable source of truth for
+// view/filter/sort/layer/open-card: a copied link must reproduce what
+// the sender was looking at, which localStorage alone never could (the
+// recipient got their own stored choices, and toggling after arriving
+// on a ?view=map link was undone by reload because the stale param
+// still won). Ability speed stays localStorage-only by design: it's a
+// personal attribute, not content state a shared link should impose.
+function useStoredState<T extends string>(key: string, initial: T, allowed: readonly T[]): [T, (v: T) => void] {
   const [value, setValue] = useState<T>(() => {
-    if (urlOverride) return urlOverride;
     try {
       const stored = localStorage.getItem(key) as T | null;
       return stored && allowed.includes(stored) ? stored : initial;
@@ -276,10 +281,7 @@ function useStoredState<T extends string>(key: string, initial: T, allowed: read
     setValue(v);
     try { localStorage.setItem(key, v); } catch { /* private mode */ }
   };
-  // URL-driven changes apply without overwriting the stored choice,
-  // matching the first-load urlOverride behaviour.
-  const apply = (v: T) => setValue(v);
-  return [value, set, apply];
+  return [value, set];
 }
 
 // Desktop list layout breakpoint, matching the CSS in styles.css.
@@ -431,21 +433,14 @@ export default function Downwind() {
   });
   const data = forecast.data ?? null;
   const error = forecast.error instanceof Error ? forecast.error.message : forecast.error ? String(forecast.error) : null;
-  // Params can arrive either pre-router style (/?view=map, redirected here)
-  // or in the hash route (/#/tauranga/downwind?view=map). Hash wins.
-  const params = new URLSearchParams(window.location.search);
-  new URLSearchParams(window.location.hash.split('?')[1] ?? '').forEach((v, k) => params.set(k, v));
-  // Drop the legacy search string once read, so navigating home afterwards
-  // doesn't bounce straight back here.
-  useEffect(() => {
-    if (window.location.search) {
-      window.history.replaceState(null, '', window.location.pathname + window.location.hash);
-    }
-  }, []);
-  const [filter, setFilter, applyFilter] = useStoredState<'all' | 'harbour' | 'coast'>(
-    'foil-spots:filter', 'all', ['all', 'harbour', 'coast'],
-    params.get('filter') === 'harbour' || params.get('filter') === 'coast' ? (params.get('filter') as 'harbour' | 'coast') : undefined,
-  );
+  // Navigation state in the URL (hash search), persisted prefs as
+  // fallback. History policy: view toggle PUSHES (Back from the map
+  // returns to the list — the platform norm for a major view change);
+  // filter/sort/layer/open-card REPLACE (faceted state; pushing each
+  // tweak would bury the previous page under history entries).
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [storedFilter, setStoredFilter] = useStoredState<'all' | 'harbour' | 'coast'>(
+    'foil-spots:filter', 'all', ['all', 'harbour', 'coast']);
   const [speedKmh, setSpeedKmh] = useState(() => {
     const v = Number(localStorage.getItem('foil-spots:speed'));
     return v >= 5 && v <= 20 ? v : 12;
@@ -458,40 +453,133 @@ export default function Downwind() {
       localStorage.setItem('foil-spots:sort', 'distance-asc');
     }
   } catch { /* private mode */ }
-  const [sort, setSort] = useStoredState<SortMode>(
+  const [storedSort, setStoredSort] = useStoredState<SortMode>(
     'foil-spots:sort', 'overall', ['overall', 'today', 'next2h', 'distance-asc', 'distance-desc', 'soonest']);
   const wideLayout = useWideLayout();
-  const [openId, setOpenId] = useState<string | null>(null);
-  const toggleCard = useCallback((id: string) => setOpenId((prev) => (prev === id ? null : id)), []);
-  const [view, setView, applyView] = useStoredState<'list' | 'map'>('foil-spots:view', 'list', ['list', 'map'], params.get('view') === 'map' ? 'map' : params.get('view') === 'list' ? 'list' : undefined);
-  // A share link pasted into an already-open tab only changes the hash
-  // search string; the component doesn't remount, so first-load params
-  // alone would ignore it. Apply view/filter whenever the search changes.
-  const { search } = useLocation();
+  const [storedView, setStoredView] = useStoredState<'list' | 'map'>('foil-spots:view', 'list', ['list', 'map']);
+  const [storedLayer, setStoredLayer] = useStoredState<'wind' | 'swell' | 'off'>('foil-spots:layer', 'wind', ['wind', 'swell', 'off']);
+
+  const param = <T extends string>(name: string, allowed: readonly T[]): T | null => {
+    const v = searchParams.get(name) as T | null;
+    return v && allowed.includes(v) ? v : null;
+  };
+  // Stored prefs seed only a clean-URL first mount (a fresh visit or
+  // plain bookmark), then canonicalisation writes them into the URL.
+  // If the URL carries any state, an absent param means the default:
+  // otherwise Back to the pre-toggle entry (no view param) would
+  // resurrect the stored 'map' and trap the user there, reloading a
+  // ?filter=coast list link would flip it to the stored map view, and
+  // a shared link would leak the recipient's prefs into the gaps.
+  const [booted, setBooted] = useState(false);
+  const seed = !booted && searchParams.toString() === '';
+  const view = param('view', ['list', 'map'] as const) ?? (seed ? storedView : 'list');
+  const rawFilter = param('filter', ['all', 'harbour', 'coast'] as const) ?? (seed ? storedFilter : 'all');
+  const sort = param('sort', ['overall', 'today', 'next2h', 'distance-asc', 'distance-desc', 'soonest'] as const) ?? (seed ? storedSort : 'overall');
+  const layer = param('layer', ['wind', 'swell', 'off'] as const) ?? (seed ? storedLayer : 'wind');
+  const openId = RUNS.some((r) => r.id === searchParams.get('run')) ? searchParams.get('run') : null;
+  // A deep-linked run must be visible: if the effective filter would
+  // hide it, show all areas for this link (stored pref untouched).
+  const openRun = RUNS.find((r) => r.id === openId);
+  const filter = openRun && rawFilter !== 'all' && openRun.area !== rawFilter ? 'all' : rawFilter;
+
+  // Write state changes to the URL; null removes the param (defaults
+  // stay out of the URL so the common link stays clean).
+  const writeParams = useCallback((updates: Record<string, string | null>, replace: boolean) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      for (const [k, v] of Object.entries(updates)) {
+        if (v === null) next.delete(k); else next.set(k, v);
+      }
+      return next;
+    }, { replace });
+  }, [setSearchParams]);
+
+  const setView = useCallback((v: 'list' | 'map') => {
+    setStoredView(v);
+    writeParams({ view: v }, false);
+  }, [setStoredView, writeParams]);
+  const setFilter = useCallback((v: 'all' | 'harbour' | 'coast') => {
+    setStoredFilter(v);
+    writeParams({ filter: v === 'all' ? null : v }, true);
+  }, [setStoredFilter, writeParams]);
+  const setSort = useCallback((v: SortMode) => {
+    setStoredSort(v);
+    writeParams({ sort: v === 'overall' ? null : v }, true);
+  }, [setStoredSort, writeParams]);
+  const setLayer = useCallback((v: 'wind' | 'swell' | 'off') => {
+    setStoredLayer(v);
+    writeParams({ layer: v === 'wind' ? null : v }, true);
+  }, [setStoredLayer, writeParams]);
+  const toggleCard = useCallback((id: string) => {
+    writeParams({ run: openId === id ? null : id }, true);
+  }, [openId, writeParams]);
+  const [pendingJump, setPendingJump] = useState<string | null>(null);
+  // "Best today/upcoming" jump: open the card and scroll to it. From
+  // the map this is a view change, so it pushes like the toggle does.
+  const jumpToRun = useCallback((id: string) => {
+    setPendingJump(id);
+    if (view !== 'list') { setStoredView('list'); writeParams({ run: id, view: 'list' }, false); }
+    else writeParams({ run: id }, true);
+  }, [view, setStoredView, writeParams]);
+
+  // Canonicalise the URL (replace, no history entry) so a copied link
+  // always reproduces this screen: reflect non-default effective state
+  // that came from stored prefs, and strip malformed/default params
+  // instead of letting them linger and override later choices.
   useEffect(() => {
-    const p = new URLSearchParams(search);
-    if (p.get('view') === 'map' || p.get('view') === 'list') applyView(p.get('view') as 'list' | 'map');
-    if (p.get('filter') === 'harbour' || p.get('filter') === 'coast' || p.get('filter') === 'all') {
-      applyFilter(p.get('filter') as 'all' | 'harbour' | 'coast');
+    const desired = new URLSearchParams(searchParams);
+    const put = (k: string, v: string | null) => { if (v === null) desired.delete(k); else desired.set(k, v); };
+    put('view', view === 'map' || searchParams.has('view') ? view : null);
+    put('filter', filter === 'all' ? null : filter);
+    put('sort', sort === 'overall' ? null : sort);
+    put('layer', layer === 'wind' ? null : layer);
+    put('run', openId);
+    if (desired.toString() !== searchParams.toString()) {
+      setSearchParams(desired, { replace: true });
     }
-    // applyView/applyFilter are stable setState wrappers in effect terms;
-    // re-running on their identity would fight manual toggles.
+    if (!booted) setBooted(true);
+  }, [searchParams, view, filter, sort, layer, openId, setSearchParams, booted]);
+
+  // Legacy pre-router links carry state in the real search string
+  // (/?view=map#/tauranga/downwind). Merge into the hash params (hash
+  // wins) and strip it, so it can't override later toggles on reload
+  // or bounce a later visit home back here.
+  useEffect(() => {
+    if (!window.location.search) return;
+    const legacy = new URLSearchParams(window.location.search);
+    const merged: Record<string, string> = {};
+    for (const k of ['view', 'filter', 'sort', 'layer', 'run']) {
+      const v = legacy.get(k);
+      if (v && !searchParams.has(k)) merged[k] = v;
+    }
+    window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+    if (Object.keys(merged).length) writeParams(merged, true);
+    // Once on mount; searchParams identity changes would re-merge.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search]);
+  }, []);
+
   const [hourIdx, setHourIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
-  const [pendingJump, setPendingJump] = useState<string | null>(null);
+  // Deep link (?run=…): open is derived from the URL; scroll the card
+  // into view once forecast data renders it. Once only — expanding a
+  // card by hand must not yank the scroll position.
+  const deepLinkRef = useRef(openId);
   useEffect(() => {
-    if (!pendingJump || view !== 'list') return;
+    if (deepLinkRef.current && data && view === 'list') {
+      setPendingJump(deepLinkRef.current);
+      deepLinkRef.current = null;
+    }
+  }, [data, view]);
+  useEffect(() => {
+    if (!pendingJump || view !== 'list' || !data) return;
     document.getElementById(`run-${pendingJump}`)?.scrollIntoView({
       // CSS reduced-motion rules can't override an explicit JS smooth scroll.
       behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
       block: 'start',
     });
     setPendingJump(null);
-  }, [pendingJump, view]);
-  const [layer, setLayer] = useStoredState<'wind' | 'swell' | 'off'>('foil-spots:layer', 'wind', ['wind', 'swell', 'off']);
+  }, [pendingJump, view, data]);
   const windGrid = useQuery({
     queryKey: ['wind-grid'],
     queryFn: fetchWindGrid,
@@ -720,11 +808,11 @@ export default function Downwind() {
             <div className="ov-foot">
             {bestToday && (
               <p className="best-bet">
-                Best today: <button type="button" className="jump-link" onClick={() => { setOpenId(bestToday.run.id); setPendingJump(bestToday.run.id); if (view !== 'list') startTransition(() => setView('list')); }}>{bestToday.run.name}</button><small className="best-sub">{fmtHour(bestToday.scored.hour.time)} · score {bestToday.scored.score}</small>
+                Best today: <button type="button" className="jump-link" onClick={() => jumpToRun(bestToday.run.id)}>{bestToday.run.name}</button><small className="best-sub">{fmtHour(bestToday.scored.hour.time)} · score {bestToday.scored.score}</small>
               </p>
             )}
             <p className="best-bet">
-              Best upcoming: <button type="button" className="jump-link" onClick={() => { setOpenId(top.run.id); setPendingJump(top.run.id); if (view !== 'list') startTransition(() => setView('list')); }}>{top.run.name}</button><small className="best-sub">{fmtDayLabel(top.window.peak.hour.time)} {fmtHour(top.window.start.hour.time)}–{fmtHour(new Date(top.window.end.hour.time.getTime() + 3600_000))} · score {top.window.peak.score}</small>
+              Best upcoming: <button type="button" className="jump-link" onClick={() => jumpToRun(top.run.id)}>{top.run.name}</button><small className="best-sub">{fmtDayLabel(top.window.peak.hour.time)} {fmtHour(top.window.start.hour.time)}–{fmtHour(new Date(top.window.end.hour.time.getTime() + 3600_000))} · score {top.window.peak.score}</small>
             </p>
             <p className="best-bet">
               {/* The Port regenerates this image every few minutes at a fixed

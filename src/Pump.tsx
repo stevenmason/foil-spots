@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { fetchForecast, type Hour } from './weather';
 import { light } from './scoring';
 import { cssVar } from './theme';
@@ -173,7 +173,24 @@ export default function Pump() {
       coast: d.coast.map((h) => ({ ...h, time: new Date(h.time) })),
     }),
   });
-  const [open, setOpen] = useState<string | null>(null);
+  // Open spot in the URL (?spot=tauranga-strand) so a spot can be
+  // shared/bookmarked, matching downwind's ?run=. Replace, not push:
+  // expanding cards shouldn't bury the previous page in history.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const open = SPOTS.find((sp) => slug(sp.name) === searchParams.get('spot'))?.name ?? null;
+  const setOpen = (name: string | null) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (name) next.set('spot', slug(name)); else next.delete('spot');
+      return next;
+    }, { replace: true });
+  };
+  // Strip a malformed spot param rather than letting it linger.
+  useEffect(() => {
+    if (searchParams.has('spot') && !open) {
+      setSearchParams((prev) => { const n = new URLSearchParams(prev); n.delete('spot'); return n; }, { replace: true });
+    }
+  }, [searchParams, open, setSearchParams]);
   const wideLayout = useWideLayout();
   const hours = forecast.data?.harbour ?? [];
   const now = Date.now();
@@ -214,6 +231,13 @@ export default function Pump() {
     setPendingJump(null);
   }, [pendingJump]);
   const jumpTo = (name: string) => { setOpen(name); setPendingJump(name); };
+  const deepLinkRef = useRef(open);
+  useEffect(() => {
+    if (deepLinkRef.current && forecast.data) {
+      setPendingJump(deepLinkRef.current);
+      deepLinkRef.current = null;
+    }
+  }, [forecast.data]);
   return (
     <main>
       <p className="crumbs"><Link to="/">Foil Spots</Link> / <Link to="/tauranga">Tauranga</Link> / Dock start / pump foil</p>

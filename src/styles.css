@@ -24,6 +24,9 @@
 body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
 main { max-width: 720px; margin: 0 auto; padding: calc(var(--toggle-top) + env(safe-area-inset-top, 0px)) 16px 16px; }
 h1 { font-size: 1.4rem; margin: 8px 0 4px; }
+/* Route-change focus target (see RouteChrome): programmatic focus for
+   keyboard/SR users shouldn't paint a heading outline. */
+h1:focus { outline: none; }
 .current { color: var(--muted); margin: 4px 0 6px; }
 .best-bet { margin: 0 0 14px; color: var(--text-2); }
 .best-bet strong { color: var(--green); }

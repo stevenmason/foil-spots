@@ -39,7 +39,11 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
   useEffect(() => {
     if (!ref.current) return;
     if (!mapRef.current) {
-      mapRef.current = L.map(ref.current, { zoomControl: false }).setView([-37.68, 176.25], 11);
+      mapRef.current = L.map(ref.current, { zoomControl: false,
+        // No CSS zoom animation: leaving for the list mid-animation
+        // (Back button) let Leaflet's transition-end handler fire on
+        // the removed map and throw. Particles pause on zoom anyway.
+        zoomAnimation: false }).setView([-37.68, 176.25], 11);
       L.control.zoom({ position: 'topright' }).addTo(mapRef.current);
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
@@ -297,6 +301,7 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
   // so tile layers and listeners don't leak; refs reset so a remount —
   // including StrictMode's double-effect — builds a fresh map and refits.
   useEffect(() => () => {
+    mapRef.current?.stop();
     mapRef.current?.remove();
     mapRef.current = null;
     linesRef.current.clear();

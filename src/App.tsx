@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { HashRouter, Routes, Route, Link, Navigate, useLocation } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
+import { HashRouter, Routes, Route, Link, Navigate, useLocation, useNavigationType } from 'react-router-dom';
 import Downwind from './Downwind';
 import Pump from './Pump';
 
@@ -73,20 +73,105 @@ function HomeOrLegacy() {
   return <Home />;
 }
 
-// React Router doesn't reset scroll or title on navigation: going
-// downwind (scrolled mid-list) -> home -> back would land mid-list,
-// and every page shared the downwind title in tabs/history.
+// Scroll, title and focus on navigation, following platform norms:
+// - PUSH to a new page: top of page, focus moves to the heading so
+//   keyboard/screen-reader users start at the new content, not on a
+//   link that no longer exists.
+// - POP (back/forward) or reload: restore the scroll position that
+//   history entry had. Positions persist in sessionStorage keyed by
+//   history-entry key, which survives reload. The old behaviour
+//   (scroll to top on every pathname change) threw away your place
+//   in the list whenever you went back.
+// - Search-only changes (list/map toggle, filter, sort) touch neither
+//   scroll nor focus: they're the same page in a different state.
+const SCROLL_KEY = 'foil-spots:scroll';
+function loadScroll(): Record<string, number> {
+  try { return JSON.parse(sessionStorage.getItem(SCROLL_KEY) ?? '{}'); } catch { return {}; }
+}
 function RouteChrome() {
-  const { pathname } = useLocation();
+  const { pathname, search, key } = useLocation();
+  const navType = useNavigationType();
+  const prevPath = useRef<string | null>(null);
+  const scrollMap = useRef<Record<string, number>>(loadScroll());
+  const keyRef = useRef(key);
+  keyRef.current = key;
+
   useEffect(() => {
-    window.scrollTo(0, 0);
+    try { history.scrollRestoration = 'manual'; } catch { /* older browser */ }
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        ticking = false;
+        scrollMap.current[keyRef.current] = window.scrollY;
+        try { sessionStorage.setItem(SCROLL_KEY, JSON.stringify(scrollMap.current)); } catch { /* private mode */ }
+      });
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  useEffect(() => {
     document.title =
-      pathname === '/tauranga/downwind' ? 'Tauranga Downwind — Foil Spots'
+      pathname === '/tauranga/downwind'
+        ? (new URLSearchParams(search).get('view') === 'map'
+          ? 'Tauranga Downwind Map — Foil Spots' : 'Tauranga Downwind — Foil Spots')
       : pathname === '/tauranga/dock-start' ? 'Tauranga Dock Start — Foil Spots'
       : pathname === '/tauranga' ? 'Tauranga — Foil Spots'
-      : 'Foil Spots';
-  }, [pathname]);
+      : pathname === '/' ? 'Foil Spots'
+      : 'Not found — Foil Spots';
+  }, [pathname, search]);
+
+  useEffect(() => {
+    const first = prevPath.current === null;
+    const pathChanged = prevPath.current !== pathname;
+    prevPath.current = pathname;
+    if (!pathChanged && !first) return; // search-only: same page, keep place
+    if (navType === 'POP') {
+      const y = scrollMap.current[key];
+      if (y) {
+        // Forecast content may render after this effect (cached data is
+        // usually instant, a cold fetch isn't), so retry briefly until
+        // the page is tall enough to hold the restored position.
+        let tries = 0;
+        const restore = () => {
+          window.scrollTo(0, y);
+          if (window.scrollY < y - 2 && tries++ < 40) setTimeout(restore, 50);
+        };
+        restore();
+      } else if (!first) {
+        window.scrollTo(0, 0);
+      }
+      return;
+    }
+    window.scrollTo(0, 0);
+    const h1 = document.querySelector<HTMLElement>('main h1');
+    if (h1) { h1.tabIndex = -1; h1.focus({ preventScroll: true }); }
+  }, [pathname, key, navType]);
   return null;
+}
+
+function NotFound() {
+  return (
+    <main>
+      <p className="crumbs"><Link to="/">Foil Spots</Link> / Not found</p>
+      <h1>Page not found</h1>
+      <p className="current">That link doesn't match a page here — it may be mistyped or from an older version.</p>
+      <Link to="/tauranga/downwind" className="location-card">
+        <span className="name">Tauranga Downwind<span className="meta">Harbour &amp; coast runs</span></span>
+        <span className="chevron" aria-hidden>›</span>
+      </Link>
+      <Link to="/tauranga/dock-start" className="location-card">
+        <span className="name">Tauranga Dock start / pump foil<span className="meta">5 spots</span></span>
+        <span className="chevron" aria-hidden>›</span>
+      </Link>
+      <Link to="/" className="location-card">
+        <span className="name">All locations<span className="meta">Foil Spots home</span></span>
+        <span className="chevron" aria-hidden>›</span>
+      </Link>
+    </main>
+  );
 }
 
 export default function App() {
@@ -98,7 +183,7 @@ export default function App() {
         <Route path="/tauranga" element={<Tauranga />} />
         <Route path="/tauranga/downwind" element={<Downwind />} />
         <Route path="/tauranga/dock-start" element={<Pump />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<NotFound />} />
       </Routes>
     </HashRouter>
   );
