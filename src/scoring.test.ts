@@ -248,23 +248,59 @@ describe('wind strength sweep and the weak-wind ceiling', () => {
     }
   });
 
-  it('ceiling is 55 at 80% of minimum wind, 85 at the minimum, gone by 120%', () => {
-    // Perfect direction/tide, so the uncapped score is above the
-    // ceiling throughout and the score *is* the ceiling.
-    const atRatio = (ratio: number) => scoreRun(sulphur, makeHour({ windKn: 12 * ratio })).score;
-    expect(atRatio(0.8)).toBe(55);
-    expect(atRatio(0.9)).toBe(70);
-    expect(atRatio(1)).toBe(85);
-    expect(atRatio(1.1)).toBe(93); // ceiling 92.5, rounded
-    // 14.4 kn: ceiling gone, uncapped on Steven's curve
-    // (strength 87 → 100·0.3 + 87·0.25 + 100·0.45 = 96.75).
-    expect(atRatio(1.2)).toBe(97);
-    expect(Math.abs(atRatio(1.2) - atRatio(1.19))).toBeLessThanOrEqual(2);
+  it('ceiling crosses green at 11 kn effective, gone at 15 (ideal band)', () => {
+    // Steven (21 Dec 2026): perfect direction and tide/swell should
+    // border on green all the way down to 11 kn. Perfect direction/
+    // tide, so the uncapped score is above the ceiling throughout
+    // and the score *is* the ceiling. (Old ratio ceiling rose
+    // 12.5/kn here: 10 kn = 60, 11 kn = 73, 12 kn = 85.)
+    const at = (windKn: number) => scoreRun(sulphur, makeHour({ windKn })).score;
+    expect(at(6)).toBe(42);
+    expect(at(8)).toBe(52);
+    expect(at(10)).toBe(64); // clearly amber
+    expect(at(11)).toBe(70); // borderline green exactly
+    expect(light(at(11))).toBe('green');
+    expect(at(12)).toBe(78);
+    expect(at(14)).toBe(93);
+    // 15 kn: ceiling 100, uncapped on Steven's curve
+    // (strength 90 → 100·0.3 + 90·0.25 + 100·0.45 = 97.5).
+    expect(at(15)).toBe(98);
+    expect(Math.abs(at(15) - at(14.9))).toBeLessThanOrEqual(2);
+  });
+
+  it('coast perfect-else totals follow the same ceiling', () => {
+    // Perfect direction (325°, NW ideal) and perfectly aligned
+    // swell, so coast totals are ceiling-bound just like harbour.
+    const at = (windKn: number) => scoreRun(coast, makeHour({
+      windKn, windDir: 325,
+      swells: [{ kind: 'primary', heightM: 0.5, dir: 325, periodS: 8 }],
+    })).score;
+    expect([6, 8, 10, 11, 12, 14].map(at)).toEqual([42, 52, 64, 70, 78, 93]);
+  });
+
+  it('ceiling shifts with per-run minimum like the strength curve', () => {
+    // Tongaroa (min 20) borders on green at 19 kn, not 11; Speed
+    // Creek (18) at 17; Entrance (15) at 14. Perfect direction/tide
+    // for each (outgoing, 1h after high).
+    const tongaroa = byId('tongaroa');
+    const creek = byId('speed-creek');
+    const entrance = byId('entrance');
+    const at = (run: Run, windKn: number, windDir: number) => scoreRun(run, makeHour({
+      windKn, windDir, tide: 'outgoing', hoursSinceHigh: 1, hoursSinceLow: 7,
+    })).score;
+    expect(at(tongaroa, 18, 250)).toBe(64);
+    expect(at(tongaroa, 19, 250)).toBe(70);
+    expect(at(creek, 17, 0)).toBe(70);
+    expect(at(entrance, 14, 352)).toBe(70);
+    // Far below its minimum a high-minimum run caps red, not amber:
+    // Tongaroa at 11 kn is only 3 kn effective.
+    expect(at(tongaroa, 11, 250)).toBe(29);
+    expect(light(at(tongaroa, 11, 250))).toBe('red');
   });
 
   it('weak-wind hours do not pile up at one flat rating', () => {
-    const scores = [0.5, 0.6, 0.7, 0.8, 0.9, 1].map(
-      (ratio) => scoreRun(sulphur, makeHour({ windKn: 12 * ratio })).score,
+    const scores = [4, 6, 8, 10, 11, 12, 14].map(
+      (windKn) => scoreRun(sulphur, makeHour({ windKn })).score,
     );
     for (let i = 1; i < scores.length; i++) expect(scores[i]).toBeGreaterThan(scores[i - 1]);
   });
@@ -275,9 +311,8 @@ describe('wind strength sweep and the weak-wind ceiling', () => {
     // perfect direction+tide would total ~84 without it.
     const at = (windKn: number) => scoreRun(sulphur, makeHour({ windKn })).score;
     expect(light(at(8))).toBe('amber');
-    expect(at(8)).toBe(49);
-    expect(at(10)).toBe(60); // "okay" wind, amber total
-    expect(at(12)).toBe(85); // "good" wind at the minimum, green
+    expect(at(10)).toBe(64); // "okay" wind, amber total
+    expect(at(12)).toBe(78); // "good" wind at the minimum, green
     expect(at(6)).toBe(42); // "bad" wind caps low-amber even if all else perfect
     expect(light(at(4))).toBe('red');
   });

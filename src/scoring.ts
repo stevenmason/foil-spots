@@ -116,6 +116,39 @@ export function strengthWord(kn: number, minKn: number): string {
   return 'good';
 }
 
+// Weak-wind ceiling anchors, on the same shifted wind as the
+// strength curve (eff = kn − (minWindKn − 12)), so a run needing
+// more wind borders on green proportionally later: typical run at
+// 11 kn, min-15 runs at 14 kn, Speed Creek (18) at 17 kn, Tongaroa
+// (20) at 19 kn. Steven (21 Dec 2026): with perfect direction and
+// tide/swell, 11 kn should border on green — so the ceiling crosses
+// the 70 green boundary exactly there, while 8–10 kn ("light"/
+// "okay") stay clearly amber even when everything else is perfect.
+// Gone (100) at 15 kn effective, where the ideal band starts.
+// Piecewise-linear with slopes of 3.5–8 points/kn: the old
+// ratio-based ceiling rose 12.5 points/kn between 80–100% of the
+// minimum (10 kn = 60, 11 kn = 72.5, 12 kn = 85), nearly a cliff
+// across the very range Steven was reading. Below 0 effective the
+// 3.5/kn slope continues to a 0 floor, so very weak wind on a
+// high-minimum run (Tongaroa at 8 kn, eff 0) caps at 18, not amber.
+const CEILING_ANCHORS: [number, number][] = [
+  [0, 18], [4, 32], [6, 42], [8, 52], [10, 64],
+  [11, 70], [12, 78], [13, 86], [14, 93], [15, 100],
+];
+
+export function weakWindCeiling(kn: number, minKn: number): number {
+  const eff = kn - (minKn - 12);
+  if (eff <= 0) return Math.max(0, 18 + eff * 3.5);
+  for (let i = 1; i < CEILING_ANCHORS.length; i++) {
+    const [x1, y1] = CEILING_ANCHORS[i];
+    if (eff <= x1) {
+      const [x0, y0] = CEILING_ANCHORS[i - 1];
+      return y0 + ((eff - x0) / (x1 - x0)) * (y1 - y0);
+    }
+  }
+  return 100;
+}
+
 function tideScore(h: Hour, v: RunVariant): number {
   if (v.tide === 'any') return 80;
   // No extremum before this hour in the sea-level series (both
@@ -224,30 +257,19 @@ export function scoreRun(run: Run, h: Hour): ScoredHour {
       const ideal = v.tideOffsetH ?? 2;
       if (ideal > 0 && since < ideal) score *= 0.55 + 0.45 * (since / ideal);
     }
-    // Weak wind can't be green no matter how perfect direction/tide are.
-    // The ceiling rises smoothly with wind relative to the run's minimum
-    // (55 at 80% of minimum, 85 at the minimum itself, gone by 120%), so
-    // hours don't pile up at one flat number and there's no cliff where
-    // the cap used to switch off at 80% — Maketu jumped 55 → 88 between
-    // 11.9 and 12.0 kn despite needing 15.
-    // Kept alongside Steven's strength curve (Dec 2026) rather than
-    // removed as double-penalising: strength is only 25% (harbour) /
-    // 35% (coast) of the total, so the curve alone lets perfect
-    // direction+tide make 8 kn ("light") score ~84 harbour / ~76
-    // coast — green in wind that won't form bumps. The ceiling is
-    // the gate that keeps the total honest at the weak end (8 kn
-    // caps ~49 amber, 10 kn ~60, 12 kn 85, gone by 14.4 kn for a
-    // typical run, inside the ideal band); the curve still ranks
-    // hours below the ceiling whenever direction/tide aren't perfect.
-    const windRatio = h.windKn / v.minWindKn;
-    if (windRatio < 1.2) {
-      const ceiling = windRatio < 0.8
-        ? 20 + (windRatio / 0.8) * 35
-        : windRatio < 1
-          ? 55 + (windRatio - 0.8) * 150
-          : 85 + (windRatio - 1) * 75;
-      score = Math.min(score, ceiling);
-    }
+    // Weak wind can't be green no matter how perfect direction/tide
+    // are — until 11 kn effective, where Steven wants it bordering
+    // on green (see CEILING_ANCHORS). Kept alongside his strength
+    // curve rather than removed as double-penalising: strength is
+    // only 25% (harbour) / 35% (coast) of the total, so the curve
+    // alone lets perfect direction+tide make 8 kn ("light") score
+    // ~84 harbour / ~77 coast — green in wind that won't form
+    // bumps. The ceiling is the gate that keeps the total honest at
+    // the weak end (typical run, perfect else: 8 kn 52, 10 kn 64,
+    // 11 kn 70, 12 kn 78, gone at 15 kn where the ideal band
+    // starts); the curve still ranks hours below the ceiling
+    // whenever direction/tide aren't perfect.
+    score = Math.min(score, weakWindCeiling(h.windKn, v.minWindKn));
     if (!best || score > best.score) best = { hour: h, score: Math.round(score), variant: v, variantLabel: v.label, parts };
   }
   return best!;
