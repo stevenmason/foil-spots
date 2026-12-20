@@ -61,7 +61,7 @@ describe('direction sweep', () => {
     }
   });
 
-  it('decays by degrees outside ideal: 2.5/° to 20°, then 1.8/°', () => {
+  it('decays by degrees outside ideal: 2/° to 20°, then 1.5/°', () => {
     // Synthetic wide-window variant so the table shows the base rule
     // without the outside-window extra penalty.
     const wide: RunVariant = {
@@ -69,7 +69,7 @@ describe('direction sweep', () => {
       minWindKn: 12, tide: 'any',
     };
     const table: [number, number][] = [
-      [0, 100], [5, 87.5], [12, 70], [20, 50], [30, 32], [45, 5], [90, 0],
+      [0, 100], [5, 90], [12, 76], [20, 60], [30, 45], [45, 22.5], [90, 0],
     ];
     for (const [outside, expected] of table) {
       expect(directionScore(260 + outside, wide), `${outside}° out`).toBeCloseTo(expected);
@@ -83,12 +83,12 @@ describe('direction sweep', () => {
 
   it('outside the wider window decays faster, continuously at the edge', () => {
     // Sulphur Point: ideal 240–260, window 230–290. At the window
-    // edge (290°, 30° outside ideal) the base rule gives 32; beyond
-    // it the extra −0.5/° stacks on the base −1.8/°.
+    // edge (290°, 30° outside ideal) the base rule gives 45; beyond
+    // it the extra −0.5/° stacks on the base −1.5/°.
     const v = sulphur.variants[0];
-    expect(directionScore(290, v)).toBeCloseTo(32);
-    expect(directionScore(295, v)).toBeCloseTo(32 - 5 * 2.3);
-    expect(directionScore(285, v)).toBeCloseTo(41); // inside window: base only
+    expect(directionScore(290, v)).toBeCloseTo(45);
+    expect(directionScore(295, v)).toBeCloseTo(45 - 5 * 2);
+    expect(directionScore(285, v)).toBeCloseTo(52.5); // inside window: base only
     // No cliff crossing the edge in either direction.
     expect(Math.abs(directionScore(290, v) - directionScore(290.5, v)))
       .toBeLessThanOrEqual(1.5);

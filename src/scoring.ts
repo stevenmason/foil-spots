@@ -43,10 +43,11 @@ export function directionVsIdeal(dir: number, v: RunVariant): {
 
 // Direction score is a standard rule for every run, based only on how
 // far the wind sits outside the variant's ideal (optimal) range:
-// 100 inside, −2.5 points/° to 20° out (50), then −1.8 points/°
-// (45° out ≈ 5, zero by ~48°). The previous −1.2/° with a 60 floor
-// inside the wider window was too generous — 12° outside ideal still
-// scored ~86 and read as "ideal". The wider window still matters as a
+// 100 inside, −2 points/° to 20° out (60), then −1.5 points/°
+// (30° out = 45, 45° out = 22.5, zero by 60°). The previous −1.2/°
+// with a 60 floor inside the wider window was too generous — 12°
+// outside ideal still scored ~86 and read as "ideal". The wider
+// window still matters as a
 // hard edge: beyond it an extra −0.5 points/° applies, so a
 // land-blocked side (window edge close to the ideal range) falls
 // faster than an open side, preserving the Spot Guide's asymmetry
@@ -55,8 +56,8 @@ export function directionVsIdeal(dir: number, v: RunVariant): {
 export function directionScore(dir: number, v: RunVariant): number {
   const outsideOpt = inWindow(dir, v.windOptMin, v.windOptMax);
   const base = outsideOpt <= 20
-    ? 100 - outsideOpt * 2.5
-    : 50 - (outsideOpt - 20) * 1.8;
+    ? 100 - outsideOpt * 2
+    : 60 - (outsideOpt - 20) * 1.5;
   const outsideWin = inWindow(dir, v.windMin, v.windMax);
   return Math.max(0, base - outsideWin * 0.5);
 }
