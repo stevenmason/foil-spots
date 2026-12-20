@@ -34,9 +34,20 @@ const clockFmt = new Intl.DateTimeFormat('en-NZ', { hour: 'numeric', minute: '2-
 const fmtHour = (d: Date) => hourFmt.format(d).replace(' ', '');
 // NZ calendar-day key (YYYY-MM-DD). "Tomorrow = now + 24h" lands on the
 // wrong date late in the evening before a DST transition (a 23h day).
+// Cached by timestamp: sort/verdict logic calls this per forecast hour
+// per card, and Intl formatToParts is far too slow for that (~1,000
+// calls a render). Forecast hours repeat across runs, so hit rate is high.
+const dayKeyCache = new Map<number, string>();
 const dayKey = (d: Date): string => {
-  const parts = Object.fromEntries(nzDateFmt.formatToParts(d).map((x) => [x.type, x.value]));
-  return `${parts.year}-${parts.month}-${parts.day}`;
+  const t = d.getTime();
+  let key = dayKeyCache.get(t);
+  if (!key) {
+    const parts = Object.fromEntries(nzDateFmt.formatToParts(d).map((x) => [x.type, x.value]));
+    key = `${parts.year}-${parts.month}-${parts.day}`;
+    if (dayKeyCache.size > 512) dayKeyCache.clear();
+    dayKeyCache.set(t, key);
+  }
+  return key;
 };
 
 function fmtDayLabel(d: Date): string {
@@ -131,6 +142,7 @@ const tomorrowKey = (now: number): string => {
 // while any daylight hour remains, tomorrow after that. One helper
 // for the option label and the pill label so they always agree.
 function sortDay(board: RunBoard[], now: number): 'today' | 'tomorrow' {
+  if (!board.length) return 'today'; // pre-load: don't flash "Best tomorrow"
   const today = dayKey(new Date(now));
   return board.some((b) => b.hours.some((h) =>
     h.hour.isDay && h.hour.time.getTime() + 3600_000 > now && dayKey(h.hour.time) === today))

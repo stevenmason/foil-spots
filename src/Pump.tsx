@@ -109,6 +109,13 @@ const nzHourFmt = new Intl.DateTimeFormat('en-NZ', { hour: 'numeric', hourCycle:
 const nzMinuteFmt = new Intl.DateTimeFormat('en-NZ', { minute: 'numeric', timeZone: 'Pacific/Auckland' });
 const nzHour = (d: Date) => Number(nzHourFmt.format(d)) % 24;
 const clockFmt = new Intl.DateTimeFormat('en-NZ', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Pacific/Auckland' });
+// "tomorrow" wording for the verdict, matching Downwind (dayFmt alone
+// said "Best Sun, 21 Dec" the evening before).
+const verdictDay = (d: Date): string => {
+  const [y, m, dd] = dayKey(new Date()).split('-').map(Number);
+  const tomorrow = new Date(Date.UTC(y, m - 1, dd + 1)).toISOString().slice(0, 10);
+  return dayKey(d) === tomorrow ? 'tomorrow' : dayFmt.format(d);
+};
 const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
 // Desktop list layout breakpoint, matching the CSS in styles.css
@@ -234,7 +241,7 @@ export default function Pump() {
           ? { label: 'Best today', name: bestToday.spot.name, score: bestToday.bestToday.score,
               when: fmtHour(bestToday.bestToday.h.time), hour: bestToday.bestToday.h }
           : board[0]?.best
-            ? { label: `Best ${dayFmt.format(board[0].best.h.time)}`, name: board[0].spot.name,
+            ? { label: `Best ${verdictDay(board[0].best.h.time)}`, name: board[0].spot.name,
                 score: board[0].best.score, when: fmtHour(board[0].best.h.time), hour: board[0].best.h }
             : null;
         return (

@@ -151,11 +151,15 @@ function HourGraph({ config, hours, defaultOpen = false }: {
   config: GraphConfig; hours: Hour[]; defaultOpen?: boolean;
 }) {
   // On the Weather tab the graph is the point of the page, so it starts
-  // expanded regardless of the remembered preference; the toggle still
-  // hides it for this visit.
+  // expanded — but only until the user hides it: a remembered choice
+  // (open or closed) always wins over the default, otherwise the
+  // toggle's stored 'closed' was written then ignored on reload.
   const [open, setOpen] = useState(() => {
-    if (defaultOpen) return true;
-    try { return localStorage.getItem(config.storageKey) === 'open'; } catch { return false; }
+    try {
+      const stored = localStorage.getItem(config.storageKey);
+      if (stored === 'open' || stored === 'closed') return stored === 'open';
+    } catch { /* private mode */ }
+    return defaultOpen;
   });
   const toggle = () => {
     setOpen((prev) => {

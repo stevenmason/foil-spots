@@ -4,7 +4,7 @@ import { fetchForecast, type Hour } from './weather';
 import WindGraph, { SwellGraph } from './WindGraph';
 import Tabs from './Tabs';
 import { DirArrow, LiveHarbourLink, TideCircle, compass, ft, periodText, tideKnown, tideSince } from './conditions';
-import { tideExtrema } from './windgraph';
+import { combinedSwellFt, dominantSwell, nzDayKey, tideExtrema } from './windgraph';
 
 // Weather tab: the "what's it doing?" job, split out of the runs list
 // (20 Dec 2026) so Runs can lead with the verdict. Right-now circles
@@ -15,11 +15,7 @@ import { tideExtrema } from './windgraph';
 
 const clockFmt = new Intl.DateTimeFormat('en-NZ', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Pacific/Auckland' });
 const dayFmt = new Intl.DateTimeFormat('en-NZ', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Pacific/Auckland' });
-const nzDateFmt = new Intl.DateTimeFormat('en-NZ', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Pacific/Auckland' });
-const dayKey = (d: Date): string => {
-  const parts = Object.fromEntries(nzDateFmt.formatToParts(d).map((x) => [x.type, x.value]));
-  return `${parts.year}-${parts.month}-${parts.day}`;
-};
+const dayKey = nzDayKey;
 const fmtClock = (d: Date) => clockFmt.format(d).replace(' ', '').toLowerCase();
 const dayLabel = (d: Date) => (dayKey(d) === dayKey(new Date()) ? 'Today' : dayFmt.format(d));
 
@@ -44,10 +40,9 @@ export default function Weather() {
   const currentCoast = nearest(data?.coast);
   const fetchedAt = forecast.dataUpdatedAt ? new Date(forecast.dataUpdatedAt) : null;
   const comps = currentCoast?.swells ?? [];
-  const swellTotal = Math.sqrt(comps.reduce((a, c) => a + c.heightM ** 2, 0));
-  const dom = comps.length
-    ? comps.reduce((a, c) => (c.heightM * c.periodS > a.heightM * a.periodS ? c : a), comps[0])
-    : null;
+  // Shared helpers so the circle, swell graph and tooltips agree.
+  const swellTotalFt = currentCoast ? combinedSwellFt(currentCoast) : 0;
+  const dom = currentCoast ? dominantSwell(currentCoast) : null;
   // Upcoming modelled tide extrema (next ~2 days), grouped by day.
   const extrema = data
     ? tideExtrema(data.harbour).filter((m) => m.time.getTime() > Date.now() - 3600_000).slice(0, 8)
@@ -91,10 +86,10 @@ export default function Weather() {
           <div className="ov-head"><span>Forecast now</span></div>
           <div className="ov-grid">
             <div className="kpi"><span className="kpi-icon"><DirArrow fromDeg={current.windDir} strength={current.windKn} max={30} token="accent-2" size={34} /></span><span className="ov-label">Wind</span><strong>{Math.round(current.windKn)} kn {compass(current.windDir)}</strong><small>gusts {Math.round(current.gustKn)} kn</small></div>
-            <div className="kpi"><span className="kpi-icon">{dom ? <DirArrow fromDeg={dom.dir} strength={swellTotal} max={2} token="green" size={34} /> : '—'}</span><span className="ov-label">Swell</span>
+            <div className="kpi"><span className="kpi-icon">{dom ? <DirArrow fromDeg={dom.dir} strength={swellTotalFt} max={6} token="green" size={34} /> : '—'}</span><span className="ov-label">Swell</span>
               {dom ? (
                 <>
-                  <strong>{ft(swellTotal)} {compass(dom.dir)}</strong>
+                  <strong>{swellTotalFt.toFixed(1)} ft {compass(dom.dir)}</strong>
                   <small>{dom.periodS > 0 ? `@ ${Math.round(dom.periodS)}s` : 'coast'}</small>
                 </>
               ) : <strong>—</strong>}
