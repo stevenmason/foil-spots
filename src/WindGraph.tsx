@@ -126,8 +126,12 @@ function DayPanel({ day, axisMax, marks, isToday, now, geo, registerSvg }: {
   );
 }
 
-export default function WindGraph({ hours }: { hours: Hour[] }) {
+export default function WindGraph({ hours, defaultOpen = false }: { hours: Hour[]; defaultOpen?: boolean }) {
+  // On the Weather tab the graph is the point of the page, so it starts
+  // expanded regardless of the remembered list-view preference; the
+  // toggle still hides it for this visit.
   const [open, setOpen] = useState(() => {
+    if (defaultOpen) return true;
     try { return localStorage.getItem('foil-spots:wind-graph') === 'open'; } catch { return false; }
   });
   const toggle = () => {

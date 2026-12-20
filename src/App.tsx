@@ -2,13 +2,15 @@ import { useEffect, useRef } from 'react';
 import { HashRouter, Routes, Route, Link, Navigate, useLocation, useNavigationType } from 'react-router-dom';
 import Downwind from './Downwind';
 import Pump from './Pump';
+import Weather from './Weather';
 
 // Future-proof structure:
 //   /                      locations list
 //   /tauranga              disciplines at a location
 //   /tauranga/downwind     downwind runs (live)
 //   /tauranga/surf-foil    (future)
-//   /tauranga/dock-start   (future)
+//   /tauranga/dock-start   dock start / pump foil spots
+//   /tauranga/weather      shared weather tab (circles, graph, tides)
 // HashRouter because GitHub Pages has no server-side rewrites for SPA routes.
 
 const LOCATIONS = [
@@ -118,6 +120,7 @@ function RouteChrome() {
         ? (new URLSearchParams(search).get('view') === 'map'
           ? 'Tauranga Downwind Map — Foil Spots' : 'Tauranga Downwind — Foil Spots')
       : pathname === '/tauranga/dock-start' ? 'Tauranga Dock Start — Foil Spots'
+      : pathname === '/tauranga/weather' ? 'Tauranga Weather — Foil Spots'
       : pathname === '/tauranga' ? 'Tauranga — Foil Spots'
       : pathname === '/' ? 'Foil Spots'
       : 'Not found — Foil Spots';
@@ -183,6 +186,7 @@ export default function App() {
         <Route path="/tauranga" element={<Tauranga />} />
         <Route path="/tauranga/downwind" element={<Downwind />} />
         <Route path="/tauranga/dock-start" element={<Pump />} />
+        <Route path="/tauranga/weather" element={<Weather />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </HashRouter>

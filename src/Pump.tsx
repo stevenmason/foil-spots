@@ -3,8 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { fetchForecast, type Hour } from './weather';
 import { light } from './scoring';
-import { cssVar } from './theme';
-import WindGraph from './WindGraph';
+import Tabs from './Tabs';
+import { DirArrow, LiveHarbourLink, compass as compassShared, tideKnown as tideKnownShared, tideSince } from './conditions';
 
 // Pump foil / dock start spots around Tauranga (Steven's map, Dec 2026).
 // All work best in no/little wind; mid wind from a good direction can
@@ -96,7 +96,7 @@ const dayFmt = new Intl.DateTimeFormat('en-NZ', { weekday: 'short', day: 'numeri
 // overflowed it on phones and was clipped by the cells.
 const stripDayFmt = new Intl.DateTimeFormat('en-NZ', { weekday: 'short', day: 'numeric', timeZone: 'Pacific/Auckland' });
 const verdict = (score: number) => score >= 70 ? 'ON' : score >= 40 ? 'MARGINAL' : 'OFF';
-const compass = (deg: number) => ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'][Math.round((((deg % 360) + 360) % 360) / 22.5) % 16];
+const compass = compassShared;
 
 // NZ calendar-day key, so "today" is Tauranga's today even if the
 // viewer's device is in another timezone (matches Downwind).
@@ -110,42 +110,6 @@ const nzMinuteFmt = new Intl.DateTimeFormat('en-NZ', { minute: 'numeric', timeZo
 const nzHour = (d: Date) => Number(nzHourFmt.format(d)) % 24;
 const clockFmt = new Intl.DateTimeFormat('en-NZ', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Pacific/Auckland' });
 const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-
-// Same Right-now circles as the downwind page: wind arrow pointing where
-// the wind is heading, tide as a wave fill inside the disc.
-function WindCircle({ fromDeg, windKn }: { fromDeg: number; windKn: number }) {
-  const scale = 0.6 + Math.min(1, windKn / 30) * 0.7;
-  return (
-    <span className="kpi-icon" aria-hidden>
-      <svg className="dir-arrow" width={34} height={34} viewBox="0 0 24 24"
-        style={{ transform: `rotate(${(fromDeg + 180) % 360}deg) scale(${scale})`, opacity: 0.45 + Math.min(1, windKn / 30) * 0.55, color: cssVar('accent-2') }}>
-        <path d="M12 2 L17 14 L12 11 L7 14 Z" fill="currentColor" />
-        <rect x="11" y="11" width="2" height="9" fill="currentColor" />
-      </svg>
-    </span>
-  );
-}
-function TideCircle({ levelM, tide }: { levelM: number; tide: 'incoming' | 'outgoing' }) {
-  const pct = Math.max(4, Math.min(96, ((levelM + 1.1) / 2.2) * 100));
-  const y = 56 - (pct / 100) * 56;
-  return (
-    <span className="kpi-icon tide-circle" aria-hidden>
-      <svg viewBox="0 0 56 56" width="56" height="56">
-        <defs><clipPath id="pump-tide-clip"><circle cx="28" cy="28" r="28" /></clipPath></defs>
-        <g clipPath="url(#pump-tide-clip)">
-          <path className="tide-wave" d={`M0 ${y} Q 14 ${y - 5} 28 ${y} T 56 ${y} V56 H0 Z`} />
-        </g>
-      </svg>
-      <span className="tide-circle-arrow">{tide === 'incoming' ? '▲' : '▼'}</span>
-    </span>
-  );
-}
-// hoursSinceLow/High is 99 when no tide extremum exists in the series.
-const tideKnown = (h: Hour) => h.hoursSinceLow < 99 || h.hoursSinceHigh < 99;
-const tideSince = (h: Hour): string | null => {
-  const since = h.tide === 'incoming' ? h.hoursSinceLow : h.hoursSinceHigh;
-  return since >= 99 ? null : `~${since}h after ${h.tide === 'incoming' ? 'low' : 'high'}`;
-};
 
 // Desktop list layout breakpoint, matching the CSS in styles.css
 // (same hook as Downwind).
@@ -240,34 +204,56 @@ export default function Pump() {
   }, [forecast.data]);
   return (
     <main>
+      <header>
+        <div className="view-toggle-top">
+          <Tabs label="Dock start views" items={[
+            { id: 'spots', label: 'Spots', to: '/tauranga/dock-start', active: true },
+            { id: 'weather', label: 'Weather', to: '/tauranga/weather?from=dock-start', active: false },
+          ]} />
+        </div>
       <p className="crumbs"><Link to="/">Foil Spots</Link> / <Link to="/tauranga">Tauranga</Link> / Dock start / pump foil</p>
       <h1>Tauranga Dock Start / Pump Foil</h1>
-      {current && bestNow && (
-        <section className="overview" aria-label="Right now overview">
-          <div className="ov-head"><span>Right now</span>
-              {forecast.dataUpdatedAt > 0 && <small className="updated">updated {dayKey(new Date(forecast.dataUpdatedAt)) === dayKey(new Date()) ? clockFmt.format(new Date(forecast.dataUpdatedAt)) : `${dayFmt.format(new Date(forecast.dataUpdatedAt))} ${clockFmt.format(new Date(forecast.dataUpdatedAt))}`}</small>}</div>
-          <div className="ov-grid ov-grid-3">
-            <div className="kpi"><WindCircle fromDeg={current.windDir} windKn={current.windKn} /><span className="ov-label">Wind</span>
-              <strong>{Math.round(current.windKn)} kn {compass(current.windDir)}</strong>
-              <small>{Math.round(current.windDir)}° · gusting {Math.round(current.gustKn)} kn</small></div>
-            <div className="kpi">{tideKnown(current)
-              ? <><TideCircle levelM={current.seaLevelM} tide={current.tide} /><span className="ov-label">Tide</span><strong>{current.tide}</strong><small>{tideSince(current) ?? ''}</small></>
-              : <><span className="kpi-icon">—</span><span className="ov-label">Tide</span><strong>—</strong><small>no sea-level data</small></>}</div>
-            <div className="kpi"><span className={`kpi-icon kpi-score ${light(bestNow.nowScore)}`}>{bestNow.nowScore}</span>
-              <span className="ov-label">Best right now{current.isDay ? '' : ' (night)'}</span><strong>{bestNow.spot.name}</strong>
-              <small><span className={`score-chip ${light(bestNow.nowScore)}`}>{verdict(bestNow.nowScore)}</span></small></div>
-          </div>
-          <div className="ov-foot">
-            {bestToday?.bestToday && <p className="best-bet">Best today: <button type="button" className="jump-link" onClick={() => jumpTo(bestToday.spot.name)}>{bestToday.spot.name}</button>
-              <small className="best-sub">{fmtHour(bestToday.bestToday.h.time)} · score {bestToday.bestToday.score}</small></p>}
-            {board[0]?.best && <p className="best-bet">Best upcoming: <button type="button" className="jump-link" onClick={() => jumpTo(board[0].spot.name)}>{board[0].spot.name}</button>
-              <small className="best-sub">{dayFmt.format(board[0].best.h.time)} {fmtHour(board[0].best.h.time)} · score {board[0].best.score}</small></p>}
-            <p className="best-bet"><a className="jump-link" href="https://www.port-tauranga.co.nz/cameras/potsum.jpg" target="_blank" rel="noreferrer"
-              onClick={(e) => { e.currentTarget.href = `https://www.port-tauranga.co.nz/cameras/potsum.jpg?t=${Date.now()}`; }}>Live harbour data ↗</a></p>
-          </div>
-          <WindGraph hours={hours} />
-        </section>
-      )}
+      {current && bestNow && (() => {
+        // Verdict-led like Runs; circles/graph live on the Weather tab.
+        // No Map tab here: dock start has no map view yet, and a dead
+        // tab would be worse than a two-tab bar.
+        const v = bestToday?.bestToday
+          ? { label: 'Best today', name: bestToday.spot.name, score: bestToday.bestToday.score,
+              when: fmtHour(bestToday.bestToday.h.time), hour: bestToday.bestToday.h }
+          : board[0]?.best
+            ? { label: `Best ${dayFmt.format(board[0].best.h.time)}`, name: board[0].spot.name,
+                score: board[0].best.score, when: fmtHour(board[0].best.h.time), hour: board[0].best.h }
+            : null;
+        return (
+          <section className="verdict" aria-label="Best spot verdict">
+            {v && (
+              <button type="button" className="verdict-main" onClick={() => jumpTo(v.name)}>
+                <span className="verdict-line">{v.label}: <strong>{v.name}, {v.score}</strong> · {v.when}</span>
+                <span className="verdict-sub">
+                  {Math.round(v.hour.windKn)} kn {compass(v.hour.windDir)}
+                  {tideKnownShared(v.hour) ? ` · tide ${v.hour.tide}` : ''}
+                  {' · best in little or no wind'}
+                </span>
+              </button>
+            )}
+            <div className="chips">
+              <Link className="chip" to="/tauranga/weather?from=dock-start" aria-label="Weather tab: wind now">
+                <DirArrow fromDeg={current.windDir} strength={current.windKn} max={30} token="accent-2" />
+                {Math.round(current.windKn)} kn {compass(current.windDir)}
+              </Link>
+              <Link className="chip chip-gust" to="/tauranga/weather?from=dock-start" aria-label="Weather tab: gusts now">
+                gusts {Math.round(current.gustKn)} kn
+              </Link>
+              <Link className="chip" to="/tauranga/weather?from=dock-start" aria-label="Weather tab: tide now">
+                {tideKnownShared(current) ? `${current.tide === 'incoming' ? '▲' : '▼'} tide ${current.tide}` : 'tide unknown'}
+              </Link>
+              <LiveHarbourLink className="chip" />
+            </div>
+            {forecast.dataUpdatedAt > 0 && <small className="updated verdict-updated">updated {dayKey(new Date(forecast.dataUpdatedAt)) === dayKey(new Date()) ? clockFmt.format(new Date(forecast.dataUpdatedAt)) : `${dayFmt.format(new Date(forecast.dataUpdatedAt))} ${clockFmt.format(new Date(forecast.dataUpdatedAt))}`}</small>}
+          </section>
+        );
+      })()}
+      </header>
       {forecast.isLoading && <p aria-live="polite">Loading forecast…</p>}
       {forecast.isError && (
         <p className="error" role="alert">
@@ -293,6 +279,14 @@ export default function Pump() {
           top row while an expanded card only pushes its own column
           down. Plain grid rows left a card-height empty gap under the
           neighbour of an expanded card. Mobile keeps one column. */}
+      {forecast.data && board.length > 0 && (
+        <p className="strip-legend">
+          Hourly score: <span className="legend-swatch green" /> go
+          <span className="legend-swatch amber" /> maybe
+          <span className="legend-swatch red" /> no
+          <span className="legend-now" /> white = now
+        </p>
+      )}
       <div className="card-grid">
         {(wideLayout ? [0, 1] : [0]).map((col) => (
           <div className="card-col" key={col}>
@@ -304,12 +298,14 @@ export default function Pump() {
               {/* span.name like Downwind: an <h2> here kept UA heading
                   size/margins and no flex, so the pill sat beside the
                   name instead of at the card's right edge. */}
-              <span className="name">{spot.name}</span>
+              <span className="name">{spot.name}
+                {best && <span className="window-line">Best {dayFmt.format(best.h.time)} {fmtHour(best.h.time)}</span>}
+              </span>
               <span className={`pill ${light(best?.score ?? 0)}`}>{best?.score ?? '—'}<small>{best ? verdict(best.score) : '—'}</small></span>
               <span className="chevron" aria-hidden>{open === spot.name ? '▾' : '▸'}</span>
             </button>
             <p className="meta">
-              {best ? `Best ${dayFmt.format(best.h.time)} ${fmtHour(best.h.time)} · ${Math.round(best.h.windKn)} kn ${compass(best.h.windDir)}` : ''}
+              {best ? `${Math.round(best.h.windKn)} kn ${compass(best.h.windDir)} at best` : ''}
               {bestToday ? ` · today ${fmtHour(bestToday.h.time)} (${bestToday.score})` : ''}
               {current ? ` · now ${nowScore}` : ''}
             </p>

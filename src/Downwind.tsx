@@ -19,13 +19,9 @@ class MapBoundary extends Component<{ fallback: ReactNode; children: ReactNode }
   render() { return this.state.failed ? this.props.fallback : this.props.children; }
 }
 import { fetchWindGrid } from './windgrid';
-import WindGraph from './WindGraph';
+import Tabs from './Tabs';
+import { DirArrow, LiveHarbourLink, compass, ft, periodText, tideKnown, tideSince } from './conditions';
 import { cssVar, scoreToken, type TokenName } from './theme';
-
-const compass = (deg: number) =>
-  ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'][
-    Math.round((((deg % 360) + 360) % 360) / 22.5) % 16
-  ];
 
 // Cached formatters: constructing Intl options per call is slow, and the
 // strips call these ~1,000 times per board render.
@@ -60,50 +56,7 @@ function compactDayLabel(label: string, d: Date): string {
   return label === 'Today' || label === 'Tomorrow' ? label : compactDayFmt.format(d);
 }
 
-const ft = (m: number) => `${(m * 3.28084).toFixed(1)} ft`;
-// Period is 0 when Open-Meteo omits it; "@ 0s" would read as data.
-const periodText = (s: number) => (s > 0 ? ` @ ${Math.round(s)}s` : '');
 const verdict = (score: number) => (score >= 70 ? 'On' : score >= 40 ? 'Marginal' : 'Off');
-
-// Arrow pointing where the wind/swell is heading (from-direction + 180).
-// Length/opacity scale with strength.
-function DirArrow({ fromDeg, strength, max, token, size = 22 }: { fromDeg: number; strength: number; max: number; token: TokenName; size?: number }) {
-  const scale = 0.6 + Math.min(1, strength / max) * 0.7;
-  return (
-    <svg className="dir-arrow" width={size} height={size} viewBox="0 0 24 24" aria-hidden
-      style={{ transform: `rotate(${(fromDeg + 180) % 360}deg) scale(${scale})`, opacity: 0.45 + Math.min(1, strength / max) * 0.55, color: cssVar(token) }}>
-      <path d="M12 2 L17 14 L12 11 L7 14 Z" fill="currentColor" />
-      <rect x="11" y="11" width="2" height="9" fill="currentColor" />
-    </svg>
-  );
-}
-
-function TideGauge({ levelM, tide, big }: { levelM: number; tide: 'incoming' | 'outgoing'; big?: boolean }) {
-  const pct = Math.max(4, Math.min(96, ((levelM + 1.1) / 2.2) * 100));
-  return (
-    <span className={`tide-gauge${big ? ' big' : ''}`} aria-hidden>
-      <span className="tide-fill" style={{ height: `${pct}%` }} />
-      <span className="tide-arrow">{tide === 'incoming' ? '▲' : '▼'}</span>
-    </span>
-  );
-}
-
-// Tide as a circle whose background fills to tide height with a wave top.
-function TideCircle({ levelM, tide }: { levelM: number; tide: 'incoming' | 'outgoing' }) {
-  const pct = Math.max(4, Math.min(96, ((levelM + 1.1) / 2.2) * 100));
-  const y = 56 - (pct / 100) * 56;
-  return (
-    <span className="kpi-icon tide-circle" aria-hidden>
-      <svg viewBox="0 0 56 56" width="56" height="56">
-        <defs><clipPath id="tide-clip"><circle cx="28" cy="28" r="28" /></clipPath></defs>
-        <g clipPath="url(#tide-clip)">
-          <path className="tide-wave" d={`M0 ${y} Q 14 ${y - 5} 28 ${y} T 56 ${y} V56 H0 Z`} />
-        </g>
-      </svg>
-      <span className="tide-circle-arrow">{tide === 'incoming' ? '▲' : '▼'}</span>
-    </span>
-  );
-}
 
 const nzHourFmt = new Intl.DateTimeFormat('en-NZ', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Pacific/Auckland' });
 const nzMinuteFmt = new Intl.DateTimeFormat('en-NZ', { minute: 'numeric', timeZone: 'Pacific/Auckland' });
@@ -199,18 +152,6 @@ function fmtDuration(totalMinutes: number): string {
   const rem = m % 60;
   return rem === 0 ? `~${h}h` : `~${h}h ${rem}m`;
 }
-
-// hoursSinceLow/High is 99 when no tide extremum exists in the series
-// (missing/flat sea-level data); never show that sentinel to the user.
-const tideSince = (h: Hour): string | null => {
-  const since = h.tide === 'incoming' ? h.hoursSinceLow : h.hoursSinceHigh;
-  return since >= 99 ? null : `~${since}h after ${h.tide === 'incoming' ? 'low' : 'high'}`;
-};
-
-// Both sentinels set means no tide extremum precedes this hour in the
-// sea-level series, so the direction itself is a default guess, not
-// data — don't present it as fact.
-const tideKnown = (h: Hour): boolean => h.hoursSinceLow < 99 || h.hoursSinceHigh < 99;
 
 const partWord = (v: number) => (v >= 80 ? 'ideal' : v >= 60 ? 'good' : v >= 40 ? 'okay' : v >= 20 ? 'poor' : 'wrong');
 
@@ -320,10 +261,13 @@ const RunCard = memo(function RunCard({ board, groups, open, onToggle, showTip, 
       <button className="card-head" aria-expanded={open} aria-controls={`run-detail-${run.id}`} onClick={() => onToggle(run.id)}>
         <span className="name">
           {run.name}
-          {run.distanceKm && <small> {run.distanceKm} km · {fmtDuration((distanceKmValue(run) ?? 0) / speedKmh * 60)}</small>}
-          <span className="meta">
+          <span className="window-line">
             {fmtDayLabel(peak.hour.time)} {fmtHour(w.start.hour.time)}–
-            {fmtHour(new Date(w.end.hour.time.getTime() + 3600_000))} ·{' '}
+            {fmtHour(new Date(w.end.hour.time.getTime() + 3600_000))}
+          </span>
+          <span className="meta">
+            {run.area === 'coast' ? 'Coast' : 'Harbour'}
+            {run.distanceKm && <> · {run.distanceKm} km · {fmtDuration((distanceKmValue(run) ?? 0) / speedKmh * 60)}</>} ·{' '}
             <DirArrow fromDeg={peak.hour.windDir} strength={peak.hour.windKn} max={30} token="accent-2" /> {Math.round(peak.hour.windKn)} kn {compass(peak.hour.windDir)} · {run.area === 'coast'
               ? <>swell {ft(peakSwellM)}</>
               : tideKnown(peak.hour)
@@ -494,10 +438,6 @@ export default function Downwind() {
     }, { replace });
   }, [setSearchParams]);
 
-  const setView = useCallback((v: 'list' | 'map') => {
-    setStoredView(v);
-    writeParams({ view: v }, false);
-  }, [setStoredView, writeParams]);
   const setFilter = useCallback((v: 'all' | 'harbour' | 'coast') => {
     setStoredFilter(v);
     writeParams({ filter: v === 'all' ? null : v }, true);
@@ -735,12 +675,23 @@ export default function Downwind() {
   // Best remaining daylight hour today, across shown runs.
   const bestToday = useMemo(() => {
     const now = Date.now();
-    let best: { run: Run; scored: ScoredHour } | null = null;
+    let best: { run: Run; scored: ScoredHour; start: ScoredHour; end: ScoredHour } | null = null;
     for (const b of shown) {
       for (const h of b.hours) {
         if (!h.hour.isDay || h.hour.time.getTime() + 3600_000 <= now) continue;
         if (fmtDayLabel(h.hour.time) !== 'Today') continue;
-        if (!best || h.score > best.scored.score) best = { run: b.run, scored: h };
+        if (!best || h.score > best.scored.score) {
+          // Contiguous near-peak window today, same threshold rule as
+          // bestWindow, so the verdict can say "11am–1pm" not just "11am".
+          const threshold = Math.max(40, h.score - 15);
+          let i = b.hours.indexOf(h), j = i;
+          while (i > 0 && b.hours[i - 1].score >= threshold && b.hours[i - 1].hour.isDay
+            && fmtDayLabel(b.hours[i - 1].hour.time) === 'Today'
+            && b.hours[i - 1].hour.time.getTime() + 3600_000 > now) i--;
+          while (j < b.hours.length - 1 && b.hours[j + 1].score >= threshold && b.hours[j + 1].hour.isDay
+            && fmtDayLabel(b.hours[j + 1].hour.time) === 'Today') j++;
+          best = { run: b.run, scored: h, start: b.hours[i], end: b.hours[j] };
+        }
       }
     }
     return best;
@@ -771,62 +722,77 @@ export default function Downwind() {
     if (best) setHourIdx(best);
   }, [view, shown]);
 
+  // Runs | Weather | Map: Runs/Map are this route's view param (legacy
+  // ?view=map links keep working), Weather is its own route. Tab
+  // switches push history so Back returns to the previous tab.
+  const tabHref = (v: 'list' | 'map') => {
+    const next = new URLSearchParams(searchParams);
+    next.set('view', v);
+    return `/tauranga/downwind?${next.toString()}`;
+  };
+  const tabItems = [
+    { id: 'runs', label: 'Runs', to: tabHref('list'), active: view === 'list', onClick: () => setStoredView('list') },
+    { id: 'weather', label: 'Weather', to: '/tauranga/weather', active: false },
+    { id: 'map', label: 'Map', to: tabHref('map'), active: view === 'map', onClick: () => setStoredView('map') },
+  ];
+
   return (
     <main>
       <header>
         <div className="view-toggle-top">
-          <Segmented options={['list', 'map'] as const} value={view} onChange={(v) => startTransition(() => setView(v))} label="View" />
+          <Tabs items={tabItems} label="Downwind views" />
         </div>
         <p className="crumbs"><Link to="/">Foil Spots</Link> / <Link to="/tauranga">Tauranga</Link> / Downwind</p>
         <h1>Tauranga Downwind Runs</h1>
-        {current && top && (
-          <section className="overview" aria-label="Right now overview">
-            <div className="ov-head"><span>Right now</span>
-              {fetchedAt && <small className="updated">updated {dayKey(fetchedAt) === dayKey(new Date()) ? clockFmt.format(fetchedAt) : `${dayLabelFmt.format(fetchedAt)} ${clockFmt.format(fetchedAt)}`}</small>}
-            </div>
-            <div className="ov-grid">
-              <div className="kpi"><span className="kpi-icon"><DirArrow fromDeg={current.windDir} strength={current.windKn} max={30} token="accent-2" size={34} /></span><span className="ov-label">Wind</span><strong>{Math.round(current.windKn)} kn {compass(current.windDir)}</strong><small>{Math.round(current.windDir)}° · gusting {Math.round(current.gustKn)} kn</small></div>
-              <div className="kpi"><span className="kpi-icon">{currentCoast?.swells?.length ? (() => { const comps = currentCoast.swells; const total = Math.sqrt(comps.reduce((a, c) => a + c.heightM ** 2, 0)); const dom = comps.reduce((a, c) => (c.heightM * c.periodS > a.heightM * a.periodS ? c : a), comps[0]); return <DirArrow fromDeg={dom.dir} strength={total} max={2} token="green" size={34} />; })() : '—'}</span><span className="ov-label">Swell (coast)</span>
-                {(() => {
-                  const comps = currentCoast?.swells ?? [];
-                  if (!comps.length) return <strong>—</strong>;
-                  const total = Math.sqrt(comps.reduce((a, c) => a + c.heightM ** 2, 0));
-                  const dom = comps.reduce((a, c) => (c.heightM * c.periodS > a.heightM * a.periodS ? c : a), comps[0]);
-                  return (
-                    <>
-                      <strong>{ft(total)} {compass(dom.dir)}</strong>
-                      <small>{dom.periodS > 0 ? `@ ${Math.round(dom.periodS)}s` : ''}{comps.length > 1 ? `${dom.periodS > 0 ? ' · ' : ''}${comps.length} components` : ''}</small>
-                    </>
-                  );
-                })()}
+        {current && top && view === 'list' && (() => {
+          // Verdict-led Runs (layout A): answer "is it on, where, when"
+          // in one sentence; conditions shrink to chips that lead to
+          // the Weather tab, where the circles/graph now live.
+          const v = bestToday
+            ? { label: 'Best today', run: bestToday.run, score: bestToday.scored.score,
+                when: `${fmtHour(bestToday.start.hour.time)}–${fmtHour(new Date(bestToday.end.hour.time.getTime() + 3600_000))}`,
+                hour: bestToday.scored.hour }
+            : { label: `Best ${fmtDayLabel(top.window.peak.hour.time).toLowerCase() === 'today' ? 'today' : fmtDayLabel(top.window.peak.hour.time)}`,
+                run: top.run, score: top.window.peak.score,
+                when: `${fmtHour(top.window.start.hour.time)}–${fmtHour(new Date(top.window.end.hour.time.getTime() + 3600_000))}`,
+                hour: top.window.peak.hour };
+          const coastComps = currentCoast?.swells ?? [];
+          const swellTotal = Math.sqrt(coastComps.reduce((a, c) => a + c.heightM ** 2, 0));
+          const domSwell = coastComps.length
+            ? coastComps.reduce((a, c) => (c.heightM * c.periodS > a.heightM * a.periodS ? c : a), coastComps[0]) : null;
+          return (
+            <section className="verdict" aria-label="Best run verdict">
+              <button type="button" className="verdict-main" onClick={() => jumpToRun(v.run.id)}>
+                <span className="verdict-line">{v.label}: <strong>{v.run.name}, {v.score}</strong> · {v.when}</span>
+                <span className="verdict-sub">
+                  {Math.round(v.hour.windKn)} kn {compass(v.hour.windDir)}
+                  {tideKnown(v.hour) ? ` on the ${v.hour.tide} tide` : ''}
+                  {v.hour.gustKn - v.hour.windKn >= 8 ? ` · gusts ${Math.round(v.hour.gustKn)} kn (score uses sustained wind)` : ''}
+                </span>
+              </button>
+              <div className="chips">
+                <Link className="chip" to="/tauranga/weather" aria-label="Weather tab: wind now">
+                  <DirArrow fromDeg={current.windDir} strength={current.windKn} max={30} token="accent-2" />
+                  {Math.round(current.windKn)} kn {compass(current.windDir)}
+                </Link>
+                <Link className="chip chip-gust" to="/tauranga/weather" aria-label="Weather tab: gusts now">
+                  gusts {Math.round(current.gustKn)} kn
+                </Link>
+                {domSwell && (
+                  <Link className="chip" to="/tauranga/weather" aria-label="Weather tab: swell now">
+                    <DirArrow fromDeg={domSwell.dir} strength={swellTotal} max={2} token="green" />
+                    {ft(swellTotal)} {compass(domSwell.dir)}
+                  </Link>
+                )}
+                <Link className="chip" to="/tauranga/weather" aria-label="Weather tab: tide now">
+                  {tideKnown(current) ? `${current.tide === 'incoming' ? '▲' : '▼'} tide ${current.tide}` : 'tide unknown'}
+                </Link>
+                <LiveHarbourLink className="chip" />
               </div>
-              <div className="kpi">{tideKnown(current)
-                ? <><TideCircle levelM={current.seaLevelM} tide={current.tide} /><span className="ov-label">Tide</span><strong>{current.tide}</strong><small>{tideSince(current) ?? ''}</small></>
-                : <><span className="kpi-icon">—</span><span className="ov-label">Tide</span><strong>—</strong><small>no sea-level data</small></>}</div>
-              <div className="kpi"><span className={`kpi-icon kpi-score ${light(Math.max(...shown.map((b) => b.now.score)))}`}>{Math.max(...shown.map((b) => b.now.score))}</span><span className="ov-label">Best right now{current && !current.isDay ? ' (night)' : ''}</span><strong>{shown.reduce((a, b) => (b.now.score > a.now.score ? b : a), shown[0]).run.name}</strong><small><span className={`score-chip ${light(Math.max(...shown.map((b) => b.now.score)))}`}>{verdict(Math.max(...shown.map((b) => b.now.score)))}</span></small></div>
-            </div>
-            <div className="ov-foot">
-            {bestToday && (
-              <p className="best-bet">
-                Best today: <button type="button" className="jump-link" onClick={() => jumpToRun(bestToday.run.id)}>{bestToday.run.name}</button><small className="best-sub">{fmtHour(bestToday.scored.hour.time)} · score {bestToday.scored.score}</small>
-              </p>
-            )}
-            <p className="best-bet">
-              Best upcoming: <button type="button" className="jump-link" onClick={() => jumpToRun(top.run.id)}>{top.run.name}</button><small className="best-sub">{fmtDayLabel(top.window.peak.hour.time)} {fmtHour(top.window.start.hour.time)}–{fmtHour(new Date(top.window.end.hour.time.getTime() + 3600_000))} · score {top.window.peak.score}</small>
-            </p>
-            <p className="best-bet">
-              {/* The Port regenerates this image every few minutes at a fixed
-                  URL, so stamp the click time on it — otherwise the browser
-                  can serve a cached copy and "live" quietly goes stale. */}
-              <a className="jump-link" href="https://www.port-tauranga.co.nz/cameras/potsum.jpg" target="_blank" rel="noreferrer"
-                onClick={(e) => { e.currentTarget.href = `https://www.port-tauranga.co.nz/cameras/potsum.jpg?t=${Date.now()}`; }}>
-                Live harbour data ↗
-              </a>
-            </p>
-            </div>
-            {data && <WindGraph hours={data.harbour} />}
-          </section>
-        )}
+              {fetchedAt && <small className="updated verdict-updated">updated {dayKey(fetchedAt) === dayKey(new Date()) ? clockFmt.format(fetchedAt) : `${dayLabelFmt.format(fetchedAt)} ${clockFmt.format(fetchedAt)}`}</small>}
+            </section>
+          );
+        })()}
         <nav className="list-nav">
           <Segmented options={['all', 'harbour', 'coast'] as const} value={filter} onChange={(v) => startTransition(() => setFilter(v))} label="Area filter" />
           <label className="sort-label">Sort
@@ -897,7 +863,7 @@ export default function Downwind() {
             </MapBoundary>
             <div className="map-controls">
               <div className="map-controls-row">
-                <Segmented options={['list', 'map'] as const} value={view} onChange={(v) => startTransition(() => setView(v))} label="View" />
+                <Tabs items={tabItems} label="Downwind views" />
                 <button type="button" className="options-btn" aria-expanded={optionsOpen}
                   aria-controls="map-options"
                   aria-label="Map options" onClick={() => setOptionsOpen(!optionsOpen)}>
@@ -939,6 +905,14 @@ export default function Downwind() {
         );
       })()}
 
+      {view === 'list' && data && shown.length > 0 && (
+        <p className="strip-legend">
+          Hourly score: <span className="legend-swatch green" /> go
+          <span className="legend-swatch amber" /> maybe
+          <span className="legend-swatch red" /> no
+          <span className="legend-now" /> white = now
+        </p>
+      )}
       {view === 'list' && (
         // Desktop: two independent columns dealt alternately (1,3,5… /
         // 2,4,6…) so the sorted order still reads across the top row
