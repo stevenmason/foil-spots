@@ -114,20 +114,48 @@ interface RunBoard { run: Run; hours: ScoredHour[]; window: Window; now: ScoredH
 
 type SortMode = 'overall' | 'today' | 'next2h' | 'distance-asc' | 'distance-desc' | 'soonest';
 
+// Default sort (Steven, 20 Dec 2026): the verdict's today/tomorrow
+// logic, not best overall — "what's best for the rest of today, or
+// tomorrow once today's daylight is done" is the question the list
+// opens with. The 'today' value is kept for URL/stored-pref
+// compatibility (?sort=today still works; as the default it now
+// canonicalises out of the URL, and ?sort=overall is written instead).
+const DEFAULT_SORT: SortMode = 'today';
+
+const tomorrowKey = (now: number): string => {
+  const [y, m, dd] = dayKey(new Date(now)).split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, dd + 1)).toISOString().slice(0, 10);
+};
+
+// Which day the today/tomorrow sort is ranking by right now: today
+// while any daylight hour remains, tomorrow after that. One helper
+// for the option label and the pill label so they always agree.
+function sortDay(board: RunBoard[], now: number): 'today' | 'tomorrow' {
+  const today = dayKey(new Date(now));
+  return board.some((b) => b.hours.some((h) =>
+    h.hour.isDay && h.hour.time.getTime() + 3600_000 > now && dayKey(h.hour.time) === today))
+    ? 'today' : 'tomorrow';
+}
+
 // The score a card is ranked and pilled by under the contextual sorts,
-// or null when that context has no daylight left (after sunset "best
-// today" is over, and a night hour must not rank as a green "next 2h").
-// One helper for both sort and pill so the two can never drift apart.
-// Callers fall back to the best-window peak, labelled "best".
-function contextScore(b: RunBoard, sort: SortMode, now: number): number | null {
+// or null when that context has no daylight (a night hour must not
+// rank as a green "next 2h"). 'today' follows the verdict logic: best
+// remaining daylight today, falling back to tomorrow's best daylight
+// once today is done — so after sunset the list plans tomorrow
+// instead of collapsing to overall peaks. One helper for both sort
+// and pill so the two can never drift apart. Callers fall back to
+// the best-window peak, labelled "best".
+function contextScore(b: RunBoard, sort: SortMode, now: number, day: 'today' | 'tomorrow' = 'today'): number | null {
   if (sort !== 'today' && sort !== 'next2h') return null;
-  const scores = b.hours
-    .filter((h) => h.hour.isDay && h.hour.time.getTime() + 3600_000 > now && (
-      sort === 'today'
-        ? dayKey(h.hour.time) === dayKey(new Date(now))
-        : h.hour.time.getTime() < now + 2 * 3600_000
-    ))
-    .map((h) => h.score);
+  const daylight = b.hours.filter((h) => h.hour.isDay && h.hour.time.getTime() + 3600_000 > now);
+  // The day is decided once for the whole board (sortDay) and passed
+  // in, so every card ranks by the same day even if one source point
+  // has a data gap at the daylight boundary.
+  const key = day === 'today' ? dayKey(new Date(now)) : tomorrowKey(now);
+  const scores = (sort === 'next2h'
+    ? daylight.filter((h) => h.hour.time.getTime() < now + 2 * 3600_000)
+    : daylight.filter((h) => dayKey(h.hour.time) === key)
+  ).map((h) => h.score);
   return scores.length ? Math.max(...scores) : null;
 }
 
@@ -397,8 +425,10 @@ export default function Downwind() {
       localStorage.setItem('foil-spots:sort', 'distance-asc');
     }
   } catch { /* private mode */ }
+  // Initial value is only for new users (no stored pref); an existing
+  // stored choice — including the old 'overall' default — is respected.
   const [storedSort, setStoredSort] = useStoredState<SortMode>(
-    'foil-spots:sort', 'overall', ['overall', 'today', 'next2h', 'distance-asc', 'distance-desc', 'soonest']);
+    'foil-spots:sort', DEFAULT_SORT, ['overall', 'today', 'next2h', 'distance-asc', 'distance-desc', 'soonest']);
   const wideLayout = useWideLayout();
   const [storedView, setStoredView] = useStoredState<'list' | 'map'>('foil-spots:view', 'list', ['list', 'map']);
   const [storedLayer, setStoredLayer] = useStoredState<'wind' | 'swell' | 'off'>('foil-spots:layer', 'wind', ['wind', 'swell', 'off']);
@@ -418,7 +448,7 @@ export default function Downwind() {
   const seed = !booted && searchParams.toString() === '';
   const view = param('view', ['list', 'map'] as const) ?? (seed ? storedView : 'list');
   const rawFilter = param('filter', ['all', 'harbour', 'coast'] as const) ?? (seed ? storedFilter : 'all');
-  const sort = param('sort', ['overall', 'today', 'next2h', 'distance-asc', 'distance-desc', 'soonest'] as const) ?? (seed ? storedSort : 'overall');
+  const sort = param('sort', ['overall', 'today', 'next2h', 'distance-asc', 'distance-desc', 'soonest'] as const) ?? (seed ? storedSort : DEFAULT_SORT);
   const layer = param('layer', ['wind', 'swell', 'off'] as const) ?? (seed ? storedLayer : 'wind');
   const openId = RUNS.some((r) => r.id === searchParams.get('run')) ? searchParams.get('run') : null;
   // A deep-linked run must be visible: if the effective filter would
@@ -444,7 +474,7 @@ export default function Downwind() {
   }, [setStoredFilter, writeParams]);
   const setSort = useCallback((v: SortMode) => {
     setStoredSort(v);
-    writeParams({ sort: v === 'overall' ? null : v }, true);
+    writeParams({ sort: v === DEFAULT_SORT ? null : v }, true);
   }, [setStoredSort, writeParams]);
   const setLayer = useCallback((v: 'wind' | 'swell' | 'off') => {
     setStoredLayer(v);
@@ -471,7 +501,7 @@ export default function Downwind() {
     const put = (k: string, v: string | null) => { if (v === null) desired.delete(k); else desired.set(k, v); };
     put('view', view === 'map' || searchParams.has('view') ? view : null);
     put('filter', filter === 'all' ? null : filter);
-    put('sort', sort === 'overall' ? null : sort);
+    put('sort', sort === DEFAULT_SORT ? null : sort);
     put('layer', layer === 'wind' ? null : layer);
     put('run', openId);
     if (desired.toString() !== searchParams.toString()) {
@@ -641,9 +671,10 @@ export default function Downwind() {
     // best-window peak, so the order stays meaningful after sunset
     // instead of collapsing to board order under a persisted sort.
     const byPeak = (a: RunBoard, b: RunBoard) => b.window.peak.score - a.window.peak.score;
+    const day = sortDay(board, now);
     const byContext = (a: RunBoard, b: RunBoard) => {
-      const sa = contextScore(a, sort, now);
-      const sb = contextScore(b, sort, now);
+      const sa = contextScore(a, sort, now, day);
+      const sb = contextScore(b, sort, now, day);
       if (sa === null || sb === null) return sa === sb ? byPeak(a, b) : sa === null ? 1 : -1;
       return sb - sa || byPeak(a, b);
     };
@@ -729,6 +760,9 @@ export default function Downwind() {
     next.set('view', v);
     return `/tauranga/downwind?${next.toString()}`;
   };
+  // Label for the default sort + its pills: Best today while daylight
+  // remains, Best tomorrow after (same helper the ranking uses).
+  const sortDayLabel = sortDay(board, Date.now());
   const tabItems = [
     { id: 'runs', label: 'Runs', to: tabHref('list'), active: view === 'list', onClick: () => setStoredView('list') },
     { id: 'weather', label: 'Weather', to: '/tauranga/weather', active: false },
@@ -795,8 +829,8 @@ export default function Downwind() {
           <label className="sort-label"><span className="sort-word">Sort</span>
             <select className="sort-select" value={sort} aria-label="Sort runs"
               onChange={(e) => startTransition(() => setSort(e.target.value as typeof sort))}>
+              <option value="today">Best {sortDayLabel}</option>
               <option value="overall">Best overall</option>
-              <option value="today">Best today</option>
               <option value="next2h">Best next 2 hours</option>
               <option value="soonest">Soonest best window</option>
               <option value="distance-asc">Distance: shortest first</option>
@@ -920,13 +954,13 @@ export default function Downwind() {
           {(wideLayout ? [0, 1] : [0]).map((col) => (
             <div className="card-col" key={col}>
               {shown.filter((_, i) => !wideLayout || i % 2 === col).map((b) => {
-                const cs = contextScore(b, sort, Date.now());
+                const cs = contextScore(b, sort, Date.now(), sortDayLabel);
                 return (
                   <RunCard key={b.run.id} board={b} groups={dayGroups.get(b.run.id)}
                     open={openId === b.run.id} onToggle={toggleCard}
                     showTip={showTip} moveTip={moveTip} hideTip={hideTip}
                     pillScore={cs ?? b.window.peak.score}
-                    pillLabel={cs === null ? 'best' : sort === 'today' ? 'today' : 'next 2h'} speedKmh={speedKmh} />
+                    pillLabel={cs === null ? 'best' : sort === 'today' ? sortDayLabel : 'next 2h'} speedKmh={speedKmh} />
                 );
               })}
             </div>
