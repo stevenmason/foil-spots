@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SPOTS, scoreSpot, type Spot } from './pump-scoring';
+import { SPOTS, scoreSpot, spotShortName, spotSlug, windDirectionNote, type Spot } from './pump-scoring';
 import { makeHour } from './test-helpers';
 import type { Hour } from './weather';
 
@@ -173,5 +173,40 @@ describe('wind/direction scoring unchanged by the extraction', () => {
     // after low: no tide weight either way).
     expect(scoreSpot(strand, afterLow(3.1, { windKn: 12, windDir: 270 }))).toBe(84);
     expect(scoreSpot(byName('Tauranga Marina'), afterLow(3.1, { windKn: 12, windDir: 270 }))).toBe(54);
+  });
+});
+
+describe('spot slugs and short names (map pins / deep links)', () => {
+  it('slugs are unique and URL-safe for every spot', () => {
+    const slugs = SPOTS.map((sp) => spotSlug(sp.name));
+    expect(new Set(slugs).size).toBe(SPOTS.length);
+    for (const s of slugs) expect(s).toMatch(/^[a-z0-9-]+$/);
+    expect(spotSlug('Sulphur Point Boat Ramp')).toBe('sulphur-point-boat-ramp');
+  });
+
+  it('short names drop the shared prefix/suffix only', () => {
+    expect(SPOTS.map((sp) => spotShortName(sp.name))).toEqual([
+      'Marina', 'Strand', 'Salisbury Wharf', 'Leisure Island', 'Sulphur Point',
+    ]);
+  });
+});
+
+describe('windDirectionNote', () => {
+  const marina = byName('Tauranga Marina'); // bad on westerlies 225–315°
+  const strandSpot = byName('Tauranga Strand'); // good on westerlies
+
+  it('names good/bad directions only once wind matters', () => {
+    expect(windDirectionNote(strandSpot, makeHour({ windKn: 12, windDir: 270 }))).toBe('good');
+    expect(windDirectionNote(marina, makeHour({ windKn: 12, windDir: 270 }))).toBe('bad');
+    // Calm: direction doesn't move the score, so no claim.
+    expect(windDirectionNote(marina, makeHour({ windKn: 3, windDir: 270 }))).toBeNull();
+    // Neutral direction for both.
+    expect(windDirectionNote(marina, makeHour({ windKn: 12, windDir: 90 }))).toBeNull();
+  });
+
+  it('handles ranges wrapping past north', () => {
+    const leisure = byName('Leisure Island Rock Start'); // bad 315–405°
+    expect(windDirectionNote(leisure, makeHour({ windKn: 12, windDir: 0 }))).toBe('bad');
+    expect(windDirectionNote(leisure, makeHour({ windKn: 12, windDir: 180 }))).toBeNull();
   });
 });

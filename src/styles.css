@@ -593,3 +593,35 @@ a.location-card:hover { border-color: var(--border-hover); }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* Dock-start map pins + labels. Leaflet's stylesheet is lazy-loaded
+   with the map chunk and lands AFTER this file, so these carry
+   .leaflet-container for specificity (same trap as the popup
+   overrides above): equal-specificity rules would lose and pins
+   would render Leaflet-white. Colours are the score tokens, so a
+   pin's green is the pill's green. */
+.leaflet-container .spot-pin-icon { background: transparent; border: none; }
+.spot-pin {
+  display: flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px; border-radius: 50%;
+  border: 2px solid var(--white);
+  color: var(--bg-deep); font-weight: 700; font-size: 0.85rem; line-height: 1;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--shadow) 55%, transparent);
+}
+.spot-pin.green { background: var(--green); }
+.spot-pin.amber { background: var(--amber); }
+.spot-pin.red { background: var(--red); color: var(--white); }
+.leaflet-container .spot-label {
+  background: color-mix(in srgb, var(--surface-2) 92%, transparent);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-pill);
+  color: var(--text); font-size: 0.72rem; font-weight: 600;
+  padding: 1px var(--space-2); box-shadow: none; white-space: nowrap;
+}
+.leaflet-container .spot-label::before { display: none; }
+/* Popup footer links (spot card / Google Maps), same slim link row
+   language as the verdict links. */
+.map-popup .tip-links { display: flex; align-items: center; gap: var(--space-2);
+  margin: var(--space-2) 0 0; font-size: 0.85rem; color: var(--muted-2); }
+.map-popup .tip-links a { color: var(--muted); text-decoration: underline;
+  text-underline-offset: 3px; padding: var(--space-1) 0; }
+.map-popup .tip-links a:hover { color: var(--text); }
