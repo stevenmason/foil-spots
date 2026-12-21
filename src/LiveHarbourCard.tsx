@@ -164,7 +164,7 @@ export default function LiveHarbourCard() {
             </div>
           )}
           <p className="live-source">
-            <LiveHarbourLink label="Port of Tauranga harbour conditions ↗" />
+            <LiveHarbourLink label="Tauranga harbour data ↗" />
           </p>
         </div>
       )}
