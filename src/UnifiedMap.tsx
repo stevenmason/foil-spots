@@ -7,7 +7,7 @@ import { SPOTS, scoreSpot, spotShortName, spotSlug } from './pump-scoring';
 import { SURF_SPOTS } from './surf-spots';
 import { scoreSurfSpot } from './surf-scoring';
 import type { Hour } from './weather';
-import { HOUR_MS, fmtDayLabel, fmtHour } from './nztime';
+import { HOUR_MS, compactDayFmt, fmtDayLabel, fmtHour } from './nztime';
 import { compass, tideKnown } from './conditions';
 import { fetchWindGrid } from './windgrid';
 import { useStoredState } from './hooks';
@@ -236,9 +236,15 @@ export default function UnifiedMap({ discipline, tabItems, data, area: areaProp,
     };
   }, [sel, show, area, coastByTime, harbourByTime]);
 
+  // Day segments under the slider, sized by hour count. Later days
+  // use the compact "Fri 25" label: the full "Fri, 25 Dec" clipped
+  // in the partial last segment at phone widths (its segment is
+  // only the hours left in the 72 h window), reading as a cut-off
+  // label rather than a day boundary.
   const timelineDays: { label: string; count: number }[] = [];
   for (const h of hours) {
-    const label = fmtDayLabel(h.time);
+    const full = fmtDayLabel(h.time);
+    const label = full === 'Today' || full === 'Tomorrow' ? full : compactDayFmt.format(h.time);
     const last = timelineDays[timelineDays.length - 1];
     if (last && last.label === label) last.count++;
     else timelineDays.push({ label, count: 1 });

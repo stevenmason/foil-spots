@@ -244,6 +244,7 @@ export default function Surf() {
         {view === 'spots' && hasData && verdict && (
           <section className="verdict" aria-label="Best spot verdict">
             <button type="button" className="verdict-main" onClick={() => jumpTo(verdict.board.spot.id)}>
+              <span className="verdict-chevron" aria-hidden>›</span>
               <span className="verdict-line">{verdict.label}: <strong className={light(verdict.scored.score)}>{verdict.board.spot.name}, {verdict.scored.score}</strong> · {fmtHour(verdict.scored.hour.time)}</span>
               <span className="verdict-sub">
                 {ft(verdict.scored.effectiveSwellM)} swell
@@ -293,6 +294,8 @@ export default function Surf() {
           <span className="legend-swatch amber" /> maybe
           <span className="legend-swatch red" /> no
           <span className="legend-now" /> white = now
+          <span aria-hidden>·</span> dimmed = night
+          <span aria-hidden>·</span> tap hour for detail
         </p>
       )}
       {view === 'spots' && (
@@ -307,8 +310,11 @@ export default function Surf() {
                   <span className="name">{spot.name}
                     {best && <span className={`window-line ${light(best.score)}`}>Best {dayFmt.format(best.hour.time)} {fmtHour(best.hour.time)}</span>}
                   </span>
+                  {/* Pill is best upcoming overall, not today's —
+                      labelled "best" like RunCard's fallback pill. */}
                   <span className={`pill ${light(best?.score ?? 0)}`} title={best ? `Best upcoming: ${best.score}` : undefined}>
                     {best?.score ?? '—'}<small>{best ? verdictWord(best.score) : '—'}</small>
+                    {best && <small className="pill-context">best</small>}
                   </span>
                   <span className="chevron" aria-hidden>{open === spot.id ? '▾' : '▸'}</span>
                 </button>
