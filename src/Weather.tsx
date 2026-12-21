@@ -14,8 +14,9 @@ import { combinedSwellFt, dominantSwell, tideExtrema } from './windgraph';
 // circles with direction arrows, wind/swell-by-hour graphs, swell
 // detail, tide high/low times. Every card except Forecast now is
 // collapsible with the choice remembered, same toggle as the graphs.
-// Shared by downwind and dock start; ?from=dock-start keeps the tab
-// bar pointing back at the spots list instead of the runs.
+// Shared by downwind, dock start and surf foil; ?from=dock-start /
+// ?from=surf-foil keeps the tab bar pointing back at the spots list
+// instead of the runs.
 
 const dayLabel = (d: Date) => (dayKey(d) === dayKey(new Date()) ? 'Today' : dayFmt.format(d));
 
@@ -52,6 +53,7 @@ function CollapsibleCard({ title, note, storageKey, children }: {
 export default function Weather() {
   const [searchParams] = useSearchParams();
   const fromDock = searchParams.get('from') === 'dock-start';
+  const fromSurf = searchParams.get('from') === 'surf-foil';
   const forecast = useForecast();
   const data = forecast.data ?? null;
   const error = forecast.error instanceof Error ? forecast.error.message : forecast.error ? String(forecast.error) : null;
@@ -78,6 +80,11 @@ export default function Weather() {
             <Tabs label="Dock start views" items={[
               { id: 'spots', label: 'Spots', to: '/tauranga/dock-start', active: false },
               { id: 'weather', label: 'Weather', to: '/tauranga/weather?from=dock-start', active: true },
+            ]} />
+          ) : fromSurf ? (
+            <Tabs label="Surf foil views" items={[
+              { id: 'spots', label: 'Spots', to: '/tauranga/surf-foil', active: false },
+              { id: 'weather', label: 'Weather', to: '/tauranga/weather?from=surf-foil', active: true },
             ]} />
           ) : (
             <Tabs label="Downwind views" items={[

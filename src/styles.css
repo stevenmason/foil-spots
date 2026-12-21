@@ -136,6 +136,16 @@ nav { display: flex; flex-wrap: wrap; gap: var(--space-2-5); justify-content: sp
    findable, kept on one line when the meta wraps on phones. No
    score colour — amber would read as "marginal". */
 .access-note { color: var(--text-2); font-weight: 600; white-space: nowrap; }
+/* Provisional surf-foil spots (phase 1): the banner under the crumbs
+   and the per-card tag keep placeholder scores from reading as
+   Steven's local rules. Amber border/text, not a score colour. */
+.provisional-note { background: var(--surface); border: 1px solid var(--amber);
+  border-radius: var(--radius); color: var(--amber-text); font-size: 0.88rem;
+  padding: var(--space-3); margin: 0 0 var(--space-3); }
+.spot-tag { display: inline-block; vertical-align: 2px; margin-left: var(--space-2);
+  border: 1px solid var(--amber); border-radius: var(--radius-pill);
+  color: var(--amber-text); font-size: 0.65rem; font-weight: 700;
+  letter-spacing: 0.04em; text-transform: uppercase; padding: 1px var(--space-2); }
 /* Dock-start meta is a <p> outside the card head: kill the UA bottom
    margin so its gap to the strips matches downwind's day-strips. */
 .card > .meta { margin-bottom: 0; }

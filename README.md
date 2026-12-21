@@ -23,8 +23,15 @@ npm run build    # production build into dist/ (deploy anywhere static)
   level, which ran ~50 min early against LINZ predictions.
 - `src/scoring.ts` — scores each run hourly (0–100) from direction, strength
   and tide; green ≥70, amber ≥40.
-- `src/App.tsx` — current conditions, run cards sorted by best upcoming
-  window, 72-hour score strip, expandable ideal conditions.
+- `src/App.tsx` — routes: downwind runs, surf foil (phase 1) and dock
+  start spots, sharing a Weather tab.
+- `src/surf-spots.ts` — surf-foil spot parameters Steven edits (swell
+  window/size, offshore direction, tide preference). Phase-1 spots are
+  provisional placeholders from public guides, labelled as such in the
+  UI, until Steven supplies his own.
+- `src/surf-scoring.ts` — generic surf-foil scoring (swell height/
+  direction/period, wind offshore↔onshore, tide preference) over the
+  coast forecast series.
 
 ## Data & licensing
 
@@ -42,7 +49,7 @@ npm run build    # production build into dist/ (deploy anywhere static)
 
 ## Roadmap ideas
 
-- Surf foiling + dock starting spot types.
+- Surf foil: replace provisional spots with Steven's, add map once pins are confirmed.
 - Session logging to calibrate scores.
 - Port of Tauranga live actuals (needs their permission; no public API).
 - Map view from the Spot Guide KML export.
