@@ -4,6 +4,7 @@ import Downwind from './Downwind';
 import Pump from './Pump';
 import Surf from './Surf';
 import Weather from './Weather';
+import BestSummary from './BestSummary';
 
 // Future-proof structure:
 //   /                      locations list
@@ -42,6 +43,7 @@ function Tauranga() {
     <main>
       <p className="crumbs"><Link to="/">Foil Spots</Link> / Tauranga</p>
       <h1>Tauranga</h1>
+      <BestSummary />
       <Link to="/tauranga/downwind" className="location-card">
         <span className="name">
           Downwind
