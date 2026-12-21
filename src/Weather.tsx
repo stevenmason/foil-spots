@@ -5,6 +5,7 @@ import { useForecast } from './useForecast';
 import { HOUR_MS, clockFmt, dayFmt, dayKey, fmtClock } from './nztime';
 import WindGraph, { SwellGraph } from './WindGraph';
 import Tabs from './Tabs';
+import LiveHarbourCard from './LiveHarbourCard';
 import { DirArrow, LiveHarbourLink, TideCircle, compass, ft, periodText, tideKnown, tideSince } from './conditions';
 import { combinedSwellFt, dominantSwell, tideExtrema } from './windgraph';
 
@@ -122,6 +123,8 @@ export default function Weather() {
           <p className="forecast-live"><LiveHarbourLink /></p>
         </section>
       )}
+
+      <LiveHarbourCard />
 
       {current && data && (
         <section className="overview graph-card" aria-label="Wind by hour">
