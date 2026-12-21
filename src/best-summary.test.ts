@@ -71,6 +71,40 @@ describe('bestSummary', () => {
     expect(s.entries[0].href).toBe('/tauranga/downwind?run=pink-buoy');
   });
 
+  it('breaks a pump tie the way the dock-start verdict does', () => {
+    // Today 12 kn southerly ties every pump spot at 72; tomorrow
+    // 12 kn easterly lifts Salisbury Wharf (good-wind range) to 84
+    // while the rest stay 72. The dock-start board sorts by best
+    // upcoming overall before its verdict picks, so its "Best
+    // today" names Salisbury; the summary must name the same spot,
+    // not the first spot in list order (Tauranga Marina).
+    const mid = { hoursSinceLow: 3, hoursSinceHigh: 9 };
+    const s = bestSummary({
+      harbour: [
+        makeHour({ time: nzTime(0, 11), windKn: 12, gustKn: 15, windDir: 180, ...mid }),
+        makeHour({ time: nzTime(1, 11), windKn: 12, gustKn: 15, windDir: 90, ...mid }),
+      ],
+      coast: [coastHour(nzTime(0, 11)), coastHour(nzTime(1, 11))],
+    }, nzTime(0, 9).getTime());
+    const pump = s.entries.find((e) => e.discipline.startsWith('Dock'));
+    expect(pump?.name).toBe('Salisbury Wharf');
+    expect(pump?.score).toBe(72);
+    expect(pump?.href).toBe('/tauranga/dock-start?spot=salisbury-wharf');
+  });
+
+  it('omits the downwind row when only night hours remain', () => {
+    // Data gap: the forecast ends tonight. The verdict fallback
+    // peak is 11pm (score 100 for Sulphur Point); showing it under
+    // "Best tomorrow" would break the daylight-only rule, so the
+    // summary shows no rows and the empty-state wording instead.
+    const s = bestSummary({
+      harbour: [makeHour({ time: nzTime(0, 23), isDay: false })],
+      coast: [coastHour(nzTime(0, 23), { isDay: false })],
+    }, nzTime(0, 21).getTime());
+    expect(s.day).toBe('tomorrow');
+    expect(s.entries).toEqual([]);
+  });
+
   it('returns no entries for an empty forecast', () => {
     const s = bestSummary({ harbour: [], coast: [] }, nzTime(0, 9).getTime());
     expect(s.entries).toEqual([]);

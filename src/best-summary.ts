@@ -67,8 +67,14 @@ function windowText<T extends Scored>(hours: T[], peak: T, now: number): string 
 
 // A spot board's pick: best daylight hour on the summary day, else
 // best upcoming daylight (the discipline verdicts' fallback chain).
-// Ties keep the earliest hour / first spot, matching the pages'
-// stable sorts.
+// Ties must break the way the discipline pages break them, or the
+// summary names one spot and the page it links to another: the
+// pages sort their board by best upcoming daylight overall first,
+// then stable-sort by the verdict day's peak, so a tie on the day
+// goes to the spot with the better overall peak (then spot order).
+// Calm pump days tie every spot at the same score, so this is the
+// common case, not a corner case. Within a spot, ties keep the
+// earliest hour, matching the pages' stable sorts.
 function pickSpot<T extends Scored>(
   boards: { hours: T[] }[], dayKeyWanted: string, now: number,
 ): { boardIndex: number; peak: T; onDay: boolean } | null {
@@ -81,11 +87,13 @@ function pickSpot<T extends Scored>(
     }
     return best;
   };
+  const overall = boards.map((b) => peakOf(b.hours, false)?.score ?? -1);
   for (const onDay of [true, false]) {
     let pick: { boardIndex: number; peak: T; onDay: boolean } | null = null;
     boards.forEach((b, boardIndex) => {
       const peak = peakOf(b.hours, onDay);
-      if (peak && (!pick || peak.score > pick.peak.score)) {
+      if (peak && (!pick || peak.score > pick.peak.score
+        || (peak.score === pick.peak.score && overall[boardIndex] > overall[pick.boardIndex]))) {
         pick = { boardIndex, peak, onDay };
       }
     });
@@ -119,7 +127,17 @@ export function bestSummary(data: ForecastData, now: number): BestSummaryData {
   if (top) {
     const windows = rankVerdictWindows(board, day, now);
     const { verdict: v } = pickVerdict(windows, top, day);
-    entries.push({
+    // Data-gap fallback: pickVerdict falls back to the best upcoming
+    // peak even when that peak is a night hour (bestWindow's pool
+    // drops the daylight rule when no daylight remains in the
+    // forecast). A green 100 at 11pm under a "Best tomorrow" heading
+    // breaks the daylight-only rule every other row follows, so
+    // only keep a fallback pick that is upcoming daylight on
+    // another day (its row carries that day's label). With no such
+    // pick the row is omitted, like surf/pump rows with no daylight.
+    const honestPick = windows.length > 0
+      || (v.hour.isDay && v.hour.time.getTime() + HOUR_MS > now);
+    if (honestPick) entries.push({
       discipline: 'Downwind',
       name: v.run.name,
       score: v.score,

@@ -7,6 +7,7 @@ import {
   HOUR_MS, clockFmt, compactDayFmt, dayFmt, dayKey, fmtDayLabel, fmtHour, nzHour, nzMinutes, tomorrowKey,
 } from './nztime';
 import { light } from './scoring';
+import { verdictWord } from './verdict';
 import { SPOTS, scoreSpot, spotSlug, type Spot } from './pump-scoring';
 import Tabs from './Tabs';
 import MapBoundary from './MapBoundary';
@@ -20,7 +21,7 @@ import { LiveHarbourLink, compass as compassShared, tideKnown as tideKnownShared
 // RunCard) instead of taxing every spots-list visit.
 const SpotMiniMap = lazy(() => import('./MiniMap').then((m) => ({ default: m.SpotMiniMap })));
 
-const verdict = (score: number) => score >= 70 ? 'ON' : score >= 40 ? 'MARGINAL' : 'OFF';
+const verdict = verdictWord;
 const compass = compassShared;
 // "tomorrow" wording for the verdict, matching Downwind (dayFmt alone
 // said "Best Sun, 21 Dec" the evening before).
@@ -232,6 +233,7 @@ export default function Pump() {
           <section className="verdict" aria-label="Best spot verdict">
             {v && (
               <button type="button" className="verdict-main" onClick={() => jumpTo(v.name)}>
+                <span className="verdict-chevron" aria-hidden>›</span>
                 <span className="verdict-line">{v.label}: <strong className={light(v.score)}>{v.name}, {v.score}</strong> · {v.when}</span>
                 <span className="verdict-sub">
                   {Math.round(v.hour.windKn)} kn {compass(v.hour.windDir)}
@@ -294,6 +296,8 @@ export default function Pump() {
           <span className="legend-swatch amber" /> maybe
           <span className="legend-swatch red" /> no
           <span className="legend-now" /> white = now
+          <span aria-hidden>·</span> dimmed = night
+          <span aria-hidden>·</span> tap hour for detail
         </p>
       )}
       {view === 'spots' && (
@@ -311,7 +315,12 @@ export default function Pump() {
               <span className="name">{spot.name}
                 {best && <span className={`window-line ${light(best.score)}`}>Best {dayFmt.format(best.h.time)} {fmtHour(best.h.time)}</span>}
               </span>
-              <span className={`pill ${light(best?.score ?? 0)}`}>{best?.score ?? '—'}<small>{best ? verdict(best.score) : '—'}</small></span>
+              {/* Pill is the best upcoming daylight score overall, not
+                  today's (the verdict/meta carry today) — label it
+                  "best" like RunCard's fallback pill, so it can't
+                  read as contradicting a lower Best-today verdict
+                  or summary row. */}
+              <span className={`pill ${light(best?.score ?? 0)}`} title={best ? `Best upcoming: ${best.score}` : undefined}>{best?.score ?? '—'}<small>{best ? verdict(best.score) : '—'}</small>{best && <small className="pill-context">best</small>}</span>
               <span className="chevron" aria-hidden>{open === spot.name ? '▾' : '▸'}</span>
             </button>
             <p className="meta">
