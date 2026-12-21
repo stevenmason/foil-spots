@@ -65,6 +65,9 @@ nav { display: flex; flex-wrap: wrap; gap: var(--space-2-5); justify-content: sp
   box-shadow: 0 1px 4px color-mix(in srgb, var(--shadow) 40%, transparent);
 }
 .view-toggle-top { display: flex; justify-content: center; }
+/* Heading sits closer under the tab bar than the default h1 margin
+   (Steven, 21 Dec 2026): 8px gap instead of 12px in tab views. */
+.view-toggle-top + h1 { margin-top: var(--space-2); }
 
 /* Verdict-led Runs/Spots header (layout A) */
 .verdict { background: var(--surface); border: 1px solid var(--border-strong);
