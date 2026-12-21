@@ -457,7 +457,7 @@ a.location-card:hover { border-color: var(--border-hover); }
 /* Cog button (mobile): icon-only so it fits top-left beside the
    centred tab bar; the panel it opens is a non-modal popover. */
 .options-btn {
-  pointer-events: auto;
+  pointer-events: auto; position: relative;
   display: inline-flex; align-items: center; justify-content: center;
   width: 40px; height: 40px; padding: 0;
   background: color-mix(in srgb, var(--surface-inset) 92%, transparent);
@@ -465,8 +465,19 @@ a.location-card:hover { border-color: var(--border-hover); }
   color: var(--text-2); cursor: pointer;
 }
 .options-btn[aria-expanded='true'] { background: var(--accent); color: var(--white); }
+/* Badge when Show differs from the arrival discipline: the control
+   lives in the options now, so the cog itself flags that the map
+   isn't showing the default spots (aria-label names which). */
+.options-badge {
+  position: absolute; top: -4px; right: -4px; width: 11px; height: 11px;
+  border-radius: 50%; background: var(--accent);
+  border: 2px solid var(--surface-inset);
+}
 .cog-icon { display: block; }
 .map-options { display: flex; gap: var(--space-1-5); flex-wrap: wrap; justify-content: center; }
+/* Slimmer segmented padding inside the options: the 4-way Show
+   control would otherwise make the card/popover needlessly wide. */
+.map-options .segmented button { padding-left: var(--space-2-5); padding-right: var(--space-2-5); }
 .map-options-label { color: var(--muted); font-size: 0.72rem; font-weight: 700;
   text-transform: uppercase; letter-spacing: 0.05em; }
 .map-note {
@@ -475,31 +486,34 @@ a.location-card:hover { border-color: var(--border-hover); }
   padding: var(--space-1-5) 14px; font-size: 0.82rem; cursor: pointer; min-height: 34px;
 }
 .map-note:disabled { opacity: 0.6; cursor: default; }
+/* Slimmer timeline card (Steven, 22 Dec 2026): tighter padding,
+   label and day rows, 24px slider track area — the play button
+   stays a 40px touch target and the slider thumb is unchanged. */
 .timeline {
   position: absolute; left: var(--space-3); right: var(--space-3);
   bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px)); z-index: 1000;
-  display: flex; gap: var(--space-3); align-items: center;
+  display: flex; gap: var(--space-2-5); align-items: center;
   background: color-mix(in srgb, var(--surface-inset) 94%, transparent);
   border: 1px solid var(--border-strong); border-radius: var(--radius-lg);
-  padding: var(--space-2-5) 14px; color: var(--text);
+  padding: var(--space-1-5) var(--space-3); color: var(--text);
 }
 .play-btn {
-  flex: none; width: 44px; height: 44px; border-radius: 50%; border: none;
-  background: var(--accent); color: var(--white); font-size: 1rem; cursor: pointer;
+  flex: none; width: 40px; height: 40px; border-radius: 50%; border: none;
+  background: var(--accent); color: var(--white); font-size: 0.95rem; cursor: pointer;
 }
 .timeline-main { flex: 1; min-width: 0; }
 .timeline-label { display: flex; flex-wrap: wrap; justify-content: space-between;
-  gap: var(--space-2-5); font-size: 0.9rem; margin-bottom: var(--space-1); }
+  gap: var(--space-2-5); font-size: 0.88rem; line-height: 1.25; }
 .timeline-label strong { white-space: nowrap; }
 .timeline-label span { color: var(--muted); white-space: normal; min-width: 0; }
-.timeline input[type='range'] { width: 100%; accent-color: var(--green); height: 28px; cursor: pointer; }
-.timeline-days { display: flex; color: var(--muted-2); font-size: 0.72rem; }
+.timeline input[type='range'] { width: 100%; accent-color: var(--green); height: 24px; margin: 0; cursor: pointer; }
+.timeline-days { display: flex; color: var(--muted-2); font-size: 0.72rem; line-height: 1.15; }
 .timeline-days span {
   text-align: center; border-left: 1px solid var(--border-strong);
   overflow: hidden; white-space: nowrap; min-width: 0;
 }
 /* Keep the OSM attribution clear of the timeline bar. */
-.map-mode .leaflet-control-attribution { margin-bottom: 110px; }
+.map-mode .leaflet-control-attribution { margin-bottom: 92px; }
 /* Popup overrides carry .leaflet-container for specificity: Leaflet's
    stylesheet is lazy-loaded with the map chunk and lands AFTER this
    file, so equal-specificity rules here would lose the cascade and
@@ -669,18 +683,13 @@ a.location-card:hover { border-color: var(--border-hover); }
   text-underline-offset: 3px; padding: var(--space-1) 0; }
 .map-popup .tip-links a:hover { color: var(--text); }
 
-/* Unified map: Show control (which disciplines' spots are on the
-   map) sits visible under the tab bar — it changes what the map is,
-   so it isn't buried in the cog options with animation settings. */
-.map-show { pointer-events: auto; }
-.map-show .segmented button { min-height: 40px; }
 /* Surf pins are rounded squares, pump pins circles, so the two are
    tellable apart in the All view before any label is read. */
 .spot-pin.surf { border-radius: 10px; }
 /* Legend for the All view, clear of the timeline bar. */
 .map-legend {
   position: absolute; left: var(--space-3);
-  bottom: calc(118px + env(safe-area-inset-bottom, 0px)); z-index: 1000;
+  bottom: calc(98px + env(safe-area-inset-bottom, 0px)); z-index: 1000;
   display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3);
   align-items: center; max-width: calc(100vw - 2 * var(--space-3));
   background: color-mix(in srgb, var(--surface-inset) 94%, transparent);
@@ -695,6 +704,5 @@ a.location-card:hover { border-color: var(--border-hover); }
 .legend-pin.surf { border-radius: 5px; }
 .map-legend-note { color: var(--muted); }
 @media (max-width: 640px) {
-  .map-show .segmented button { padding: var(--space-1-5) var(--space-2-5); font-size: 0.8rem; }
   .map-legend > .map-legend-note { display: none; }
 }

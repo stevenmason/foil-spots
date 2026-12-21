@@ -46,15 +46,17 @@ const surfShortName = (name: string) =>
 
 // The one map experience for all three disciplines (Steven, 22 Dec
 // 2026): whichever page you arrive from, the map opens showing that
-// discipline's spots; the Show control (visible under the tab bar,
-// not buried in options — it changes what the map *is*) switches to
-// Downwind / Surf / Pump / All. Arrival context wins over any
-// remembered choice: landing on the surf map to find pump pins
-// because of a choice made last week would read as a bug, so Show
-// lives in the URL (?show=all) for sharing/Back, defaults to the
-// arrival discipline, and is deliberately not persisted.
-// Secondary settings (area, animation) stay in the options card /
-// cog popover, matching the downwind map Steven settled on.
+// discipline's spots; the Show control switches to Downwind / Surf /
+// Pump / All. It started as a visible row under the tab bar, but
+// Steven moved it into the map options the same day to give the map
+// the screen space back — it leads the options card / cog popover,
+// and the cog carries a badge whenever Show differs from the
+// arrival discipline so a non-default map never looks unexplained.
+// Arrival context wins over any remembered choice: landing on the
+// surf map to find pump pins because of a choice made last week
+// would read as a bug, so Show lives in the URL (?show=all) for
+// sharing/Back, defaults to the arrival discipline, and is
+// deliberately not persisted.
 export default function UnifiedMap({ discipline, tabItems, data, area: areaProp, onArea, layer: layerProp, onLayer, selectedId, onSelect }: {
   discipline: MapDiscipline;
   tabItems: TabItem[];
@@ -264,7 +266,10 @@ export default function UnifiedMap({ discipline, tabItems, data, area: areaProp,
           <Tabs items={tabItems} label="Views" />
           <button type="button" ref={optionsBtnRef} className="options-btn" aria-expanded={optionsOpen}
             aria-controls="map-options" aria-haspopup="true"
-            aria-label="Map options" title="Map options" onClick={() => setOptionsOpen(!optionsOpen)}>
+            aria-label={`Map options, showing ${MAP_SHOW_LABELS[show]}`}
+            title={`Map options — showing ${MAP_SHOW_LABELS[show]}`}
+            onClick={() => setOptionsOpen(!optionsOpen)}>
+            {show !== discipline && <span className="options-badge" aria-hidden />}
             <svg className="cog-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden
               fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="12" cy="12" r="3.2" />
@@ -272,12 +277,11 @@ export default function UnifiedMap({ discipline, tabItems, data, area: areaProp,
             </svg>
           </button>
         </div>
-        <div className="map-show">
+        <div id="map-options" className={`map-options${optionsOpen ? ' open' : ''}`} aria-label="Map options">
+          <span className="map-options-label">Show</span>
           <Segmented options={['downwind', 'surf', 'pump', 'all'] as const} value={show}
             onChange={(v) => startTransition(() => setShow(v))}
             label="Spots to show" labels={MAP_SHOW_LABELS} />
-        </div>
-        <div id="map-options" className={`map-options${optionsOpen ? ' open' : ''}`} aria-label="Map options">
           {(show === 'downwind' || show === 'all') && (
             <>
               <span className="map-options-label">Downwind area</span>

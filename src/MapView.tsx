@@ -150,8 +150,8 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
           // (bottom); Leaflet's default 5px padding happily parks the
           // popup underneath both.
           layer.bindPopup(content, {
-            autoPanPaddingTopLeft: L.point(12, 180),
-            autoPanPaddingBottomRight: L.point(12, 140),
+            autoPanPaddingTopLeft: L.point(12, 120),
+            autoPanPaddingBottomRight: L.point(12, 120),
           });
           // Widths depend on the viewport at open time, not creation:
           // rotating the phone after lines are created otherwise leaves
@@ -215,8 +215,8 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
         }).addTo(map);
         const content = (): string => pinsRef.current.get(pin.id)?.html ?? '';
         marker.bindPopup(content, {
-          autoPanPaddingTopLeft: L.point(12, 180),
-          autoPanPaddingBottomRight: L.point(12, 140),
+          autoPanPaddingTopLeft: L.point(12, 120),
+          autoPanPaddingBottomRight: L.point(12, 120),
         });
         marker.on('popupopen', () => {
           const popup = marker.getPopup();
@@ -267,7 +267,7 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
     if ((runs.length || pins.length) && key !== fittedFor.current) {
       fittedFor.current = key;
       // A popup left open across the refit ends up parked under the
-      // tab bar / Show control (autopan only runs on open). Close it
+      // tab bar (autopan only runs on open). Close it
       // for the refit and reopen after, so autopan places it clear.
       const reopenId = selectedRef.current;
       const wasOpen = reopenId !== null && (
@@ -289,8 +289,11 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
         ...runs.flatMap((r) => r.run.path),
         ...pins.map((p) => [p.lat, p.lng] as [number, number]),
       ]), {
-        paddingTopLeft: [30, 150],
-        paddingBottomRight: [showLabels && pins.length ? 90 : 30, 140],
+        // Top clears just the tab bar now the Show control lives in
+        // the options; bottom clears the slim timeline, plus the
+        // All-view legend when labels are off.
+        paddingTopLeft: [30, 92],
+        paddingBottomRight: [showLabels && pins.length ? 90 : 30, showLabels ? 112 : 140],
         maxZoom: runs.length ? undefined : 14,
       });
       if (wasOpen && reopenId) {
