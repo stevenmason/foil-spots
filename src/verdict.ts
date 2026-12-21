@@ -39,30 +39,49 @@ export interface VerdictPick {
   hour: Hour;
 }
 
-// The verdict itself plus its second window. `top` is the best
-// upcoming run overall, used only as the fallback when the verdict
-// day has no daylight window at all (data gap).
+// The verdict itself plus its second window. `shown` is every run
+// on the board, used only for the fallback when the verdict day has
+// no daylight window at all (data gap). The verdict is null when no
+// upcoming daylight window exists anywhere: bestWindow drops its
+// daylight rule when a run has no daylight left (its peak can be a
+// night hour, e.g. 100 at 11pm when the forecast ends tonight), and
+// naming that as "Best tomorrow" would break the daylight-only rule
+// every other surface follows. Callers render no verdict
+// (the summary omits the row) rather than a night pick.
 export function pickVerdict(
-  windows: DayWindow[], top: RunBoard, day: 'today' | 'tomorrow',
-): { verdict: VerdictPick; second: DayWindow | undefined } {
+  windows: DayWindow[], shown: RunBoard[], day: 'today' | 'tomorrow', now: number,
+): { verdict: VerdictPick | null; second: DayWindow | undefined } {
   const best = windows[0];
-  const v: VerdictPick = best
+  // Fallback: best upcoming daylight peak on another day, ranked by
+  // rankScore like the verdict windows (hard-access −20 included).
+  // A board's window peak is its best upcoming daylight hour
+  // whenever one exists, so filtering peaks to upcoming daylight
+  // keeps exactly the honest candidates.
+  const fallback = best ? undefined : shown
+    .filter((b) => b.window.peak.hour.isDay
+      && b.window.peak.hour.time.getTime() + HOUR_MS > now)
+    .sort((a, b) => rankScore(b.run, b.window.peak.score) - rankScore(a.run, a.window.peak.score)
+      || b.window.peak.score - a.window.peak.score)[0];
+  const v: VerdictPick | null = best
     ? { label: `Best ${day}`, run: best.run, score: best.scored.score,
         when: `${fmtHour(best.start.hour.time)}–${fmtHour(new Date(best.end.hour.time.getTime() + HOUR_MS))}`,
         hour: best.scored.hour }
-    // No daylight window on the verdict day (data gap): fall
-    // back to the best upcoming peak rather than no verdict.
-    : { label: `Best ${['today', 'tomorrow'].includes(fmtDayLabel(top.window.peak.hour.time).toLowerCase()) ? fmtDayLabel(top.window.peak.hour.time).toLowerCase() : fmtDayLabel(top.window.peak.hour.time)}`,
-        run: top.run, score: top.window.peak.score,
-        when: `${fmtHour(top.window.start.hour.time)}–${fmtHour(new Date(top.window.end.hour.time.getTime() + HOUR_MS))}`,
-        hour: top.window.peak.hour };
+    : fallback
+      ? { label: `Best ${['today', 'tomorrow'].includes(fmtDayLabel(fallback.window.peak.hour.time).toLowerCase()) ? fmtDayLabel(fallback.window.peak.hour.time).toLowerCase() : fmtDayLabel(fallback.window.peak.hour.time)}`,
+          run: fallback.run, score: fallback.window.peak.score,
+          when: `${fmtHour(fallback.window.start.hour.time)}–${fmtHour(new Date(fallback.window.end.hour.time.getTime() + HOUR_MS))}`,
+          hour: fallback.window.peak.hour }
+      : null;
   // Second window (mockup A): the best other run's window on
   // the same verdict day, so a missed first window still
   // leaves a plan. Only when it is a genuinely different
   // opportunity — different run, decent score, peak well
-  // away from the verdict peak.
-  const second = windows
+  // away from the verdict peak. Windows are daylight-only by
+  // construction (bestDayWindow), and there is no second window
+  // without a verdict.
+  const second = v ? windows
     .find((w) => w.run.id !== v.run.id && w.scored.score >= 40
-      && Math.abs(w.scored.hour.time.getTime() - v.hour.time.getTime()) > 2 * HOUR_MS);
+      && Math.abs(w.scored.hour.time.getTime() - v.hour.time.getTime()) > 2 * HOUR_MS)
+    : undefined;
   return { verdict: v, second };
 }

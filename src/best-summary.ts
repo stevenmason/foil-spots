@@ -123,21 +123,15 @@ export function bestSummary(data: ForecastData, now: number): BestSummaryData {
 
   // Downwind: the Runs verdict itself (rankVerdictWindows applies
   // the hard-access −20 ranking; the score shown stays actual).
-  const top = board[0];
-  if (top) {
+  if (board.length) {
     const windows = rankVerdictWindows(board, day, now);
-    const { verdict: v } = pickVerdict(windows, top, day);
-    // Data-gap fallback: pickVerdict falls back to the best upcoming
-    // peak even when that peak is a night hour (bestWindow's pool
-    // drops the daylight rule when no daylight remains in the
-    // forecast). A green 100 at 11pm under a "Best tomorrow" heading
-    // breaks the daylight-only rule every other row follows, so
-    // only keep a fallback pick that is upcoming daylight on
-    // another day (its row carries that day's label). With no such
-    // pick the row is omitted, like surf/pump rows with no daylight.
-    const honestPick = windows.length > 0
-      || (v.hour.isDay && v.hour.time.getTime() + HOUR_MS > now);
-    if (honestPick) entries.push({
+    // pickVerdict's fallback is daylight-only (null when only night
+    // hours remain, e.g. a green 100 at 11pm as the forecast ends
+    // tonight), so a null verdict omits the row, like surf/pump
+    // rows with no daylight. A fallback pick from another day
+    // carries that day's label in the row.
+    const { verdict: v } = pickVerdict(windows, board, day, now);
+    if (v) entries.push({
       discipline: 'Downwind',
       name: v.run.name,
       score: v.score,

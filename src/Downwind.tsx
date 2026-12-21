@@ -180,8 +180,9 @@ export default function Downwind() {
     () => new Map(board.map((b) => [b.run.id, groupByDay(b.hours)])),
     [board],
   );
-  // Verdict fallback peak, ranked with the access penalty like the list.
-  const top = [...shown].sort(byRankPeak)[0];
+  // Any shown run gates the verdict section; pickVerdict ranks its
+  // own daylight-only fallback from the shown board (verdict.ts).
+  const top = shown[0];
   // Verdict day windows ranked like the default sort (verdict.ts).
   const verdictDay = sortDay(board, Date.now());
   const verdictWindows = useMemo(
@@ -217,9 +218,13 @@ export default function Downwind() {
           // Verdict-led Runs (layout A): answer "is it on, where, when"
           // in one sentence, with the window's own conditions. Current
           // conditions live on the Weather tab, not as pills here.
-          const { verdict: v, second } = pickVerdict(verdictWindows, top, verdictDay);
+          const { verdict: v, second } = pickVerdict(verdictWindows, shown, verdictDay, Date.now());
           return (
             <section className="verdict" aria-label="Best run verdict">
+              {/* v is null when no upcoming daylight window exists
+                  (data gap ending tonight): no verdict line rather
+                  than a night hour named best; links stay. */}
+              {v && (
               <button type="button" className="verdict-main" onClick={() => jumpToRun(v.run.id)}>
                 <span className="verdict-chevron" aria-hidden>›</span>
                 <span className="verdict-line">{v.label}: <strong className={light(v.score)}>{v.run.name}, {v.score}</strong> · {v.when}</span>
@@ -242,6 +247,7 @@ export default function Downwind() {
                   </span>
                 )}
               </button>
+              )}
               {/* No NOW condition pills here: they duplicated the
                   Weather tab and read as contradicting a future
                   verdict. One slim link row keeps the tap path. */}
