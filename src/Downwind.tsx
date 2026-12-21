@@ -126,6 +126,20 @@ export default function Downwind() {
     const v = Number(localStorage.getItem('foil-spots:speed'));
     return v >= 5 && v <= 20 ? v : 12;
   });
+  // Ability only sets each card's ~time estimate, so it sits behind
+  // a labelled toggle instead of competing with filter/sort (the
+  // controls that change the list) on first load. The current value
+  // stays visible on the toggle, and the open state is remembered
+  // so anyone who wants the slider out keeps it out.
+  const [abilityOpen, setAbilityOpen] = useState(
+    () => localStorage.getItem('foil-spots:ability-open') === '1',
+  );
+  const toggleAbility = () => {
+    setAbilityOpen((open) => {
+      localStorage.setItem('foil-spots:ability-open', open ? '0' : '1');
+      return !open;
+    });
+  };
   const wideLayout = useWideLayout();
   const [hourIdx, setHourIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -342,6 +356,7 @@ export default function Downwind() {
           return (
             <section className="verdict" aria-label="Best run verdict">
               <button type="button" className="verdict-main" onClick={() => jumpToRun(v.run.id)}>
+                <span className="verdict-chevron" aria-hidden>›</span>
                 <span className="verdict-line">{v.label}: <strong className={light(v.score)}>{v.run.name}, {v.score}</strong> · {v.when}</span>
                 <span className="verdict-sub">
                   {Math.round(v.hour.windKn)} kn {compass(v.hour.windDir)}
@@ -386,13 +401,23 @@ export default function Downwind() {
               <option value="distance-desc">Distance: longest first</option>
             </select>
           </label>
-          <label className="sort-label ability">Ability
-            <span className="ability-end">Beginner</span>
-            <input type="range" min={5} max={20} step={1} value={speedKmh} aria-label="Ability, average speed in kilometres per hour"
-              onChange={(e) => { const v = Number(e.target.value); setSpeedKmh(v); localStorage.setItem('foil-spots:speed', String(v)); }} />
-            <span className="ability-end">Advanced</span>
-            <span className="ability-val">{speedKmh} km/h</span>
-          </label>
+          <button type="button" className="ability-toggle" aria-expanded={abilityOpen}
+            aria-controls="ability-panel" onClick={toggleAbility}>
+            Ability <strong>{speedKmh} km/h</strong>
+            <span className="chevron" aria-hidden>{abilityOpen ? '▾' : '▸'}</span>
+          </button>
+          {abilityOpen && (
+            <div className="ability-panel" id="ability-panel">
+              <span className="ability-hint">Sets each card's ~time estimate — scores don't change</span>
+              <label className="sort-label ability">
+                <span className="ability-end">Beginner</span>
+                <input type="range" min={5} max={20} step={1} value={speedKmh} aria-label="Ability, average speed in kilometres per hour"
+                  onChange={(e) => { const v = Number(e.target.value); setSpeedKmh(v); localStorage.setItem('foil-spots:speed', String(v)); }} />
+                <span className="ability-end">Advanced</span>
+                <span className="ability-val">{speedKmh} km/h</span>
+              </label>
+            </div>
+          )}
         </nav>
       </header>
 
@@ -496,6 +521,8 @@ export default function Downwind() {
           <span className="legend-swatch amber" /> maybe
           <span className="legend-swatch red" /> no
           <span className="legend-now" /> white = now
+          <span aria-hidden>·</span> dimmed = night
+          <span aria-hidden>·</span> tap hour for detail
         </p>
       )}
       {view === 'list' && (
@@ -515,7 +542,7 @@ export default function Downwind() {
                     showTip={showTip} moveTip={moveTip} hideTip={hideTip}
                     pillScore={cs ?? b.window.peak.score}
                     pillLabel={cs === null ? 'best' : sort === 'today' ? sortDayLabel : 'next 2h'} speedKmh={speedKmh}
-                    ranked={isScoreSort(sort)} />
+                    ranked={isScoreSort(sort)} showArea={filter === 'all'} />
                 );
               })}
             </div>
