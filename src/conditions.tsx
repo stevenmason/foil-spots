@@ -64,11 +64,13 @@ export const tideKnown = (h: Hour): boolean => h.hoursSinceLow < 99 || h.hoursSi
 // Live harbour image: the Port regenerates it every few minutes at a
 // fixed URL, so stamp the click time on it — otherwise the browser
 // can serve a cached copy and "live" quietly goes stale.
-export function LiveHarbourLink({ className = 'jump-link' }: { className?: string }) {
+export function LiveHarbourLink({ className = 'jump-link', label = 'Live harbour data ↗' }: {
+  className?: string; label?: string;
+}) {
   return (
     <a className={className} href="https://www.port-tauranga.co.nz/cameras/potsum.jpg" target="_blank" rel="noreferrer"
       onClick={(e) => { e.currentTarget.href = `https://www.port-tauranga.co.nz/cameras/potsum.jpg?t=${Date.now()}`; }}>
-      Live harbour data ↗
+      {label}
     </a>
   );
 }

@@ -6,7 +6,7 @@ import { HOUR_MS, clockFmt, dayFmt, dayKey, fmtClock } from './nztime';
 import WindGraph, { SwellGraph } from './WindGraph';
 import Tabs from './Tabs';
 import LiveHarbourCard from './LiveHarbourCard';
-import { DirArrow, LiveHarbourLink, TideCircle, compass, ft, periodText, tideKnown, tideSince } from './conditions';
+import { DirArrow, TideCircle, compass, ft, periodText, tideKnown, tideSince } from './conditions';
 import { combinedSwellFt, dominantSwell, tideExtrema } from './windgraph';
 
 // Weather tab: the "what's it doing?" job, split out of the runs list
@@ -120,7 +120,6 @@ export default function Weather() {
               ? <><TideCircle levelM={current.seaLevelM} tide={current.tide} clipId="weather-tide-clip" /><span className="ov-label">Tide</span><strong>{current.tide}</strong><small>{tideSince(current) ?? ''}</small></>
               : <><span className="kpi-icon">—</span><span className="ov-label">Tide</span><strong>—</strong><small>no tide data</small></>}</div>
           </div>
-          <p className="forecast-live"><LiveHarbourLink /></p>
         </section>
       )}
 

@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { fetchActuals, type Actuals } from './actuals';
-import { DirArrow, compass } from './conditions';
+import { DirArrow, LiveHarbourLink, compass } from './conditions';
 import { fmtClock } from './nztime';
 
 // Live harbour readings (Windicator / Port of Tauranga Potsum).
@@ -87,7 +87,7 @@ export default function LiveHarbourCard() {
   return (
     <section className="overview collapsible-card" aria-label="Live harbour readings">
       <button type="button" className="wg-toggle" aria-expanded={open} aria-controls={panelId} onClick={toggle}>
-        <span>Live harbour readings <small className="updated">actuals, not forecast</small></span>
+        <span>Live harbour readings</span>
         <span className="chevron" aria-hidden>{open ? '▾' : '▸'}</span>
       </button>
       {open && (
@@ -163,6 +163,9 @@ export default function LiveHarbourCard() {
               </p>
             </div>
           )}
+          <p className="live-source">
+            <LiveHarbourLink label="Port of Tauranga harbour conditions ↗" />
+          </p>
         </div>
       )}
     </section>

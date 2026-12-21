@@ -276,8 +276,8 @@ a.location-card:hover { border-color: var(--border-hover); }
 .tide-circle-arrow { position: relative; color: var(--text); font-size: 0.95rem; }
 .jump-link { background: none; border: none; padding: 0; font: inherit; font-weight: 700;
   color: var(--green); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
-/* Live harbour link centred at the foot of the Forecast now card. */
-.forecast-live { text-align: center; margin: var(--space-3) 0 0; }
+/* Port harbour-conditions link centred at the foot of the live card. */
+.live-source { text-align: center; margin: var(--space-3) 0 var(--space-1); }
 .tide-times, .swell-detail { list-style: none; margin: 0; padding: 0; }
 .tide-times li, .swell-detail li { display: flex; align-items: center; gap: var(--space-3);
   padding: var(--space-2) 0; border-top: 1px solid var(--border); color: var(--text-2); }
