@@ -1,17 +1,14 @@
-// Surf-foil spots — PHASE 1, PROVISIONAL.
+// Surf-foil spots. Names and pins are Steven's (Surf_foil_spots.kmz,
+// 22 Dec 2026 — the KMZ carried no descriptions). The scoring numbers
+// are still placeholders derived from the public sources cited per
+// spot, translated into this file's fields by Muse — none of them is
+// Steven's local knowledge yet; the page heading carries a (beta)
+// marker.
 //
-// Steven has not supplied his surf-foil spots or rules yet (21 Dec
-// 2026). The four spots below exist only so the page, cards and
-// scoring model can be reviewed with real-shaped data. Every number
-// here is a placeholder derived from the public sources cited per
-// spot, translated into this file's fields by Muse — none of it is
-// Steven's local knowledge; the page heading carries a (beta) marker.
-//
-// TO REPLACE WITH STEVEN'S SPOTS: edit this list only. Each spot is
-// one object; scoring (src/surf-scoring.ts) reads these fields and
-// nothing else spot-specific. Fields Steven should confirm/supply
-// per spot:
-//   name, lat/lng (pin; optional until a map exists), notes,
+// TO TUNE: edit this list only. Each spot is one object; scoring
+// (src/surf-scoring.ts) reads these fields and nothing else
+// spot-specific. Fields Steven should confirm per spot:
+//   notes,
 //   access/crowd/hazards wording,
 //   swellDirIdealDeg   [from, to] degrees the swell should come FROM
 //                      (may wrap past 360, e.g. [350, 380] = N–NE)
@@ -34,11 +31,9 @@ export type TidePreference = 'any' | 'low' | 'low-mid' | 'mid' | 'mid-high' | 'h
 export interface SurfSpot {
   id: string;
   name: string;
-  // Pin for a future map / Google Maps link. Left unset on the
-  // provisional spots: a guessed pin presented as the spot would be
-  // worse than no pin. Steven to supply.
-  lat?: number;
-  lng?: number;
+  // Pin from Steven's KMZ (22 Dec 2026).
+  lat: number;
+  lng: number;
   notes: string;
   swellDirIdealDeg: [number, number];
   swellHeightM: { minM: number; idealMinM: number; idealMaxM: number; maxM: number };
@@ -51,7 +46,7 @@ export interface SurfSpot {
   source?: { label: string; url: string };
 }
 
-// Public sources behind the provisional numbers (accessed 21 Dec 2026):
+// Public sources behind the scoring numbers (accessed 21 Dec 2026):
 // - Foil Sports NZ, "Where to foil in Tauranga and Mount Maunganui":
 //   Playgrounds/Shark Alley, Main Beach and Tay Street/coast as
 //   surf-foil / wave-foil locations; Playgrounds best at lower tides
@@ -84,6 +79,7 @@ export const SURF_SPOTS: SurfSpot[] = [
   {
     id: 'playgrounds',
     name: 'Playgrounds (Shark Alley)',
+    lat: -37.6340917, lng: 176.1875596,
     notes: 'Between Motuotao (Rabbit) Island and Mussel Rock. Foil Sports NZ calls it an amazing surf-foil wave, often easier to access than Tay Street when the swell is big, best at lower tides with small-to-medium waves.',
     // No swell window published for Playgrounds specifically; the
     // Mount coast window (NE–E) is used as a placeholder.
@@ -100,6 +96,7 @@ export const SURF_SPOTS: SurfSpot[] = [
   {
     id: 'mount-main-beach',
     name: 'Mount Main Beach',
+    lat: -37.6317002, lng: 176.1824062,
     notes: 'Open beach at the base of Mauao. Foil Sports NZ: confident riders only, often busy with surfers, dumpy shore break mid-beach. Surf guides: best swell E/NE, offshore W/SW; Bay of Plenty NZ says mid-to-low tide works best and it fills up at high.',
     swellDirIdealDeg: [30, 100],
     swellHeightM: { minM: 0.35, idealMinM: 0.65, idealMaxM: 1.4, maxM: 2.5 },
@@ -113,7 +110,8 @@ export const SURF_SPOTS: SurfSpot[] = [
   },
   {
     id: 'tay-street',
-    name: 'Tay Street / Mount coast',
+    name: 'Tay Street',
+    lat: -37.6461484, lng: 176.2001773,
     notes: 'Open coast south of Main Beach. Foil Sports NZ: lines of swell for long foil rides, stiff offshore W/SW good for confident riders, any tide. Surf guides: best swell E/NE, offshore SW/W, all tides, more exposed than Main Beach.',
     swellDirIdealDeg: [30, 100],
     swellHeightM: { minM: 0.35, idealMinM: 0.65, idealMaxM: 1.5, maxM: 2.2 },
@@ -126,8 +124,9 @@ export const SURF_SPOTS: SurfSpot[] = [
     source: { label: 'SurfCheck NZ — Mt Maunganui Tay Street', url: 'https://surfcheck.nz/spots/mt-maunganui-tay/' },
   },
   {
-    id: 'papamoa',
-    name: 'Pāpāmoa (Domain)',
+    id: 'papamoa-domain',
+    name: 'Papamoa Domain',
+    lat: -37.6948406, lng: 176.2860603,
     notes: 'Long open beach south-east of the Mount. Surf guides: best swell E/NE, offshore SW/W, mid-to-high tide; Mōtītī Island shadows some easterly swell so it breaks smaller and quieter than the Mount.',
     swellDirIdealDeg: [30, 100],
     swellHeightM: { minM: 0.35, idealMinM: 0.65, idealMaxM: 1.4, maxM: 2.2 },

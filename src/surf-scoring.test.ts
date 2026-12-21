@@ -104,7 +104,7 @@ describe('swell scoring', () => {
   });
 
   it('exposure scale shrinks effective height (Pāpāmoa shadow)', () => {
-    const papamoa = SURF_SPOTS.find((s) => s.id === 'papamoa')!;
+    const papamoa = SURF_SPOTS.find((s) => s.id === 'papamoa-domain')!;
     const s = scoreSurfSpot(papamoa, goodHour());
     expect(s.effectiveSwellM).toBeCloseTo(0.9 * papamoa.swellScale, 5);
   });
