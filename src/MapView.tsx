@@ -12,16 +12,42 @@ export interface MapRun {
   popupHtml: string;
 }
 
+// A point spot on the unified map (surf / pump). `id` is
+// kind-prefixed ("surf:tay-street") so selection state can name any
+// item on the map without collisions between disciplines.
+export interface MapPin {
+  id: string;
+  kind: 'surf' | 'pump';
+  name: string;
+  shortName: string;
+  lat: number;
+  lng: number;
+  score: number; // score at the selected timeline hour
+  popupHtml: string;
+}
+
+// Score pin: the number is the point (colour alone would need a
+// legend and fails colour-blind readers), in the score's traffic
+// light. Shape distinguishes discipline when several are shown:
+// pump is a circle, surf a rounded square (the map legend says so).
+const pinIcon = (pin: MapPin): L.DivIcon => L.divIcon({
+  className: 'spot-pin-icon',
+  html: `<span class="spot-pin ${pin.kind} ${light(pin.score)}">${pin.score}</span>`,
+  iconSize: [34, 34],
+  iconAnchor: [17, 17],
+  popupAnchor: [0, -20],
+});
+
 // Leaflet evaluates function popup content when the popup opens, and
 // setPopupContent accepts the same function at runtime — but its
 // types only admit that for bindPopup, not setPopupContent. This
 // wrapper is the one place that bridges the gap, typed to exactly
 // the lazy-content shape used here instead of `as any`.
-type LazyPopupLayer = L.Polyline & {
-  setPopupContent(content: string | (() => string)): L.Polyline;
+type LazyPopupLayer<T extends L.Layer> = T & {
+  setPopupContent(content: string | (() => string)): T;
 };
-const setLazyPopupContent = (layer: L.Polyline, content: () => string): void => {
-  (layer as LazyPopupLayer).setPopupContent(content);
+const setLazyPopupContent = <T extends L.Layer>(layer: T, content: () => string): void => {
+  (layer as LazyPopupLayer<T>).setPopupContent(content);
 };
 
 // Per-run Leaflet layers kept together, rather than stashing extra
@@ -33,8 +59,31 @@ interface RunLayers {
   html: string;
 }
 
-export default function MapView({ runs, grid, gridHour, layer, swells }: {
+interface PinLayers {
+  marker: L.Marker;
+  html: string;
+  score: number;
+  labelled: boolean;
+}
+
+// The one map for every discipline (Steven, 22 Dec 2026): downwind
+// run lines and/or surf/pump score pins, chosen by the Show control
+// in UnifiedMap. Wind/swell animation layers ride along whichever
+// spots are shown.
+export default function MapView({ runs, pins = [], showLabels = true, selectedId = null, onSelect, grid, gridHour, layer, swells }: {
   runs: MapRun[];
+  pins?: MapPin[];
+  // Permanent name labels beside pins. Off when everything is shown:
+  // nine labels over the harbour cluster at the all-spots zoom are
+  // an unreadable pile; tap a pin for its name instead.
+  showLabels?: boolean;
+  // Kind-prefixed id ("downwind:<run>", "surf:<id>", "pump:<slug>")
+  // whose popup should be open (deep link / Back-forward).
+  selectedId?: string | null;
+  // Pin/line clicks write selection back; popup close clears it
+  // (closedId says whose popup closed, so the page only clears a
+  // selection it owns).
+  onSelect?: (id: string | null, closedId?: string) => void;
   grid?: WindGrid | null;
   gridHour: number;
   layer: 'wind' | 'swell' | 'off';
@@ -43,6 +92,21 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
   const ref = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const linesRef = useRef<Map<string, RunLayers>>(new Map());
+  const pinsRef = useRef<Map<string, PinLayers>>(new Map());
+  const onSelectRef = useRef(onSelect);
+  onSelectRef.current = onSelect;
+  const selectedRef = useRef(selectedId);
+  selectedRef.current = selectedId;
+  // Set during teardown: map.remove() closes any open popup, and
+  // that popupclose must not clear the selection — switching to the
+  // list tab with a popup open should land on that item's card.
+  const tearingDownRef = useRef(false);
+  // Suppress popupclose->clear-selection while we close a popup
+  // ourselves (refit after a Show switch, or the selected item
+  // leaving the shown set): the selection survives the switch and
+  // its popup reopens, autopanned clear of the controls, when the
+  // item is shown again.
+  const suppressCloseRef = useRef(false);
   const fittedFor = useRef<string>('');
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const animRef = useRef({ grid, gridHour, layer, swells });
@@ -50,6 +114,7 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
 
   useEffect(() => {
     if (!ref.current) return;
+    tearingDownRef.current = false; // StrictMode remount after teardown
     if (!mapRef.current) {
       mapRef.current = L.map(ref.current, { zoomControl: false,
         // No CSS zoom animation: leaving for the list mid-animation
@@ -85,7 +150,7 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
           // (bottom); Leaflet's default 5px padding happily parks the
           // popup underneath both.
           layer.bindPopup(content, {
-            autoPanPaddingTopLeft: L.point(12, 120),
+            autoPanPaddingTopLeft: L.point(12, 180),
             autoPanPaddingBottomRight: L.point(12, 140),
           });
           // Widths depend on the viewport at open time, not creation:
@@ -101,7 +166,15 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
           });
           // Reset to the lazy function on close so the next open
           // re-evaluates it (see setLazyPopupContent above).
-          layer.on('popupclose', () => setLazyPopupContent(layer, content));
+          layer.on('popupclose', () => {
+            setLazyPopupContent(layer, content);
+            const id = `downwind:${run.id}`;
+            if (!tearingDownRef.current && !suppressCloseRef.current && selectedRef.current === id) onSelectRef.current?.(null, id);
+          });
+          layer.on('click', () => {
+            const id = `downwind:${run.id}`;
+            if (selectedRef.current !== id) onSelectRef.current?.(id);
+          });
         };
         bindLazy(line);
         // A 5px line is a hard tap target on a phone; an invisible wider
@@ -121,6 +194,7 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
       if (entry.line.isPopupOpen()) entry.line.setPopupContent(popupHtml);
       if (entry.hit.isPopupOpen()) entry.hit.setPopupContent(popupHtml);
     }
+    suppressCloseRef.current = true;
     for (const [id, entry] of linesRef.current) {
       if (!seen.has(id)) {
         entry.line.remove();
@@ -129,17 +203,122 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
         linesRef.current.delete(id);
       }
     }
-    const key = runs.map((r) => r.run.id).sort().join(',');
-    if (runs.length && key !== fittedFor.current) {
-      fittedFor.current = key;
-      // Keep fitted runs clear of the centred controls (top) and the
-      // timeline bar (bottom), not just 30px from the screen edges.
-      map.fitBounds(L.latLngBounds(runs.flatMap((r) => r.run.path)), {
-        paddingTopLeft: [30, 110],
-        paddingBottomRight: [30, 140],
-      });
+    const seenPins = new Set<string>();
+    for (const pin of pins) {
+      seenPins.add(pin.id);
+      let entry = pinsRef.current.get(pin.id);
+      if (!entry) {
+        const marker = L.marker([pin.lat, pin.lng], {
+          icon: pinIcon(pin),
+          title: `${pin.name} — score ${pin.score}`,
+          keyboard: true,
+        }).addTo(map);
+        const content = (): string => pinsRef.current.get(pin.id)?.html ?? '';
+        marker.bindPopup(content, {
+          autoPanPaddingTopLeft: L.point(12, 180),
+          autoPanPaddingBottomRight: L.point(12, 140),
+        });
+        marker.on('popupopen', () => {
+          const popup = marker.getPopup();
+          if (popup) {
+            popup.options.maxWidth = Math.min(300, window.innerWidth - 48);
+            popup.options.minWidth = Math.min(240, window.innerWidth - 64);
+            popup.update();
+          }
+        });
+        marker.on('popupclose', () => {
+          setLazyPopupContent(marker, content);
+          if (!tearingDownRef.current && !suppressCloseRef.current && selectedRef.current === pin.id) onSelectRef.current?.(null, pin.id);
+        });
+        marker.on('click', () => {
+          if (selectedRef.current !== pin.id) onSelectRef.current?.(pin.id);
+        });
+        entry = { marker, html: pin.popupHtml, score: pin.score, labelled: false };
+        pinsRef.current.set(pin.id, entry);
+      }
+      entry.html = pin.popupHtml;
+      if (entry.score !== pin.score) {
+        entry.score = pin.score;
+        entry.marker.setIcon(pinIcon(pin));
+        entry.marker.options.title = `${pin.name} — score ${pin.score}`;
+      }
+      if (entry.marker.isPopupOpen()) entry.marker.setPopupContent(pin.popupHtml);
+      // Permanent short-name label beside the pin: anonymous dots a
+      // kilometre apart help nobody, and hover-only labels don't
+      // exist on touch. Hidden in the All view (see showLabels).
+      if (showLabels && !entry.labelled) {
+        entry.marker.bindTooltip(pin.shortName, {
+          permanent: true, direction: 'right', offset: L.point(14, 0), className: 'spot-label',
+        });
+        entry.labelled = true;
+      } else if (!showLabels && entry.labelled) {
+        entry.marker.unbindTooltip();
+        entry.labelled = false;
+      }
     }
-  }, [runs]);
+    for (const [id, entry] of pinsRef.current) {
+      if (!seenPins.has(id)) {
+        entry.marker.remove();
+        pinsRef.current.delete(id);
+      }
+    }
+    suppressCloseRef.current = false;
+    const key = [...runs.map((r) => `downwind:${r.run.id}`), ...pins.map((p) => p.id)].sort().join(',');
+    if ((runs.length || pins.length) && key !== fittedFor.current) {
+      fittedFor.current = key;
+      // A popup left open across the refit ends up parked under the
+      // tab bar / Show control (autopan only runs on open). Close it
+      // for the refit and reopen after, so autopan places it clear.
+      const reopenId = selectedRef.current;
+      const wasOpen = reopenId !== null && (
+        pinsRef.current.get(reopenId)?.marker.isPopupOpen()
+        || (reopenId.startsWith('downwind:')
+          && (linesRef.current.get(reopenId.slice(9))?.line.isPopupOpen()
+            || linesRef.current.get(reopenId.slice(9))?.hit.isPopupOpen())));
+      if (wasOpen) {
+        suppressCloseRef.current = true;
+        map.closePopup();
+        suppressCloseRef.current = false;
+      }
+      // Keep fitted spots clear of the centred controls (top) and
+      // the timeline bar (bottom), not just 30px from the edges.
+      // Pins-only views cap the zoom so a tight cluster (pump spots)
+      // doesn't fill a wide desktop with empty bay; room on the
+      // right for permanent labels when they're on.
+      map.fitBounds(L.latLngBounds([
+        ...runs.flatMap((r) => r.run.path),
+        ...pins.map((p) => [p.lat, p.lng] as [number, number]),
+      ]), {
+        paddingTopLeft: [30, 150],
+        paddingBottomRight: [showLabels && pins.length ? 90 : 30, 140],
+        maxZoom: runs.length ? undefined : 14,
+      });
+      if (wasOpen && reopenId) {
+        requestAnimationFrame(() => {
+          const pin = pinsRef.current.get(reopenId);
+          if (pin) { pin.marker.openPopup(); return; }
+          if (reopenId.startsWith('downwind:')) {
+            linesRef.current.get(reopenId.slice(9))?.line.openPopup();
+          }
+        });
+      }
+    }
+  }, [runs, pins, showLabels]);
+
+  // Deep link / Back-forward: open the selected item's popup when
+  // the URL names one that isn't open. Clicks already open theirs
+  // via Leaflet, so this only fires for arrivals and history moves.
+  useEffect(() => {
+    if (!selectedId) return;
+    const pin = pinsRef.current.get(selectedId);
+    if (pin && !pin.marker.isPopupOpen()) { pin.marker.openPopup(); return; }
+    if (selectedId.startsWith('downwind:')) {
+      const entry = linesRef.current.get(selectedId.slice('downwind:'.length));
+      if (entry && !entry.line.isPopupOpen() && !entry.hit.isPopupOpen()) entry.line.openPopup();
+    }
+    // runs/pins identity changes on every timeline scrub; only the
+    // selection (or the shown set changing under it) retriggers.
+  }, [selectedId, runs.length, pins.length]);
 
   useEffect(() => {
     let raf = 0;
@@ -313,10 +492,12 @@ export default function MapView({ runs, grid, gridHour, layer, swells }: {
   // so tile layers and listeners don't leak; refs reset so a remount —
   // including StrictMode's double-effect — builds a fresh map and refits.
   useEffect(() => () => {
+    tearingDownRef.current = true;
     mapRef.current?.stop();
     mapRef.current?.remove();
     mapRef.current = null;
     linesRef.current.clear();
+    pinsRef.current.clear();
     fittedFor.current = '';
   }, []);
 

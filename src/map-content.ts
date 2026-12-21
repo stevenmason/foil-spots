@@ -1,0 +1,177 @@
+import type { Run } from './runs';
+import type { Hour } from './weather';
+import {
+  directionVsIdeal, directionWord, light, strengthWord, swellComponentPenalty,
+  tideWord as downwindTideWord, type ScoredHour,
+} from './scoring';
+import { spotSlug, windDirectionNote, type Spot } from './pump-scoring';
+import type { SurfSpot } from './surf-spots';
+import {
+  degreesOutsideWindow, swellDirectionWord, swellSizeWord, tideWord as surfTideWord,
+  type SurfScoredHour,
+} from './surf-scoring';
+import { verdictWord } from './verdict';
+import { fmtDayLabel, fmtHour } from './nztime';
+import { compass, ft, periodText, tideKnown, tideSince } from './conditions';
+
+// Shared map popup / "why" content for the unified map (downwind run
+// lines, surf pins, pump pins on one map) and the list strip
+// tooltips, so every surface explains a score in the same words.
+// Extracted from Downwind/Pump/Surf when the map unified (22 Dec
+// 2026); the wording is theirs, unchanged.
+
+export type MapDiscipline = 'downwind' | 'surf' | 'pump';
+export type MapShow = MapDiscipline | 'all';
+
+export const MAP_SHOW_LABELS: Record<MapShow, string> = {
+  downwind: 'Downwind', surf: 'Surf', pump: 'Pump', all: 'All',
+};
+
+export const esc = (s: string) => s.replace(/[&<>"']/g, (c) =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+
+const bar = (name: string, v: number) =>
+  `<div class="tip-bar"><span>${name}</span><span class="bar"><span class="${light(v)}" style="width:${Math.round(v)}%"></span></span><span>${Math.round(v)}</span></div>`;
+
+const head = (name: string, score: number, kind: string, time: Date, extra = '') =>
+  `<div class="tip-head"><strong>${esc(name)}</strong>
+      <span class="pill ${light(score)}">${score}<small>${verdictWord(score)}</small></span></div>
+    <p class="tip-time">${kind} · ${fmtDayLabel(time)} ${fmtHour(time)}${extra}</p>`;
+
+// --- Downwind runs -------------------------------------------------
+
+const partWord = (v: number) => (v >= 80 ? 'ideal' : v >= 60 ? 'good' : v >= 40 ? 'okay' : v >= 20 ? 'poor' : 'wrong');
+
+export function downwindWhy(run: Run, s: ScoredHour): string[] {
+  const h = s.hour;
+  const out: string[] = [];
+  const dirFit = directionVsIdeal(h.windDir, s.variant);
+  const idealRange = `ideal ${dirFit.idealMin}–${dirFit.idealMax}°`;
+  out.push(`Direction ${directionWord(dirFit.outsideDeg)} — ${Math.round(h.windDir)}° ${compass(h.windDir)}, ${
+    dirFit.outsideDeg === 0 ? `inside ${idealRange}` : `${Math.round(dirFit.outsideDeg)}° outside ${idealRange}`}`);
+  out.push(`Strength ${strengthWord(h.windKn, s.variant.minWindKn)} — ${Math.round(h.windKn)} kn (gusting ${Math.round(h.gustKn)})`);
+  if (run.area === 'coast') {
+    const comps = h.swells.filter((c) => c.kind !== 'wind');
+    // Rank by scoring's own penalty, so the component named here is
+    // the one that actually cost the points.
+    const worst = comps.reduce((a, c) => {
+      const d = Math.abs(((c.dir - h.windDir + 540) % 360) - 180);
+      const penalty = swellComponentPenalty(c.heightM, c.dir, h.windDir);
+      return penalty > a.penalty ? { c, d, penalty } : a;
+    }, { c: comps[0], d: 0, penalty: -1 });
+    if (worst.c) {
+      const diff = Math.round(worst.d);
+      out.push(`Swell ${partWord(s.parts.swell)} — ${worst.c.kind} ${ft(worst.c.heightM)} ${compass(worst.c.dir)}, ${diff}° off the wind${diff > 60 ? ', bumps hard to read' : ', lining up with the run'}`);
+    }
+  } else if (!tideKnown(h)) {
+    out.push('Tide unknown — no sea-level data for this hour, scored neutrally');
+  } else {
+    const sinceText = tideSince(h);
+    const since = h.tide === 'incoming' ? h.hoursSinceLow : h.hoursSinceHigh;
+    const building = s.variant.tide === h.tide && since < (s.variant.tideOffsetH ?? 2);
+    out.push(`Tide ${downwindTideWord(s.parts.tide, building, since)} — ${h.tide}${sinceText ? `, ${sinceText}` : ''}${building ? ' (current still building after slack)' : s.parts.tide >= 60 ? ' (wind against tide, bumps stack up)' : ''}`);
+  }
+  if (!h.isDay) out.push('Night — excluded from best windows');
+  return out;
+}
+
+export function downwindPopup(run: Run, s: ScoredHour): string {
+  const h = s.hour;
+  return `<div class="map-popup">
+    ${head(run.name, s.score, 'Downwind run', h.time,
+      `${s.variantLabel ? ` · ${esc(s.variantLabel)}` : ''}${run.distanceKm ? ` · ${run.distanceKm} km` : ''}`)}
+    <ul>
+      <li>Wind ${Math.round(h.windKn)} kn ${compass(h.windDir)} (${Math.round(h.windDir)}°), gusting ${Math.round(h.gustKn)} kn</li>
+      ${run.area === 'coast' ? h.swells.map((c) => `<li>${c.kind === 'wind' ? 'Wind wave' : c.kind === 'primary' ? 'Swell' : 'Swell 2'} ${ft(c.heightM)} ${compass(c.dir)}${periodText(c.periodS)}</li>`).join('') : ''}
+      <li>${tideKnown(h) ? `Tide ${h.tide}${tideSince(h) ? ` · ${tideSince(h)}` : ''}` : 'Tide unknown'}</li>
+    </ul>
+    <div class="tip-bars">${bar('Direction', s.parts.direction)}${bar('Strength', s.parts.strength)}${run.area === 'coast' ? bar('Swell', s.parts.swell) : bar('Tide', s.parts.tide)}</div>
+    <ul class="tip-why">${downwindWhy(run, s).map((w) => `<li>${esc(w)}</li>`).join('')}</ul>
+    <p class="tip-notes">${esc(run.notes)}</p>
+    <p class="tip-links"><a href="#/tauranga/downwind?view=list&amp;run=${run.id}">Open run card →</a></p>
+  </div>`;
+}
+
+// --- Pump / dock start ----------------------------------------------
+
+export function pumpWhy(spot: Spot, h: Hour): string[] {
+  const windWord = h.windKn <= 5 ? 'calm — ideal'
+    : h.windKn <= 12 ? 'light'
+    : h.windKn <= 20 ? 'mid wind'
+    : 'strong — poor everywhere';
+  const dirNote = windDirectionNote(spot, h);
+  const out = [
+    `Wind ${windWord} — ${Math.round(h.windKn)} kn ${compass(h.windDir)} (${Math.round(h.windDir)}°), gusting ${Math.round(h.gustKn)} kn${
+      dirNote === 'good' ? ' · good direction for this spot'
+      : dirNote === 'bad' ? ' · bad direction for this spot' : ''}`,
+  ];
+  if (!tideKnown(h)) {
+    out.push('Tide unknown — no sea-level data for this hour, scored neutrally');
+  } else {
+    const sinceText = tideSince(h);
+    const pref = spot.tide === 'high-only' ? 'best at high, too shallow at low'
+      : spot.tide === 'high-best' ? 'near high is best'
+      : 'any tide';
+    out.push(`Tide ${h.tide}${sinceText ? `, ${sinceText}` : ''} — ${pref}`);
+  }
+  if (!h.isDay) out.push('Night — excluded from best windows');
+  return out;
+}
+
+export function pumpPopup(spot: Spot, h: Hour, score: number): string {
+  return `<div class="map-popup">
+    ${head(spot.name, score, 'Pump foil spot', h.time)}
+    <ul class="tip-why">${pumpWhy(spot, h).map((w) => `<li>${esc(w)}</li>`).join('')}</ul>
+    <p class="tip-notes">${esc(spot.notes)}</p>
+    <p class="tip-links"><a href="#/tauranga/dock-start?view=spots&amp;spot=${spotSlug(spot.name)}">Open spot card →</a>
+      <span aria-hidden>·</span>
+      <a href="https://www.google.com/maps?q=${spot.lat},${spot.lng}" target="_blank" rel="noreferrer">Google Maps ↗</a></p>
+  </div>`;
+}
+
+// --- Surf foil --------------------------------------------------------
+
+// Ideal swell window for display: a range wrapping past 360 (350–380)
+// reads 350–20, an exact 360 stays 360 (same rule as RunCard).
+const deg = (d: number) => (d === 360 ? 360 : ((d % 360) + 360) % 360);
+export const swellWindowText = (spot: SurfSpot) =>
+  `${deg(spot.swellDirIdealDeg[0])}–${deg(spot.swellDirIdealDeg[1])}°`;
+
+export function surfWhy(spot: SurfSpot, s: SurfScoredHour): string[] {
+  const h = s.hour;
+  const lines: string[] = [];
+  if (s.dominant) {
+    const outside = degreesOutsideWindow(s.dominant.dir, spot.swellDirIdealDeg);
+    lines.push(
+      `Swell ${swellSizeWord(spot, s.effectiveSwellM)} — ${ft(s.effectiveSwellM)} effective`
+      + ` from ${compass(s.dominant.dir)}${periodText(s.dominant.periodS)},`
+      + ` ${outside === 0 ? `inside ideal ${swellWindowText(spot)}` : `${Math.round(outside)}° ${swellDirectionWord(outside)} (${swellWindowText(spot)})`}`,
+    );
+  } else {
+    lines.push('Swell too small — no swell component in the forecast');
+  }
+  lines.push(`Wind ${s.windClass} — ${Math.round(h.windKn)} kn ${compass(h.windDir)}`
+    + ` (offshore is ${compass(spot.offshoreDirDeg)})`);
+  lines.push(`Tide — ${surfTideWord(spot, h)}${tideKnown(h) && tideSince(h) ? `, ${tideSince(h)}` : ''}`);
+  if (!h.isDay) lines.push('Night — excluded from best windows');
+  return lines;
+}
+
+export function surfPopup(spot: SurfSpot, s: SurfScoredHour): string {
+  const h = s.hour;
+  const tideCounts = spot.tidePreference !== 'any' && spot.tideStrength > 0;
+  return `<div class="map-popup">
+    ${head(spot.name, s.score, 'Surf foil spot', h.time)}
+    <ul>
+      ${h.swells.map((c) => `<li>${c.kind === 'wind' ? 'Wind wave' : c.kind === 'primary' ? 'Swell' : 'Swell 2'} ${ft(c.heightM)} ${compass(c.dir)}${periodText(c.periodS)}</li>`).join('')}
+      <li>Wind ${Math.round(h.windKn)} kn ${compass(h.windDir)} (${s.windClass}), gusting ${Math.round(h.gustKn)} kn</li>
+      <li>${tideKnown(h) ? `Tide ${h.tide}${tideSince(h) ? ` · ${tideSince(h)}` : ''} · ${h.seaLevelM.toFixed(1)} m` : 'Tide unknown'}</li>
+    </ul>
+    <div class="tip-bars">${bar('Swell', s.parts.swell)}${bar('Wind', s.parts.wind)}${tideCounts ? bar('Tide', s.parts.tide) : ''}</div>
+    <ul class="tip-why">${surfWhy(spot, s).map((w) => `<li>${esc(w)}</li>`).join('')}</ul>
+    <p class="tip-notes">${esc(spot.notes)}</p>
+    <p class="tip-links"><a href="#/tauranga/surf-foil?view=spots&amp;spot=${spot.id}">Open spot card →</a>
+      <span aria-hidden>·</span>
+      <a href="https://www.google.com/maps?q=${spot.lat},${spot.lng}" target="_blank" rel="noreferrer">Google Maps ↗</a></p>
+  </div>`;
+}

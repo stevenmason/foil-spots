@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Suspense, lazy, startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RUNS, type Run } from './runs';
 import type { Hour } from './weather';
 import { useForecast } from './useForecast';
@@ -9,22 +8,17 @@ import { useDownwindNav } from './useDownwindNav';
 import {
   HOUR_MS, clockFmt, dayFmt, dayKey, fmtDayLabel, fmtHour,
 } from './nztime';
-import { scoreRun, light, directionVsIdeal, directionWord, strengthWord, swellComponentPenalty, tideWord, type ScoredHour } from './scoring';
+import { scoreRun, light, type ScoredHour } from './scoring';
+import { downwindWhy } from './map-content';
+import UnifiedMap from './UnifiedMap';
 import {
   accessNote, bestWindow, byRankPeak, contextScore, isScoreSort, sortBoards, sortDay,
   type RunBoard,
 } from './daylogic';
 import { pickVerdict, rankVerdictWindows, verdictWord } from './verdict';
-// Leaflet is ~150 kB of the bundle and only the map view (here) / an
-// expanded card's mini-map (RunCard.tsx) need it, so load both on
-// demand instead of making every list-view visit (the common case,
-// often on a phone) download it.
-const MapView = lazy(() => import('./MapView'));
-import { fetchWindGrid } from './windgrid';
 import Tabs from './Tabs';
 import { LiveHarbourLink, compass, ft, periodText, tideKnown, tideSince } from './conditions';
 import { cssVar, type TokenName } from './theme';
-import MapBoundary from './MapBoundary';
 import { RunCard } from './RunCard';
 
 function groupByDay(hours: ScoredHour[]): [string, ScoredHour[]][] {
@@ -54,73 +48,13 @@ function Segmented<T extends string>({ options, value, onChange, label }: {
   );
 }
 
-const partWord = (v: number) => (v >= 80 ? 'ideal' : v >= 60 ? 'good' : v >= 40 ? 'okay' : v >= 20 ? 'poor' : 'wrong');
-
-function whyText(run: Run, s: ScoredHour): string[] {
-  const h = s.hour;
-  const out: string[] = [];
-  const dirFit = directionVsIdeal(h.windDir, s.variant);
-  const idealRange = `ideal ${dirFit.idealMin}–${dirFit.idealMax}°`;
-  out.push(`Direction ${directionWord(dirFit.outsideDeg)} — ${Math.round(h.windDir)}° ${compass(h.windDir)}, ${
-    dirFit.outsideDeg === 0 ? `inside ${idealRange}` : `${Math.round(dirFit.outsideDeg)}° outside ${idealRange}`}`);
-  out.push(`Strength ${strengthWord(h.windKn, s.variant.minWindKn)} — ${Math.round(h.windKn)} kn (gusting ${Math.round(h.gustKn)})`);
-  if (run.area === 'coast') {
-    const comps = h.swells.filter((c) => c.kind !== 'wind');
-    // Rank by scoring's own penalty, so the component named here is
-    // the one that actually cost the points (d*height named a large
-    // cross-swell over a small opposite swell penalised more).
-    const worst = comps.reduce((a, c) => {
-      const d = Math.abs(((c.dir - h.windDir + 540) % 360) - 180);
-      const penalty = swellComponentPenalty(c.heightM, c.dir, h.windDir);
-      return penalty > a.penalty ? { c, d, penalty } : a;
-    }, { c: comps[0], d: 0, penalty: -1 });
-    if (worst.c) {
-      const diff = Math.round(worst.d);
-      out.push(`Swell ${partWord(s.parts.swell)} — ${worst.c.kind} ${ft(worst.c.heightM)} ${compass(worst.c.dir)}, ${diff}° off the wind${diff > 60 ? ', bumps hard to read' : ', lining up with the run'}`);
-    }
-  } else if (!tideKnown(h)) {
-    out.push('Tide unknown — no sea-level data for this hour, scored neutrally');
-  } else {
-    const sinceText = tideSince(h);
-    // Correct direction but still inside the slack ramp (scoring.ts):
-    // the part is low because the current hasn't built yet, not
-    // because the tide is wrong — tideWord says "slack"/"poor"
-    // there instead of "Tide wrong" (fractional LINZ hours mean
-    // the turn hour is ~0.1h after low/high, never exactly 0).
-    const since = h.tide === 'incoming' ? h.hoursSinceLow : h.hoursSinceHigh;
-    const building = s.variant.tide === h.tide && since < (s.variant.tideOffsetH ?? 2);
-    out.push(`Tide ${tideWord(s.parts.tide, building, since)} — ${h.tide}${sinceText ? `, ${sinceText}` : ''}${building ? ' (current still building after slack)' : s.parts.tide >= 60 ? ' (wind against tide, bumps stack up)' : ''}`);
-  }
-  if (!h.isDay) out.push('Night — excluded from best windows');
-  return out;
-}
-
-function popupHtml(run: Run, s: ScoredHour): string {
-  const h = s.hour;
-  const bar = (name: string, v: number) =>
-    `<div class="tip-bar"><span>${name}</span><span class="bar"><span class="${light(v)}" style="width:${Math.round(v)}%"></span></span><span>${Math.round(v)}</span></div>`;
-  return `<div class="map-popup">
-    <div class="tip-head"><strong>${run.name}</strong>
-      <span class="pill ${light(s.score)}">${s.score}<small>${verdictWord(s.score)}</small></span></div>
-    <p class="tip-time">${fmtDayLabel(h.time)} ${fmtHour(h.time)}${s.variantLabel ? ` · ${s.variantLabel}` : ''}${run.distanceKm ? ` · ${run.distanceKm} km` : ''}</p>
-    <ul>
-      <li>Wind ${Math.round(h.windKn)} kn ${compass(h.windDir)} (${Math.round(h.windDir)}°), gusting ${Math.round(h.gustKn)} kn</li>
-      ${run.area === 'coast' ? h.swells.map((c) => `<li>${c.kind === 'wind' ? 'Wind wave' : c.kind === 'primary' ? 'Swell' : 'Swell 2'} ${ft(c.heightM)} ${compass(c.dir)}${periodText(c.periodS)}</li>`).join('') : ''}
-      <li>${tideKnown(h) ? `Tide ${h.tide}${tideSince(h) ? ` · ${tideSince(h)}` : ''}` : 'Tide unknown'}</li>
-    </ul>
-    <div class="tip-bars">${bar('Direction', s.parts.direction)}${bar('Strength', s.parts.strength)}${run.area === 'coast' ? bar('Swell', s.parts.swell) : bar('Tide', s.parts.tide)}</div>
-    <ul class="tip-why">${whyText(run, s).map((w) => `<li>${w}</li>`).join('')}</ul>
-    <p class="tip-notes">${run.notes}</p>
-  </div>`;
-}
-
 export default function Downwind() {
   const forecast = useForecast();
   const data = forecast.data ?? null;
   const error = forecast.error instanceof Error ? forecast.error.message : forecast.error ? String(forecast.error) : null;
   const {
     searchParams, view, filter, sort, layer, openId,
-    setFilter, setSort, setLayer, toggleCard, jumpToRun, setStoredView,
+    setFilter, setSort, setLayer, toggleCard, setOpenRun, jumpToRun, setStoredView,
   } = useDownwindNav(data !== null);
   const [speedKmh, setSpeedKmh] = useState(() => {
     const v = Number(localStorage.getItem('foil-spots:speed'));
@@ -141,51 +75,9 @@ export default function Downwind() {
     });
   };
   const wideLayout = useWideLayout();
-  const [hourIdx, setHourIdx] = useState(0);
-  const [playing, setPlaying] = useState(false);
-  const [optionsOpen, setOptionsOpen] = useState(false);
-  const optionsBtnRef = useRef<HTMLButtonElement>(null);
-  // Mobile map options are a non-modal popover anchored to the cog
-  // (top-left): a dialog would block the map for two small settings,
-  // and map apps (Google/Windy) keep layer controls as anchored
-  // popovers. Dismiss on outside tap or Esc, returning focus to the
-  // cog; desktop shows the options inline and never opens this.
-  useEffect(() => {
-    if (!optionsOpen) return;
-    const onDown = (e: PointerEvent) => {
-      if (!(e.target as Element | null)?.closest?.('.options-btn, .map-options')) {
-        setOptionsOpen(false);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { setOptionsOpen(false); optionsBtnRef.current?.focus(); }
-    };
-    window.addEventListener('pointerdown', onDown);
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('pointerdown', onDown);
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [optionsOpen]);
-  const windGrid = useQuery({
-    queryKey: ['wind-grid'],
-    queryFn: fetchWindGrid,
-    enabled: view === 'map' && layer === 'wind',
-    refetchInterval: 30 * 60_000,
-  });
-  useEffect(() => { if (view !== 'map') { setPlaying(false); setOptionsOpen(false); } }, [view]);
-  useEffect(() => {
-    if (!playing) return;
-    const t = setInterval(
-      () => setHourIdx((i) => (i + 1) % (maxIdxRef.current + 1 || 72)),
-      700,
-    );
-    return () => clearInterval(t);
-  }, [playing]);
   // Tooltip is fully imperative (one DOM node, no React state) so hovering
   // across hour cells never re-renders the board.
   const tipRef = useRef<HTMLDivElement>(null);
-  const maxIdxRef = useRef(71);
   const moveTip = useCallback((x: number, y: number) => {
     const el = tipRef.current;
     if (el) {
@@ -250,7 +142,7 @@ export default function Downwind() {
           : 'Tide unknown'}</li>
       </ul>
       <div class="tip-bars">${bar('Direction', s.parts.direction)}${bar('Strength', s.parts.strength)}${run.area === 'coast' ? bar('Swell', s.parts.swell) : bar('Tide', s.parts.tide)}</div>
-      <ul class="tip-why">${whyText(run, s).map((w) => `<li>${w}</li>`).join('')}</ul>`;
+      <ul class="tip-why">${downwindWhy(run, s).map((w) => `<li>${w}</li>`).join('')}</ul>`;
     el.style.display = 'block';
     moveTip(x, y);
   }, [moveTip]);
@@ -296,33 +188,6 @@ export default function Downwind() {
     () => rankVerdictWindows(shown, verdictDay, Date.now()),
     [shown, verdictDay],
   );
-  const mapIdx = shown.length ? Math.min(hourIdx, Math.min(...shown.map((b) => b.hours.length)) - 1) : 0;
-  const maxIdx = shown.length ? Math.min(...shown.map((b) => b.hours.length)) - 1 : 71;
-  maxIdxRef.current = maxIdx;
-  // Stable identity so MapView's effect doesn't re-run (restyle 14 lines,
-  // rewrite popups, invalidateSize) on unrelated re-renders like toggling
-  // the Options panel.
-  const mapRuns = useMemo(
-    () => shown.map((b) => ({ run: b.run, score: b.hours[mapIdx].score, popupHtml: popupHtml(b.run, b.hours[mapIdx]) })),
-    [shown, mapIdx],
-  );
-  // First map open starts at the nearest forecast hour, like the
-  // overview — index 0 is the current clock hour's start, up to 59
-  // minutes stale late in the hour. Once only, so scrubbing back to
-  // index 0 (or toggling list/map) keeps the user's chosen hour.
-  const hourInitRef = useRef(false);
-  useEffect(() => {
-    if (hourInitRef.current || view !== 'map' || !shown.length) return;
-    hourInitRef.current = true;
-    const hs = shown[0].hours;
-    const now = Date.now();
-    let best = 0;
-    hs.forEach((h, i) => {
-      if (Math.abs(h.hour.time.getTime() - now) < Math.abs(hs[best].hour.time.getTime() - now)) best = i;
-    });
-    if (best) setHourIdx(best);
-  }, [view, shown]);
-
   // Runs | Weather | Map: Runs/Map are this route's view param (legacy
   // ?view=map links keep working), Weather is its own route. Tab
   // switches push history so Back returns to the previous tab.
@@ -442,78 +307,22 @@ export default function Downwind() {
         </p>
       )}
 
-      {view === 'map' && data && shown.length > 0 && (() => {
-        const idx = mapIdx;
-        const sel = shown[0].hours[idx];
-        return (
-          <div className="map-mode">
-            <MapBoundary fallback={<div className="map-full map-unavailable">Map unavailable — reload the page to retry, or switch back to List.</div>}>
-            <Suspense fallback={<div className="map-full" aria-label="Loading map" />}>
-            <MapView
-              runs={mapRuns}
-              grid={windGrid.data ?? null}
-              gridHour={(() => {
-                if (!windGrid.data) return 0;
-                const i = windGrid.data.times.findIndex((t) => new Date(t).getTime() >= sel.hour.time.getTime());
-                return i === -1 ? windGrid.data.times.length - 1 : i;
-              })()}
-              layer={layer}
-              // Wavefronts are a coast phenomenon: always the coast
-              // point's components at the selected time, not whichever
-              // area the top-ranked/filtered run happens to use.
-              swells={data.coast.find((h) => h.time.getTime() === sel.hour.time.getTime())?.swells ?? sel.hour.swells}
-            />
-            </Suspense>
-            </MapBoundary>
-            <div className="map-controls">
-              <div className="map-controls-row">
-                <Tabs items={tabItems} label="Downwind views" />
-                <button type="button" ref={optionsBtnRef} className="options-btn" aria-expanded={optionsOpen}
-                  aria-controls="map-options" aria-haspopup="true"
-                  aria-label="Map options" title="Map options" onClick={() => setOptionsOpen(!optionsOpen)}>
-                  <svg className="cog-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden
-                    fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                    <circle cx="12" cy="12" r="3.2" />
-                    <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.51 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.24.6.86 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1Z" />
-                  </svg>
-                </button>
-              </div>
-              <div id="map-options" className={`map-options${optionsOpen ? ' open' : ''}`} aria-label="Map options">
-                <span className="map-options-label">Area</span>
-                <Segmented options={['all', 'harbour', 'coast'] as const} value={filter} onChange={(v) => startTransition(() => setFilter(v))} label="Area filter" />
-                <span className="map-options-label">Animation</span>
-                <Segmented options={['wind', 'swell', 'off'] as const} value={layer} onChange={setLayer} label="Animation layer" />
-              </div>
-              {layer === 'wind' && windGrid.isError && (
-                <button type="button" className="map-note" onClick={() => windGrid.refetch()}
-                  disabled={windGrid.isFetching}>
-                  Wind animation unavailable — {windGrid.isFetching ? 'retrying…' : 'tap to retry'}
-                </button>
-              )}
-            </div>
-            <div className="timeline">
-              <button type="button" className="play-btn" aria-label={playing ? 'Pause' : 'Play'}
-                onClick={() => setPlaying(!playing)}>{playing ? '❚❚' : '▶'}</button>
-              <div className="timeline-main">
-                <div className="timeline-label">
-                  <strong>{fmtDayLabel(sel.hour.time)} {fmtHour(sel.hour.time)}</strong>
-                  <span>{Math.round(sel.hour.windKn)} kn {compass(sel.hour.windDir)}{tideKnown(sel.hour) ? ` · tide ${sel.hour.tide}` : ''}{sel.hour.isDay ? '' : ' · night'}</span>
-                </div>
-                <input type="range" min={0} max={maxIdx} value={idx} aria-label="Forecast time"
-                  aria-valuetext={`${fmtDayLabel(sel.hour.time)} ${fmtHour(sel.hour.time)}`}
-                  onChange={(e) => { setHourIdx(Number(e.target.value)); setPlaying(false); }} />
-                <div className="timeline-days" aria-hidden>
-                  {(dayGroups.get(shown[0].run.id) ?? []).map(([label, hs]) => (
-                    // Late in the day "Today" is only a few hours wide; a
-                    // label there overflows its segment, so keep just the tick.
-                    <span key={label} style={{ flex: hs.length }}>{hs.length >= 6 ? label : ''}</span>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
+      {view === 'map' && data && (
+        <UnifiedMap
+          discipline="downwind"
+          tabItems={tabItems}
+          data={data}
+          area={filter}
+          onArea={(v) => startTransition(() => setFilter(v))}
+          layer={layer}
+          onLayer={setLayer}
+          selectedId={openId ? `downwind:${openId}` : null}
+          onSelect={(id, closedId) => {
+            if (id?.startsWith('downwind:')) setOpenRun(id.slice('downwind:'.length));
+            else if (id === null && closedId?.startsWith('downwind:')) setOpenRun(null);
+          }}
+        />
+      )}
 
       {view === 'list' && data && shown.length > 0 && (
         <p className="strip-legend">

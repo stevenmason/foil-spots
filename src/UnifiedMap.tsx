@@ -1,0 +1,327 @@
+import { Suspense, lazy, startTransition, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { RUNS } from './runs';
+import { scoreRun } from './scoring';
+import { SPOTS, scoreSpot, spotShortName, spotSlug } from './pump-scoring';
+import { SURF_SPOTS } from './surf-spots';
+import { scoreSurfSpot } from './surf-scoring';
+import type { Hour } from './weather';
+import { HOUR_MS, fmtDayLabel, fmtHour } from './nztime';
+import { compass, tideKnown } from './conditions';
+import { fetchWindGrid } from './windgrid';
+import { useStoredState } from './hooks';
+import Tabs, { type TabItem } from './Tabs';
+import MapBoundary from './MapBoundary';
+import {
+  MAP_SHOW_LABELS, downwindPopup, pumpPopup, surfPopup,
+  type MapDiscipline, type MapShow,
+} from './map-content';
+
+// Leaflet is ~150 kB and only the map view / expanded-card mini-maps
+// need it, so load on demand instead of taxing every list visit.
+const MapView = lazy(() => import('./MapView'));
+
+type Area = 'all' | 'harbour' | 'coast';
+type Layer = 'wind' | 'swell' | 'off';
+
+function Segmented<T extends string>({ options, value, onChange, label, labels }: {
+  options: readonly T[]; value: T; onChange: (v: T) => void; label: string;
+  labels?: Record<T, string>;
+}) {
+  return (
+    <div className="segmented" role="group" aria-label={label}>
+      {options.map((o) => (
+        <button key={o} type="button" aria-pressed={value === o}
+          className={value === o ? 'active' : ''} onClick={() => onChange(o)}>
+          {labels?.[o] ?? (o[0].toUpperCase() + o.slice(1))}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const surfShortName = (name: string) =>
+  name.replace(' (Shark Alley)', '').replace(/^Mount /, '');
+
+// The one map experience for all three disciplines (Steven, 22 Dec
+// 2026): whichever page you arrive from, the map opens showing that
+// discipline's spots; the Show control (visible under the tab bar,
+// not buried in options — it changes what the map *is*) switches to
+// Downwind / Surf / Pump / All. Arrival context wins over any
+// remembered choice: landing on the surf map to find pump pins
+// because of a choice made last week would read as a bug, so Show
+// lives in the URL (?show=all) for sharing/Back, defaults to the
+// arrival discipline, and is deliberately not persisted.
+// Secondary settings (area, animation) stay in the options card /
+// cog popover, matching the downwind map Steven settled on.
+export default function UnifiedMap({ discipline, tabItems, data, area: areaProp, onArea, layer: layerProp, onLayer, selectedId, onSelect }: {
+  discipline: MapDiscipline;
+  tabItems: TabItem[];
+  data: { harbour: Hour[]; coast: Hour[] };
+  // Downwind owns area/layer in its nav hook (list filter + stored
+  // prefs); surf/pump let this component own them via URL params.
+  area?: Area;
+  onArea?: (v: Area) => void;
+  layer?: Layer;
+  onLayer?: (v: Layer) => void;
+  selectedId: string | null;
+  onSelect: (id: string | null, closedId?: string) => void;
+}) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const writeParams = (updates: Record<string, string | null>) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      for (const [k, v] of Object.entries(updates)) {
+        if (v === null) next.delete(k); else next.set(k, v);
+      }
+      return next;
+    }, { replace: true });
+  };
+  const param = <T extends string>(name: string, allowed: readonly T[]): T | null => {
+    const v = searchParams.get(name) as T | null;
+    return v && allowed.includes(v) ? v : null;
+  };
+
+  const show = param('show', ['downwind', 'surf', 'pump', 'all'] as const) ?? discipline;
+  const setShow = (v: MapShow) => writeParams({ show: v === discipline ? null : v });
+
+  const [storedLayer, setStoredLayer] = useStoredState<Layer>(
+    'foil-spots:layer', 'wind', ['wind', 'swell', 'off']);
+  const layer = layerProp ?? param('layer', ['wind', 'swell', 'off'] as const) ?? storedLayer;
+  const setLayer = (v: Layer) => {
+    if (onLayer) { onLayer(v); return; }
+    setStoredLayer(v);
+    writeParams({ layer: v === 'wind' ? null : v });
+  };
+
+  const area = areaProp ?? param('filter', ['all', 'harbour', 'coast'] as const) ?? 'all';
+  const setArea = (v: Area) => {
+    if (onArea) { onArea(v); return; }
+    writeParams({ filter: v === 'all' ? null : v });
+  };
+
+  // Strip malformed/default params rather than letting them linger
+  // and override later choices (same rule as the list nav).
+  useEffect(() => {
+    const updates: Record<string, string | null> = {};
+    if (searchParams.has('show') && (param('show', ['downwind', 'surf', 'pump', 'all'] as const) === null
+      || searchParams.get('show') === discipline)) updates.show = null;
+    if (!layerProp && searchParams.has('layer')
+      && param('layer', ['wind', 'swell', 'off'] as const) === null) updates.layer = null;
+    if (!areaProp && searchParams.has('filter')
+      && (param('filter', ['all', 'harbour', 'coast'] as const) === null
+        || searchParams.get('filter') === 'all')) updates.filter = null;
+    if (Object.keys(updates).length) writeParams(updates);
+    // writeParams/param are recreated per render; the params are the input.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, discipline]);
+
+  const [hourIdx, setHourIdx] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const optionsBtnRef = useRef<HTMLButtonElement>(null);
+  // Mobile options: non-modal popover anchored to the cog, outside
+  // tap / Esc dismisses, focus returns to the cog. Desktop shows
+  // the options card inline and never opens this.
+  useEffect(() => {
+    if (!optionsOpen) return;
+    const onDown = (e: PointerEvent) => {
+      if (!(e.target as Element | null)?.closest?.('.options-btn, .map-options')) {
+        setOptionsOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { setOptionsOpen(false); optionsBtnRef.current?.focus(); }
+    };
+    window.addEventListener('pointerdown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [optionsOpen]);
+
+  const windGrid = useQuery({
+    queryKey: ['wind-grid'],
+    queryFn: fetchWindGrid,
+    enabled: layer === 'wind',
+    refetchInterval: 30 * 60_000,
+  });
+
+  // 72-hour timeline window, same as the downwind board's.
+  const hours = useMemo(() => {
+    const now = Date.now();
+    return data.harbour.filter(
+      (h) => h.time.getTime() >= now - HOUR_MS && h.time.getTime() < now + 72 * HOUR_MS);
+  }, [data]);
+  const maxIdx = Math.max(0, hours.length - 1);
+  const idx = Math.min(hourIdx, maxIdx);
+  const sel = hours[idx];
+  const maxIdxRef = useRef(maxIdx);
+  maxIdxRef.current = maxIdx;
+  useEffect(() => {
+    if (!playing) return;
+    const t = setInterval(
+      () => setHourIdx((i) => (i + 1) % (maxIdxRef.current + 1 || 72)), 700);
+    return () => clearInterval(t);
+  }, [playing]);
+  // First map open starts at the nearest forecast hour (index 0 is
+  // the current clock hour's start, up to 59 minutes stale). Once
+  // only, so scrubbing back keeps the chosen hour.
+  const hourInitRef = useRef(false);
+  useEffect(() => {
+    if (hourInitRef.current || !hours.length) return;
+    hourInitRef.current = true;
+    const now = Date.now();
+    let best = 0;
+    hours.forEach((h, i) => {
+      if (Math.abs(h.time.getTime() - now) < Math.abs(hours[best].time.getTime() - now)) best = i;
+    });
+    if (best) setHourIdx(best);
+  }, [hours]);
+
+  const coastByTime = useMemo(
+    () => new Map(data.coast.map((h) => [h.time.getTime(), h])), [data]);
+  const harbourByTime = useMemo(
+    () => new Map(data.harbour.map((h) => [h.time.getTime(), h])), [data]);
+
+  // Score everything shown at the timeline hour. Each discipline
+  // reads its own forecast series (coast swell for surf/coast runs,
+  // harbour for pump/harbour runs) at the same instant.
+  const { runs, pins } = useMemo(() => {
+    if (!sel) return { runs: [], pins: [] };
+    const t = sel.time.getTime();
+    const coastHour = coastByTime.get(t);
+    const harbourHour = harbourByTime.get(t) ?? sel;
+    const showRuns = show === 'downwind' || show === 'all';
+    const showSurf = show === 'surf' || show === 'all';
+    const showPump = show === 'pump' || show === 'all';
+    return {
+      runs: showRuns
+        ? RUNS.filter((r) => area === 'all' || r.area === area).flatMap((run) => {
+            const h = run.area === 'coast' ? coastHour : harbourHour;
+            if (!h) return [];
+            const s = scoreRun(run, h);
+            return [{ run, score: s.score, popupHtml: downwindPopup(run, s) }];
+          })
+        : [],
+      pins: [
+        ...(showPump ? SPOTS.map((spot) => {
+          const score = scoreSpot(spot, harbourHour);
+          return {
+            id: `pump:${spotSlug(spot.name)}`, kind: 'pump' as const,
+            name: spot.name, shortName: spotShortName(spot.name),
+            lat: spot.lat, lng: spot.lng, score,
+            popupHtml: pumpPopup(spot, harbourHour, score),
+          };
+        }) : []),
+        ...(showSurf && coastHour ? SURF_SPOTS.map((spot) => {
+          const s = scoreSurfSpot(spot, coastHour);
+          return {
+            id: `surf:${spot.id}`, kind: 'surf' as const,
+            name: spot.name, shortName: surfShortName(spot.name),
+            lat: spot.lat, lng: spot.lng, score: s.score,
+            popupHtml: surfPopup(spot, s),
+          };
+        }) : []),
+      ],
+    };
+  }, [sel, show, area, coastByTime, harbourByTime]);
+
+  const timelineDays: { label: string; count: number }[] = [];
+  for (const h of hours) {
+    const label = fmtDayLabel(h.time);
+    const last = timelineDays[timelineDays.length - 1];
+    if (last && last.label === label) last.count++;
+    else timelineDays.push({ label, count: 1 });
+  }
+
+  if (!sel) return null;
+  return (
+    <div className="map-mode">
+      <MapBoundary fallback={<div className="map-full map-unavailable">Map unavailable — reload the page to retry, or switch back to the list.</div>}>
+        <Suspense fallback={<div className="map-full" aria-label="Loading map" />}>
+          <MapView
+            runs={runs}
+            pins={pins}
+            showLabels={show !== 'all'}
+            selectedId={selectedId}
+            onSelect={onSelect}
+            grid={windGrid.data ?? null}
+            gridHour={(() => {
+              if (!windGrid.data) return 0;
+              const i = windGrid.data.times.findIndex((t) => new Date(t).getTime() >= sel.time.getTime());
+              return i === -1 ? windGrid.data.times.length - 1 : i;
+            })()}
+            layer={layer}
+            swells={coastByTime.get(sel.time.getTime())?.swells ?? sel.swells}
+          />
+        </Suspense>
+      </MapBoundary>
+      <div className="map-controls">
+        <div className="map-controls-row">
+          <Tabs items={tabItems} label="Views" />
+          <button type="button" ref={optionsBtnRef} className="options-btn" aria-expanded={optionsOpen}
+            aria-controls="map-options" aria-haspopup="true"
+            aria-label="Map options" title="Map options" onClick={() => setOptionsOpen(!optionsOpen)}>
+            <svg className="cog-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden
+              fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="3.2" />
+              <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.51 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.24.6.86 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1Z" />
+            </svg>
+          </button>
+        </div>
+        <div className="map-show">
+          <Segmented options={['downwind', 'surf', 'pump', 'all'] as const} value={show}
+            onChange={(v) => startTransition(() => setShow(v))}
+            label="Spots to show" labels={MAP_SHOW_LABELS} />
+        </div>
+        <div id="map-options" className={`map-options${optionsOpen ? ' open' : ''}`} aria-label="Map options">
+          {(show === 'downwind' || show === 'all') && (
+            <>
+              <span className="map-options-label">Downwind area</span>
+              <Segmented options={['all', 'harbour', 'coast'] as const} value={area}
+                onChange={(v) => startTransition(() => setArea(v))} label="Downwind area filter" />
+            </>
+          )}
+          <span className="map-options-label">Animation</span>
+          <Segmented options={['wind', 'swell', 'off'] as const} value={layer}
+            onChange={setLayer} label="Animation layer" />
+        </div>
+        {layer === 'wind' && windGrid.isError && (
+          <button type="button" className="map-note" onClick={() => windGrid.refetch()}
+            disabled={windGrid.isFetching}>
+            Wind animation unavailable — {windGrid.isFetching ? 'retrying…' : 'tap to retry'}
+          </button>
+        )}
+      </div>
+      {show === 'all' && (
+        <div className="map-legend" aria-label="Map legend">
+          <span><span className="legend-line" aria-hidden /> Downwind run</span>
+          <span><span className="legend-pin surf" aria-hidden /> Surf spot</span>
+          <span><span className="legend-pin pump" aria-hidden /> Pump spot</span>
+          <span className="map-legend-note">number = score at timeline hour</span>
+        </div>
+      )}
+      <div className="timeline">
+        <button type="button" className="play-btn" aria-label={playing ? 'Pause' : 'Play'}
+          onClick={() => setPlaying(!playing)}>{playing ? '❚❚' : '▶'}</button>
+        <div className="timeline-main">
+          <div className="timeline-label">
+            <strong>{fmtDayLabel(sel.time)} {fmtHour(sel.time)}</strong>
+            <span>{Math.round(sel.windKn)} kn {compass(sel.windDir)}{tideKnown(sel) ? ` · tide ${sel.tide}` : ''}{sel.isDay ? '' : ' · night'}</span>
+          </div>
+          <input type="range" min={0} max={maxIdx} value={idx} aria-label="Forecast time"
+            aria-valuetext={`${fmtDayLabel(sel.time)} ${fmtHour(sel.time)}`}
+            onChange={(e) => { setHourIdx(Number(e.target.value)); setPlaying(false); }} />
+          <div className="timeline-days" aria-hidden>
+            {timelineDays.map((d) => (
+              <span key={d.label} style={{ flex: d.count }}>{d.count >= 6 ? d.label : ''}</span>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

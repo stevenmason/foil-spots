@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import type { Hour } from './weather';
 import { useForecast } from './useForecast';
@@ -7,17 +7,18 @@ import {
   HOUR_MS, clockFmt, compactDayFmt, dayFmt, dayKey, fmtDayLabel, fmtHour, nzHour, nzMinutes, tomorrowKey,
 } from './nztime';
 import { light } from './scoring';
-import { SPOTS, scoreSpot, spotSlug, windDirectionNote, type Spot } from './pump-scoring';
+import { SPOTS, scoreSpot, spotSlug, type Spot } from './pump-scoring';
 import Tabs from './Tabs';
 import MapBoundary from './MapBoundary';
+import UnifiedMap from './UnifiedMap';
+import { pumpWhy } from './map-content';
 import { scoreToken } from './theme';
 import { LiveHarbourLink, compass as compassShared, tideKnown as tideKnownShared, tideSince } from './conditions';
 
 // Leaflet is ~150 kB and only the map view / an expanded card's
 // mini-map need it, so load both on demand (same split as Downwind /
 // RunCard) instead of taxing every spots-list visit.
-const PumpMap = lazy(() => import('./PumpMap'));
-const SpotMiniMap = lazy(() => import('./PumpMap').then((m) => ({ default: m.SpotMiniMap })));
+const SpotMiniMap = lazy(() => import('./MiniMap').then((m) => ({ default: m.SpotMiniMap })));
 
 const verdict = (score: number) => score >= 70 ? 'ON' : score >= 40 ? 'MARGINAL' : 'OFF';
 const compass = compassShared;
@@ -26,47 +27,6 @@ const compass = compassShared;
 const verdictDay = (d: Date): string =>
   dayKey(d) === tomorrowKey(Date.now()) ? 'tomorrow' : dayFmt.format(d);
 const slug = spotSlug;
-
-// Why a spot scores what it does at an hour, in the same plain words
-// the scoring uses: calm is king, direction only matters once the
-// wind does, tide preference per spot. Shared by the strip tooltip
-// and the map popup so both surfaces explain a score identically.
-function whyLines(spot: Spot, h: Hour): string[] {
-  const windWord = h.windKn <= 5 ? 'calm — ideal'
-    : h.windKn <= 12 ? 'light'
-    : h.windKn <= 20 ? 'mid wind'
-    : 'strong — poor everywhere';
-  const dirNote = windDirectionNote(spot, h);
-  const out = [
-    `Wind ${windWord} — ${Math.round(h.windKn)} kn ${compass(h.windDir)} (${Math.round(h.windDir)}°), gusting ${Math.round(h.gustKn)} kn${
-      dirNote === 'good' ? ' · good direction for this spot'
-      : dirNote === 'bad' ? ' · bad direction for this spot' : ''}`,
-  ];
-  if (!tideKnownShared(h)) {
-    out.push('Tide unknown — no sea-level data for this hour, scored neutrally');
-  } else {
-    const sinceText = tideSince(h);
-    const pref = spot.tide === 'high-only' ? 'best at high, too shallow at low'
-      : spot.tide === 'high-best' ? 'near high is best'
-      : 'any tide';
-    out.push(`Tide ${h.tide}${sinceText ? `, ${sinceText}` : ''} — ${pref}`);
-  }
-  if (!h.isDay) out.push('Night — excluded from best windows');
-  return out;
-}
-
-function spotPopupHtml(spot: Spot, h: Hour, score: number): string {
-  return `<div class="map-popup">
-    <div class="tip-head"><strong>${spot.name}</strong>
-      <span class="pill ${light(score)}">${score}<small>${verdict(score)}</small></span></div>
-    <p class="tip-time">${fmtDayLabel(h.time)} ${fmtHour(h.time)}</p>
-    <ul class="tip-why">${whyLines(spot, h).map((w) => `<li>${w}</li>`).join('')}</ul>
-    <p class="tip-notes">${spot.notes}</p>
-    <p class="tip-links"><a href="#/tauranga/dock-start?view=spots&amp;spot=${slug(spot.name)}">Open spot card →</a>
-      <span aria-hidden>·</span>
-      <a href="https://www.google.com/maps?q=${spot.lat},${spot.lng}" target="_blank" rel="noreferrer">Google Maps ↗</a></p>
-  </div>`;
-}
 
 export default function Pump() {
   const forecast = useForecast();
@@ -114,6 +74,13 @@ export default function Pump() {
     const next = new URLSearchParams();
     next.set('view', v);
     if (open) next.set('spot', slug(open));
+    // Carry the unified map's choices across Spots/Map toggles on
+    // this page; a fresh arrival has none, so the map defaults to
+    // pump spots (arrival discipline wins, see UnifiedMap).
+    for (const k of ['show', 'layer', 'filter']) {
+      const val = searchParams.get(k);
+      if (val) next.set(k, val);
+    }
     return `/tauranga/dock-start?${next.toString()}`;
   };
   const tabItems = [
@@ -154,67 +121,6 @@ export default function Pump() {
     if (!dayRows.some((d) => d.key === key)) dayRows.push({ key, label: dayFmt.format(h.time), date: h.time });
   }
   const days = dayRows.slice(0, 4);
-
-  // Map timeline: next 72 hours like downwind's map (the board's 4
-  // days is list territory; a 96-hour scrubber makes each hour a
-  // smaller target for no extra decision value).
-  const mapHours = useMemo(
-    () => (forecast.data?.harbour ?? [])
-      .filter((h) => h.time.getTime() + HOUR_MS > Date.now())
-      .slice(0, 72),
-    [forecast.data],
-  );
-  const [hourIdx, setHourIdx] = useState(0);
-  const [playing, setPlaying] = useState(false);
-  const maxIdx = Math.max(0, mapHours.length - 1);
-  const mapIdx = Math.min(hourIdx, maxIdx);
-  const selHour = mapHours[mapIdx];
-  const maxIdxRef = useRef(maxIdx);
-  maxIdxRef.current = maxIdx;
-  useEffect(() => { if (view !== 'map') setPlaying(false); }, [view]);
-  useEffect(() => {
-    if (!playing) return;
-    const t = setInterval(
-      () => setHourIdx((i) => (i + 1) % (maxIdxRef.current + 1 || 72)),
-      700,
-    );
-    return () => clearInterval(t);
-  }, [playing]);
-  // First map open starts at the nearest forecast hour, like
-  // downwind: index 0 is the current clock hour's start, up to 59
-  // minutes stale late in the hour. Once only, so scrubbing back to
-  // index 0 (or toggling Spots/Map) keeps the chosen hour.
-  const hourInitRef = useRef(false);
-  useEffect(() => {
-    if (hourInitRef.current || view !== 'map' || !mapHours.length) return;
-    hourInitRef.current = true;
-    let best = 0;
-    mapHours.forEach((h, i) => {
-      if (Math.abs(h.time.getTime() - now) < Math.abs(mapHours[best].time.getTime() - now)) best = i;
-    });
-    if (best) setHourIdx(best);
-    // `now` is this render's clock; the once-only guard makes the
-    // exact value unimportant beyond the first map open.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, mapHours]);
-  // Stable identity so PumpMap's effect doesn't restyle pins/rewrite
-  // popups on unrelated re-renders.
-  const mapSpots = useMemo(
-    () => (selHour
-      ? SPOTS.map((spot) => {
-          const score = scoreSpot(spot, selHour);
-          return { spot, score, popupHtml: spotPopupHtml(spot, selHour, score) };
-        })
-      : []),
-    [selHour],
-  );
-  const timelineDays: { label: string; count: number }[] = [];
-  for (const h of mapHours) {
-    const label = fmtDayLabel(h.time);
-    const last = timelineDays[timelineDays.length - 1];
-    if (last && last.label === label) last.count++;
-    else timelineDays.push({ label, count: 1 });
-  }
 
   // Strip-cell tooltip, imperative like Downwind's (one DOM node, no
   // React state) so hovering across hour cells never re-renders the
@@ -260,7 +166,7 @@ export default function Pump() {
       <div class="tip-head"><strong>${spot.name}</strong>
         <span class="pill ${light(score)}">${score}<small>${verdict(score)}</small></span></div>
       <p class="tip-time">${fmtDayLabel(h.time)} ${fmtHour(h.time)}</p>
-      <ul class="tip-why">${whyLines(spot, h).map((w) => `<li>${w}</li>`).join('')}</ul>`;
+      <ul class="tip-why">${pumpWhy(spot, h).map((w) => `<li>${w}</li>`).join('')}</ul>`;
     el.style.display = 'block';
     moveTip(x, y);
   }, [moveTip]);
@@ -364,37 +270,17 @@ export default function Pump() {
         </p>
       )}
 
-      {view === 'map' && forecast.data && selHour && (
-        <div className="map-mode">
-          <MapBoundary fallback={<div className="map-full map-unavailable">Map unavailable — reload the page to retry, or switch back to Spots.</div>}>
-            <Suspense fallback={<div className="map-full" aria-label="Loading map" />}>
-              <PumpMap spots={mapSpots} selectedSlug={open ? slug(open) : null} onSelect={onSelectSpot} />
-            </Suspense>
-          </MapBoundary>
-          <div className="map-controls">
-            <div className="map-controls-row">
-              <Tabs items={tabItems} label="Dock start views" />
-            </div>
-          </div>
-          <div className="timeline">
-            <button type="button" className="play-btn" aria-label={playing ? 'Pause' : 'Play'}
-              onClick={() => setPlaying(!playing)}>{playing ? '❚❚' : '▶'}</button>
-            <div className="timeline-main">
-              <div className="timeline-label">
-                <strong>{fmtDayLabel(selHour.time)} {fmtHour(selHour.time)}</strong>
-                <span>{Math.round(selHour.windKn)} kn {compass(selHour.windDir)}{tideKnownShared(selHour) ? ` · tide ${selHour.tide}` : ''}{selHour.isDay ? '' : ' · night'}</span>
-              </div>
-              <input type="range" min={0} max={maxIdx} value={mapIdx} aria-label="Forecast time"
-                aria-valuetext={`${fmtDayLabel(selHour.time)} ${fmtHour(selHour.time)}`}
-                onChange={(e) => { setHourIdx(Number(e.target.value)); setPlaying(false); }} />
-              <div className="timeline-days" aria-hidden>
-                {timelineDays.map((d) => (
-                  <span key={d.label} style={{ flex: d.count }}>{d.count >= 6 ? d.label : ''}</span>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
+      {view === 'map' && forecast.data && (
+        <UnifiedMap
+          discipline="pump"
+          tabItems={tabItems}
+          data={forecast.data}
+          selectedId={open ? `pump:${slug(open)}` : null}
+          onSelect={(id, closedId) => {
+            if (id?.startsWith('pump:')) onSelectSpot(id.slice('pump:'.length));
+            else if (id === null && closedId?.startsWith('pump:')) onSelectSpot(null);
+          }}
+        />
       )}
 
       {/* Desktop: two independent columns dealt alternately (1,3,5… /
@@ -488,7 +374,9 @@ export default function Pump() {
               <div className="detail" id={`spot-detail-${slug(spot.name)}`}>
                 <MapBoundary fallback={<div className="mini-map-wrap"><div className="mini-map map-unavailable">Map unavailable — reload the page to retry.</div></div>}>
                   <Suspense fallback={<div className="mini-map-wrap"><div className="mini-map" aria-hidden /></div>}>
-                    <SpotMiniMap spot={spot} token={scoreToken(light(best?.score ?? 0))} />
+                    <SpotMiniMap name={spot.name} lat={spot.lat} lng={spot.lng}
+                      others={SPOTS.filter((o) => o.name !== spot.name)}
+                      token={scoreToken(light(best?.score ?? 0))} />
                   </Suspense>
                 </MapBoundary>
                 {best && <p className="meta">Best upcoming {dayFmt.format(best.h.time)} {fmtHour(best.h.time)} · {Math.round(best.h.windKn)} kn {compass(best.h.windDir)} · tide {best.h.tide}{tideSince(best.h) ? ` (${tideSince(best.h)})` : ''} · score {best.score}</p>}

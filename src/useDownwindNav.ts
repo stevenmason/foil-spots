@@ -107,6 +107,10 @@ export function useDownwindNav(dataReady: boolean) {
   const toggleCard = useCallback((id: string) => {
     writeParams({ run: openId === id ? null : id }, true);
   }, [openId, writeParams]);
+  // Map line selection writes the same ?run= (open popup <-> open card).
+  const setOpenRun = useCallback((id: string | null) => {
+    writeParams({ run: id }, true);
+  }, [writeParams]);
   // A jump waiting for its card to open. `from` is the card open when
   // the jump was requested, so the scroll effect below can tell "the
   // URL update hasn't rendered yet" (openId still `from`) from "the
@@ -193,6 +197,6 @@ export function useDownwindNav(dataReady: boolean) {
   }, [pendingJump, view, dataReady, openId]);
   return {
     searchParams, view, filter, sort, layer, openId,
-    setFilter, setSort, setLayer, toggleCard, jumpToRun, setStoredView,
+    setFilter, setSort, setLayer, toggleCard, setOpenRun, jumpToRun, setStoredView,
   };
 }

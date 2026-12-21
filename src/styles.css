@@ -668,3 +668,33 @@ a.location-card:hover { border-color: var(--border-hover); }
 .map-popup .tip-links a { color: var(--muted); text-decoration: underline;
   text-underline-offset: 3px; padding: var(--space-1) 0; }
 .map-popup .tip-links a:hover { color: var(--text); }
+
+/* Unified map: Show control (which disciplines' spots are on the
+   map) sits visible under the tab bar — it changes what the map is,
+   so it isn't buried in the cog options with animation settings. */
+.map-show { pointer-events: auto; }
+.map-show .segmented button { min-height: 40px; }
+/* Surf pins are rounded squares, pump pins circles, so the two are
+   tellable apart in the All view before any label is read. */
+.spot-pin.surf { border-radius: 10px; }
+/* Legend for the All view, clear of the timeline bar. */
+.map-legend {
+  position: absolute; left: var(--space-3);
+  bottom: calc(118px + env(safe-area-inset-bottom, 0px)); z-index: 1000;
+  display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3);
+  align-items: center; max-width: calc(100vw - 2 * var(--space-3));
+  background: color-mix(in srgb, var(--surface-inset) 94%, transparent);
+  border: 1px solid var(--border-strong); border-radius: var(--radius);
+  padding: var(--space-2) var(--space-3); color: var(--text);
+  font-size: 0.8rem; pointer-events: none;
+}
+.map-legend > span { display: inline-flex; align-items: center; gap: var(--space-1-5); }
+.legend-line { width: 22px; height: 5px; border-radius: var(--radius-pill); background: var(--green); }
+.legend-pin { width: 16px; height: 16px; border: 2px solid var(--white); background: var(--green); }
+.legend-pin.pump { border-radius: 50%; }
+.legend-pin.surf { border-radius: 5px; }
+.map-legend-note { color: var(--muted); }
+@media (max-width: 640px) {
+  .map-show .segmented button { padding: var(--space-1-5) var(--space-2-5); font-size: 0.8rem; }
+  .map-legend > .map-legend-note { display: none; }
+}

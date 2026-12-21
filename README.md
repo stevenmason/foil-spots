@@ -25,10 +25,14 @@ npm run build    # production build into dist/ (deploy anywhere static)
   and tide; green ≥70, amber ≥40.
 - `src/App.tsx` — routes: downwind runs, surf foil (beta) and dock
   start spots, sharing a Weather tab.
-- `src/surf-spots.ts` — surf-foil spot parameters Steven edits (swell
-  window/size, offshore direction, tide preference). Current spots are
-  placeholders from public guides (page marked beta) until Steven
-  supplies his own.
+- `src/surf-spots.ts` — surf-foil spots (names/pins from Steven's KMZ,
+  22 Dec 2026) and the scoring parameters he edits (swell window/size,
+  offshore direction, tide preference). Scoring numbers are still
+  public-guide placeholders, hence the page's (beta) marker.
+- `src/UnifiedMap.tsx` / `src/MapView.tsx` — the one map for all
+  disciplines: Show control (Downwind / Surf / Pump / All, defaulting
+  to the discipline you arrived from, `?show=` in the URL), run lines
+  + score pins, timeline, wind/swell animation layers.
 - `src/surf-scoring.ts` — generic surf-foil scoring (swell height/
   direction/period, wind offshore↔onshore, tide preference) over the
   coast forecast series.
@@ -49,7 +53,7 @@ npm run build    # production build into dist/ (deploy anywhere static)
 
 ## Roadmap ideas
 
-- Surf foil: replace beta spots with Steven's, add map once pins are confirmed.
+- Surf foil: tune beta scoring numbers against Steven's sessions.
 - Session logging to calibrate scores.
 - Port of Tauranga live actuals (needs their permission; no public API).
 - Map view from the Spot Guide KML export.

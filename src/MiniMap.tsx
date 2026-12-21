@@ -45,3 +45,55 @@ export default function MiniMap({ run, token }: { run: Run; token: TokenName }) 
     </div>
   );
 }
+
+// Small map in an expanded spot card (surf / pump): the spot pin at
+// start-level zoom, sibling spots as faint dots for orientation.
+// Same interaction choices as the run MiniMap above.
+export function SpotMiniMap({ name, lat, lng, others, token }: {
+  name: string; lat: number; lng: number;
+  others: { lat: number; lng: number }[];
+  token: TokenName;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!ref.current) return;
+    const map = L.map(ref.current, {
+      zoomControl: true,
+      attributionControl: false,
+      dragging: window.matchMedia('(pointer: fine)').matches,
+      scrollWheelZoom: false,
+      doubleClickZoom: true,
+      touchZoom: true,
+      keyboard: false,
+    });
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap contributors',
+    }).addTo(map);
+    for (const other of others) {
+      L.circleMarker([other.lat, other.lng], {
+        radius: 4, color: resolveToken('white'), weight: 1.5,
+        fillColor: resolveToken('muted-2'), fillOpacity: 0.9, interactive: false,
+      }).addTo(map);
+    }
+    const color = resolveToken(token);
+    L.circleMarker([lat, lng], {
+      radius: 9, color: resolveToken('white'), weight: 2.5,
+      fillColor: color, fillOpacity: 1, interactive: false,
+    }).addTo(map);
+    // Fixed zoom rather than fitBounds: a single point has no
+    // bounds, and 15 shows the dock/beach the start happens from.
+    map.setView([lat, lng], 15);
+    return () => { map.remove(); };
+    // others is a fresh array on most parent renders; key the
+    // effect on its contents so the map isn't rebuilt for that.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lat, lng, token, others.map((o) => `${o.lat},${o.lng}`).join('|')]);
+
+  return (
+    <div className="mini-map-wrap">
+      <div ref={ref} className="mini-map" role="img" aria-label={`Map of ${name}`} />
+      <span className="mini-map-attr">© OpenStreetMap</span>
+    </div>
+  );
+}

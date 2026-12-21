@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom';
 import type { KeyboardEvent } from 'react';
 
-// Top tab bar shared by Runs / Weather / Map (and Spots / Weather on
-// dock start, which has no map yet). One component so the bar sits in
+// Top tab bar shared by Runs / Weather / Map (and Spots / Weather / Map on
+// dock start and surf foil). One component so the bar sits in
 // exactly the same spot at the same size in every view — Steven's
 // rule from the List/Map toggle days. Tabs are links to real routes
 // (shareable URLs, Back works), so they use nav + aria-current

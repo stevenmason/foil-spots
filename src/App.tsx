@@ -124,7 +124,9 @@ function RouteChrome() {
       : pathname === '/tauranga/dock-start'
         ? (new URLSearchParams(search).get('view') === 'map'
           ? 'Tauranga Dock Start Map — Foil Spots' : 'Tauranga Dock Start — Foil Spots')
-      : pathname === '/tauranga/surf-foil' ? 'Tauranga Surf Foil (beta) — Foil Spots'
+      : pathname === '/tauranga/surf-foil'
+        ? (new URLSearchParams(search).get('view') === 'map'
+          ? 'Tauranga Surf Foil Map (beta) — Foil Spots' : 'Tauranga Surf Foil (beta) — Foil Spots')
       : pathname === '/tauranga/weather' ? 'Tauranga Weather — Foil Spots'
       : pathname === '/tauranga' ? 'Tauranga — Foil Spots'
       : pathname === '/' ? 'Foil Spots'

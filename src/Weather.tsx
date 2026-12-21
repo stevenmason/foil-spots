@@ -84,8 +84,9 @@ export default function Weather() {
             ]} />
           ) : fromSurf ? (
             <Tabs label="Surf foil views" items={[
-              { id: 'spots', label: 'Spots', to: '/tauranga/surf-foil', active: false },
+              { id: 'spots', label: 'Spots', to: '/tauranga/surf-foil?view=spots', active: false },
               { id: 'weather', label: 'Weather', to: '/tauranga/weather?from=surf-foil', active: true },
+              { id: 'map', label: 'Map', to: '/tauranga/surf-foil?view=map', active: false },
             ]} />
           ) : (
             <Tabs label="Downwind views" items={[
