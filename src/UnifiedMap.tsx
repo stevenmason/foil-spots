@@ -111,6 +111,11 @@ export default function UnifiedMap({ discipline, tabItems, data, area: areaProp,
       || searchParams.get('show') === discipline)) updates.show = null;
     if (!layerProp && searchParams.has('layer')
       && param('layer', ['wind', 'swell', 'off'] as const) === null) updates.layer = null;
+    // A remembered non-default animation layer applies on arrival
+    // (surf/pump); write it into the URL so a copied link shows the
+    // recipient the same layer, as downwind's nav canonicalisation
+    // already does.
+    if (!layerProp && !searchParams.has('layer') && layer !== 'wind') updates.layer = layer;
     if (!areaProp && searchParams.has('filter')
       && (param('filter', ['all', 'harbour', 'coast'] as const) === null
         || searchParams.get('filter') === 'all')) updates.filter = null;
@@ -300,6 +305,13 @@ export default function UnifiedMap({ discipline, tabItems, data, area: areaProp,
           </button>
         )}
       </div>
+      {/* Legend + timeline in one bottom stack: the legend used to
+          sit at a fixed offset above the timeline, but the timeline
+          grows when its label wraps (narrow phones, long day labels)
+          and the legend wraps too at 320px, so the two overlapped
+          and the timeline covered the legend's second row. In flow,
+          they cannot overlap at any width or label length. */}
+      <div className="map-bottom">
       {show === 'all' && (
         <div className="map-legend" aria-label="Map legend">
           <span><span className="legend-line" aria-hidden /> Downwind run</span>
@@ -325,6 +337,7 @@ export default function UnifiedMap({ discipline, tabItems, data, area: areaProp,
             ))}
           </div>
         </div>
+      </div>
       </div>
     </div>
   );

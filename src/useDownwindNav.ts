@@ -73,7 +73,15 @@ export function useDownwindNav(dataReady: boolean) {
   const view = param('view', ['list', 'map'] as const) ?? (seed ? storedView : 'list');
   const rawFilter = param('filter', ['all', 'harbour', 'coast'] as const) ?? (seed ? storedFilter : 'all');
   const sort = param('sort', ['overall', 'today', 'next2h', 'distance-asc', 'distance-desc', 'soonest'] as const) ?? (seed ? storedSort : DEFAULT_SORT);
-  const layer = param('layer', ['wind', 'swell', 'off'] as const) ?? (seed ? storedLayer : 'wind');
+  // Animation layer is the exception to seed-only-on-clean-URL: it
+  // is a personal map preference shared by the unified map's three
+  // disciplines, and surf/pump already apply the remembered choice
+  // on arrival. Seeding it only on a clean URL here meant setting
+  // Swell on the surf map, then opening the downwind map (view=map
+  // in the URL), silently reset to Wind. An explicit ?layer= in a
+  // shared link still wins; canonicalisation below writes a
+  // remembered non-default into the URL so a copied link matches.
+  const layer = param('layer', ['wind', 'swell', 'off'] as const) ?? storedLayer;
   const openId = RUNS.some((r) => r.id === searchParams.get('run')) ? searchParams.get('run') : null;
   // A deep-linked run must be visible: if the effective filter would
   // hide it, show all areas for this link (stored pref untouched).
