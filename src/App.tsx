@@ -2,19 +2,20 @@ import { useEffect, useRef } from 'react';
 import { HashRouter, Routes, Route, Link, Navigate, useLocation, useNavigationType } from 'react-router-dom';
 import Downwind from './Downwind';
 import Pump from './Pump';
+import Surf from './Surf';
 import Weather from './Weather';
 
 // Future-proof structure:
 //   /                      locations list
 //   /tauranga              disciplines at a location
 //   /tauranga/downwind     downwind runs (live)
-//   /tauranga/surf-foil    (future)
+//   /tauranga/surf-foil    surf foil spots (phase 1, provisional spots)
 //   /tauranga/dock-start   dock start / pump foil spots
 //   /tauranga/weather      shared weather tab (circles, graph, tides)
 // HashRouter because GitHub Pages has no server-side rewrites for SPA routes.
 
 const LOCATIONS = [
-  { slug: 'tauranga', name: 'Tauranga', region: 'Bay of Plenty, NZ', disciplines: ['Downwind', 'Dock start / pump foil'] },
+  { slug: 'tauranga', name: 'Tauranga', region: 'Bay of Plenty, NZ', disciplines: ['Downwind', 'Surf foil', 'Dock start / pump foil'] },
 ];
 
 function Home() {
@@ -48,12 +49,13 @@ function Tauranga() {
         </span>
         <span className="chevron" aria-hidden>›</span>
       </Link>
-      <div className="location-card disabled" aria-disabled>
+      <Link to="/tauranga/surf-foil" className="location-card">
         <span className="name">
           Surf foil
-          <span className="meta">Coming later</span>
+          <span className="meta">Provisional spots · swell, wind and tide scoring</span>
         </span>
-      </div>
+        <span className="chevron" aria-hidden>›</span>
+      </Link>
       <Link to="/tauranga/dock-start" className="location-card">
         <span className="name">
           Dock start / pump foil
@@ -122,6 +124,7 @@ function RouteChrome() {
       : pathname === '/tauranga/dock-start'
         ? (new URLSearchParams(search).get('view') === 'map'
           ? 'Tauranga Dock Start Map — Foil Spots' : 'Tauranga Dock Start — Foil Spots')
+      : pathname === '/tauranga/surf-foil' ? 'Tauranga Surf Foil — Foil Spots'
       : pathname === '/tauranga/weather' ? 'Tauranga Weather — Foil Spots'
       : pathname === '/tauranga' ? 'Tauranga — Foil Spots'
       : pathname === '/' ? 'Foil Spots'
@@ -167,6 +170,10 @@ function NotFound() {
         <span className="name">Tauranga Downwind<span className="meta">Harbour &amp; coast runs</span></span>
         <span className="chevron" aria-hidden>›</span>
       </Link>
+      <Link to="/tauranga/surf-foil" className="location-card">
+        <span className="name">Tauranga Surf foil<span className="meta">Provisional spots</span></span>
+        <span className="chevron" aria-hidden>›</span>
+      </Link>
       <Link to="/tauranga/dock-start" className="location-card">
         <span className="name">Tauranga Dock start / pump foil<span className="meta">5 spots</span></span>
         <span className="chevron" aria-hidden>›</span>
@@ -187,6 +194,7 @@ export default function App() {
         <Route path="/" element={<HomeOrLegacy />} />
         <Route path="/tauranga" element={<Tauranga />} />
         <Route path="/tauranga/downwind" element={<Downwind />} />
+        <Route path="/tauranga/surf-foil" element={<Surf />} />
         <Route path="/tauranga/dock-start" element={<Pump />} />
         <Route path="/tauranga/weather" element={<Weather />} />
         <Route path="*" element={<NotFound />} />
