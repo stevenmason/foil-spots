@@ -5,7 +5,7 @@
 // scoring model can be reviewed with real-shaped data. Every number
 // here is a placeholder derived from the public sources cited per
 // spot, translated into this file's fields by Muse — none of it is
-// Steven's local knowledge, and the UI labels it provisional.
+// Steven's local knowledge; the page heading carries a (beta) marker.
 //
 // TO REPLACE WITH STEVEN'S SPOTS: edit this list only. Each spot is
 // one object; scoring (src/surf-scoring.ts) reads these fields and
@@ -26,8 +26,7 @@
 //   tidePreference     'any' | 'low' | 'low-mid' | 'mid' | 'mid-high'
 //                      | 'high' (by tide height, LINZ chart datum)
 //   tideStrength       0–1, how much tide preference matters here
-//   provisional/source drop `provisional: true` once Steven confirms
-//                      the spot and its numbers; keep `source` for
+//   source            keep for anything taken from a public guide;
 //                      anything still taken from a public guide.
 
 export type TidePreference = 'any' | 'low' | 'low-mid' | 'mid' | 'mid-high' | 'high';
@@ -49,7 +48,6 @@ export interface SurfSpot {
   strongOffshoreKn: number;
   tidePreference: TidePreference;
   tideStrength: number; // 0–1; 0 (or preference 'any') = tide not scored
-  provisional?: boolean;
   source?: { label: string; url: string };
 }
 
@@ -86,7 +84,7 @@ export const SURF_SPOTS: SurfSpot[] = [
   {
     id: 'playgrounds',
     name: 'Playgrounds (Shark Alley)',
-    notes: 'Between Motuotao (Rabbit) Island and Mussel Rock. Foil Sports NZ calls it an amazing surf-foil wave, often easier to access than Tay Street when the swell is big, best at lower tides with small-to-medium waves. Provisional — awaiting Steven\u2019s spots/rules.',
+    notes: 'Between Motuotao (Rabbit) Island and Mussel Rock. Foil Sports NZ calls it an amazing surf-foil wave, often easier to access than Tay Street when the swell is big, best at lower tides with small-to-medium waves.',
     // No swell window published for Playgrounds specifically; the
     // Mount coast window (NE–E) is used as a placeholder.
     swellDirIdealDeg: [30, 100],
@@ -97,13 +95,12 @@ export const SURF_SPOTS: SurfSpot[] = [
     strongOffshoreKn: 18,
     tidePreference: 'low-mid',
     tideStrength: 0.6,
-    provisional: true,
     source: FOIL_SPORTS,
   },
   {
     id: 'mount-main-beach',
     name: 'Mount Main Beach',
-    notes: 'Open beach at the base of Mauao. Foil Sports NZ: confident riders only, often busy with surfers, dumpy shore break mid-beach. Surf guides: best swell E/NE, offshore W/SW; Bay of Plenty NZ says mid-to-low tide works best and it fills up at high. Provisional — awaiting Steven\u2019s spots/rules.',
+    notes: 'Open beach at the base of Mauao. Foil Sports NZ: confident riders only, often busy with surfers, dumpy shore break mid-beach. Surf guides: best swell E/NE, offshore W/SW; Bay of Plenty NZ says mid-to-low tide works best and it fills up at high.',
     swellDirIdealDeg: [30, 100],
     swellHeightM: { minM: 0.35, idealMinM: 0.65, idealMaxM: 1.4, maxM: 2.5 },
     swellScale: 1,
@@ -112,13 +109,12 @@ export const SURF_SPOTS: SurfSpot[] = [
     strongOffshoreKn: 18,
     tidePreference: 'low-mid',
     tideStrength: 0.4,
-    provisional: true,
     source: { label: 'SurfCheck NZ — Mt Maunganui Main Beach', url: 'https://surfcheck.nz/spots/mt-maunganui-nth/' },
   },
   {
     id: 'tay-street',
     name: 'Tay Street / Mount coast',
-    notes: 'Open coast south of Main Beach. Foil Sports NZ: lines of swell for long foil rides, stiff offshore W/SW good for confident riders, any tide. Surf guides: best swell E/NE, offshore SW/W, all tides, more exposed than Main Beach. Provisional — awaiting Steven\u2019s spots/rules.',
+    notes: 'Open coast south of Main Beach. Foil Sports NZ: lines of swell for long foil rides, stiff offshore W/SW good for confident riders, any tide. Surf guides: best swell E/NE, offshore SW/W, all tides, more exposed than Main Beach.',
     swellDirIdealDeg: [30, 100],
     swellHeightM: { minM: 0.35, idealMinM: 0.65, idealMaxM: 1.5, maxM: 2.2 },
     swellScale: 1.05, // "more exposed, often bigger" (Bay of Plenty NZ) — placeholder factor
@@ -127,13 +123,12 @@ export const SURF_SPOTS: SurfSpot[] = [
     strongOffshoreKn: 18,
     tidePreference: 'any',
     tideStrength: 0,
-    provisional: true,
     source: { label: 'SurfCheck NZ — Mt Maunganui Tay Street', url: 'https://surfcheck.nz/spots/mt-maunganui-tay/' },
   },
   {
     id: 'papamoa',
     name: 'Pāpāmoa (Domain)',
-    notes: 'Long open beach south-east of the Mount. Surf guides: best swell E/NE, offshore SW/W, mid-to-high tide; Mōtītī Island shadows some easterly swell so it breaks smaller and quieter than the Mount. Provisional — awaiting Steven\u2019s spots/rules.',
+    notes: 'Long open beach south-east of the Mount. Surf guides: best swell E/NE, offshore SW/W, mid-to-high tide; Mōtītī Island shadows some easterly swell so it breaks smaller and quieter than the Mount.',
     swellDirIdealDeg: [30, 100],
     swellHeightM: { minM: 0.35, idealMinM: 0.65, idealMaxM: 1.4, maxM: 2.2 },
     swellScale: 0.85, // "a foot or two smaller" (Bay of Plenty NZ) — placeholder factor
@@ -142,7 +137,6 @@ export const SURF_SPOTS: SurfSpot[] = [
     strongOffshoreKn: 18,
     tidePreference: 'mid-high',
     tideStrength: 0.5,
-    provisional: true,
     source: { label: 'SurfCheck NZ — Pāpāmoa', url: 'https://surfcheck.nz/spots/papamoa/' },
   },
 ];

@@ -9,7 +9,7 @@ import Weather from './Weather';
 //   /                      locations list
 //   /tauranga              disciplines at a location
 //   /tauranga/downwind     downwind runs (live)
-//   /tauranga/surf-foil    surf foil spots (phase 1, provisional spots)
+//   /tauranga/surf-foil    surf foil spots (beta)
 //   /tauranga/dock-start   dock start / pump foil spots
 //   /tauranga/weather      shared weather tab (circles, graph, tides)
 // HashRouter because GitHub Pages has no server-side rewrites for SPA routes.
@@ -51,8 +51,8 @@ function Tauranga() {
       </Link>
       <Link to="/tauranga/surf-foil" className="location-card">
         <span className="name">
-          Surf foil
-          <span className="meta">Provisional spots · swell, wind and tide scoring</span>
+          Surf foil (beta)
+          <span className="meta">4 spots · swell, wind and tide scoring</span>
         </span>
         <span className="chevron" aria-hidden>›</span>
       </Link>
@@ -124,7 +124,7 @@ function RouteChrome() {
       : pathname === '/tauranga/dock-start'
         ? (new URLSearchParams(search).get('view') === 'map'
           ? 'Tauranga Dock Start Map — Foil Spots' : 'Tauranga Dock Start — Foil Spots')
-      : pathname === '/tauranga/surf-foil' ? 'Tauranga Surf Foil — Foil Spots'
+      : pathname === '/tauranga/surf-foil' ? 'Tauranga Surf Foil (beta) — Foil Spots'
       : pathname === '/tauranga/weather' ? 'Tauranga Weather — Foil Spots'
       : pathname === '/tauranga' ? 'Tauranga — Foil Spots'
       : pathname === '/' ? 'Foil Spots'
@@ -171,7 +171,7 @@ function NotFound() {
         <span className="chevron" aria-hidden>›</span>
       </Link>
       <Link to="/tauranga/surf-foil" className="location-card">
-        <span className="name">Tauranga Surf foil<span className="meta">Provisional spots</span></span>
+        <span className="name">Tauranga Surf foil (beta)<span className="meta">4 spots</span></span>
         <span className="chevron" aria-hidden>›</span>
       </Link>
       <Link to="/tauranga/dock-start" className="location-card">

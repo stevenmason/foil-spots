@@ -28,8 +28,8 @@ import { cssVar, type TokenName } from './theme';
 // No Map tab: downwind's map is run-line specific and dock start has
 // no map on main yet, so a surf map would be new work, not reuse —
 // and the provisional spots have no confirmed pins to plot anyway.
-// Spots are provisional public-source placeholders (surf-spots.ts);
-// the banner and per-card tag say so wherever a score is shown.
+// Spots are public-source placeholders (surf-spots.ts); the page
+// heading carries a (beta) marker.
 
 const verdictDay = (d: Date): string =>
   dayKey(d) === tomorrowKey(Date.now()) ? 'tomorrow' : dayFmt.format(d);
@@ -216,7 +216,7 @@ export default function Surf() {
     el.innerHTML = `
       <div class="tip-head"><strong>${esc(spot.name)}</strong>
         <span class="pill ${light(s.score)}">${s.score}<small>${verdictWord(s.score)}</small></span></div>
-      <p class="tip-time">${fmtDayLabel(h.time)} ${fmtHour(h.time)}${spot.provisional ? ' · provisional spot/rules' : ''}</p>
+      <p class="tip-time">${fmtDayLabel(h.time)} ${fmtHour(h.time)}</p>
       <ul>
         ${h.swells.map((c) => `<li>${arrow(c.dir, c.heightM, 2, c.kind === 'wind' ? 'muted-2' : 'green')} ${c.kind === 'wind' ? 'Wind wave' : c.kind === 'primary' ? 'Swell' : 'Swell 2'} ${ft(c.heightM)} ${compass(c.dir)}${periodText(c.periodS)}</li>`).join('')}
         <li>${arrow(h.windDir, h.windKn, 30, 'accent-2')} Wind ${Math.round(h.windKn)} kn ${compass(h.windDir)} (${s.windClass}), gusting ${Math.round(h.gustKn)} kn</li>
@@ -231,8 +231,6 @@ export default function Surf() {
     moveTip(x, y);
   }, [moveTip]);
 
-  const anyProvisional = SURF_SPOTS.some((s) => s.provisional);
-
   return (
     <main>
       <header>
@@ -242,14 +240,8 @@ export default function Surf() {
             { id: 'weather', label: 'Weather', to: '/tauranga/weather?from=surf-foil', active: false },
           ]} />
         </div>
-        <h1>Tauranga surf foil</h1>
+        <h1>Tauranga surf foil (beta)</h1>
         <p className="crumbs"><Link to="/">Foil Spots</Link> / <Link to="/tauranga">Tauranga</Link> / Surf foil{forecast.dataUpdatedAt > 0 && <> · updated {dayKey(new Date(forecast.dataUpdatedAt)) === dayKey(new Date()) ? clockFmt.format(new Date(forecast.dataUpdatedAt)) : `${dayFmt.format(new Date(forecast.dataUpdatedAt))} ${clockFmt.format(new Date(forecast.dataUpdatedAt))}`}</>}</p>
-        {anyProvisional && (
-          <p className="provisional-note" role="note">
-            Provisional spots and rules from public guides — awaiting Steven&rsquo;s spots/rules.
-            Scores show how the model behaves, not local knowledge yet.
-          </p>
-        )}
         {hasData && verdict && (
           <section className="verdict" aria-label="Best spot verdict">
             <button type="button" className="verdict-main" onClick={() => jumpTo(verdict.board.spot.id)}>
@@ -304,7 +296,6 @@ export default function Surf() {
                   aria-controls={`surf-spot-detail-${spot.id}`}
                   onClick={() => setOpen(open === spot.id ? null : spot.id)}>
                   <span className="name">{spot.name}
-                    {spot.provisional && <span className="spot-tag">provisional</span>}
                     {best && <span className={`window-line ${light(best.score)}`}>Best {dayFmt.format(best.hour.time)} {fmtHour(best.hour.time)}</span>}
                   </span>
                   <span className={`pill ${light(best?.score ?? 0)}`} title={best ? `Best upcoming: ${best.score}` : undefined}>
@@ -376,7 +367,7 @@ export default function Surf() {
                     )}
                     {best && whyLines(spot, best).map((w) => <p key={w}>{w}</p>)}
                     <p>
-                      Provisional rules: swell {swellWindowText(spot)},{' '}
+                      Rules: swell {swellWindowText(spot)},{' '}
                       {ft(spot.swellHeightM.minM)} works / {ft(spot.swellHeightM.idealMinM)}–{ft(spot.swellHeightM.idealMaxM)} ideal /{' '}
                       {ft(spot.swellHeightM.maxM)} max, period {spot.idealPeriodS}s+ ideal,{' '}
                       offshore {compass(spot.offshoreDirDeg)} (strong offshore hurts past {spot.strongOffshoreKn} kn),{' '}
@@ -391,7 +382,7 @@ export default function Surf() {
                         ? `https://www.google.com/maps?q=${spot.lat},${spot.lng}`
                         : `https://www.google.com/maps/search/${encodeURIComponent(`${spot.name} Tauranga`)}`}
                         target="_blank" rel="noreferrer">
-                        {spot.lat !== undefined ? 'Open in Google Maps ↗' : 'Search in Google Maps ↗ (pin to confirm)'}
+                        {spot.lat !== undefined ? 'Open in Google Maps ↗' : 'Search in Google Maps ↗'}
                       </a>
                     </p>
                   </div>
@@ -403,7 +394,6 @@ export default function Surf() {
       </div>
       <div className="tooltip" role="tooltip" ref={tipRef} style={{ display: 'none' }} />
       <footer>
-        {anyProvisional && <>Spots and scoring rules are provisional placeholders from public guides, awaiting Steven&rsquo;s spots/rules — treat scores as a model demo, not local advice. </>}
         Forecast data by <a href="https://open-meteo.com">Open-Meteo</a> (CC BY 4.0; free tier is non-commercial).
         Tide from LINZ harmonic constituents (CC BY 4.0), computed locally; not for navigation.
         Scores are estimates — check banks, rips, crowds and other water users before paddling out.

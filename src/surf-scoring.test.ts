@@ -27,12 +27,11 @@ function maxStep(values: number[]): number {
   return max;
 }
 
-describe('provisional spot data', () => {
-  it('every spot is labelled provisional with a cited source', () => {
+describe('surf spot data', () => {
+  it('every spot has a cited source and no provisional wording in UI copy', () => {
     for (const s of SURF_SPOTS) {
-      expect(s.provisional, s.name).toBe(true);
       expect(s.source?.url, s.name).toMatch(/^https:\/\//);
-      expect(s.notes, s.name).toContain('Provisional');
+      expect(s.notes, s.name).not.toContain('Provisional');
     }
   });
 
