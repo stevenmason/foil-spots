@@ -121,3 +121,27 @@ export function scoreSpot(spot: Spot, h: Hour): number {
   }
   return Math.max(0, Math.min(100, Math.round(score)));
 }
+
+// URL slug for ?spot= deep links (shared by the list's expanded card
+// and the map's open popup, so one link names the same spot in both).
+export const spotSlug = (name: string): string =>
+  name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
+// Short label for map pins, where the full name collides with its
+// neighbours at the fitted zoom: "Tauranga Marina" → "Marina",
+// "Leisure Island Rock Start" → "Leisure Island".
+export const spotShortName = (name: string): string =>
+  name.replace(/^Tauranga /, '').replace(/ (Rock Start|Boat Ramp)$/, '');
+
+// Whether a wind direction is one the spot's notes call good or bad,
+// for popup/tooltip wording. Uses the same tapered range weight as
+// scoring, thresholded at half strength so the words don't claim
+// "good direction" for a direction only just entering the taper —
+// and only when the wind is strong enough for direction to matter
+// in the score at all (the modifier ramps in from 5 kn).
+export function windDirectionNote(spot: Spot, h: Hour): 'good' | 'bad' | null {
+  if (h.windKn <= 5) return null;
+  if (rangeWeight(h.windDir, spot.goodWind) >= 0.5) return 'good';
+  if (rangeWeight(h.windDir, spot.badWind) >= 0.5) return 'bad';
+  return null;
+}

@@ -76,8 +76,9 @@ export default function Weather() {
         <div className="view-toggle-top">
           {fromDock ? (
             <Tabs label="Dock start views" items={[
-              { id: 'spots', label: 'Spots', to: '/tauranga/dock-start', active: false },
+              { id: 'spots', label: 'Spots', to: '/tauranga/dock-start?view=spots', active: false },
               { id: 'weather', label: 'Weather', to: '/tauranga/weather?from=dock-start', active: true },
+              { id: 'map', label: 'Map', to: '/tauranga/dock-start?view=map', active: false },
             ]} />
           ) : (
             <Tabs label="Downwind views" items={[
