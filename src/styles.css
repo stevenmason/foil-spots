@@ -440,6 +440,14 @@ a.location-card:hover { border-color: var(--border-hover); }
    --toggle-top as the list view; safe-area insets clear the phone
    notch/home indicator. */
 .map-mode { position: fixed; inset: 0; z-index: 40; background: var(--bg); }
+/* The map is a fixed full-screen overlay, but the page behind it
+   (header with a second tab bar, crumbs, list filter/sort, footer
+   links) stayed in the tab order and accessibility tree: keyboard
+   focus walked invisible controls behind the map, and screen
+   readers met two tab bars. Hide everything but the map while it
+   is open; the pages only add this class when the map is actually
+   rendered, so loading/error states keep their header and tabs. */
+main.map-open > *:not(.map-mode) { display: none; }
 .map-full { position: absolute; inset: 0; }
 /* Lazy map chunk failed to load (offline / stale tab): keep the slot
    the map would have filled, with the way back stated plainly. */
@@ -475,9 +483,18 @@ a.location-card:hover { border-color: var(--border-hover); }
   padding: var(--space-1-5) 14px; font-size: 0.82rem; cursor: pointer; min-height: 34px;
 }
 .map-note:disabled { opacity: 0.6; cursor: default; }
-.timeline {
+/* Bottom stack (legend over timeline) anchored to the viewport
+   bottom; the children flow so a taller timeline (wrapped label)
+   or wrapped legend pushes the other up instead of covering it. */
+.map-bottom {
   position: absolute; left: var(--space-3); right: var(--space-3);
   bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px)); z-index: 1000;
+  display: flex; flex-direction: column; align-items: flex-start;
+  gap: var(--space-2); pointer-events: none;
+}
+.map-bottom .timeline { align-self: stretch; pointer-events: auto; }
+.timeline {
+  z-index: 1000;
   display: flex; gap: var(--space-3); align-items: center;
   background: color-mix(in srgb, var(--surface-inset) 94%, transparent);
   border: 1px solid var(--border-strong); border-radius: var(--radius-lg);
@@ -677,12 +694,11 @@ a.location-card:hover { border-color: var(--border-hover); }
 /* Surf pins are rounded squares, pump pins circles, so the two are
    tellable apart in the All view before any label is read. */
 .spot-pin.surf { border-radius: 10px; }
-/* Legend for the All view, clear of the timeline bar. */
+/* Legend for the All view, in the bottom stack above the timeline
+   (see .map-bottom: a fixed offset overlapped when either wrapped). */
 .map-legend {
-  position: absolute; left: var(--space-3);
-  bottom: calc(118px + env(safe-area-inset-bottom, 0px)); z-index: 1000;
   display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3);
-  align-items: center; max-width: calc(100vw - 2 * var(--space-3));
+  align-items: center; max-width: 100%;
   background: color-mix(in srgb, var(--surface-inset) 94%, transparent);
   border: 1px solid var(--border-strong); border-radius: var(--radius);
   padding: var(--space-2) var(--space-3); color: var(--text);

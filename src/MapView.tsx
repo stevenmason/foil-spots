@@ -108,6 +108,28 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
   // item is shown again.
   const suppressCloseRef = useRef(false);
   const fittedFor = useRef<string>('');
+  // The popup currently open, whoever it belongs to. In the All view
+  // a pin/line from another discipline opens its popup without
+  // becoming the page's selection (selectedId only names the arrival
+  // discipline's items), so refit/resize handling keyed on
+  // selectedId alone left those popups parked wherever the refit
+  // moved the map — clipped off the edge or under the controls.
+  const openPopupId = (): string | null => {
+    for (const [id, entry] of pinsRef.current) {
+      if (entry.marker.isPopupOpen()) return id;
+    }
+    for (const [id, entry] of linesRef.current) {
+      if (entry.line.isPopupOpen() || entry.hit.isPopupOpen()) return `downwind:${id}`;
+    }
+    return null;
+  };
+  const reopenPopup = (id: string) => {
+    const pin = pinsRef.current.get(id);
+    if (pin) { pin.marker.openPopup(); return; }
+    if (id.startsWith('downwind:')) {
+      linesRef.current.get(id.slice('downwind:'.length))?.line.openPopup();
+    }
+  };
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const animRef = useRef({ grid, gridHour, layer, swells });
   animRef.current = { grid, gridHour, layer, swells };
@@ -241,6 +263,11 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
         entry.score = pin.score;
         entry.marker.setIcon(pinIcon(pin));
         entry.marker.options.title = `${pin.name} — score ${pin.score}`;
+        // Leaflet copies options.title onto the element only when the
+        // marker is created; updating the option alone left the
+        // hover/accessible title naming the first hour's score while
+        // the pin showed the timeline hour's.
+        entry.marker.getElement()?.setAttribute('title', entry.marker.options.title);
       }
       if (entry.marker.isPopupOpen()) entry.marker.setPopupContent(pin.popupHtml);
       // Permanent short-name label beside the pin: anonymous dots a
@@ -267,14 +294,14 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
     if ((runs.length || pins.length) && key !== fittedFor.current) {
       fittedFor.current = key;
       // A popup left open across the refit ends up parked under the
-      // tab bar / Show control (autopan only runs on open). Close it
-      // for the refit and reopen after, so autopan places it clear.
-      const reopenId = selectedRef.current;
-      const wasOpen = reopenId !== null && (
-        pinsRef.current.get(reopenId)?.marker.isPopupOpen()
-        || (reopenId.startsWith('downwind:')
-          && (linesRef.current.get(reopenId.slice(9))?.line.isPopupOpen()
-            || linesRef.current.get(reopenId.slice(9))?.hit.isPopupOpen())));
+      // tab bar / Show control, or clipped off an edge (autopan only
+      // runs on open). Close it for the refit and reopen after, so
+      // autopan places it clear. Any open popup, not just the
+      // selected item's: a foreign-discipline pin/line in the All
+      // view is never the selection, and its popup clipped exactly
+      // this way on a Show/area switch.
+      const reopenId = openPopupId();
+      const wasOpen = reopenId !== null;
       if (wasOpen) {
         suppressCloseRef.current = true;
         map.closePopup();
@@ -294,13 +321,7 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
         maxZoom: runs.length ? undefined : 14,
       });
       if (wasOpen && reopenId) {
-        requestAnimationFrame(() => {
-          const pin = pinsRef.current.get(reopenId);
-          if (pin) { pin.marker.openPopup(); return; }
-          if (reopenId.startsWith('downwind:')) {
-            linesRef.current.get(reopenId.slice(9))?.line.openPopup();
-          }
-        });
+        requestAnimationFrame(() => reopenPopup(reopenId));
       }
     }
   }, [runs, pins, showLabels]);
@@ -319,6 +340,35 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
     // runs/pins identity changes on every timeline scrub; only the
     // selection (or the shown set changing under it) retriggers.
   }, [selectedId, runs.length, pins.length]);
+
+  // Rotating/resizing with a popup open: Leaflet sized and autopanned
+  // it for the old viewport, so it can end up wider than the new one
+  // and clipped off an edge. Reopen it (autopan + width rules run on
+  // open) only when it actually no longer fits, so ordinary resizes
+  // don't make the map jump.
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const onResize = () => {
+      clearTimeout(t);
+      t = setTimeout(() => {
+        const map = mapRef.current;
+        const id = openPopupId();
+        if (!map || !id) return;
+        const el = map.getContainer().querySelector('.leaflet-popup');
+        if (!el) return;
+        const r = el.getBoundingClientRect();
+        if (r.left >= 0 && r.right <= window.innerWidth
+          && r.top >= 0 && r.bottom <= window.innerHeight) return;
+        suppressCloseRef.current = true;
+        map.closePopup();
+        suppressCloseRef.current = false;
+        reopenPopup(id);
+      }, 150);
+    };
+    window.addEventListener('resize', onResize);
+    return () => { clearTimeout(t); window.removeEventListener('resize', onResize); };
+    // openPopupId/reopenPopup read refs only.
+  }, []);
 
   useEffect(() => {
     let raf = 0;

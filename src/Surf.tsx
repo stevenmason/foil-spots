@@ -234,7 +234,7 @@ export default function Surf() {
   }, [moveTip]);
 
   return (
-    <main>
+    <main className={view === 'map' && forecast.data ? 'map-open' : undefined}>
       <header>
         <div className="view-toggle-top">
           <Tabs label="Surf foil views" items={tabItems} />

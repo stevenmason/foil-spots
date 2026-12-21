@@ -207,7 +207,7 @@ export default function Pump() {
     }
   }, [forecast.data, view]);
   return (
-    <main>
+    <main className={view === 'map' && forecast.data ? 'map-open' : undefined}>
       <header>
         <div className="view-toggle-top">
           <Tabs label="Dock start views" items={tabItems} />

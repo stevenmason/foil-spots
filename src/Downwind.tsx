@@ -206,7 +206,7 @@ export default function Downwind() {
   ];
 
   return (
-    <main>
+    <main className={view === 'map' && data ? 'map-open' : undefined}>
       <header>
         <div className="view-toggle-top">
           <Tabs items={tabItems} label="Downwind views" />
