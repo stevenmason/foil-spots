@@ -9,7 +9,7 @@ import { useDownwindNav } from './useDownwindNav';
 import {
   HOUR_MS, clockFmt, dayFmt, dayKey, fmtDayLabel, fmtHour,
 } from './nztime';
-import { scoreRun, light, directionVsIdeal, directionWord, strengthWord, swellComponentPenalty, type ScoredHour } from './scoring';
+import { scoreRun, light, directionVsIdeal, directionWord, strengthWord, swellComponentPenalty, tideWord, type ScoredHour } from './scoring';
 import {
   accessNote, bestWindow, byRankPeak, contextScore, isScoreSort, sortBoards, sortDay,
   type RunBoard,
@@ -84,10 +84,12 @@ function whyText(run: Run, s: ScoredHour): string[] {
     const sinceText = tideSince(h);
     // Correct direction but still inside the slack ramp (scoring.ts):
     // the part is low because the current hasn't built yet, not
-    // because the tide is wrong — say so instead of "Tide wrong".
+    // because the tide is wrong — tideWord says "slack"/"poor"
+    // there instead of "Tide wrong" (fractional LINZ hours mean
+    // the turn hour is ~0.1h after low/high, never exactly 0).
     const since = h.tide === 'incoming' ? h.hoursSinceLow : h.hoursSinceHigh;
     const building = s.variant.tide === h.tide && since < (s.variant.tideOffsetH ?? 2);
-    out.push(`Tide ${building && since === 0 ? 'slack' : partWord(s.parts.tide)} — ${h.tide}${sinceText ? `, ${sinceText}` : ''}${building ? ' (current still building after slack)' : s.parts.tide >= 60 ? ' (wind against tide, bumps stack up)' : ''}`);
+    out.push(`Tide ${tideWord(s.parts.tide, building, since)} — ${h.tide}${sinceText ? `, ${sinceText}` : ''}${building ? ' (current still building after slack)' : s.parts.tide >= 60 ? ' (wind against tide, bumps stack up)' : ''}`);
   }
   if (!h.isDay) out.push('Night — excluded from best windows');
   return out;

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { RUNS, type Run, type RunVariant } from './runs';
 import {
   directionScore, directionVsIdeal, directionWord, light, scoreRun,
-  strengthScore, strengthWord, swellComponentPenalty, swellScore,
+  strengthScore, strengthWord, swellComponentPenalty, swellScore, tideWord,
 } from './scoring';
 import { makeHour } from './test-helpers';
 import type { Hour } from './weather';
@@ -407,6 +407,40 @@ describe('tide', () => {
     expect(at(0)).toBe(31);
     expect(at(1)).toBe(100);
     expect(at(2)).toBe(91);
+  });
+
+  it('tide word never says "wrong" inside the slack ramp (fractional LINZ hours)', () => {
+    // 11am 21 Dec 2026 is 0.11h after the 10:52 low: Sulphur Point's
+    // tide part is ~8, so the part-score word alone read "Tide
+    // wrong — incoming, ~0h after low (current still building
+    // after slack)". The old slack check needed since === 0, which
+    // whole-hour modelled offsets hit and fractional LINZ hours
+    // essentially never do (0 of 1,410 first-hours-after-turn in
+    // 2026; ideal +2h runs read "wrong" in 632 of them).
+    const atLow = scoreRun(sulphur, makeHour({ hoursSinceLow: 0.11, hoursSinceHigh: 6.16 }));
+    expect(atLow.parts.tide).toBeLessThan(20);
+    expect(tideWord(atLow.parts.tide, true, 0.11)).toBe('slack');
+    // Ideal +1h runs (Tongaroa/Speed Creek) at the same fractional
+    // offset: part ~15, still slack, not wrong.
+    const tongaroa = byId('tongaroa');
+    const atHigh = scoreRun(tongaroa, makeHour({
+      windKn: 28, tide: 'outgoing', hoursSinceHigh: 0.13, hoursSinceLow: 6.3,
+    }));
+    expect(atHigh.parts.tide).toBeLessThan(20);
+    expect(tideWord(atHigh.parts.tide, true, 0.13)).toBe('slack');
+    // Slack matches the "~0h after low/high" rounding boundary;
+    // past it the part-score word takes over, floored at "poor"
+    // while building so correct direction never reads "wrong".
+    expect(tideWord(22, true, 0.5)).toBe('slack');
+    expect(tideWord(22, true, 0.51)).toBe('poor');
+    expect(tideWord(15, true, 0.9)).toBe('poor');
+    expect(tideWord(43.5, true, 1)).toBe('okay');
+    expect(tideWord(69.5, true, 1.5)).toBe('good');
+    // Outside the ramp the word is the part score as before, and
+    // established wrong tide (part 5) still reads "wrong".
+    expect(tideWord(5, false, 3)).toBe('wrong');
+    expect(tideWord(33, false, 0.13)).toBe('poor');
+    expect(tideWord(88, false, 1.1)).toBe('ideal');
   });
 
   it('established wrong tide scales by 0.55 and still ranks by wind', () => {
