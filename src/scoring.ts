@@ -183,6 +183,27 @@ function tideScore(h: Hour, v: RunVariant): number {
   return curve;
 }
 
+// Word for the tide why-text. Inside the slack ramp (correct
+// direction, current still building toward the ideal offset) the
+// part is low because the current hasn't built yet, not because
+// the tide is wrong — so the word must never be "wrong" there.
+// Near the turn itself it is "slack": the threshold is the same
+// 0.5h boundary tideSince rounds at, so "slack" always sits beside
+// "~0h after low/high" and a part-score word beside "~1h"+. The
+// old exact-zero check (since === 0) only ever fired with the
+// modelled tide's whole-hour offsets; LINZ fractional hours put
+// the first forecast hour after a turn at e.g. 0.11h, which read
+// "Tide wrong — incoming, ~0h after low (current still building
+// after slack)".
+export function tideWord(part: number, building: boolean, sinceH: number): string {
+  if (building && sinceH <= 0.5) return 'slack';
+  if (part >= 80) return 'ideal';
+  if (part >= 60) return 'good';
+  if (part >= 40) return 'okay';
+  if (part >= 20 || building) return 'poor';
+  return 'wrong';
+}
+
 // Coast: swell that doesn't line up with the wind/run makes bumps hard to
 // read. Even small misaligned swell costs something; large cross/opposing
 // swell is heavily penalised. Aligned swell is fine at any size.
