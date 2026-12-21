@@ -46,7 +46,7 @@ function fmtDuration(totalMinutes: number): string {
 // Memoised so expanding one card (or changing the filter) doesn't
 // re-render all 14 cards and their ~1,000 hour cells — the board,
 // day groups and callbacks are all stable identities between renders.
-export const RunCard = memo(function RunCard({ board, groups, open, onToggle, showTip, moveTip, hideTip, pillScore, pillLabel, speedKmh, ranked }: {
+export const RunCard = memo(function RunCard({ board, groups, open, onToggle, showTip, moveTip, hideTip, pillScore, pillLabel, speedKmh, ranked, showArea }: {
   board: RunBoard;
   groups: [string, ScoredHour[]][] | undefined;
   open: boolean;
@@ -61,6 +61,10 @@ export const RunCard = memo(function RunCard({ board, groups, open, onToggle, sh
   // score; false in Soonest/distance, whose order the penalty
   // doesn't decide (daylogic isScoreSort/accessNote).
   ranked: boolean;
+  // False when the Harbour/Coast filter is active: the active filter
+  // already states every card's area, so repeating it in each meta
+  // line is noise. In All it stays, where it distinguishes cards.
+  showArea: boolean;
 }) {
   const { run, window: w, now } = board;
   const peak = w.peak;
@@ -72,13 +76,16 @@ export const RunCard = memo(function RunCard({ board, groups, open, onToggle, sh
       <button className="card-head" aria-expanded={open} aria-controls={`run-detail-${run.id}`} onClick={() => onToggle(run.id)}>
         <span className="name">
           {run.name}
+          {/* Labelled "Best window": this is the best daylight window
+              overall, while the pill may be today's/next-2h score —
+              unlabelled, the two read as the same moment. */}
           <span className={`window-line ${light(peak.score)}`}>
-            {fmtDayLabel(peak.hour.time)} {fmtHour(w.start.hour.time)}–
+            Best window {fmtDayLabel(peak.hour.time)} {fmtHour(w.start.hour.time)}–
             {fmtHour(new Date(w.end.hour.time.getTime() + HOUR_MS))}
           </span>
           <span className="meta">
-            {run.area === 'coast' ? 'Coast' : 'Harbour'}
-            {run.distanceKm && <> · {run.distanceKm} km · {fmtDuration((distanceKmValue(run) ?? 0) / speedKmh * 60)}</>} ·{' '}
+            {showArea && <>{run.area === 'coast' ? 'Coast' : 'Harbour'} · </>}
+            {run.distanceKm && <>{run.distanceKm} km · {fmtDuration((distanceKmValue(run) ?? 0) / speedKmh * 60)} · </>}
             <DirArrow fromDeg={peak.hour.windDir} strength={peak.hour.windKn} max={30} token="accent-2" /> {Math.round(peak.hour.windKn)} kn {compass(peak.hour.windDir)} · {run.area === 'coast'
               ? <>swell {ft(peakSwellM)}</>
               : tideKnown(peak.hour)

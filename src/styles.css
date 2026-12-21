@@ -7,6 +7,12 @@
   --text: #e8f0f5; --text-2: #cfe3ef; --muted: #9fc3d8; --muted-2: #7fa3b8;
   --accent: #1f6f8b; --accent-2: #4db6d6;
   --green: #2ecc71; --amber: #f5b041; --red: #e74c3c; --white: #fff;
+  /* Hourly strip cells sit a step back from the pill/verdict focal
+     colours (same hues, mixed toward the card surface) so 14 strips
+     don't shout over the ranking; legend swatches share these. */
+  --cell-green: color-mix(in srgb, var(--green) 80%, var(--surface));
+  --cell-amber: color-mix(in srgb, var(--amber) 80%, var(--surface));
+  --cell-red: color-mix(in srgb, var(--red) 78%, var(--surface));
   --surface-inset: #0e1e2d; /* segmented tracks, tide gauge, map overlays */
   --error-text: #ff9c8a; --text-bright: #dff3ff; --amber-text: #f5d9a8;
   --attribution-text: #334;
@@ -72,8 +78,13 @@ nav { display: flex; flex-wrap: wrap; gap: var(--space-2-5); justify-content: sp
 /* Verdict-led Runs/Spots header (layout A) */
 .verdict { background: var(--surface); border: 1px solid var(--border-strong);
   border-radius: var(--radius); padding: var(--space-4); margin-bottom: var(--space-3); }
-.verdict-main { display: block; width: 100%; background: none; border: none; padding: 0;
+.verdict-main { position: relative; display: block; width: 100%; background: none; border: none;
+  padding: 0 var(--space-5) 0 0;
   color: inherit; font: inherit; text-align: left; cursor: pointer; min-height: 44px; }
+/* Tap affordance: the verdict jumps to its run, which nothing else
+   on the card signalled. */
+.verdict-chevron { position: absolute; right: 0; top: 50%; transform: translateY(-50%);
+  color: var(--muted-2); font-size: 1.4rem; line-height: 1; }
 .verdict-line { display: block; font-size: 1.15rem; font-weight: 600; line-height: 1.3; }
 /* Verdict/window colour follows the score — fixed green read as "go"
    even for an amber/red best. */
@@ -81,13 +92,17 @@ nav { display: flex; flex-wrap: wrap; gap: var(--space-2-5); justify-content: sp
 .verdict-line strong.amber { color: var(--amber); }
 .verdict-line strong.red { color: var(--red); }
 .verdict-sub { display: block; color: var(--muted); font-size: 0.9rem; margin-top: var(--space-1); }
-.verdict-second { display: block; color: var(--muted); font-size: 0.88rem; margin-top: var(--space-1); }
+/* Second window is supporting detail, not a second verdict: a step
+   quieter than the verdict's own conditions line. */
+.verdict-second { display: block; color: var(--muted-2); font-size: 0.85rem; margin-top: var(--space-1-5); }
 /* Slim tap path to Weather + live harbour, replacing the old NOW pills
    (duplicated the Weather tab, contradicted a future verdict, and
    wrapped to ~100px tall on phones). */
 .verdict-links { display: flex; align-items: center; gap: var(--space-2);
-  margin: var(--space-2) 0 0; font-size: 0.85rem; color: var(--muted-2); }
-.verdict-links a { color: var(--muted); text-decoration: underline;
+  margin: var(--space-3) 0 0; padding-top: var(--space-2-5);
+  border-top: 1px solid var(--border);
+  font-size: 0.82rem; color: var(--muted-2); }
+.verdict-links a { color: var(--muted-2); text-decoration: underline;
   text-underline-offset: 3px; padding: var(--space-1) 0; }
 .verdict-links a:hover { color: var(--text); }
 
@@ -105,15 +120,30 @@ nav { display: flex; flex-wrap: wrap; gap: var(--space-2-5); justify-content: sp
 .ability input[type='range'] { width: 130px; accent-color: var(--accent-2); }
 .ability-end { font-size: 0.78rem; }
 .ability-val { color: var(--text); font-weight: 600; min-width: 52px; }
+/* Ability disclosure (Runs): a quiet chip matching the sort select's
+   height/border, value always visible; the slider + its one-job
+   hint appear in a full-width panel under the controls row. */
+.ability-toggle { display: inline-flex; align-items: center; gap: var(--space-2);
+  height: var(--control-h); padding: 0 var(--space-3);
+  background: var(--surface); color: var(--muted);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+  font: inherit; font-size: 0.9rem; cursor: pointer; }
+.ability-toggle strong { color: var(--text); font-weight: 600; }
+.ability-toggle:hover { border-color: var(--border-hover); color: var(--text-2); }
+.ability-panel { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center;
+  justify-content: center; gap: var(--space-2) var(--space-4);
+  background: var(--surface-inset); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); padding: var(--space-2-5) var(--space-3); }
+.ability-hint { color: var(--muted-2); font-size: 0.82rem; }
 
 /* Strip legend (shown once, not per card) */
 .strip-legend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2);
   color: var(--muted); font-size: 0.75rem; margin: 0 0 var(--space-2); }
 .legend-swatch { display: inline-block; width: 12px; height: 9px; border-radius: 2px; margin-left: var(--space-2); }
 .legend-swatch:first-child { margin-left: 0; }
-.legend-swatch.green { background: var(--green); }
-.legend-swatch.amber { background: var(--amber); }
-.legend-swatch.red { background: var(--red); }
+.legend-swatch.green { background: var(--cell-green); }
+.legend-swatch.amber { background: var(--cell-amber); }
+.legend-swatch.red { background: var(--cell-red); }
 .legend-now { display: inline-block; width: 2px; height: 12px; background: var(--white);
   border-radius: 1px; margin-left: var(--space-2); vertical-align: middle; }
 
@@ -123,19 +153,30 @@ nav { display: flex; flex-wrap: wrap; gap: var(--space-2-5); justify-content: sp
 .card-col { min-width: 0; }
 /* content-visibility skips off-screen card rendering (long lists). */
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-  padding: var(--space-3); margin-bottom: var(--space-2-5);
+  padding: var(--space-3); margin-bottom: var(--space-3);
   content-visibility: auto; contain-intrinsic-size: auto 220px; }
 .card-head { display: flex; align-items: center; gap: var(--space-2-5); width: 100%; background: none;
   border: none; color: inherit; cursor: pointer; text-align: left; padding: 0;
   font-size: 1rem; min-height: 44px; }
 .name { font-weight: 600; flex: 1; min-width: 0; }
 .name small { color: var(--muted); font-weight: 400; }
-.meta { display: block; font-weight: 400; color: var(--muted); font-size: 0.85rem; margin-top: var(--space-1); }
+.meta { display: block; font-weight: 400; color: var(--muted); font-size: 0.85rem;
+  line-height: 1.45; margin-top: var(--space-1); }
 /* Hard-access demotion marker (card meta, verdict lines): a step
    brighter than the muted meta so the ranking explanation is
    findable, kept on one line when the meta wraps on phones. No
    score colour — amber would read as "marginal". */
 .access-note { color: var(--text-2); font-weight: 600; white-space: nowrap; }
+/* Provisional surf-foil spots (phase 1): the banner under the crumbs
+   and the per-card tag keep placeholder scores from reading as
+   Steven's local rules. Amber border/text, not a score colour. */
+.provisional-note { background: var(--surface); border: 1px solid var(--amber);
+  border-radius: var(--radius); color: var(--amber-text); font-size: 0.88rem;
+  padding: var(--space-3); margin: 0 0 var(--space-3); }
+.spot-tag { display: inline-block; vertical-align: 2px; margin-left: var(--space-2);
+  border: 1px solid var(--amber); border-radius: var(--radius-pill);
+  color: var(--amber-text); font-size: 0.65rem; font-weight: 700;
+  letter-spacing: 0.04em; text-transform: uppercase; padding: 1px var(--space-2); }
 /* Dock-start meta is a <p> outside the card head: kill the UA bottom
    margin so its gap to the strips matches downwind's day-strips. */
 .card > .meta { margin-bottom: 0; }
@@ -163,15 +204,15 @@ nav { display: flex; flex-wrap: wrap; gap: var(--space-2-5); justify-content: sp
    --day-label-w + gap) line up with the cells on both pages. */
 .day-label, .strip-day { flex: none; width: var(--day-label-w); color: var(--muted);
   font-size: 0.72rem; text-align: right; white-space: nowrap; }
-.strip { display: flex; gap: 1px; flex: 1; position: relative; }
+.strip { display: flex; gap: 2px; flex: 1; position: relative; }
 .now-marker { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px;
   background: var(--white); border-radius: 1px;
   box-shadow: 0 0 3px color-mix(in srgb, var(--shadow) 80%, transparent); }
 .cell { flex: 1; height: 12px; border-radius: 2px; }
-.cell.green { background: var(--green); }
-.cell.amber { background: var(--amber); }
-.cell.red { background: var(--red); }
-.cell.night { opacity: 0.35; }
+.cell.green { background: var(--cell-green); }
+.cell.amber { background: var(--cell-amber); }
+.cell.red { background: var(--cell-red); }
+.cell.night { opacity: 0.3; }
 .cell.empty { background: var(--surface-3); opacity: 0.5; }
 button.cell { border: none; padding: 0; cursor: pointer; }
 button.cell:hover, button.cell:focus-visible { outline: 2px solid var(--white); outline-offset: 0; opacity: 1; }
@@ -531,7 +572,12 @@ a.location-card:hover { border-color: var(--border-hover); }
      its own slim row underneath. Ability end labels are explained by
      the slider's aria-label; hiding them gives the slider the width.
      No horizontal overflow. */
-  .list-nav { gap: var(--space-2); margin-bottom: var(--space-2-5); }
+  /* Grid, not flex-wrap: with the ability chip in the row, flex let
+     the sort select shrink to just its chevron (value hidden). */
+  .list-nav { display: grid; grid-template-columns: auto 1fr;
+    gap: var(--space-2); margin-bottom: var(--space-2-5); }
+  .ability-toggle, .ability-panel { grid-column: 1 / -1; }
+  .ability-toggle { justify-self: center; }
   .list-nav .segmented { height: var(--control-h-sm); }
   .list-nav .segmented button { padding: 0 var(--space-2-5); font-size: 0.85rem; }
   .sort-word { display: none; }
@@ -539,8 +585,15 @@ a.location-card:hover { border-color: var(--border-hover); }
   .sort-label:not(.ability) { flex: 1; min-width: 0; width: auto; }
   .sort-select { flex: 1; min-width: 0; font-size: 0.88rem; padding: var(--space-2); }
   .list-nav .sort-select { height: var(--control-h-sm); padding: 0 var(--space-2); font-size: 0.85rem; }
-  .ability { flex-basis: 100%; }
-  .ability-end { display: none; }
+  /* Ability toggle takes its own slim row under filter/sort; the
+     panel keeps Beginner/Advanced ends (the hint above the slider
+     explains its one job, so the ends only need to show direction). */
+  .ability-toggle { height: var(--control-h-sm); padding: 0 var(--space-4);
+    font-size: 0.85rem; }
+  .ability-panel { padding: var(--space-2) var(--space-2-5); }
+  .ability-hint { flex-basis: 100%; text-align: center; }
+  .ability { flex: 1; min-width: 0; }
+  .ability-end { font-size: 0.72rem; }
   .ability input[type='range'] { flex: 1; min-width: 0; width: auto; }
   .ability-val { min-width: 48px; text-align: right; }
 
@@ -593,3 +646,35 @@ a.location-card:hover { border-color: var(--border-hover); }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* Dock-start map pins + labels. Leaflet's stylesheet is lazy-loaded
+   with the map chunk and lands AFTER this file, so these carry
+   .leaflet-container for specificity (same trap as the popup
+   overrides above): equal-specificity rules would lose and pins
+   would render Leaflet-white. Colours are the score tokens, so a
+   pin's green is the pill's green. */
+.leaflet-container .spot-pin-icon { background: transparent; border: none; }
+.spot-pin {
+  display: flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px; border-radius: 50%;
+  border: 2px solid var(--white);
+  color: var(--bg-deep); font-weight: 700; font-size: 0.85rem; line-height: 1;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--shadow) 55%, transparent);
+}
+.spot-pin.green { background: var(--green); }
+.spot-pin.amber { background: var(--amber); }
+.spot-pin.red { background: var(--red); color: var(--white); }
+.leaflet-container .spot-label {
+  background: color-mix(in srgb, var(--surface-2) 92%, transparent);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-pill);
+  color: var(--text); font-size: 0.72rem; font-weight: 600;
+  padding: 1px var(--space-2); box-shadow: none; white-space: nowrap;
+}
+.leaflet-container .spot-label::before { display: none; }
+/* Popup footer links (spot card / Google Maps), same slim link row
+   language as the verdict links. */
+.map-popup .tip-links { display: flex; align-items: center; gap: var(--space-2);
+  margin: var(--space-2) 0 0; font-size: 0.85rem; color: var(--muted-2); }
+.map-popup .tip-links a { color: var(--muted); text-decoration: underline;
+  text-underline-offset: 3px; padding: var(--space-1) 0; }
+.map-popup .tip-links a:hover { color: var(--text); }
