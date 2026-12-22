@@ -1,0 +1,94 @@
+// Location configuration: everything that differs between Tauranga
+// and Wellington in one place — forecast points, tide station, runs,
+// spots, map framing. Pages/components take a LocationConfig and
+// stay location-agnostic; adding a location is a new entry here plus
+// routes in App.tsx.
+import { RUNS, WELLINGTON_RUNS, type Run } from './runs';
+import { SURF_SPOTS, WELLINGTON_SURF_SPOTS, type SurfSpot } from './surf-spots';
+import { SPOTS, type Spot } from './pump-scoring';
+import type { TideStation } from './tide';
+
+export interface LocationConfig {
+  slug: string;
+  name: string;
+  region: string;
+  // Open-Meteo points: harbour (wind for harbour runs/pump/weather)
+  // and coast (swell for coast runs/surf).
+  harbourPoint: { lat: number; lon: number };
+  coastPoint: { lat: number; lon: number };
+  tideStation: TideStation;
+  // Approx highest astronomical tide, metres above chart datum —
+  // scales tide-height displays/preferences to the local range.
+  tideHatM: number;
+  runs: Run[];
+  surfSpots: SurfSpot[];
+  // Empty = no dock-start spots known yet (Wellington): the
+  // discipline shows as coming later and the map Show control
+  // omits Pump.
+  pumpSpots: Spot[];
+  // Port of Tauranga live harbour readings card (Windicator).
+  liveHarbour: boolean;
+  downwindNote: string; // footer provenance for the run scores
+  mapCentre: [number, number];
+  windGridLats: number[];
+  windGridLons: number[];
+  // Approximate water polygon clipping the swell wavefronts.
+  swellMask: [number, number][];
+}
+
+export const TAURANGA: LocationConfig = {
+  slug: 'tauranga',
+  name: 'Tauranga',
+  region: 'Bay of Plenty, NZ',
+  harbourPoint: { lat: -37.65, lon: 176.18 },
+  coastPoint: { lat: -37.62, lon: 176.25 },
+  tideStation: 'tauranga',
+  tideHatM: 2.2,
+  runs: RUNS,
+  surfSpots: SURF_SPOTS,
+  pumpSpots: SPOTS,
+  liveHarbour: true,
+  downwindNote: 'Scores are estimates from the Tauranga DW Spot Guide — tune them against your sessions.',
+  mapCentre: [-37.68, 176.25],
+  windGridLats: [-37.45, -37.53, -37.61, -37.69, -37.77, -37.85],
+  windGridLons: [176.0, 176.1, 176.2, 176.3, 176.4, 176.5, 176.6],
+  swellMask: [
+    [-37.30, 175.80], [-37.30, 176.95], [-37.95, 176.95], [-37.85, 176.60], [-37.80, 176.50],
+    [-37.76, 176.45], [-37.73, 176.36], [-37.70, 176.29], [-37.665, 176.24],
+    [-37.645, 176.20], [-37.63, 176.185], [-37.625, 176.17], [-37.64, 176.16],
+    [-37.655, 176.165], [-37.67, 176.17], [-37.69, 176.165], [-37.695, 176.15],
+    [-37.68, 176.12], [-37.66, 176.10], [-37.64, 176.12], [-37.63, 176.14],
+    [-37.615, 176.13], [-37.60, 176.10], [-37.58, 176.02], [-37.50, 175.90], [-37.30, 175.80],
+  ],
+};
+
+export const WELLINGTON: LocationConfig = {
+  slug: 'wellington',
+  name: 'Wellington',
+  region: 'Wellington, NZ',
+  // Harbour point mid-harbour; coast point off the south coast
+  // (Lyall Bay/Breaker Bay swell). Plimmerton would need its own
+  // point — see surf-spots.ts.
+  harbourPoint: { lat: -41.28, lon: 174.85 },
+  coastPoint: { lat: -41.36, lon: 174.79 },
+  tideStation: 'wellington',
+  tideHatM: 1.95,
+  runs: WELLINGTON_RUNS,
+  surfSpots: WELLINGTON_SURF_SPOTS,
+  pumpSpots: [],
+  liveHarbour: false,
+  downwindNote: 'Scores are beta estimates from public Wellington run guides — tune them against your sessions.',
+  mapCentre: [-41.29, 174.85],
+  windGridLats: [-41.05, -41.15, -41.25, -41.35, -41.45],
+  windGridLons: [174.65, 174.75, 174.85, 174.95, 175.05],
+  // Rough water outline: Cook Strait + harbour + south coast.
+  swellMask: [
+    [-41.00, 174.50], [-41.00, 175.30], [-41.85, 175.30], [-41.85, 174.40],
+    [-41.50, 174.55], [-41.38, 174.68], [-41.345, 174.76], [-41.335, 174.82],
+    [-41.32, 174.845], [-41.29, 174.905], [-41.21, 174.90], [-41.20, 174.83],
+    [-41.24, 174.80], [-41.29, 174.78], [-41.33, 174.74], [-41.42, 174.62],
+    [-41.50, 174.55],
+  ],
+};
+
+export const LOCATIONS: LocationConfig[] = [TAURANGA, WELLINGTON];

@@ -139,3 +139,41 @@ export const SURF_SPOTS: SurfSpot[] = [
     source: { label: 'SurfCheck NZ — Pāpāmoa', url: 'https://surfcheck.nz/spots/papamoa/' },
   },
 ];
+
+// Wellington surf-foil spots (beta, Dec 2026): public-guide spots,
+// pins approximate (Lyall Bay from published spot coordinates).
+// Plimmerton/Whitireia is deliberately not included yet: it is
+// ~27 km north with NW swell exposure, so scoring it off the
+// south-coast forecast point would mislead — it needs its own
+// forecast series first.
+export const WELLINGTON_SURF_SPOTS: SurfSpot[] = [
+  {
+    id: 'lyall-bay',
+    name: 'Lyall Bay',
+    lat: -41.337, lng: 174.793,
+    notes: 'South-coast beach beside the airport. Southerly swell with northerly offshore is the foil setup; southerly wind makes a heavy shorebreak for experts. Airport airspace rules apply to kites nearby.',
+    swellDirIdealDeg: [150, 210],
+    swellHeightM: { minM: 0.4, idealMinM: 0.7, idealMaxM: 1.5, maxM: 2.5 },
+    swellScale: 1,
+    idealPeriodS: 9,
+    offshoreDirDeg: 0,
+    strongOffshoreKn: 20,
+    tidePreference: 'any',
+    tideStrength: 0,
+    source: { label: 'Water Nomads — Best places to wing foil in NZ', url: 'https://waternomads.co.nz/best-places-to-wingfoil-in-new-zealand/' },
+  },
+  {
+    id: 'breaker-bay',
+    name: 'Breaker Bay',
+    lat: -41.340, lng: 174.833,
+    notes: 'Harbour-entrance bay exposed to Cook Strait swell. Expert spot: powerful waves, strong entrance currents and rocky terrain.',
+    swellDirIdealDeg: [140, 210],
+    swellHeightM: { minM: 0.5, idealMinM: 0.8, idealMaxM: 1.6, maxM: 2.5 },
+    swellScale: 1.05,
+    idealPeriodS: 9,
+    offshoreDirDeg: 315,
+    strongOffshoreKn: 20,
+    tidePreference: 'any',
+    tideStrength: 0,
+  },
+];

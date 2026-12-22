@@ -13,6 +13,12 @@ export interface RunVariant {
   minWindKn: number;
   tide: TidePref;
   tideOffsetH?: number;
+  // Share of the harbour score the tide part carries (default 0.45,
+  // Tauranga harbour where wind-against-tide stacks the bumps).
+  // Wellington's range is ~1.3 m springs and its harbour runs are
+  // fetch/wind driven, so its variants carry 0.2 — tide still
+  // matters at the entrance, it just doesn't dominate.
+  tideWeight?: number;
 }
 
 export interface Run {
@@ -79,4 +85,27 @@ export const RUNS: Run[] = [
     // 290→300, so the ideal keeps a 10° shoulder before the
     // outside-window extra decay on the north side.
     variants: [{ windMin: 250, windMax: 300, windOptMin: 280, windOptMax: 290, minWindKn: 15, tide: 'any' }] },
+];
+
+// Wellington downwind runs (beta, Dec 2026): from public guides —
+// Water Nomads' NZ downwind overview (Kau Bay → Seatoun/Steeple Rock
+// most popular in N/NW, road alongside, no ferry-channel crossing;
+// Eastbourne → Petone in a southerly) and DWLeaderboard logged runs
+// (Petone → Eastbourne 8.3 km in N/NW; Kau Bay → Steeple Rock
+// ~4.5 km). Petone → Seatoun is the Windy City Downwind course
+// (~12 km, northerly). Paths are approximate lines between the named
+// endpoints, not GPS tracks. Direction windows, minimum wind and
+// tide calls are Muse's translation, to tune against sessions:
+// minimums sit higher than Tauranga's typical 12 kn because
+// Wellington runs are logged in 25 kn+ and the harbour needs wind
+// to build fetch bumps; tide weight is lower (see RunVariant).
+export const WELLINGTON_RUNS: Run[] = [
+  { id: 'kau-bay-seatoun', path: [[-41.295, 174.838], [-41.305, 174.840], [-41.315, 174.838], [-41.322, 174.836]], name: 'Kau Bay → Seatoun', area: 'harbour', distanceKm: '4.5', notes: 'Most popular Wellington harbour run in a northerly. Road alongside the whole way with bailout options; does not cross the ferry channel.',
+    variants: [{ windMin: 300, windMax: 390, windOptMin: 330, windOptMax: 370, minWindKn: 12, tide: 'incoming', tideOffsetH: 1, tideWeight: 0.2 }] },
+  { id: 'petone-eastbourne', path: [[-41.224, 174.875], [-41.240, 174.885], [-41.260, 174.895], [-41.280, 174.898], [-41.290, 174.897]], name: 'Petone → Eastbourne', area: 'harbour', distanceKm: '8.3', notes: 'The classic northerly harbour run, heavily logged on DWLeaderboard in 25 kn+. Crosses ferry routes — watch vessel movements.',
+    variants: [{ windMin: 280, windMax: 360, windOptMin: 300, windOptMax: 340, minWindKn: 15, tide: 'incoming', tideOffsetH: 1, tideWeight: 0.2 }] },
+  { id: 'eastbourne-petone', path: [[-41.290, 174.897], [-41.280, 174.898], [-41.260, 174.895], [-41.240, 174.885], [-41.224, 174.875]], name: 'Eastbourne → Petone', area: 'harbour', distanceKm: '8.3', notes: 'Southerly reverse of the classic run. Cold southerlies can build quickly — check the forecast before committing.',
+    variants: [{ windMin: 140, windMax: 220, windOptMin: 160, windOptMax: 200, minWindKn: 15, tide: 'outgoing', tideOffsetH: 1, tideWeight: 0.2 }] },
+  { id: 'petone-seatoun', path: [[-41.224, 174.872], [-41.250, 174.855], [-41.280, 174.845], [-41.305, 174.840], [-41.322, 174.836]], name: 'Petone → Seatoun', area: 'harbour', distanceKm: '12', notes: 'Windy City Downwind course in a northerly. Long harbour crossing past the entrance — experienced riders, watch ferries and shipping.',
+    variants: [{ windMin: 320, windMax: 400, windOptMin: 340, windOptMax: 380, minWindKn: 15, tide: 'incoming', tideOffsetH: 1, tideWeight: 0.2 }] },
 ];

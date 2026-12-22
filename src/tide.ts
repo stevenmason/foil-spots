@@ -1,4 +1,5 @@
-// Tauranga tide predictions from LINZ harmonic constituents,
+// Tide predictions from LINZ harmonic constituents (Tauranga and
+// Wellington stations),
 // computed locally — no API call, works offline, DST-safe (all maths
 // on UTC instants; NZ local time is only a display concern).
 //
@@ -10,13 +11,14 @@
 // 0.9 min, max 2.5 min, mean height error 0.04 m (tables print
 // heights to 0.1 m and use an older constituent set).
 //
-// Constituents: LINZ station 073 (Tauranga), analysis of hourly
-// heights 01/01/2006–31/12/2025, from NZ_Tide_Constituents_2025.zip
+// Constituents: LINZ station 073 (Tauranga, analysis of hourly
+// heights 01/01/2006–31/12/2025) and station 071 (Wellington,
+// 01/01/2007–31/12/2025), from NZ_Tide_Constituents_2025.zip
 // (https://www.linz.govt.nz/products-services/data/types-linz-data/
 // sea-level-data/tide-constituents). Amplitudes converted cm → m;
 // phases converted from NZST (UTC+12, the file's TIME ZONE = 180°)
 // to Greenwich g with G = g − speed × 12 h. Heights are metres above
-// Tauranga chart datum (Z0 = mean sea level above chart datum).
+// the station's chart datum (Z0 = mean sea level above chart datum).
 // This work is based on Toitū Te Whenua Land Information New Zealand
 // data which are licensed by Toitū Te Whenua Land Information New
 // Zealand for re-use under the Creative Commons Attribution 4.0
@@ -35,6 +37,8 @@ const R2D = 180 / Math.PI;
 /** Mean sea level above Tauranga chart datum, metres (LINZ Z0). */
 export const TIDE_Z0_M = 1.13084;
 
+export type TideStation = 'tauranga' | 'wellington';
+
 interface Constituent {
   name: string;
   amplitudeM: number;
@@ -46,7 +50,7 @@ interface Constituent {
   members?: readonly (readonly [string, number])[];
 }
 
-const CONSTITUENTS: readonly Constituent[] = [
+const TAURANGA_CONSTITUENTS: readonly Constituent[] = [
   { name: 'Sa', amplitudeM: 0.043580, phaseDeg: 102.5372, coefficients: [0, 0, 1, 0, 0, 0, 0] },
   { name: 'O1', amplitudeM: 0.012604, phaseDeg: 326.5636, coefficients: [1, -1, 0, 0, 0, 0, 1] },
   { name: 'P1', amplitudeM: 0.016888, phaseDeg: 355.7728, coefficients: [1, 1, -2, 0, 0, 0, 1] },
@@ -79,7 +83,45 @@ const CONSTITUENTS: readonly Constituent[] = [
   { name: 'M8', amplitudeM: 0.002045, phaseDeg: 220.4330, coefficients: [8, 0, 0, 0, 0, 0, 0], members: [['M2', 4]] },
 ];
 
-const BY_NAME = new Map(CONSTITUENTS.map((c) => [c.name, c]));
+// Wellington (LINZ 071): smaller range than Tauranga (M2 0.49 m vs
+// 0.70 m; springs ~1.3 m). Same conversion as Tauranga above.
+const WELLINGTON_Z0_M = 1.155935;
+const WELLINGTON_CONSTITUENTS: readonly Constituent[] = [
+  { name: 'Q1', amplitudeM: 0.009363, phaseDeg: 206.8861, coefficients: [1, -2, 0, 1, 0, 0, 1] },
+  { name: 'O1', amplitudeM: 0.032801, phaseDeg: 219.7736, coefficients: [1, -1, 0, 0, 0, 0, 1] },
+  { name: 'P1', amplitudeM: 0.009580, phaseDeg: 262.7928, coefficients: [1, 1, -2, 0, 0, 0, 1] },
+  { name: 'K1', amplitudeM: 0.025618, phaseDeg: 266.9072, coefficients: [1, 1, 0, 0, 0, 0, -1] },
+  { name: '2N2', amplitudeM: 0.015862, phaseDeg: 88.8557, coefficients: [2, -2, 0, 2, 0, 0, 0], members: [['M2', 1]] },
+  { name: 'mu2', amplitudeM: 0.018583, phaseDeg: 94.5915, coefficients: [2, -2, 2, 0, 0, 0, 0], members: [['M2', 1]] },
+  { name: 'N2', amplitudeM: 0.121258, phaseDeg: 115.5932, coefficients: [2, -1, 0, 1, 0, 0, 0], members: [['M2', 1]] },
+  { name: 'nu2', amplitudeM: 0.023247, phaseDeg: 119.6790, coefficients: [2, -1, 2, -1, 0, 0, 0], members: [['M2', 1]] },
+  { name: 'H1', amplitudeM: 0.005078, phaseDeg: 124.7135, coefficients: [2, 0, -1, 0, 0, 0, 0], members: [['M2', 1]] },
+  { name: 'M2', amplitudeM: 0.485869, phaseDeg: 148.3908, coefficients: [2, 0, 0, 0, 0, 0, 0] },
+  { name: 'M(KS)2', amplitudeM: 0.005518, phaseDeg: 103.6880, coefficients: [2, 0, 1, 0, 0, 0, 0], members: [['M2', 1], ['K2', 1], ['S2', -1]] },
+  { name: 'L2', amplitudeM: 0.007225, phaseDeg: 150.3183, coefficients: [2, 1, 0, -1, 0, 0, -2] },
+  { name: 'T2', amplitudeM: 0.006945, phaseDeg: 321.9828, coefficients: [2, 2, -3, 0, 0, 1, 0] },
+  { name: 'S2', amplitudeM: 0.024594, phaseDeg: 353.8500, coefficients: [2, 2, -2, 0, 0, 0, 0] },
+  { name: 'K2', amplitudeM: 0.009865, phaseDeg: 29.0144, coefficients: [2, 2, 0, 0, 0, 0, 0] },
+  { name: 'M3', amplitudeM: 0.006770, phaseDeg: 10.8761, coefficients: [3, 0, 0, 0, 0, 0, 0], members: [['M2', 1.5]] },
+  { name: 'SO3', amplitudeM: 0.003813, phaseDeg: 285.3335, coefficients: [3, 1, -2, 0, 0, 0, 1], members: [['S2', 1], ['O1', 1]] },
+  { name: 'SK3', amplitudeM: 0.004587, phaseDeg: 34.1671, coefficients: [3, 3, -2, 0, 0, 0, -1], members: [['S2', 1], ['K1', 1]] },
+  { name: 'MN4', amplitudeM: 0.002971, phaseDeg: 249.2142, coefficients: [4, -1, 0, 1, 0, 0, 0], members: [['M2', 1], ['N2', 1]] },
+  { name: 'M4', amplitudeM: 0.009137, phaseDeg: 278.4215, coefficients: [4, 0, 0, 0, 0, 0, 0], members: [['M2', 2]] },
+  { name: 'MS4', amplitudeM: 0.004809, phaseDeg: 327.1209, coefficients: [4, 2, -2, 0, 0, 0, 0], members: [['M2', 1], ['S2', 1]] },
+  { name: 'M6', amplitudeM: 0.004326, phaseDeg: 134.0523, coefficients: [6, 0, 0, 0, 0, 0, 0], members: [['M2', 3]] },
+  { name: '2MS6', amplitudeM: 0.004172, phaseDeg: 180.9216, coefficients: [6, 2, -2, 0, 0, 0, 0], members: [['M2', 2], ['S2', 1]] },
+];
+
+const STATIONS: Record<TideStation, { z0M: number; constituents: readonly Constituent[] }> = {
+  tauranga: { z0M: TIDE_Z0_M, constituents: TAURANGA_CONSTITUENTS },
+  wellington: { z0M: WELLINGTON_Z0_M, constituents: WELLINGTON_CONSTITUENTS },
+};
+
+// Members lookup for nodal corrections: member names are shared
+// across stations, so one map over both sets is enough.
+const BY_NAME = new Map(
+  [...TAURANGA_CONSTITUENTS, ...WELLINGTON_CONSTITUENTS].map((c) => [c.name, c]),
+);
 
 interface Astro {
   /** Doodson argument values [τ, s, h, p, N′, p′, 90°], degrees. */
@@ -123,6 +165,7 @@ function correction(name: string, a: Astro): NodalCorrection {
   const p = a.perigeeRad;
   switch (name) {
     case 'O1':
+    case 'Q1': // Q1 takes O1's nodal correction (same species)
       return {
         f: 1.0176 + 0.1871 * Math.cos(N) - 0.0147 * Math.cos(2 * N),
         uDeg: 10.8 * Math.sin(N) - 1.34 * Math.sin(2 * N) + 0.19 * Math.sin(3 * N),
@@ -169,11 +212,12 @@ function correction(name: string, a: Astro): NodalCorrection {
   }
 }
 
-/** Predicted tide height, metres above Tauranga chart datum. */
-export function tideHeightM(time: Date): number {
+/** Predicted tide height, metres above the station's chart datum. */
+export function tideHeightM(time: Date, station: TideStation = 'tauranga'): number {
   const a = astro(time);
-  let height = TIDE_Z0_M;
-  for (const c of CONSTITUENTS) {
+  const { z0M, constituents } = STATIONS[station];
+  let height = z0M;
+  for (const c of constituents) {
     const v0 = c.coefficients.reduce((sum, k, i) => sum + k * a.values[i], 0);
     const { f, uDeg } = correction(c.name, a);
     height += f * c.amplitudeM * Math.cos((v0 + uDeg - c.phaseDeg) * D2R);
@@ -195,7 +239,7 @@ const STEP_MS = 5 * 60_000;
  * neighbours (sub-minute timing; a raw 5-min grid would quantise
  * extrema to the step).
  */
-export function tideExtremaBetween(start: Date, end: Date): TideExtreme[] {
+export function tideExtremaBetween(start: Date, end: Date, station: TideStation = 'tauranga'): TideExtreme[] {
   const startMs = start.getTime();
   const endMs = end.getTime();
   if (!(endMs > startMs)) return [];
@@ -205,7 +249,7 @@ export function tideExtremaBetween(start: Date, end: Date): TideExtreme[] {
   const heights: number[] = [];
   for (let ms = startMs - STEP_MS; ms <= endMs + STEP_MS; ms += STEP_MS) {
     times.push(ms);
-    heights.push(tideHeightM(new Date(ms)));
+    heights.push(tideHeightM(new Date(ms), station));
   }
   const extrema: TideExtreme[] = [];
   for (let i = 1; i < heights.length - 1; i++) {
@@ -240,10 +284,10 @@ export interface TideState {
  * and low always exist). Direction is by the most recent turning
  * point: after low = incoming, after high = outgoing.
  */
-export function tideStateAt(time: Date, extrema?: readonly TideExtreme[]): TideState {
+export function tideStateAt(time: Date, extrema?: readonly TideExtreme[], station: TideStation = 'tauranga'): TideState {
   const ms = time.getTime();
   const marks = extrema ?? tideExtremaBetween(
-    new Date(ms - 14 * 3_600_000), new Date(ms + 14 * 3_600_000),
+    new Date(ms - 14 * 3_600_000), new Date(ms + 14 * 3_600_000), station,
   );
   let lastLow: number | undefined;
   let lastHigh: number | undefined;
@@ -259,7 +303,7 @@ export function tideStateAt(time: Date, extrema?: readonly TideExtreme[]): TideS
   // and the UI already handle.
   const since = (t: number | undefined) => (t === undefined ? 99 : (ms - t) / 3_600_000);
   return {
-    heightM: tideHeightM(time),
+    heightM: tideHeightM(time, station),
     tide: (lastLow ?? -Infinity) > (lastHigh ?? -Infinity) ? 'incoming' : 'outgoing',
     hoursSinceLow: since(lastLow),
     hoursSinceHigh: since(lastHigh),

@@ -121,3 +121,36 @@ describe('LINZ harmonic tide predictions', () => {
     expect(tideExtremaBetween(new Date(t.getTime() + 3_600_000), t)).toEqual([]);
   });
 });
+
+describe('Wellington station (LINZ 071)', () => {
+  it('matches published 22 Dec 2026 predictions within minutes', () => {
+    // LINZ daily prediction for Wellington, 22 Dec 2026 (NZDT):
+    // high 03:16 1.7 m, low ~09:35 0.6 m, high 15:47 1.6 m,
+    // low 21:51 0.6 m (heights to 0.1 m).
+    const got = tideExtremaBetween(
+      nzdt(2026, 12, 22, 0, 0), nzdt(2026, 12, 23, 0, 0), 'wellington');
+    const expected = [
+      { time: nzdt(2026, 12, 22, 3, 16), type: 'high', heightM: 1.7 },
+      { time: nzdt(2026, 12, 22, 9, 35), type: 'low', heightM: 0.6 },
+      { time: nzdt(2026, 12, 22, 15, 47), type: 'high', heightM: 1.6 },
+      { time: nzdt(2026, 12, 22, 21, 51), type: 'low', heightM: 0.6 },
+    ] as const;
+    expect(got).toHaveLength(4);
+    got.forEach((m, i) => {
+      expect(m.type).toBe(expected[i].type);
+      expect(Math.abs(m.time.getTime() - expected[i].time.getTime()) / 60_000)
+        .toBeLessThanOrEqual(12);
+      expect(Math.abs(m.heightM - expected[i].heightM)).toBeLessThanOrEqual(0.15);
+    });
+  });
+
+  it('range is smaller than Tauranga', () => {
+    const range = (station: 'tauranga' | 'wellington') => {
+      const hs = Array.from({ length: 24 * 14 }, (_, i) =>
+        tideHeightM(new Date(nzdt(2026, 12, 20, 0, 0).getTime() + i * 3_600_000), station));
+      return Math.max(...hs) - Math.min(...hs);
+    };
+    expect(range('wellington')).toBeLessThan(range('tauranga'));
+    expect(range('wellington')).toBeGreaterThan(0.8);
+  });
+});

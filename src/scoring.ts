@@ -251,9 +251,16 @@ export function scoreRun(run: Run, h: Hour): ScoredHour {
     };
     // Coast: tide irrelevant, swell alignment matters.
     // Harbour: tide is key — wind against tide stacks the bumps up.
+    // Harbour tide weight is per-variant (default 0.45 Tauranga;
+    // Wellington 0.2, small range). Direction/strength split the
+    // remainder in their usual 30:25 ratio, so Tauranga scores are
+    // unchanged.
+    const tideW = v.tideWeight ?? 0.45;
     let score = run.area === 'coast'
       ? parts.direction * 0.45 + parts.strength * 0.35 + parts.swell * 0.2
-      : parts.direction * 0.3 + parts.strength * 0.25 + parts.tide * 0.45;
+      : parts.direction * ((1 - tideW) * 0.3 / 0.55)
+        + parts.strength * ((1 - tideW) * 0.25 / 0.55)
+        + parts.tide * tideW;
     // Wrong tide in the harbour kills it: no wind-against-tide, no stacked
     // bumps, whatever the wind is doing. Scale rather than cap, so a
     // wrong-tide hour still ranks by its wind instead of every such hour
@@ -263,7 +270,9 @@ export function scoreRun(run: Run, h: Hour): ScoredHour {
       // Same slack-water ramp as tideScore: full 0.55 only once the
       // wrong current has had 2h to establish, none at the turn itself.
       const sinceTurn = v.tide === 'incoming' ? h.hoursSinceHigh : h.hoursSinceLow;
-      score *= 1 - 0.45 * Math.min(1, sinceTurn / 2);
+      // Wrong-tide scale depth follows the tide weight: full 0.55 at
+      // Tauranga's 0.45, gentler where tide carries less of the score.
+      score *= 1 - tideW * Math.min(1, sinceTurn / 2);
     }
     // Mirror image on the way back: the 0.55 scale must also ramp
     // *out* after the turn into the correct tide, or removing it in
@@ -276,7 +285,7 @@ export function scoreRun(run: Run, h: Hour): ScoredHour {
       && !(h.hoursSinceLow >= 99 && h.hoursSinceHigh >= 99)) {
       const since = v.tide === 'incoming' ? h.hoursSinceLow : h.hoursSinceHigh;
       const ideal = v.tideOffsetH ?? 2;
-      if (ideal > 0 && since < ideal) score *= 0.55 + 0.45 * (since / ideal);
+      if (ideal > 0 && since < ideal) score *= (1 - tideW) + tideW * (since / ideal);
     }
     // Weak wind can't be green no matter how perfect direction/tide
     // are — until 11 kn effective, where Steven wants it bordering
