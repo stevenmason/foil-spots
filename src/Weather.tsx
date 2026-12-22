@@ -179,8 +179,8 @@ export default function Weather({ location }: { location: LocationConfig }) {
       )}
 
       <footer>
-        Forecast data by <a href="https://open-meteo.com">Open-Meteo</a> (CC BY 4.0; free tier is
-        non-commercial). Tide computed locally from LINZ harmonic constituents (CC BY 4.0); astronomical prediction only, not for navigation.
+        Forecast data by <a href="https://open-meteo.com">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; free tier is
+        non-commercial). Tide computed locally from LINZ harmonic constituents (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>); astronomical prediction only, not for navigation.
         Arrows point where wind and swell are heading.
       </footer>
     </main>

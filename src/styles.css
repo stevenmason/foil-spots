@@ -7,6 +7,13 @@
   --text: #e8f0f5; --text-2: #cfe3ef; --muted: #9fc3d8; --muted-2: #7fa3b8;
   --accent: #1f6f8b; --accent-2: #4db6d6;
   --green: #2ecc71; --amber: #f5b041; --red: #e74c3c; --white: #fff;
+  /* Text links: the score green lightened for contrast on the dark
+     surfaces. One link language everywhere actionable (card detail,
+     verdict row, map popups, external); minor credit links in
+     footers/attribution stay muted (Steven, 22 Dec 2026). */
+  --link: color-mix(in srgb, var(--green) 82%, var(--white));
+  --link-hover: color-mix(in srgb, var(--green) 62%, var(--white));
+  --link-visited: color-mix(in srgb, var(--green) 68%, var(--muted));
   /* Hourly strip cells sit a step back from the pill/verdict focal
      colours (same hues, mixed toward the card surface) so 14 strips
      don't shout over the ranking; legend swatches share these. */
@@ -29,6 +36,11 @@
 /* Base layout */
 * { box-sizing: border-box; }
 body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+a { color: var(--link); text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, var(--link) 55%, transparent); }
+a:not(.location-card, .best-row):hover { color: var(--link-hover);
+  text-decoration-color: currentColor; }
+a:not(.location-card, .best-row):visited { color: var(--link-visited); }
 main { max-width: 720px; margin: 0 auto; padding: calc(var(--toggle-top) + env(safe-area-inset-top, 0px)) var(--space-4) var(--space-4); }
 h1 { font-size: 1.35rem; line-height: 1.15; letter-spacing: -0.01em; margin: var(--space-3) 0 var(--space-1); }
 /* Route-change focus target (see RouteChrome): programmatic focus for
@@ -36,9 +48,12 @@ h1 { font-size: 1.35rem; line-height: 1.15; letter-spacing: -0.01em; margin: var
 h1:focus { outline: none; }
 .current { color: var(--muted); margin: var(--space-1) 0 var(--space-1-5); }
 .crumbs { color: var(--muted-2); font-size: 0.8rem; margin: 0 0 var(--space-3); }
-.crumbs a { color: var(--muted); }
+.crumbs a { color: var(--muted); text-decoration: none; }
+.crumbs a:visited { color: var(--muted); }
+.crumbs a:hover { color: var(--link-hover); text-decoration: underline; }
 footer { color: var(--muted-2); font-size: 0.8rem; margin: var(--space-2) 0; }
-footer a { color: var(--muted); }
+footer a, footer a:visited { color: var(--muted); }
+footer a:hover { color: var(--text-2); }
 .error { color: var(--error-text); }
 .retry-btn {
   background: var(--accent); color: var(--white); border: none; border-radius: var(--radius-sm);
@@ -66,7 +81,8 @@ nav { display: flex; flex-wrap: wrap; gap: var(--space-2-5); justify-content: sp
      between views. */
   font-weight: 600; text-decoration: none; display: inline-flex; align-items: center;
 }
-.segmented button.active, .segmented a.active {
+.segmented a:visited { color: var(--muted); }
+.segmented button.active, .segmented a.active, .segmented a.active:visited {
   background: var(--accent); color: var(--white); font-weight: 600;
   box-shadow: 0 1px 4px color-mix(in srgb, var(--shadow) 40%, transparent);
 }
@@ -102,9 +118,10 @@ nav { display: flex; flex-wrap: wrap; gap: var(--space-2-5); justify-content: sp
   margin: var(--space-3) 0 0; padding-top: var(--space-2-5);
   border-top: 1px solid var(--border);
   font-size: 0.82rem; color: var(--muted-2); }
-.verdict-links a { color: var(--muted-2); text-decoration: underline;
+.verdict-links a { color: var(--link); font-weight: 600; text-decoration: underline;
   text-underline-offset: 3px; padding: var(--space-1) 0; }
-.verdict-links a:hover { color: var(--text); }
+.verdict-links a:visited { color: var(--link-visited); }
+.verdict-links a:hover { color: var(--link-hover); }
 
 /* List options row: area filter + sort + ability, one desktop row.
    Filter group and sort select share one height at every width: the
@@ -221,6 +238,7 @@ button.cell:hover, button.cell:focus-visible { outline: 2px solid var(--white); 
    than downwind. */
 .detail p { margin: 0 0 var(--space-2); }
 .detail p:last-child { margin-bottom: 0; }
+.detail a { font-weight: 600; }
 .mini-map-wrap { position: relative; margin-bottom: var(--space-3); }
 .mini-map { height: 180px; border-radius: var(--radius-control); overflow: hidden;
   border: 1px solid var(--border); z-index: 0; }
@@ -345,7 +363,7 @@ a.best-row:hover { border-color: var(--border-hover); }
 .tide-wave { fill: color-mix(in srgb, var(--accent-2) 38%, transparent); }
 .tide-circle-arrow { position: relative; color: var(--text); font-size: 0.95rem; }
 .jump-link { background: none; border: none; padding: 0; font: inherit; font-weight: 700;
-  color: var(--green); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  color: var(--link); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 /* Port harbour-conditions link centred at the foot of the live card. */
 .live-source { text-align: center; margin: var(--space-3) 0 var(--space-1); }
 .tide-times, .swell-detail { list-style: none; margin: 0; padding: 0; }
@@ -381,7 +399,11 @@ a.best-row:hover { border-color: var(--border-hover); }
 .live-row-muted strong { color: var(--muted-2); font-weight: 600; }
 .live-row-muted .live-row-icon { color: var(--muted-2); }
 .live-attrib { color: var(--muted-2); font-size: 0.8rem; margin: var(--space-3) 0 0; }
-.live-attrib a, .live-actions a { color: var(--muted); }
+.live-attrib a, .live-attrib a:visited { color: var(--muted); }
+.live-attrib a:hover { color: var(--text-2); }
+.live-actions a { color: var(--link); font-weight: 600; }
+.live-actions a:visited { color: var(--link-visited); }
+.live-actions a:hover { color: var(--link-hover); }
 .live-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
 .live-skeleton { display: flex; flex-direction: column; gap: var(--space-2); }
 .live-skeleton span { display: block; height: 36px; border-radius: var(--radius-sm);
@@ -735,9 +757,10 @@ main.map-open > *:not(.map-mode) { display: none; }
    language as the verdict links. */
 .map-popup .tip-links { display: flex; align-items: center; gap: var(--space-2);
   margin: var(--space-2) 0 0; font-size: 0.85rem; color: var(--muted-2); }
-.map-popup .tip-links a { color: var(--muted); text-decoration: underline;
-  text-underline-offset: 3px; padding: var(--space-1) 0; }
-.map-popup .tip-links a:hover { color: var(--text); }
+.leaflet-container .map-popup .tip-links a { color: var(--link); font-weight: 600;
+  text-decoration: underline; text-underline-offset: 3px; padding: var(--space-1) 0; }
+.leaflet-container .map-popup .tip-links a:visited { color: var(--link-visited); }
+.leaflet-container .map-popup .tip-links a:hover { color: var(--link-hover); }
 
 /* Surf pins are rounded squares, pump pins circles, so the two are
    tellable apart in the All view before any label is read. */

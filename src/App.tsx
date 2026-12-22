@@ -30,7 +30,6 @@ function Home() {
           <span className="chevron" aria-hidden>›</span>
         </Link>
       ))}
-      <footer>Forecast data by <a href="https://open-meteo.com">Open-Meteo</a> (CC BY 4.0).</footer>
     </main>
   );
 }
@@ -73,6 +72,7 @@ function LocationPage({ location }: { location: LocationConfig }) {
           </span>
         </div>
       )}
+      <footer>Forecast data by <a href="https://open-meteo.com">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>); scores derived from it.</footer>
     </main>
   );
 }

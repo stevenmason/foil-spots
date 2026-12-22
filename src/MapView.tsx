@@ -167,7 +167,7 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
         zoomAnimation: false }).setView(centreRef.current, 11);
       L.control.zoom({ position: 'topright' }).addTo(mapRef.current);
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Weather data by <a href="https://open-meteo.com">Open-Meteo</a>',
         maxZoom: 17,
       }).addTo(mapRef.current);
       mapRef.current.on('zoomend', refreshOffsetLines);

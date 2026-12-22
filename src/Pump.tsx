@@ -421,7 +421,7 @@ export default function Pump({ location }: { location: LocationConfig }) {
       <div className="tooltip" role="tooltip" ref={tipRef} style={{ display: 'none' }} />
       {/* No LINZ tide credit when every spot is a lake (Auckland's
           Lake Pupuke): the page names no tide anywhere else. */}
-      <footer>Best in no or little wind; mid wind from a good direction can still work, very high wind rates low everywhere. Forecast data by <a href="https://open-meteo.com">Open-Meteo</a> (CC BY 4.0; free tier is non-commercial).{spots.some((s) => s.tideWeight > 0) && ' Tide from LINZ harmonic constituents (CC BY 4.0), computed locally; not for navigation.'} Scores are estimates — check depth and other water users before starting.</footer>
+      <footer>Best in no or little wind; mid wind from a good direction can still work, very high wind rates low everywhere. Forecast data by <a href="https://open-meteo.com">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; free tier is non-commercial).{spots.some((s) => s.tideWeight > 0) && <> Tide from LINZ harmonic constituents (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), computed locally; not for navigation.</>} Scores are estimates — check depth and other water users before starting.</footer>
     </main>
   );
 }

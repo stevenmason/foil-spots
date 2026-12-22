@@ -415,8 +415,8 @@ export default function Surf({ location }: { location: LocationConfig }) {
       )}
       <div className="tooltip" role="tooltip" ref={tipRef} style={{ display: 'none' }} />
       <footer>
-        Forecast data by <a href="https://open-meteo.com">Open-Meteo</a> (CC BY 4.0; free tier is non-commercial).
-        Tide from LINZ harmonic constituents (CC BY 4.0), computed locally; not for navigation.
+        Forecast data by <a href="https://open-meteo.com">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; free tier is non-commercial).
+        Tide from LINZ harmonic constituents (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), computed locally; not for navigation.
         Scores are estimates — check banks, rips, crowds and other water users before paddling out.
       </footer>
     </main>
