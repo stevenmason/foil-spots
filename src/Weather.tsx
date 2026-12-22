@@ -6,6 +6,7 @@ import { HOUR_MS, clockFmt, dayFmt, dayKey, fmtClock } from './nztime';
 import WindGraph, { SwellGraph } from './WindGraph';
 import Tabs from './Tabs';
 import LiveHarbourCard from './LiveHarbourCard';
+import type { LocationConfig } from './locations';
 import { DirArrow, TideCircle, compass, ft, periodText, tideKnown, tideSince } from './conditions';
 import { combinedSwellFt, dominantSwell, tideExtrema } from './windgraph';
 
@@ -50,11 +51,11 @@ function CollapsibleCard({ title, note, storageKey, children }: {
   );
 }
 
-export default function Weather() {
+export default function Weather({ location }: { location: LocationConfig }) {
   const [searchParams] = useSearchParams();
-  const fromDock = searchParams.get('from') === 'dock-start';
+  const fromDock = searchParams.get('from') === 'dock-start' && location.pumpSpots.length > 0;
   const fromSurf = searchParams.get('from') === 'surf-foil';
-  const forecast = useForecast();
+  const forecast = useForecast(location);
   const data = forecast.data ?? null;
   const error = forecast.error instanceof Error ? forecast.error.message : forecast.error ? String(forecast.error) : null;
   // Nearest forecast hour, matching the old Right-now overview.
@@ -69,7 +70,7 @@ export default function Weather() {
   const dom = currentCoast ? dominantSwell(currentCoast) : null;
   // Upcoming harmonic tide extrema (next ~2 days), grouped by day.
   const extrema = data
-    ? tideExtrema(data.harbour).filter((m) => m.time.getTime() > Date.now() - HOUR_MS).slice(0, 8)
+    ? tideExtrema(data.harbour, location.tideStation).filter((m) => m.time.getTime() > Date.now() - HOUR_MS).slice(0, 8)
     : [];
 
   return (
@@ -78,26 +79,26 @@ export default function Weather() {
         <div className="view-toggle-top">
           {fromDock ? (
             <Tabs label="Dock start views" items={[
-              { id: 'spots', label: 'Spots', to: '/tauranga/dock-start?view=spots', active: false },
-              { id: 'weather', label: 'Weather', to: '/tauranga/weather?from=dock-start', active: true },
-              { id: 'map', label: 'Map', to: '/tauranga/dock-start?view=map', active: false },
+              { id: 'spots', label: 'Spots', to: `/${location.slug}/dock-start?view=spots`, active: false },
+              { id: 'weather', label: 'Weather', to: `/${location.slug}/weather?from=dock-start`, active: true },
+              { id: 'map', label: 'Map', to: `/${location.slug}/dock-start?view=map`, active: false },
             ]} />
           ) : fromSurf ? (
             <Tabs label="Surf foil views" items={[
-              { id: 'spots', label: 'Spots', to: '/tauranga/surf-foil?view=spots', active: false },
-              { id: 'weather', label: 'Weather', to: '/tauranga/weather?from=surf-foil', active: true },
-              { id: 'map', label: 'Map', to: '/tauranga/surf-foil?view=map', active: false },
+              { id: 'spots', label: 'Spots', to: `/${location.slug}/surf-foil?view=spots`, active: false },
+              { id: 'weather', label: 'Weather', to: `/${location.slug}/weather?from=surf-foil`, active: true },
+              { id: 'map', label: 'Map', to: `/${location.slug}/surf-foil?view=map`, active: false },
             ]} />
           ) : (
             <Tabs label="Downwind views" items={[
-              { id: 'runs', label: 'Runs', to: '/tauranga/downwind?view=list', active: false },
-              { id: 'weather', label: 'Weather', to: '/tauranga/weather', active: true },
-              { id: 'map', label: 'Map', to: '/tauranga/downwind?view=map', active: false },
+              { id: 'runs', label: 'Runs', to: `/${location.slug}/downwind?view=list`, active: false },
+              { id: 'weather', label: 'Weather', to: `/${location.slug}/weather`, active: true },
+              { id: 'map', label: 'Map', to: `/${location.slug}/downwind?view=map`, active: false },
             ]} />
           )}
         </div>
-        <h1>Tauranga weather</h1>
-        <p className="crumbs"><Link to="/">Foil Spots</Link> / <Link to="/tauranga">Tauranga</Link> / Weather{fetchedAt && <> · updated {dayKey(fetchedAt) === dayKey(new Date()) ? clockFmt.format(fetchedAt) : `${dayFmt.format(fetchedAt)} ${clockFmt.format(fetchedAt)}`}</>}</p>
+        <h1>{location.name} weather</h1>
+        <p className="crumbs"><Link to="/">Foil Spots</Link> / <Link to={`/${location.slug}`}>{location.name}</Link> / Weather{fetchedAt && <> · updated {dayKey(fetchedAt) === dayKey(new Date()) ? clockFmt.format(fetchedAt) : `${dayFmt.format(fetchedAt)} ${clockFmt.format(fetchedAt)}`}</>}</p>
       </header>
 
       {error && (
@@ -126,17 +127,17 @@ export default function Weather() {
               ) : <strong>—</strong>}
             </div>
             <div className="kpi">{tideKnown(current)
-              ? <><TideCircle levelM={current.seaLevelM} tide={current.tide} clipId="weather-tide-clip" /><span className="ov-label">Tide</span><strong>{current.tide}</strong><small>{tideSince(current) ?? ''}</small></>
+              ? <><TideCircle levelM={current.seaLevelM} tide={current.tide} clipId="weather-tide-clip" hatM={location.tideHatM} /><span className="ov-label">Tide</span><strong>{current.tide}</strong><small>{tideSince(current) ?? ''}</small></>
               : <><span className="kpi-icon">—</span><span className="ov-label">Tide</span><strong>—</strong><small>no tide data</small></>}</div>
           </div>
         </section>
       )}
 
-      <LiveHarbourCard />
+      {location.liveHarbour && <LiveHarbourCard />}
 
       {current && data && (
         <section className="overview graph-card" aria-label="Wind by hour">
-          <WindGraph hours={data.harbour} defaultOpen />
+          <WindGraph hours={data.harbour} defaultOpen tideStation={location.tideStation} />
         </section>
       )}
 
@@ -145,7 +146,7 @@ export default function Weather() {
           {/* Coast point: swell is a coast story, harbour marine grid
               is sheltered/coarse. Tide marks ride along from the same
               series' tide. */}
-          <SwellGraph hours={data.coast} defaultOpen />
+          <SwellGraph hours={data.coast} defaultOpen tideStation={location.tideStation} />
         </section>
       )}
 

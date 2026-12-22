@@ -9,7 +9,8 @@ import {
 } from './nztime';
 import { light } from './scoring';
 import { verdictWord } from './verdict';
-import { SURF_SPOTS, type SurfSpot } from './surf-spots';
+import type { SurfSpot } from './surf-spots';
+import type { LocationConfig } from './locations';
 import { scoreSurfSpot, type SurfScoredHour } from './surf-scoring';
 import Tabs from './Tabs';
 import MapBoundary from './MapBoundary';
@@ -39,13 +40,14 @@ interface SurfBoard {
   nowScore: number;
 }
 
-export default function Surf() {
-  const forecast = useForecast();
+export default function Surf({ location }: { location: LocationConfig }) {
+  const forecast = useForecast(location);
+  const spots = location.surfSpots;
   // Open spot in the URL (?spot=playgrounds), matching dock start's
   // ?spot= and downwind's ?run=. Replace, not push.
   const [searchParams, setSearchParams] = useSearchParams();
   const view = searchParams.get('view') === 'map' ? 'map' : 'spots';
-  const open = SURF_SPOTS.find((sp) => sp.id === searchParams.get('spot'))?.id ?? null;
+  const open = spots.find((sp) => sp.id === searchParams.get('spot'))?.id ?? null;
   const setOpen = (id: string | null) => {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
@@ -76,11 +78,11 @@ export default function Surf() {
       const val = searchParams.get(k);
       if (val) next.set(k, val);
     }
-    return `/tauranga/surf-foil?${next.toString()}`;
+    return `/${location.slug}/surf-foil?${next.toString()}`;
   };
   const tabItems = [
     { id: 'spots', label: 'Spots', to: tabHref('spots'), active: view === 'spots' },
-    { id: 'weather', label: 'Weather', to: '/tauranga/weather?from=surf-foil', active: false },
+    { id: 'weather', label: 'Weather', to: `/${location.slug}/weather?from=surf-foil`, active: false },
     { id: 'map', label: 'Map', to: tabHref('map'), active: view === 'map' },
   ];
   const onSelectSpot = useCallback((id: string | null, closedId?: string) => {
@@ -99,12 +101,12 @@ export default function Surf() {
     const upcoming = hours.filter((h) => h.time.getTime() + HOUR_MS > now);
     const current = upcoming.reduce<Hour | undefined>((a, b) =>
       !a || Math.abs(b.time.getTime() - now) < Math.abs(a.time.getTime() - now) ? b : a, undefined);
-    return SURF_SPOTS.map((spot) => ({
+    return spots.map((spot) => ({
       spot,
-      scored: upcoming.map((h) => scoreSurfSpot(spot, h)),
-      nowScore: current ? scoreSurfSpot(spot, current).score : 0,
+      scored: upcoming.map((h) => scoreSurfSpot(spot, h, location.tideHatM)),
+      nowScore: current ? scoreSurfSpot(spot, current, location.tideHatM).score : 0,
     }));
-  }, [forecast.data]);
+  }, [forecast.data, spots, location.tideHatM]);
   // List order + pill follow the verdict day (best remaining today,
   // tomorrow after sunset), not best overall — shared with pump and
   // Best today via orderSpotBoards, so list head, verdict and
@@ -202,7 +204,7 @@ export default function Surf() {
       const op = 0.45 + Math.min(1, strength / max) * 0.55;
       return `<svg class="dir-arrow" width="22" height="22" viewBox="0 0 24 24" style="transform:rotate(${(from + 180) % 360}deg) scale(${scale});opacity:${op};color:${cssVar(token)}"><path d="M12 2 L17 14 L12 11 L7 14 Z" fill="currentColor"/><rect x="11" y="11" width="2" height="9" fill="currentColor"/></svg>`;
     };
-    const tidePct = Math.max(4, Math.min(96, (h.seaLevelM / 2.2) * 100));
+    const tidePct = Math.max(4, Math.min(96, (h.seaLevelM / location.tideHatM) * 100));
     const bar = (name: string, v: number) =>
       `<div class="tip-bar"><span>${name}</span><span class="bar"><span class="${light(v)}" style="width:${Math.round(v)}%"></span></span><span>${Math.round(v)}</span></div>`;
     const tideCounts = spot.tidePreference !== 'any' && spot.tideStrength > 0;
@@ -219,10 +221,10 @@ export default function Surf() {
           : 'Tide unknown'}</li>
       </ul>
       <div class="tip-bars">${bar('Swell', s.parts.swell)}${bar('Wind', s.parts.wind)}${tideCounts ? bar('Tide', s.parts.tide) : ''}</div>
-      <ul class="tip-why">${surfWhy(spot, s).map((w) => `<li>${esc(w)}</li>`).join('')}</ul>`;
+      <ul class="tip-why">${surfWhy(spot, s, location.tideHatM).map((w) => `<li>${esc(w)}</li>`).join('')}</ul>`;
     el.style.display = 'block';
     moveTip(x, y);
-  }, [moveTip]);
+  }, [moveTip, location.tideHatM]);
 
   return (
     <main className={view === 'map' && forecast.data ? 'map-open' : undefined}>
@@ -230,8 +232,8 @@ export default function Surf() {
         <div className="view-toggle-top">
           <Tabs label="Surf foil views" items={tabItems} />
         </div>
-        <h1>Tauranga surf foil (beta)</h1>
-        <p className="crumbs"><Link to="/">Foil Spots</Link> / <Link to="/tauranga">Tauranga</Link> / Surf foil{forecast.dataUpdatedAt > 0 && <> · updated {dayKey(new Date(forecast.dataUpdatedAt)) === dayKey(new Date()) ? clockFmt.format(new Date(forecast.dataUpdatedAt)) : `${dayFmt.format(new Date(forecast.dataUpdatedAt))} ${clockFmt.format(new Date(forecast.dataUpdatedAt))}`}</>}</p>
+        <h1>{location.name} surf foil (beta)</h1>
+        <p className="crumbs"><Link to="/">Foil Spots</Link> / <Link to={`/${location.slug}`}>{location.name}</Link> / Surf foil{forecast.dataUpdatedAt > 0 && <> · updated {dayKey(new Date(forecast.dataUpdatedAt)) === dayKey(new Date()) ? clockFmt.format(new Date(forecast.dataUpdatedAt)) : `${dayFmt.format(new Date(forecast.dataUpdatedAt))} ${clockFmt.format(new Date(forecast.dataUpdatedAt))}`}</>}</p>
         {view === 'spots' && hasData && verdict && (
           <section className="verdict" aria-label="Best spot verdict">
             <button type="button" className="verdict-main" onClick={() => jumpTo(verdict.board.spot.id)}>
@@ -245,7 +247,7 @@ export default function Surf() {
               </span>
             </button>
             <p className="verdict-links">
-              <Link to="/tauranga/weather?from=surf-foil">Forecast now →</Link>
+              <Link to={`/${location.slug}/weather?from=surf-foil`}>Forecast now →</Link>
             </p>
           </section>
         )}
@@ -272,6 +274,7 @@ export default function Surf() {
       )}
       {view === 'map' && forecast.data && (
         <UnifiedMap
+          location={location}
           discipline="surf"
           tabItems={tabItems}
           data={forecast.data}
@@ -367,7 +370,7 @@ export default function Surf() {
                     <MapBoundary fallback={<div className="mini-map-wrap"><div className="mini-map map-unavailable">Map unavailable — reload the page to retry.</div></div>}>
                       <Suspense fallback={<div className="mini-map-wrap"><div className="mini-map" aria-hidden /></div>}>
                         <SpotMiniMap name={spot.name} lat={spot.lat} lng={spot.lng}
-                          others={SURF_SPOTS.filter((o) => o.id !== spot.id)}
+                          others={spots.filter((o) => o.id !== spot.id)}
                           token={scoreToken(light(best?.score ?? 0))} />
                       </Suspense>
                     </MapBoundary>
@@ -378,7 +381,7 @@ export default function Surf() {
                         {spot.tidePreference !== 'any' && spot.tideStrength > 0 ? `, tide ${Math.round(best.parts.tide)}` : ', tide any'})
                       </p>
                     )}
-                    {best && surfWhy(spot, best).map((w) => <p key={w}>{w}</p>)}
+                    {best && surfWhy(spot, best, location.tideHatM).map((w) => <p key={w}>{w}</p>)}
                     <p>
                       Rules: swell {swellWindowText(spot)},{' '}
                       {ft(spot.swellHeightM.minM)} works / {ft(spot.swellHeightM.idealMinM)}–{ft(spot.swellHeightM.idealMaxM)} ideal /{' '}
@@ -391,7 +394,7 @@ export default function Surf() {
                       <p>Source: <a href={spot.source.url} target="_blank" rel="noreferrer">{spot.source.label} ↗</a></p>
                     )}
                     <p>
-                      <Link to={`/tauranga/surf-foil?view=map&spot=${spot.id}`}>View on map →</Link>
+                      <Link to={`/${location.slug}/surf-foil?view=map&spot=${spot.id}`}>View on map →</Link>
                       {' · '}
                       <a href={`https://www.google.com/maps?q=${spot.lat},${spot.lng}`}
                         target="_blank" rel="noreferrer">

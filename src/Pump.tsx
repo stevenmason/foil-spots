@@ -12,6 +12,7 @@ import { SPOTS, scoreSpot, spotSlug, type Spot } from './pump-scoring';
 import Tabs from './Tabs';
 import MapBoundary from './MapBoundary';
 import UnifiedMap from './UnifiedMap';
+import { TAURANGA } from './locations';
 import { esc, pumpIdealText, pumpTideTiming, pumpWhy } from './map-content';
 import { orderSpotBoards, windowText } from './spot-board';
 import { cssVar, scoreToken, type TokenName } from './theme';
@@ -31,7 +32,7 @@ const verdictDay = (d: Date): string =>
 const slug = spotSlug;
 
 export default function Pump() {
-  const forecast = useForecast();
+  const forecast = useForecast(TAURANGA);
   // View + open spot in the URL (?view=map&spot=tauranga-strand) so a
   // spot can be shared/bookmarked in either view, matching downwind's
   // ?view=map&run=. Tab switches PUSH (Back returns to the previous
@@ -282,6 +283,7 @@ export default function Pump() {
 
       {view === 'map' && forecast.data && (
         <UnifiedMap
+          location={TAURANGA}
           discipline="pump"
           tabItems={tabItems}
           data={forecast.data}

@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { RUNS, type Run } from './runs';
+import type { Run } from './runs';
+import type { LocationConfig } from './locations';
 import type { Hour } from './weather';
 import { useForecast } from './useForecast';
 import { useWideLayout } from './hooks';
@@ -48,14 +49,14 @@ function Segmented<T extends string>({ options, value, onChange, label }: {
   );
 }
 
-export default function Downwind() {
-  const forecast = useForecast();
+export default function Downwind({ location }: { location: LocationConfig }) {
+  const forecast = useForecast(location);
   const data = forecast.data ?? null;
   const error = forecast.error instanceof Error ? forecast.error.message : forecast.error ? String(forecast.error) : null;
   const {
     searchParams, view, filter, sort, layer, openId,
     setFilter, setSort, setLayer, toggleCard, setOpenRun, jumpToRun, setStoredView,
-  } = useDownwindNav(data !== null);
+  } = useDownwindNav(data !== null, location.runs);
   const [speedKmh, setSpeedKmh] = useState(() => {
     const v = Number(localStorage.getItem('foil-spots:speed'));
     return v >= 5 && v <= 20 ? v : 12;
@@ -126,7 +127,7 @@ export default function Downwind() {
       const op = 0.45 + Math.min(1, strength / max) * 0.55;
       return `<svg class="dir-arrow" width="22" height="22" viewBox="0 0 24 24" style="transform:rotate(${(from + 180) % 360}deg) scale(${scale});opacity:${op};color:${cssVar(token)}"><path d="M12 2 L17 14 L12 11 L7 14 Z" fill="currentColor"/><rect x="11" y="11" width="2" height="9" fill="currentColor"/></svg>`;
     };
-    const tidePct = Math.max(4, Math.min(96, (h.seaLevelM / 2.2) * 100)); // m above chart datum, HAT ≈ 2.2
+    const tidePct = Math.max(4, Math.min(96, (h.seaLevelM / location.tideHatM) * 100)); // m above chart datum
     const bar = (name: string, v: number) =>
       `<div class="tip-bar"><span>${name}</span><span class="bar"><span class="${light(v)}" style="width:${Math.round(v)}%"></span></span><span>${Math.round(v)}</span></div>`;
     el.innerHTML = `
@@ -145,14 +146,14 @@ export default function Downwind() {
       <ul class="tip-why">${downwindWhy(run, s).map((w) => `<li>${w}</li>`).join('')}</ul>`;
     el.style.display = 'block';
     moveTip(x, y);
-  }, [moveTip]);
+  }, [moveTip, location.tideHatM]);
 
   const fetchedAt = forecast.dataUpdatedAt ? new Date(forecast.dataUpdatedAt) : null;
 
   const board = useMemo<RunBoard[]>(() => {
     if (!data) return [];
     const now = Date.now();
-    return RUNS.flatMap((run) => {
+    return location.runs.flatMap((run) => {
       const src = run.area === 'coast' ? data.coast : data.harbour;
       const hours = src
         .filter((h) => h.time.getTime() >= now - HOUR_MS && h.time.getTime() < now + 72 * HOUR_MS)
@@ -164,7 +165,7 @@ export default function Downwind() {
         Math.abs(b.hour.time.getTime() - now) < Math.abs(a.hour.time.getTime() - now) ? b : a, hours[0]);
       return hours.length ? [{ run, hours, window: bestWindow(hours, now), now: nowHour }] : [];
     }).sort(byRankPeak);
-  }, [data]);
+  }, [data, location.runs]);
 
   // Nearest hour, not first-within-an-hour (which is the previous hour
   // for most of the clock hour). Overview only renders when the board
@@ -195,14 +196,14 @@ export default function Downwind() {
   const tabHref = (v: 'list' | 'map') => {
     const next = new URLSearchParams(searchParams);
     next.set('view', v);
-    return `/tauranga/downwind?${next.toString()}`;
+    return `/${location.slug}/downwind?${next.toString()}`;
   };
   // Label for the default sort + its pills: Best today while daylight
   // remains, Best tomorrow after (same helper the ranking uses).
   const sortDayLabel = verdictDay;
   const tabItems = [
     { id: 'runs', label: 'Runs', to: tabHref('list'), active: view === 'list', onClick: () => setStoredView('list') },
-    { id: 'weather', label: 'Weather', to: '/tauranga/weather', active: false },
+    { id: 'weather', label: 'Weather', to: `/${location.slug}/weather`, active: false },
     { id: 'map', label: 'Map', to: tabHref('map'), active: view === 'map', onClick: () => setStoredView('map') },
   ];
 
@@ -212,8 +213,8 @@ export default function Downwind() {
         <div className="view-toggle-top">
           <Tabs items={tabItems} label="Downwind views" />
         </div>
-        <h1>Tauranga downwind</h1>
-        <p className="crumbs"><Link to="/">Foil Spots</Link> / <Link to="/tauranga">Tauranga</Link> / Downwind{fetchedAt && <> · updated {dayKey(fetchedAt) === dayKey(new Date()) ? clockFmt.format(fetchedAt) : `${dayFmt.format(fetchedAt)} ${clockFmt.format(fetchedAt)}`}</>}</p>
+        <h1>{location.name} downwind</h1>
+        <p className="crumbs"><Link to="/">Foil Spots</Link> / <Link to={`/${location.slug}`}>{location.name}</Link> / Downwind{fetchedAt && <> · updated {dayKey(fetchedAt) === dayKey(new Date()) ? clockFmt.format(fetchedAt) : `${dayFmt.format(fetchedAt)} ${clockFmt.format(fetchedAt)}`}</>}</p>
         {current && top && view === 'list' && (() => {
           // Verdict-led Runs (layout A): answer "is it on, where, when"
           // in one sentence, with the window's own conditions. Current
@@ -252,9 +253,11 @@ export default function Downwind() {
                   Weather tab and read as contradicting a future
                   verdict. One slim link row keeps the tap path. */}
               <p className="verdict-links">
-                <Link to="/tauranga/weather">Forecast now →</Link>
-                <span aria-hidden>·</span>
-                <LiveHarbourLink className="verdict-live" />
+                <Link to={`/${location.slug}/weather`}>Forecast now →</Link>
+                {location.liveHarbour && <>
+                  <span aria-hidden>·</span>
+                  <LiveHarbourLink className="verdict-live" />
+                </>}
               </p>
             </section>
           );
@@ -315,6 +318,7 @@ export default function Downwind() {
 
       {view === 'map' && data && (
         <UnifiedMap
+          location={location}
           discipline="downwind"
           tabItems={tabItems}
           data={data}
@@ -371,7 +375,7 @@ export default function Downwind() {
         Best windows use daylight hours only (sunrise–sunset); night hours are dimmed in the strip.
         Forecast data by <a href="https://open-meteo.com">Open-Meteo</a> (CC BY 4.0; free tier is
         non-commercial). Tide from LINZ harmonic constituents (CC BY 4.0), computed locally; not for navigation. Scores are
-        estimates from the Tauranga DW Spot Guide — tune them against your sessions. Not for navigation.
+        {location.downwindNote} Not for navigation.
       </footer>
     </main>
   );

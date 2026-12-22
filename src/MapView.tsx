@@ -70,7 +70,9 @@ interface PinLayers {
 // run lines and/or surf/pump score pins, chosen by the Show control
 // in UnifiedMap. Wind/swell animation layers ride along whichever
 // spots are shown.
-export default function MapView({ runs, pins = [], showLabels = true, selectedId = null, onSelect, grid, gridHour, layer, swells }: {
+export default function MapView({ runs, pins = [], showLabels = true, selectedId = null, onSelect, grid, gridHour, layer, swells, centre = [-37.68, 176.25], swellMask }: {
+  centre?: [number, number];
+  swellMask?: [number, number][];
   runs: MapRun[];
   pins?: MapPin[];
   // Permanent name labels beside pins. Off when everything is shown:
@@ -131,8 +133,11 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
     }
   };
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const animRef = useRef({ grid, gridHour, layer, swells });
-  animRef.current = { grid, gridHour, layer, swells };
+  // Initial view only (fitBounds takes over once spots render), so
+  // centre is read once at map creation, not an effect dependency.
+  const centreRef = useRef(centre);
+  const animRef = useRef({ grid, gridHour, layer, swells, swellMask });
+  animRef.current = { grid, gridHour, layer, swells, swellMask };
 
   useEffect(() => {
     if (!ref.current) return;
@@ -142,7 +147,7 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
         // No CSS zoom animation: leaving for the list mid-animation
         // (Back button) let Leaflet's transition-end handler fire on
         // the removed map and throw. Particles pause on zoom anyway.
-        zoomAnimation: false }).setView([-37.68, 176.25], 11);
+        zoomAnimation: false }).setView(centreRef.current, 11);
       L.control.zoom({ position: 'topright' }).addTo(mapRef.current);
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
@@ -389,7 +394,7 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
       const map = mapRef.current;
       const canvas = canvasRef.current;
       if (!map || !canvas) return;
-      const { grid, gridHour, layer, swells } = animRef.current;
+      const { grid, gridHour, layer, swells, swellMask } = animRef.current;
       const size = map.getSize();
       // Canvas lives in a Leaflet pane inside the transformed map pane,
       // but we draw in container coordinates. Counter-translate by the
@@ -425,16 +430,9 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
       ctx.globalCompositeOperation = 'source-over';
 
       if (layer === 'swell') {
-        // Mask to water: clip wavefronts to an approximate Tauranga
-        // harbour + coast water polygon so they don't draw over land.
-        const WATER: [number, number][] = [
-          [-37.30, 175.80], [-37.30, 176.95], [-37.95, 176.95], [-37.85, 176.60], [-37.80, 176.50],
-          [-37.76, 176.45], [-37.73, 176.36], [-37.70, 176.29], [-37.665, 176.24],
-          [-37.645, 176.20], [-37.63, 176.185], [-37.625, 176.17], [-37.64, 176.16],
-          [-37.655, 176.165], [-37.67, 176.17], [-37.69, 176.165], [-37.695, 176.15],
-          [-37.68, 176.12], [-37.66, 176.10], [-37.64, 176.12], [-37.63, 176.14],
-          [-37.615, 176.13], [-37.60, 176.10], [-37.58, 176.02], [-37.50, 175.90], [-37.30, 175.80],
-        ];
+        // Mask to water: clip wavefronts to the location's
+        // approximate water polygon so they don't draw over land.
+        const WATER = swellMask ?? [];
         ctx.save();
         ctx.beginPath();
         WATER.forEach(([lat, lon], i) => {

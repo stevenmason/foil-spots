@@ -75,7 +75,7 @@ export function downwindWhy(run: Run, s: ScoredHour): string[] {
   return out;
 }
 
-export function downwindPopup(run: Run, s: ScoredHour): string {
+export function downwindPopup(run: Run, s: ScoredHour, slug = 'tauranga'): string {
   const h = s.hour;
   return `<div class="map-popup">
     ${head(run.name, s.score, 'Downwind run', h.time,
@@ -88,7 +88,7 @@ export function downwindPopup(run: Run, s: ScoredHour): string {
     <div class="tip-bars">${bar('Direction', s.parts.direction)}${bar('Strength', s.parts.strength)}${run.area === 'coast' ? bar('Swell', s.parts.swell) : bar('Tide', s.parts.tide)}</div>
     <ul class="tip-why">${downwindWhy(run, s).map((w) => `<li>${esc(w)}</li>`).join('')}</ul>
     <p class="tip-notes">${esc(run.notes)}</p>
-    <p class="tip-links"><a href="#/tauranga/downwind?view=list&amp;run=${run.id}">Open run card →</a></p>
+    <p class="tip-links"><a href="#/${slug}/downwind?view=list&amp;run=${run.id}">Open run card →</a></p>
   </div>`;
 }
 
@@ -152,7 +152,7 @@ export function pumpTideTiming(h: Hour): string {
   return `tide ${h.tide}, ~${Math.round(since)}h after ${last} · slack in ~${Math.round(toSlack)}h`;
 }
 
-export function pumpPopup(spot: Spot, h: Hour, score: number): string {
+export function pumpPopup(spot: Spot, h: Hour, score: number, slug = 'tauranga'): string {
   return `<div class="map-popup">
     ${head(spot.name, score, 'Pump foil spot', h.time)}
     <ul>
@@ -161,7 +161,7 @@ export function pumpPopup(spot: Spot, h: Hour, score: number): string {
     </ul>
     <ul class="tip-why">${pumpWhy(spot, h).map((w) => `<li>${esc(w)}</li>`).join('')}</ul>
     <p class="tip-notes">${esc(spot.notes)}</p>
-    <p class="tip-links"><a href="#/tauranga/dock-start?view=spots&amp;spot=${spotSlug(spot.name)}">Open spot card →</a>
+    <p class="tip-links"><a href="#/${slug}/dock-start?view=spots&amp;spot=${spotSlug(spot.name)}">Open spot card →</a>
       <span aria-hidden>·</span>
       <a href="https://www.google.com/maps?q=${spot.lat},${spot.lng}" target="_blank" rel="noreferrer">Google Maps ↗</a></p>
   </div>`;
@@ -175,7 +175,7 @@ const deg = (d: number) => (d === 360 ? 360 : ((d % 360) + 360) % 360);
 export const swellWindowText = (spot: SurfSpot) =>
   `${deg(spot.swellDirIdealDeg[0])}–${deg(spot.swellDirIdealDeg[1])}°`;
 
-export function surfWhy(spot: SurfSpot, s: SurfScoredHour): string[] {
+export function surfWhy(spot: SurfSpot, s: SurfScoredHour, tideHatM = 2.2): string[] {
   const h = s.hour;
   const lines: string[] = [];
   if (s.dominant) {
@@ -190,12 +190,12 @@ export function surfWhy(spot: SurfSpot, s: SurfScoredHour): string[] {
   }
   lines.push(`Wind ${s.windClass} — ${Math.round(h.windKn)} kn ${compass(h.windDir)}`
     + ` (offshore is ${compass(spot.offshoreDirDeg)})`);
-  lines.push(`Tide — ${surfTideWord(spot, h)}${tideKnown(h) && tideSince(h) ? `, ${tideSince(h)}` : ''}`);
+  lines.push(`Tide — ${surfTideWord(spot, h, tideHatM)}${tideKnown(h) && tideSince(h) ? `, ${tideSince(h)}` : ''}`);
   if (!h.isDay) lines.push('Night — excluded from best windows');
   return lines;
 }
 
-export function surfPopup(spot: SurfSpot, s: SurfScoredHour): string {
+export function surfPopup(spot: SurfSpot, s: SurfScoredHour, slug = 'tauranga', tideHatM = 2.2): string {
   const h = s.hour;
   const tideCounts = spot.tidePreference !== 'any' && spot.tideStrength > 0;
   return `<div class="map-popup">
@@ -206,9 +206,9 @@ export function surfPopup(spot: SurfSpot, s: SurfScoredHour): string {
       <li>${tideKnown(h) ? `Tide ${h.tide}${tideSince(h) ? ` · ${tideSince(h)}` : ''} · ${h.seaLevelM.toFixed(1)} m` : 'Tide unknown'}</li>
     </ul>
     <div class="tip-bars">${bar('Swell', s.parts.swell)}${bar('Wind', s.parts.wind)}${tideCounts ? bar('Tide', s.parts.tide) : ''}</div>
-    <ul class="tip-why">${surfWhy(spot, s).map((w) => `<li>${esc(w)}</li>`).join('')}</ul>
+    <ul class="tip-why">${surfWhy(spot, s, tideHatM).map((w) => `<li>${esc(w)}</li>`).join('')}</ul>
     <p class="tip-notes">${esc(spot.notes)}</p>
-    <p class="tip-links"><a href="#/tauranga/surf-foil?view=spots&amp;spot=${spot.id}">Open spot card →</a>
+    <p class="tip-links"><a href="#/${slug}/surf-foil?view=spots&amp;spot=${spot.id}">Open spot card →</a>
       <span aria-hidden>·</span>
       <a href="https://www.google.com/maps?q=${spot.lat},${spot.lng}" target="_blank" rel="noreferrer">Google Maps ↗</a></p>
   </div>`;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bestSummary } from './best-summary';
+import { TAURANGA, WELLINGTON } from './locations';
 import { makeHour, nzTime } from './test-helpers';
 import type { Hour } from './weather';
 
@@ -31,7 +32,7 @@ const dayData = () => ({
 
 describe('bestSummary', () => {
   it('picks one best option per discipline for today, deep-linked', () => {
-    const s = bestSummary(dayData(), nzTime(0, 9).getTime());
+    const s = bestSummary(dayData(), nzTime(0, 9).getTime(), TAURANGA);
     expect(s.day).toBe('today');
     expect(s.entries.map((e) => e.discipline)).toEqual([
       'Downwind', 'Surf foil (beta)', 'Dock start / pump foil',
@@ -51,7 +52,7 @@ describe('bestSummary', () => {
   });
 
   it('labels tomorrow after sunset instead of calling it today', () => {
-    const s = bestSummary(dayData(), nzTime(0, 21).getTime());
+    const s = bestSummary(dayData(), nzTime(0, 21).getTime(), TAURANGA);
     expect(s.day).toBe('tomorrow');
     expect(s.entries).toHaveLength(3);
     // Picks are tomorrow's windows, so no per-row day prefix needed.
@@ -65,7 +66,7 @@ describe('bestSummary', () => {
     const s = bestSummary({
       harbour: [makeHour({ time: nzTime(0, 11), ...ne })],
       coast: [coastHour(nzTime(0, 11), { windKn: 22, gustKn: 26, windDir: 40, swells: [] })],
-    }, nzTime(0, 9).getTime());
+    }, nzTime(0, 9).getTime(), TAURANGA);
     expect(s.entries[0].name).toBe('Pink Buoy');
     expect(s.entries[0].note).toBe('hard access · ranked −20');
     expect(s.entries[0].href).toBe('/tauranga/downwind?run=pink-buoy');
@@ -85,7 +86,7 @@ describe('bestSummary', () => {
         makeHour({ time: nzTime(1, 11), windKn: 3, gustKn: 6, windDir: 60, ...tide }),
       ],
       coast: [coastHour(nzTime(0, 11)), coastHour(nzTime(1, 11))],
-    }, nzTime(0, 9).getTime());
+    }, nzTime(0, 9).getTime(), TAURANGA);
     const pump = s.entries.find((e) => e.discipline.startsWith('Dock'));
     expect(pump?.name).toBe('Leisure Island Rock Start');
     expect(pump?.score).toBe(82);
@@ -100,13 +101,28 @@ describe('bestSummary', () => {
     const s = bestSummary({
       harbour: [makeHour({ time: nzTime(0, 23), isDay: false })],
       coast: [coastHour(nzTime(0, 23), { isDay: false })],
-    }, nzTime(0, 21).getTime());
+    }, nzTime(0, 21).getTime(), TAURANGA);
     expect(s.day).toBe('tomorrow');
     expect(s.entries).toEqual([]);
   });
 
   it('returns no entries for an empty forecast', () => {
-    const s = bestSummary({ harbour: [], coast: [] }, nzTime(0, 9).getTime());
+    const s = bestSummary({ harbour: [], coast: [] }, nzTime(0, 9).getTime(), TAURANGA);
     expect(s.entries).toEqual([]);
+  });
+
+  it('Wellington: downwind + surf rows only, Wellington deep links', () => {
+    const harbour = [11, 12].map((h) => makeHour({
+      time: nzTime(0, h), windKn: 25, gustKn: 32, windDir: 340,
+      tide: 'incoming', hoursSinceLow: 1, hoursSinceHigh: 7,
+    }));
+    const coast = [11, 12].map((h) => coastHour(nzTime(0, h), {
+      windKn: 12, windDir: 0,
+      swells: [{ kind: 'primary', heightM: 1.0, dir: 180, periodS: 10 }],
+    }));
+    const s = bestSummary({ harbour, coast }, nzTime(0, 9).getTime(), WELLINGTON);
+    expect(s.entries.map((e) => e.discipline)).toEqual(['Downwind', 'Surf foil (beta)']);
+    expect(s.entries[0].href).toMatch(/^\/wellington\/downwind\?run=/);
+    expect(s.entries[1].href).toMatch(/^\/wellington\/surf-foil\?spot=/);
   });
 });

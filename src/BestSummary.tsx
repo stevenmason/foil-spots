@@ -1,22 +1,23 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useForecast } from './useForecast';
+import type { LocationConfig } from './locations';
 import { bestSummary } from './best-summary';
 import { light } from './scoring';
 import { verdictWord } from './verdict';
 import { clockFmt, dayFmt, dayKey } from './nztime';
 
-// "Best today" summary above the discipline list on /tauranga: the
+// "Best today" summary above a location's discipline list: the
 // best option per discipline, each row deep-linking to that card
 // open on its discipline page. Shares the one forecast query (and
 // its persisted cache) with every other page, so arriving here
 // first warms the cache instead of adding a second fetch, and the
 // discipline list below renders immediately either way.
-export default function BestSummary() {
-  const forecast = useForecast();
+export default function BestSummary({ location }: { location: LocationConfig }) {
+  const forecast = useForecast(location);
   const summary = useMemo(
-    () => (forecast.data ? bestSummary(forecast.data, Date.now()) : null),
-    [forecast.data],
+    () => (forecast.data ? bestSummary(forecast.data, Date.now(), location) : null),
+    [forecast.data, location],
   );
   const fetchedAt = forecast.dataUpdatedAt ? new Date(forecast.dataUpdatedAt) : null;
   const updated = fetchedAt && summary
@@ -39,7 +40,7 @@ export default function BestSummary() {
           {/* Placeholder rows hold the card's height so the discipline
               list doesn't jump when the picks land. */}
           <div className="best-grid" aria-hidden>
-            {['Downwind', 'Surf foil (beta)', 'Dock start / pump foil'].map((label) => (
+            {['Downwind', 'Surf foil (beta)', ...(location.pumpSpots.length ? ['Dock start / pump foil'] : [])].map((label) => (
               <div key={label} className="best-row best-row-skeleton">
                 <span className="best-discipline">{label}</span>
                 <span className="best-skeleton-line" />

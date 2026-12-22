@@ -5,19 +5,16 @@ import Pump from './Pump';
 import Surf from './Surf';
 import Weather from './Weather';
 import BestSummary from './BestSummary';
+import { LOCATIONS, WELLINGTON, type LocationConfig } from './locations';
 
-// Future-proof structure:
+// Structure:
 //   /                      locations list
-//   /tauranga              disciplines at a location
-//   /tauranga/downwind     downwind runs (live)
-//   /tauranga/surf-foil    surf foil spots (beta)
-//   /tauranga/dock-start   dock start / pump foil spots
-//   /tauranga/weather      shared weather tab (circles, graph, tides)
+//   /<location>            disciplines at a location + Best today
+//   /<location>/downwind   downwind runs
+//   /<location>/surf-foil  surf foil spots (beta)
+//   /<location>/dock-start dock start / pump foil (Tauranga only yet)
+//   /<location>/weather    shared weather tab (circles, graph, tides)
 // HashRouter because GitHub Pages has no server-side rewrites for SPA routes.
-
-const LOCATIONS = [
-  { slug: 'tauranga', name: 'Tauranga', region: 'Bay of Plenty, NZ', disciplines: ['Downwind', 'Surf foil', 'Dock start / pump foil'] },
-];
 
 function Home() {
   return (
@@ -28,43 +25,54 @@ function Home() {
         <Link key={loc.slug} to={`/${loc.slug}`} className="location-card">
           <span className="name">
             {loc.name}
-            <span className="meta">{loc.region} · {loc.disciplines.join(', ')}</span>
+            <span className="meta">{loc.region} · Downwind, Surf foil{loc.pumpSpots.length ? ', Dock start / pump foil' : ''}</span>
           </span>
           <span className="chevron" aria-hidden>›</span>
         </Link>
       ))}
-      <footer>More locations coming. Forecast data by <a href="https://open-meteo.com">Open-Meteo</a> (CC BY 4.0).</footer>
+      <footer>Forecast data by <a href="https://open-meteo.com">Open-Meteo</a> (CC BY 4.0).</footer>
     </main>
   );
 }
 
-function Tauranga() {
+function LocationPage({ location }: { location: LocationConfig }) {
+  const harbourRuns = location.runs.filter((r) => r.area === 'harbour').length;
+  const coastRuns = location.runs.length - harbourRuns;
   return (
     <main>
-      <p className="crumbs"><Link to="/">Foil Spots</Link> / Tauranga</p>
-      <h1>Tauranga</h1>
-      <BestSummary />
-      <Link to="/tauranga/downwind" className="location-card">
+      <p className="crumbs"><Link to="/">Foil Spots</Link> / {location.name}</p>
+      <h1>{location.name}</h1>
+      <BestSummary location={location} />
+      <Link to={`/${location.slug}/downwind`} className="location-card">
         <span className="name">
           Downwind
-          <span className="meta">14 harbour &amp; coast runs · wind, swell and tide scoring</span>
+          <span className="meta">{location.runs.length} {coastRuns ? 'harbour & coast' : 'harbour'} runs · wind, swell and tide scoring</span>
         </span>
         <span className="chevron" aria-hidden>›</span>
       </Link>
-      <Link to="/tauranga/surf-foil" className="location-card">
+      <Link to={`/${location.slug}/surf-foil`} className="location-card">
         <span className="name">
           Surf foil (beta)
-          <span className="meta">4 spots · swell, wind and tide scoring</span>
+          <span className="meta">{location.surfSpots.length} spots · swell, wind and tide scoring</span>
         </span>
         <span className="chevron" aria-hidden>›</span>
       </Link>
-      <Link to="/tauranga/dock-start" className="location-card">
-        <span className="name">
-          Dock start / pump foil
-          <span className="meta">5 spots · best in little or no wind</span>
-        </span>
-        <span className="chevron" aria-hidden>›</span>
-      </Link>
+      {location.pumpSpots.length > 0 ? (
+        <Link to={`/${location.slug}/dock-start`} className="location-card">
+          <span className="name">
+            Dock start / pump foil
+            <span className="meta">{location.pumpSpots.length} spots · best in little or no wind</span>
+          </span>
+          <span className="chevron" aria-hidden>›</span>
+        </Link>
+      ) : (
+        <div className="location-card" aria-disabled="true">
+          <span className="name">
+            Dock start / pump foil
+            <span className="meta">Coming later — no spots mapped yet</span>
+          </span>
+        </div>
+      )}
     </main>
   );
 }
@@ -119,19 +127,18 @@ function RouteChrome() {
   }, []);
 
   useEffect(() => {
+    const loc = LOCATIONS.find((l) => pathname === `/${l.slug}` || pathname.startsWith(`/${l.slug}/`));
+    const view = new URLSearchParams(search).get('view');
     document.title =
-      pathname === '/tauranga/downwind'
-        ? (new URLSearchParams(search).get('view') === 'map'
-          ? 'Tauranga Downwind Map — Foil Spots' : 'Tauranga Downwind — Foil Spots')
-      : pathname === '/tauranga/dock-start'
-        ? (new URLSearchParams(search).get('view') === 'map'
-          ? 'Tauranga Dock Start Map — Foil Spots' : 'Tauranga Dock Start — Foil Spots')
-      : pathname === '/tauranga/surf-foil'
-        ? (new URLSearchParams(search).get('view') === 'map'
-          ? 'Tauranga Surf Foil Map (beta) — Foil Spots' : 'Tauranga Surf Foil (beta) — Foil Spots')
-      : pathname === '/tauranga/weather' ? 'Tauranga Weather — Foil Spots'
-      : pathname === '/tauranga' ? 'Tauranga — Foil Spots'
-      : pathname === '/' ? 'Foil Spots'
+      !loc ? (pathname === '/' ? 'Foil Spots' : 'Not found — Foil Spots')
+      : pathname === `/${loc.slug}/downwind`
+        ? `${loc.name} Downwind${view === 'map' ? ' Map' : ''} — Foil Spots`
+      : pathname === `/${loc.slug}/dock-start`
+        ? `${loc.name} Dock Start${view === 'map' ? ' Map' : ''} — Foil Spots`
+      : pathname === `/${loc.slug}/surf-foil`
+        ? `${loc.name} Surf Foil${view === 'map' ? ' Map' : ''} (beta) — Foil Spots`
+      : pathname === `/${loc.slug}/weather` ? `${loc.name} Weather — Foil Spots`
+      : pathname === `/${loc.slug}` ? `${loc.name} — Foil Spots`
       : 'Not found — Foil Spots';
   }, [pathname, search]);
 
@@ -182,6 +189,14 @@ function NotFound() {
         <span className="name">Tauranga Dock start / pump foil<span className="meta">5 spots</span></span>
         <span className="chevron" aria-hidden>›</span>
       </Link>
+      <Link to="/wellington/downwind" className="location-card">
+        <span className="name">Wellington Downwind<span className="meta">Harbour runs</span></span>
+        <span className="chevron" aria-hidden>›</span>
+      </Link>
+      <Link to="/wellington/surf-foil" className="location-card">
+        <span className="name">Wellington Surf foil (beta)<span className="meta">{WELLINGTON.surfSpots.length} spots</span></span>
+        <span className="chevron" aria-hidden>›</span>
+      </Link>
       <Link to="/" className="location-card">
         <span className="name">All locations<span className="meta">Foil Spots home</span></span>
         <span className="chevron" aria-hidden>›</span>
@@ -196,11 +211,13 @@ export default function App() {
       <RouteChrome />
       <Routes>
         <Route path="/" element={<HomeOrLegacy />} />
-        <Route path="/tauranga" element={<Tauranga />} />
-        <Route path="/tauranga/downwind" element={<Downwind />} />
-        <Route path="/tauranga/surf-foil" element={<Surf />} />
+        {LOCATIONS.flatMap((loc) => [
+          <Route key={loc.slug} path={`/${loc.slug}`} element={<LocationPage location={loc} />} />,
+          <Route key={`${loc.slug}-dw`} path={`/${loc.slug}/downwind`} element={<Downwind location={loc} />} />,
+          <Route key={`${loc.slug}-surf`} path={`/${loc.slug}/surf-foil`} element={<Surf location={loc} />} />,
+          <Route key={`${loc.slug}-wx`} path={`/${loc.slug}/weather`} element={<Weather location={loc} />} />,
+        ])}
         <Route path="/tauranga/dock-start" element={<Pump />} />
-        <Route path="/tauranga/weather" element={<Weather />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </HashRouter>

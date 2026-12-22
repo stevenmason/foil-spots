@@ -2,7 +2,8 @@
 // for wind and swell. Tide is computed locally from LINZ harmonic
 // constituents (src/tide.ts) — Open-Meteo's modelled sea level ran
 // ~50 min early against LINZ predictions.
-import { tideExtremaBetween, tideStateAt } from './tide';
+import { tideExtremaBetween, tideStateAt, type TideStation } from './tide';
+import type { LocationConfig } from './locations';
 
 export interface SwellComponent {
   kind: 'primary' | 'secondary' | 'wind';
@@ -20,7 +21,7 @@ export interface Hour {
   swellM: number;
   swellDir: number;
   swellPeriodS: number;
-  seaLevelM: number; // tide height, metres above Tauranga chart datum (LINZ harmonic)
+  seaLevelM: number; // tide height, metres above local chart datum (LINZ harmonic)
   tide: 'incoming' | 'outgoing';
   hoursSinceLow: number;
   hoursSinceHigh: number;
@@ -59,8 +60,6 @@ interface MarineResponse {
   };
 }
 
-const HARBOUR = { lat: -37.65, lon: 176.18 };
-const COAST = { lat: -37.62, lon: 176.25 };
 const TZ = 'Pacific/Auckland';
 
 // Without a timeout a hung connection leaves "Loading forecast…" up
@@ -85,12 +84,15 @@ async function getJson<T>(url: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-export async function fetchForecast(): Promise<{ harbour: Hour[]; coast: Hour[] }> {
-  const [harbour, coast] = await Promise.all([fetchPoint(HARBOUR), fetchPoint(COAST)]);
+export async function fetchForecast(loc: LocationConfig): Promise<{ harbour: Hour[]; coast: Hour[] }> {
+  const [harbour, coast] = await Promise.all([
+    fetchPoint(loc.harbourPoint, loc.tideStation),
+    fetchPoint(loc.coastPoint, loc.tideStation),
+  ]);
   return { harbour, coast };
 }
 
-async function fetchPoint(p: { lat: number; lon: number }): Promise<Hour[]> {
+async function fetchPoint(p: { lat: number; lon: number }, station: TideStation): Promise<Hour[]> {
   // timeformat=unixtime: Open-Meteo's default local-time strings carry no
   // offset, so `new Date(t)` would parse them in the *device's* timezone
   // and shift every hour for anyone outside NZ. Unix seconds are exact.
@@ -128,13 +130,14 @@ async function fetchPoint(p: { lat: number; lon: number }): Promise<Hour[]> {
   const extrema = tideExtremaBetween(
     new Date((times[0] - 14 * 3600) * 1000),
     new Date((times[times.length - 1] + 14 * 3600) * 1000),
+    station,
   );
 
   return times.map((t, i) => {
     // No marine row for this timestamp: leave swell missing rather
     // than borrowing the same-index row, which may be a different hour.
     const mi = marineIdx.get(t);
-    const tide = tideStateAt(new Date(t * 1000), extrema);
+    const tide = tideStateAt(new Date(t * 1000), extrema, station);
     // Drop a component with no direction rather than defaulting to 0°:
     // a fake northerly swell would be displayed as fact and penalised
     // in coast scoring as misaligned.

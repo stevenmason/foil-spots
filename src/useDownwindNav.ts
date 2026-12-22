@@ -1,6 +1,6 @@
 import { useSearchParams } from 'react-router-dom';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { RUNS } from './runs';
+import type { Run } from './runs';
 import { useStoredState } from './hooks';
 import type { SortMode } from './daylogic';
 
@@ -21,7 +21,7 @@ import type { SortMode } from './daylogic';
 const DEFAULT_SORT: SortMode = 'today';
 
 
-export function useDownwindNav(dataReady: boolean) {
+export function useDownwindNav(dataReady: boolean, runs: Run[]) {
   // Navigation state in the URL (hash search), persisted prefs as
   // fallback. History policy: view toggle PUSHES (Back from the map
   // returns to the list — the platform norm for a major view change);
@@ -82,10 +82,10 @@ export function useDownwindNav(dataReady: boolean) {
   // shared link still wins; canonicalisation below writes a
   // remembered non-default into the URL so a copied link matches.
   const layer = param('layer', ['wind', 'swell', 'off'] as const) ?? storedLayer;
-  const openId = RUNS.some((r) => r.id === searchParams.get('run')) ? searchParams.get('run') : null;
+  const openId = runs.some((r) => r.id === searchParams.get('run')) ? searchParams.get('run') : null;
   // A deep-linked run must be visible: if the effective filter would
   // hide it, show all areas for this link (stored pref untouched).
-  const openRun = RUNS.find((r) => r.id === openId);
+  const openRun = runs.find((r) => r.id === openId);
   const filter = openRun && rawFilter !== 'all' && openRun.area !== rawFilter ? 'all' : rawFilter;
 
   // Write state changes to the URL; null removes the param (defaults

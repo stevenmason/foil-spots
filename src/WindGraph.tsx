@@ -145,8 +145,9 @@ function DayPanel({ config, day, axisMax, marks, isToday, now, geo, registerSvg 
   );
 }
 
-function HourGraph({ config, hours, defaultOpen = false }: {
+function HourGraph({ config, hours, defaultOpen = false, tideStation = 'tauranga' }: {
   config: GraphConfig; hours: Hour[]; defaultOpen?: boolean;
+  tideStation?: import('./tide').TideStation;
 }) {
   // On the Weather tab the graph is the point of the page, so it starts
   // expanded — but only until the user hides it: a remembered choice
@@ -183,13 +184,13 @@ function HourGraph({ config, hours, defaultOpen = false }: {
   const axisMax = useMemo(() => config.axisMax(days), [config, days]);
   const marksByDay = useMemo(() => {
     const map = new Map<string, { time: Date; type: 'high' | 'low' }[]>();
-    if (open) for (const m of tideExtrema(hours)) {
+    if (open) for (const m of tideExtrema(hours, tideStation)) {
       const key = dayKey(m.time);
       if (!map.has(key)) map.set(key, []);
       map.get(key)!.push(m);
     }
     return map;
-  }, [hours, open]);
+  }, [hours, open, tideStation]);
 
   const stripRef = useRef<HTMLDivElement>(null);
   const panelRefs = useRef<(HTMLElement | null)[]>([]);
@@ -461,10 +462,14 @@ const swellConfig: GraphConfig = {
   },
 };
 
-export default function WindGraph({ hours, defaultOpen = false }: { hours: Hour[]; defaultOpen?: boolean }) {
-  return <HourGraph config={windConfig} hours={hours} defaultOpen={defaultOpen} />;
+export default function WindGraph({ hours, defaultOpen = false, tideStation }: {
+  hours: Hour[]; defaultOpen?: boolean; tideStation?: import('./tide').TideStation;
+}) {
+  return <HourGraph config={windConfig} hours={hours} defaultOpen={defaultOpen} tideStation={tideStation} />;
 }
 
-export function SwellGraph({ hours, defaultOpen = false }: { hours: Hour[]; defaultOpen?: boolean }) {
-  return <HourGraph config={swellConfig} hours={hours} defaultOpen={defaultOpen} />;
+export function SwellGraph({ hours, defaultOpen = false, tideStation }: {
+  hours: Hour[]; defaultOpen?: boolean; tideStation?: import('./tide').TideStation;
+}) {
+  return <HourGraph config={swellConfig} hours={hours} defaultOpen={defaultOpen} tideStation={tideStation} />;
 }

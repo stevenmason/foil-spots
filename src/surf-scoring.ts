@@ -205,18 +205,18 @@ export function windScore(spot: SurfSpot, windKn: number, windDir: number): numb
   return clamp100(100 - onshorePenalty - offshorePenalty - strongPenalty);
 }
 
-// Preferred tide height as a fraction of the Tauranga range
-// (chart datum ≈ 0 m, HAT ≈ 2.2 m — same scale as the Weather tide
+// Preferred tide height as a fraction of the local range (chart
+// datum ≈ 0 m, HAT = tideHatM — same scale as the Weather tide
 // circle). 'any' has no target.
 const TIDE_TARGET: Record<Exclude<TidePreference, 'any'>, number> = {
   low: 0.15, 'low-mid': 0.35, mid: 0.5, 'mid-high': 0.7, high: 0.9,
 };
 
-export function tideScore(spot: SurfSpot, h: Hour): number {
+export function tideScore(spot: SurfSpot, h: Hour, tideHatM = 2.2): number {
   if (spot.tidePreference === 'any' || spot.tideStrength <= 0) return 100;
   // Unknown tide state (99 sentinels): neutral, don't score a guess.
   if (h.hoursSinceLow >= 99 && h.hoursSinceHigh >= 99) return 75;
-  const frac = Math.max(0, Math.min(1, h.seaLevelM / 2.2));
+  const frac = Math.max(0, Math.min(1, h.seaLevelM / tideHatM));
   const dist = Math.abs(frac - TIDE_TARGET[spot.tidePreference]);
   // Full marks at the preferred height, fading with distance scaled
   // by how much this spot cares. At strength 1 the opposite end of
@@ -225,10 +225,10 @@ export function tideScore(spot: SurfSpot, h: Hour): number {
   return clamp100(100 - dist * 130 * spot.tideStrength);
 }
 
-export function scoreSurfSpot(spot: SurfSpot, h: Hour): SurfScoredHour {
+export function scoreSurfSpot(spot: SurfSpot, h: Hour, tideHatM = 2.2): SurfScoredHour {
   const swell = swellPart(spot, h);
   const wind = windScore(spot, h.windKn, h.windDir);
-  const tide = tideScore(spot, h);
+  const tide = tideScore(spot, h, tideHatM);
   const tideCounts = spot.tidePreference !== 'any' && spot.tideStrength > 0;
   const weighted = tideCounts
     ? swell.part * 0.55 + wind * 0.3 + tide * 0.15
@@ -270,10 +270,10 @@ export function swellDirectionWord(outsideDeg: number): string {
   return 'well outside ideal window';
 }
 
-export function tideWord(spot: SurfSpot, h: Hour): string {
+export function tideWord(spot: SurfSpot, h: Hour, tideHatM = 2.2): string {
   if (spot.tidePreference === 'any' || spot.tideStrength <= 0) return 'any tide';
   if (h.hoursSinceLow >= 99 && h.hoursSinceHigh >= 99) return 'tide unknown';
-  const frac = Math.max(0, Math.min(1, h.seaLevelM / 2.2));
+  const frac = Math.max(0, Math.min(1, h.seaLevelM / tideHatM));
   const dist = Math.abs(frac - TIDE_TARGET[spot.tidePreference]);
   const pref = spot.tidePreference.replace('-', ' to ');
   if (dist <= 0.15) return `near preferred ${pref} tide`;

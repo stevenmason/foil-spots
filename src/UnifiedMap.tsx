@@ -1,10 +1,9 @@
 import { Suspense, lazy, startTransition, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { RUNS } from './runs';
 import { scoreRun } from './scoring';
-import { SPOTS, scoreSpot, spotShortName, spotSlug } from './pump-scoring';
-import { SURF_SPOTS } from './surf-spots';
+import { scoreSpot, spotShortName, spotSlug } from './pump-scoring';
+import type { LocationConfig } from './locations';
 import { scoreSurfSpot } from './surf-scoring';
 import type { Hour } from './weather';
 import { HOUR_MS, compactDayFmt, fmtDayLabel, fmtHour } from './nztime';
@@ -57,7 +56,8 @@ const surfShortName = (name: string) =>
 // would read as a bug, so Show lives in the URL (?show=all) for
 // sharing/Back, defaults to the arrival discipline, and is
 // deliberately not persisted.
-export default function UnifiedMap({ discipline, tabItems, data, area: areaProp, onArea, layer: layerProp, onLayer, selectedId, onSelect }: {
+export default function UnifiedMap({ location, discipline, tabItems, data, area: areaProp, onArea, layer: layerProp, onLayer, selectedId, onSelect }: {
+  location: LocationConfig;
   discipline: MapDiscipline;
   tabItems: TabItem[];
   data: { harbour: Hour[]; coast: Hour[] };
@@ -85,7 +85,10 @@ export default function UnifiedMap({ discipline, tabItems, data, area: areaProp,
     return v && allowed.includes(v) ? v : null;
   };
 
-  const show = param('show', ['downwind', 'surf', 'pump', 'all'] as const) ?? discipline;
+  const rawShow = param('show', ['downwind', 'surf', 'pump', 'all'] as const) ?? discipline;
+  // No pump spots at this location (Wellington): a shared ?show=pump
+  // link falls back to the arrival discipline, canonicalised below.
+  const show = rawShow === 'pump' && location.pumpSpots.length === 0 ? discipline : rawShow;
   const setShow = (v: MapShow) => writeParams({ show: v === discipline ? null : v });
 
   const [storedLayer, setStoredLayer] = useStoredState<Layer>(
@@ -108,7 +111,8 @@ export default function UnifiedMap({ discipline, tabItems, data, area: areaProp,
   useEffect(() => {
     const updates: Record<string, string | null> = {};
     if (searchParams.has('show') && (param('show', ['downwind', 'surf', 'pump', 'all'] as const) === null
-      || searchParams.get('show') === discipline)) updates.show = null;
+      || searchParams.get('show') === discipline
+      || (searchParams.get('show') === 'pump' && location.pumpSpots.length === 0))) updates.show = null;
     if (!layerProp && searchParams.has('layer')
       && param('layer', ['wind', 'swell', 'off'] as const) === null) updates.layer = null;
     // A remembered non-default animation layer applies on arrival
@@ -150,8 +154,8 @@ export default function UnifiedMap({ discipline, tabItems, data, area: areaProp,
   }, [optionsOpen]);
 
   const windGrid = useQuery({
-    queryKey: ['wind-grid'],
-    queryFn: fetchWindGrid,
+    queryKey: ['wind-grid', location.slug],
+    queryFn: () => fetchWindGrid(location),
     enabled: layer === 'wind',
     refetchInterval: 30 * 60_000,
   });
@@ -206,35 +210,35 @@ export default function UnifiedMap({ discipline, tabItems, data, area: areaProp,
     const showPump = show === 'pump' || show === 'all';
     return {
       runs: showRuns
-        ? RUNS.filter((r) => area === 'all' || r.area === area).flatMap((run) => {
+        ? location.runs.filter((r) => area === 'all' || r.area === area).flatMap((run) => {
             const h = run.area === 'coast' ? coastHour : harbourHour;
             if (!h) return [];
             const s = scoreRun(run, h);
-            return [{ run, score: s.score, popupHtml: downwindPopup(run, s) }];
+            return [{ run, score: s.score, popupHtml: downwindPopup(run, s, location.slug) }];
           })
         : [],
       pins: [
-        ...(showPump ? SPOTS.map((spot) => {
+        ...(showPump ? location.pumpSpots.map((spot) => {
           const score = scoreSpot(spot, harbourHour);
           return {
             id: `pump:${spotSlug(spot.name)}`, kind: 'pump' as const,
             name: spot.name, shortName: spotShortName(spot.name),
             lat: spot.lat, lng: spot.lng, score,
-            popupHtml: pumpPopup(spot, harbourHour, score),
+            popupHtml: pumpPopup(spot, harbourHour, score, location.slug),
           };
         }) : []),
-        ...(showSurf && coastHour ? SURF_SPOTS.map((spot) => {
-          const s = scoreSurfSpot(spot, coastHour);
+        ...(showSurf && coastHour ? location.surfSpots.map((spot) => {
+          const s = scoreSurfSpot(spot, coastHour, location.tideHatM);
           return {
             id: `surf:${spot.id}`, kind: 'surf' as const,
             name: spot.name, shortName: surfShortName(spot.name),
             lat: spot.lat, lng: spot.lng, score: s.score,
-            popupHtml: surfPopup(spot, s),
+            popupHtml: surfPopup(spot, s, location.slug, location.tideHatM),
           };
         }) : []),
       ],
     };
-  }, [sel, show, area, coastByTime, harbourByTime]);
+  }, [sel, show, area, coastByTime, harbourByTime, location]);
 
   // Day segments under the slider, sized by hour count. Later days
   // use the compact "Fri 25" label: the full "Fri, 25 Dec" clipped
@@ -256,6 +260,8 @@ export default function UnifiedMap({ discipline, tabItems, data, area: areaProp,
       <MapBoundary fallback={<div className="map-full map-unavailable">Map unavailable — reload the page to retry, or switch back to the list.</div>}>
         <Suspense fallback={<div className="map-full" aria-label="Loading map" />}>
           <MapView
+            centre={location.mapCentre}
+            swellMask={location.swellMask}
             runs={runs}
             pins={pins}
             showLabels={show !== 'all'}
@@ -290,7 +296,9 @@ export default function UnifiedMap({ discipline, tabItems, data, area: areaProp,
         </div>
         <div id="map-options" className={`map-options${optionsOpen ? ' open' : ''}`} aria-label="Map options">
           <span className="map-options-label">Show</span>
-          <Segmented options={['downwind', 'surf', 'pump', 'all'] as const} value={show}
+          <Segmented options={(location.pumpSpots.length
+              ? ['downwind', 'surf', 'pump', 'all']
+              : ['downwind', 'surf', 'all']) as readonly MapShow[]} value={show}
             onChange={(v) => startTransition(() => setShow(v))}
             label="Spots to show" labels={MAP_SHOW_LABELS} />
           {(show === 'downwind' || show === 'all') && (
@@ -322,7 +330,7 @@ export default function UnifiedMap({ discipline, tabItems, data, area: areaProp,
         <div className="map-legend" aria-label="Map legend">
           <span><span className="legend-line" aria-hidden /> Downwind run</span>
           <span><span className="legend-pin surf" aria-hidden /> Surf spot</span>
-          <span><span className="legend-pin pump" aria-hidden /> Pump spot</span>
+          {location.pumpSpots.length > 0 && <span><span className="legend-pin pump" aria-hidden /> Pump spot</span>}
           <span className="map-legend-note">number = score at timeline hour</span>
         </div>
       )}

@@ -1,17 +1,16 @@
-// Best-options summary for the Tauranga discipline chooser: one pick
+// Best-options summary for a location's discipline chooser: one pick
 // per discipline, chosen exactly as each discipline page's verdict
 // chooses it (best remaining daylight today, tomorrow after sunset,
 // hard-access ranking for downwind) so the summary can never
 // disagree with the page it links to. Pure selection + wording;
 // BestSummary.tsx renders it.
-import { RUNS } from './runs';
+import type { LocationConfig } from './locations';
 import { scoreRun } from './scoring';
 import {
   accessNote, bestWindow, byRankPeak, sortDay, type RunBoard,
 } from './daylogic';
 import { pickVerdict, rankVerdictWindows } from './verdict';
-import { SPOTS, scoreSpot, spotSlug } from './pump-scoring';
-import { SURF_SPOTS } from './surf-spots';
+import { scoreSpot, spotSlug } from './pump-scoring';
 import { scoreSurfSpot } from './surf-scoring';
 import { compass, ft, periodText, tideKnown } from './conditions';
 import { orderSpotBoards, windowText } from './spot-board';
@@ -50,10 +49,10 @@ function dayLabel(time: Date, now: number): string {
   return dayFmt.format(time);
 }
 
-export function bestSummary(data: ForecastData, now: number): BestSummaryData {
+export function bestSummary(data: ForecastData, now: number, loc: LocationConfig): BestSummaryData {
   // Downwind board built the same way Downwind.tsx builds it (72 h
   // window from an hour ago), so sortDay / verdict windows agree.
-  const board: RunBoard[] = RUNS.flatMap((run) => {
+  const board: RunBoard[] = loc.runs.flatMap((run) => {
     const src = run.area === 'coast' ? data.coast : data.harbour;
     const hours = src
       .filter((h) => h.time.getTime() >= now - HOUR_MS && h.time.getTime() < now + 72 * HOUR_MS)
@@ -87,16 +86,16 @@ export function bestSummary(data: ForecastData, now: number): BestSummaryData {
         + (v.hour.gustKn - v.hour.windKn >= 8 ? ` · gusts ${Math.round(v.hour.gustKn)} kn` : '')
         + (tideKnown(v.hour) ? ` · ${v.hour.tide} tide` : ''),
       note: accessNote(v.run, true),
-      href: `/tauranga/downwind?run=${v.run.id}`,
+      href: `/${loc.slug}/downwind?run=${v.run.id}`,
     });
   }
 
   // Surf: coast series, same scoring/verdict chain as Surf.tsx.
-  const surfBoards = SURF_SPOTS.map((spot) => ({
+  const surfBoards = loc.surfSpots.map((spot) => ({
     spot,
     hours: data.coast
       .filter((h) => h.time.getTime() + HOUR_MS > now)
-      .map((h) => scoreSurfSpot(spot, h)),
+      .map((h) => scoreSurfSpot(spot, h, loc.tideHatM)),
   }));
   const surfEntry = orderSpotBoards(
     surfBoards.map((b) => ({ board: b, hours: b.hours })), now, day,
@@ -115,12 +114,12 @@ export function bestSummary(data: ForecastData, now: number): BestSummaryData {
         + ` · ${Math.round(s.hour.windKn)} kn ${compass(s.hour.windDir)} (${s.windClass})`
         + (tideKnown(s.hour) ? ` · tide ${s.hour.tide}` : ''),
       note: null,
-      href: `/tauranga/surf-foil?spot=${spot.id}`,
+      href: `/${loc.slug}/surf-foil?spot=${spot.id}`,
     });
   }
 
   // Pump: harbour series, same scoring/verdict chain as Pump.tsx.
-  const pumpBoards = SPOTS.map((spot) => ({
+  const pumpBoards = loc.pumpSpots.map((spot) => ({
     spot,
     hours: data.harbour
       .filter((h) => h.time.getTime() + HOUR_MS > now)
@@ -141,7 +140,7 @@ export function bestSummary(data: ForecastData, now: number): BestSummaryData {
       conditions: `${Math.round(p.hour.windKn)} kn ${compass(p.hour.windDir)}`
         + (tideKnown(p.hour) ? ` · tide ${p.hour.tide}` : ''),
       note: null,
-      href: `/tauranga/dock-start?spot=${spotSlug(spot.name)}`,
+      href: `/${loc.slug}/dock-start?spot=${spotSlug(spot.name)}`,
     });
   }
 

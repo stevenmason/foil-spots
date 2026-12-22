@@ -4,6 +4,7 @@
 // interpolated between points for a smooth field.
 
 import { timeoutSignal, HttpError } from './weather';
+import type { LocationConfig } from './locations';
 
 export interface WindGrid {
   lats: number[];
@@ -25,10 +26,9 @@ interface WindGridPoint {
   };
 }
 
-const LATS = [-37.45, -37.53, -37.61, -37.69, -37.77, -37.85];
-const LONS = [176.0, 176.1, 176.2, 176.3, 176.4, 176.5, 176.6];
-
-export async function fetchWindGrid(): Promise<WindGrid> {
+export async function fetchWindGrid(loc: LocationConfig): Promise<WindGrid> {
+  const LATS = loc.windGridLats;
+  const LONS = loc.windGridLons;
   const points: [number, number][] = [];
   for (const lat of LATS) for (const lon of LONS) points.push([lat, lon]);
   const url =
@@ -69,8 +69,8 @@ export async function fetchWindGrid(): Promise<WindGrid> {
 }
 
 // Mean wind speed (kn) across the whole grid at a fractional hour index.
-// The grid only spans the Tauranga coast/harbour, so this is effectively
-// "how windy is it in the area right now" for the selected hour.
+// The grid only spans the location's coast/harbour, so this is
+// effectively "how windy is it in the area right now" for the hour.
 export function meanWindSpeed(grid: WindGrid, hour: number): number {
   const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
   const h0 = clamp(Math.floor(hour), 0, grid.times.length - 1);
