@@ -12,9 +12,10 @@ import {
 import { pickVerdict, rankVerdictWindows } from './verdict';
 import { SPOTS, scoreSpot, spotSlug } from './pump-scoring';
 import { SURF_SPOTS } from './surf-spots';
-import { scoreSurfSpot, type SurfScoredHour } from './surf-scoring';
+import { scoreSurfSpot } from './surf-scoring';
 import { compass, ft, periodText, tideKnown } from './conditions';
-import { HOUR_MS, dayFmt, dayKey, fmtHour, tomorrowKey } from './nztime';
+import { orderSpotBoards, windowText } from './spot-board';
+import { HOUR_MS, dayFmt, dayKey, tomorrowKey } from './nztime';
 import type { Hour } from './weather';
 
 export interface ForecastData { harbour: Hour[]; coast: Hour[] }
@@ -39,8 +40,6 @@ export interface BestSummaryData {
   entries: BestEntry[];
 }
 
-interface Scored { hour: Hour; score: number }
-
 // "Today" / "Tomorrow" / "Mon, 21 Dec" relative to the summary's
 // `now`, not the wall clock (fmtDayLabel reads Date.now(), which
 // would mislabel fallback picks in tests and near midnight).
@@ -49,57 +48,6 @@ function dayLabel(time: Date, now: number): string {
   if (key === dayKey(new Date(now))) return 'Today';
   if (key === tomorrowKey(now)) return 'Tomorrow';
   return dayFmt.format(time);
-}
-
-// Contiguous near-peak window around a peak hour, same threshold and
-// daylight/same-day rules as daylogic's bestDayWindow, so pump/surf
-// rows quote a window like downwind's instead of a bare peak hour.
-function windowText<T extends Scored>(hours: T[], peak: T, now: number): string {
-  const threshold = Math.max(40, peak.score - 15);
-  const key = dayKey(peak.hour.time);
-  const inWindow = (x: T) => x.score >= threshold && x.hour.isDay
-    && dayKey(x.hour.time) === key && x.hour.time.getTime() + HOUR_MS > now;
-  let i = hours.indexOf(peak), j = i;
-  while (i > 0 && inWindow(hours[i - 1])) i--;
-  while (j < hours.length - 1 && inWindow(hours[j + 1])) j++;
-  return `${fmtHour(hours[i].hour.time)}–${fmtHour(new Date(hours[j].hour.time.getTime() + HOUR_MS))}`;
-}
-
-// A spot board's pick: best daylight hour on the summary day, else
-// best upcoming daylight (the discipline verdicts' fallback chain).
-// Ties must break the way the discipline pages break them, or the
-// summary names one spot and the page it links to another: the
-// pages sort their board by best upcoming daylight overall first,
-// then stable-sort by the verdict day's peak, so a tie on the day
-// goes to the spot with the better overall peak (then spot order).
-// Calm pump days tie every spot at the same score, so this is the
-// common case, not a corner case. Within a spot, ties keep the
-// earliest hour, matching the pages' stable sorts.
-function pickSpot<T extends Scored>(
-  boards: { hours: T[] }[], dayKeyWanted: string, now: number,
-): { boardIndex: number; peak: T; onDay: boolean } | null {
-  const peakOf = (hours: T[], onDayOnly: boolean): T | null => {
-    let best: T | null = null;
-    for (const h of hours) {
-      if (!h.hour.isDay || h.hour.time.getTime() + HOUR_MS <= now) continue;
-      if (onDayOnly && dayKey(h.hour.time) !== dayKeyWanted) continue;
-      if (!best || h.score > best.score) best = h;
-    }
-    return best;
-  };
-  const overall = boards.map((b) => peakOf(b.hours, false)?.score ?? -1);
-  for (const onDay of [true, false]) {
-    let pick: { boardIndex: number; peak: T; onDay: boolean } | null = null;
-    boards.forEach((b, boardIndex) => {
-      const peak = peakOf(b.hours, onDay);
-      if (peak && (!pick || peak.score > pick.peak.score
-        || (peak.score === pick.peak.score && overall[boardIndex] > overall[pick.boardIndex]))) {
-        pick = { boardIndex, peak, onDay };
-      }
-    });
-    if (pick) return pick;
-  }
-  return null;
 }
 
 export function bestSummary(data: ForecastData, now: number): BestSummaryData {
@@ -118,7 +66,6 @@ export function bestSummary(data: ForecastData, now: number): BestSummaryData {
   // One day decision for the whole summary (today while daylight
   // remains, tomorrow after sunset), like the verdict/sort logic.
   const day = board.length ? sortDay(board, now) : 'today';
-  const wantedKey = day === 'today' ? dayKey(new Date(now)) : tomorrowKey(now);
   const entries: BestEntry[] = [];
 
   // Downwind: the Runs verdict itself (rankVerdictWindows applies
@@ -151,15 +98,18 @@ export function bestSummary(data: ForecastData, now: number): BestSummaryData {
       .filter((h) => h.time.getTime() + HOUR_MS > now)
       .map((h) => scoreSurfSpot(spot, h)),
   }));
-  const surfPick = pickSpot<SurfScoredHour>(surfBoards, wantedKey, now);
-  if (surfPick) {
-    const { spot, hours } = surfBoards[surfPick.boardIndex];
-    const s = surfPick.peak;
+  const surfEntry = orderSpotBoards(
+    surfBoards.map((b) => ({ board: b, hours: b.hours })), now, day,
+  ).entries[0];
+  const surfPeak = surfEntry?.dayPeak ?? surfEntry?.best;
+  if (surfEntry && surfPeak) {
+    const { spot, hours } = surfEntry.board;
+    const s = surfPeak;
     entries.push({
       discipline: 'Surf foil (beta)',
       name: spot.name,
       score: s.score,
-      when: (surfPick.onDay ? '' : `${dayLabel(s.hour.time, now)} `) + windowText(hours, s, now),
+      when: (surfEntry.dayPeak ? '' : `${dayLabel(s.hour.time, now)} `) + windowText(hours, s, now),
       conditions: `${ft(s.effectiveSwellM)} swell`
         + (s.dominant ? ` ${compass(s.dominant.dir)}${periodText(s.dominant.periodS)}` : '')
         + ` · ${Math.round(s.hour.windKn)} kn ${compass(s.hour.windDir)} (${s.windClass})`
@@ -176,15 +126,18 @@ export function bestSummary(data: ForecastData, now: number): BestSummaryData {
       .filter((h) => h.time.getTime() + HOUR_MS > now)
       .map((h) => ({ hour: h, score: scoreSpot(spot, h) })),
   }));
-  const pumpPick = pickSpot(pumpBoards, wantedKey, now);
-  if (pumpPick) {
-    const { spot, hours } = pumpBoards[pumpPick.boardIndex];
-    const p = pumpPick.peak;
+  const pumpEntry = orderSpotBoards(
+    pumpBoards.map((b) => ({ board: b, hours: b.hours })), now, day,
+  ).entries[0];
+  const pumpPeak = pumpEntry?.dayPeak ?? pumpEntry?.best;
+  if (pumpEntry && pumpPeak) {
+    const { spot, hours } = pumpEntry.board;
+    const p = pumpPeak;
     entries.push({
       discipline: 'Dock start / pump foil',
       name: spot.name,
       score: p.score,
-      when: (pumpPick.onDay ? '' : `${dayLabel(p.hour.time, now)} `) + windowText(hours, p, now),
+      when: (pumpEntry.dayPeak ? '' : `${dayLabel(p.hour.time, now)} `) + windowText(hours, p, now),
       conditions: `${Math.round(p.hour.windKn)} kn ${compass(p.hour.windDir)}`
         + (tideKnown(p.hour) ? ` · tide ${p.hour.tide}` : ''),
       note: null,

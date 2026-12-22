@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { downwindPopup, pumpPopup, surfPopup } from './map-content';
+import { downwindPopup, pumpIdealText, pumpPopup, pumpTideTiming, surfPopup } from './map-content';
 import { RUNS } from './runs';
 import { scoreRun } from './scoring';
 import { SPOTS } from './pump-scoring';
@@ -47,5 +47,38 @@ describe('surf spots from Steven KMZ', () => {
       ['Tay Street', -37.6461484, 176.2001773],
       ['Papamoa Domain', -37.6948406, 176.2860603],
     ]);
+  });
+});
+
+// Pump parity wording: ideal line from spot fields, verdict
+// sub-line slack/tide timing instead of the generic phrase.
+describe('pump ideal + tide timing', () => {
+  it('derives ideal conditions from spot fields', () => {
+    const strand = SPOTS.find((sp) => sp.name === 'Tauranga Strand')!;
+    expect(pumpIdealText(strand)).toBe('Ideal: little or no wind · SW–NW wind if it blows · slack tide');
+    const marina = SPOTS.find((sp) => sp.name === 'Tauranga Marina')!;
+    expect(pumpIdealText(marina)).toContain('avoid SW–NW wind');
+    expect(pumpIdealText(marina)).toContain('near high best, any tide works');
+    const salisbury = SPOTS.find((sp) => sp.name === 'Salisbury Wharf')!;
+    expect(pumpIdealText(salisbury)).toContain('high tide (too shallow at low)');
+    const leisure = SPOTS.find((sp) => sp.name === 'Leisure Island Rock Start')!;
+    expect(pumpIdealText(leisure)).toContain('any tide');
+  });
+
+  it('names slack and time to slack', () => {
+    expect(pumpTideTiming(makeHour({ tide: 'incoming', hoursSinceLow: 0.4, hoursSinceHigh: 8 })))
+      .toBe('slack tide near low');
+    expect(pumpTideTiming(makeHour({ tide: 'outgoing', hoursSinceHigh: 5.8, hoursSinceLow: 8 })))
+      .toBe('slack tide approaching near low');
+    expect(pumpTideTiming(makeHour({ tide: 'incoming', hoursSinceLow: 2, hoursSinceHigh: 8 })))
+      .toBe('tide incoming, ~2h after low · slack in ~4h');
+    expect(pumpTideTiming(makeHour({ hoursSinceLow: 99, hoursSinceHigh: 99 })))
+      .toBe('tide unknown');
+  });
+
+  it('pump popup carries the conditions list like surf/downwind', () => {
+    const html = pumpPopup(SPOTS[0], makeHour({ seaLevelM: 1.1 }), 42);
+    expect(html).toContain('Wind 22 kn WSW (250°), gusting 26 kn');
+    expect(html).toContain('Tide incoming');
   });
 });

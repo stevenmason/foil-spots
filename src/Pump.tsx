@@ -12,8 +12,9 @@ import { SPOTS, scoreSpot, spotSlug, type Spot } from './pump-scoring';
 import Tabs from './Tabs';
 import MapBoundary from './MapBoundary';
 import UnifiedMap from './UnifiedMap';
-import { pumpWhy } from './map-content';
-import { scoreToken } from './theme';
+import { esc, pumpIdealText, pumpTideTiming, pumpWhy } from './map-content';
+import { orderSpotBoards, windowText } from './spot-board';
+import { cssVar, scoreToken, type TokenName } from './theme';
 import { LiveHarbourLink, compass as compassShared, tideKnown as tideKnownShared, tideSince } from './conditions';
 
 // Leaflet is ~150 kB and only the map view / an expanded card's
@@ -98,23 +99,21 @@ export default function Pump() {
   // while 8pm was a minute away. Downwind already does this.
   const current = upcoming.reduce<Hour | undefined>((a, b) =>
     !a || Math.abs(b.time.getTime() - now) < Math.abs(a.time.getTime() - now) ? b : a, undefined);
-  const todayKey = dayKey(new Date());
-  const tomorrow = tomorrowKey(Date.now());
-  const board = SPOTS.map((spot) => {
-    const scored = upcoming.map((h) => ({ h, score: scoreSpot(spot, h) }));
-    const daylight = scored.filter(({ h }) => h.isDay);
-    const best = [...daylight].sort((a, b) => b.score - a.score)[0];
-    const bestToday = daylight.filter(({ h }) => dayKey(h.time) === todayKey)
-      .sort((a, b) => b.score - a.score)[0];
-    const bestTomorrow = daylight.filter(({ h }) => dayKey(h.time) === tomorrow)
-      .sort((a, b) => b.score - a.score)[0];
-    return { spot, scored, best, bestToday, bestTomorrow, nowScore: current ? scoreSpot(spot, current) : 0 };
-  }).sort((a, b) => (b.best?.score ?? 0) - (a.best?.score ?? 0));
-  const bestNow = [...board].sort((a, b) => b.nowScore - a.nowScore)[0];
-  const bestToday = board.filter((b) => b.bestToday)
-    .sort((a, b) => (b.bestToday?.score ?? 0) - (a.bestToday?.score ?? 0))[0];
-  const bestTomorrow = board.filter((b) => b.bestTomorrow)
-    .sort((a, b) => (b.bestTomorrow?.score ?? 0) - (a.bestTomorrow?.score ?? 0))[0];
+  const rawBoards = SPOTS.map((spot) => ({
+    spot,
+    scored: upcoming.map((hour) => ({ hour, score: scoreSpot(spot, hour) })),
+    nowScore: current ? scoreSpot(spot, current) : 0,
+  }));
+  // List order + pill follow the verdict day (best remaining today,
+  // tomorrow after sunset), not best overall: the head of the list
+  // is the verdict pick, ties break the way Best today breaks them
+  // (shared orderSpotBoards), and the pill shows that day's score
+  // labelled today/tomorrow. Best overall stays on the card's
+  // window line/meta.
+  const { day: rankDay, entries: board } = orderSpotBoards(
+    rawBoards.map((b) => ({ board: b, hours: b.scored })), now,
+  );
+  const bestNow = [...rawBoards].sort((a, b) => b.nowScore - a.nowScore)[0];
   // Group by NZ calendar date (not display label) so rows never merge.
   const dayRows: { key: string; label: string; date: Date }[] = [];
   for (const h of upcoming) {
@@ -163,11 +162,24 @@ export default function Pump() {
   const showTip = useCallback((spot: Spot, h: Hour, score: number, x: number, y: number) => {
     const el = tipRef.current;
     if (!el) return;
+    const arrow = (from: number, strength: number, max: number, token: TokenName) => {
+      const scale = 0.6 + Math.min(1, strength / max) * 0.7;
+      const op = 0.45 + Math.min(1, strength / max) * 0.55;
+      return `<svg class="dir-arrow" width="22" height="22" viewBox="0 0 24 24" style="transform:rotate(${(from + 180) % 360}deg) scale(${scale});opacity:${op};color:${cssVar(token)}"><path d="M12 2 L17 14 L12 11 L7 14 Z" fill="currentColor"/><rect x="11" y="11" width="2" height="9" fill="currentColor"/></svg>`;
+    };
+    const tidePct = Math.max(4, Math.min(96, (h.seaLevelM / 2.2) * 100));
     el.innerHTML = `
-      <div class="tip-head"><strong>${spot.name}</strong>
+      <div class="tip-head"><strong>${esc(spot.name)}</strong>
         <span class="pill ${light(score)}">${score}<small>${verdict(score)}</small></span></div>
       <p class="tip-time">${fmtDayLabel(h.time)} ${fmtHour(h.time)}</p>
-      <ul class="tip-why">${pumpWhy(spot, h).map((w) => `<li>${w}</li>`).join('')}</ul>`;
+      <ul>
+        <li>${arrow(h.windDir, h.windKn, 30, 'accent-2')} Wind ${Math.round(h.windKn)} kn ${compass(h.windDir)} (${Math.round(h.windDir)}°), gusting ${Math.round(h.gustKn)} kn</li>
+        <li>${tideKnownShared(h)
+          ? `<span class="tide-gauge"><span class="tide-fill" style="height:${tidePct}%"></span><span class="tide-arrow">${h.tide === 'incoming' ? '▲' : '▼'}</span></span>
+          Tide ${h.tide}${tideSince(h) ? ` · ${tideSince(h)}` : ''} · ${h.seaLevelM.toFixed(1)} m`
+          : 'Tide unknown'}</li>
+      </ul>
+      <ul class="tip-why">${pumpWhy(spot, h).map((w) => `<li>${esc(w)}</li>`).join('')}</ul>`;
     el.style.display = 'block';
     moveTip(x, y);
   }, [moveTip]);
@@ -219,16 +231,13 @@ export default function Pump() {
         // Verdict-led like Runs; circles/graph live on the Weather tab.
         // Today while daylight remains, tomorrow after sunset —
         // same verdict logic as Runs, not best upcoming overall.
-        const v = bestToday?.bestToday
-          ? { label: 'Best today', name: bestToday.spot.name, score: bestToday.bestToday.score,
-              when: fmtHour(bestToday.bestToday.h.time), hour: bestToday.bestToday.h }
-          : bestTomorrow?.bestTomorrow
-            ? { label: 'Best tomorrow', name: bestTomorrow.spot.name, score: bestTomorrow.bestTomorrow.score,
-                when: fmtHour(bestTomorrow.bestTomorrow.h.time), hour: bestTomorrow.bestTomorrow.h }
-            : board[0]?.best
-              ? { label: `Best ${verdictDay(board[0].best.h.time)}`, name: board[0].spot.name,
-                  score: board[0].best.score, when: fmtHour(board[0].best.h.time), hour: board[0].best.h }
-              : null;
+        const head = board[0];
+        const peak = head?.dayPeak ?? head?.best;
+        const v = head && peak
+          ? { label: head.dayPeak && rankDay ? `Best ${rankDay}` : `Best ${verdictDay(peak.hour.time)}`,
+              name: head.board.spot.name, score: peak.score,
+              when: windowText(head.board.scored, peak, now), hour: peak.hour }
+          : null;
         return (
           <section className="verdict" aria-label="Best spot verdict">
             {v && (
@@ -237,8 +246,7 @@ export default function Pump() {
                 <span className="verdict-line">{v.label}: <strong className={light(v.score)}>{v.name}, {v.score}</strong> · {v.when}</span>
                 <span className="verdict-sub">
                   {Math.round(v.hour.windKn)} kn {compass(v.hour.windDir)}
-                  {tideKnownShared(v.hour) ? ` · tide ${v.hour.tide}` : ''}
-                  {' · best in little or no wind'}
+                  {' · '}{pumpTideTiming(v.hour)}
                 </span>
               </button>
             )}
@@ -304,7 +312,7 @@ export default function Pump() {
       <div className="card-grid">
         {(wideLayout ? [0, 1] : [0]).map((col) => (
           <div className="card-col" key={col}>
-            {board.filter((_, i) => !wideLayout || i % 2 === col).map(({ spot, scored, best, bestToday, nowScore }) => (
+            {board.filter((_, i) => !wideLayout || i % 2 === col).map(({ board: { spot, scored, nowScore }, best, pillScore, pillLabel }) => (
           <article className="card" id={`spot-${slug(spot.name)}`} key={spot.name}>
             <button type="button" className="card-head" aria-expanded={open === spot.name}
               aria-controls={`spot-detail-${slug(spot.name)}`}
@@ -313,27 +321,25 @@ export default function Pump() {
                   size/margins and no flex, so the pill sat beside the
                   name instead of at the card's right edge. */}
               <span className="name">{spot.name}
-                {best && <span className={`window-line ${light(best.score)}`}>Best {dayFmt.format(best.h.time)} {fmtHour(best.h.time)}</span>}
+                {best && <span className={`window-line ${light(best.score)}`}>Best window {fmtDayLabel(best.hour.time)} {windowText(scored, best, now)}</span>}
               </span>
-              {/* Pill is the best upcoming daylight score overall, not
-                  today's (the verdict/meta carry today) — label it
-                  "best" like RunCard's fallback pill, so it can't
-                  read as contradicting a lower Best-today verdict
-                  or summary row. */}
-              <span className={`pill ${light(best?.score ?? 0)}`} title={best ? `Best upcoming: ${best.score}` : undefined}>{best?.score ?? '—'}<small>{best ? verdict(best.score) : '—'}</small>{best && <small className="pill-context">best</small>}</span>
+              {/* Pill is the verdict day's score (today/tomorrow),
+                  matching the list order and verdict; "best" only
+                  as the data-gap fallback. Best overall is on the
+                  window line/meta. */}
+              <span className={`pill ${light(pillScore ?? 0)}`} title={pillScore !== null ? `${pillLabel}: ${pillScore}` : undefined}>{pillScore ?? '—'}<small>{pillScore !== null ? verdict(pillScore) : '—'}</small>{pillScore !== null && <small className="pill-context">{pillLabel}</small>}</span>
               <span className="chevron" aria-hidden>{open === spot.name ? '▾' : '▸'}</span>
             </button>
             <p className="meta">
-              {best ? `${Math.round(best.h.windKn)} kn ${compass(best.h.windDir)} at best` : ''}
-              {bestToday ? ` · today ${fmtHour(bestToday.h.time)} (${bestToday.score})` : ''}
+              {best ? `${Math.round(best.hour.windKn)} kn ${compass(best.hour.windDir)} at best (${best.score})` : ''}
               {current ? ` · now ${nowScore}` : ''}
             </p>
             {days.map((day) => {
               // One tab stop per day row (roving tabindex + arrow
               // keys), same as RunCard: 5 spots × ~96 cells would
               // otherwise be ~480 stops.
-              const dayCells = scored.filter(({ h }) => dayKey(h.time) === day.key);
-              const firstH = dayCells.length ? Math.min(...dayCells.map(({ h }) => nzHour(h.time))) : -1;
+              const dayCells = scored.filter(({ hour }) => dayKey(hour.time) === day.key);
+              const firstH = dayCells.length ? Math.min(...dayCells.map(({ hour }) => nzHour(hour.time))) : -1;
               return (
               <div className="strip-row" key={day.key}>
                 <span className="strip-day">{day.key === dayKey(new Date()) ? 'Today'
@@ -341,15 +347,15 @@ export default function Pump() {
                   : compactDayFmt.format(day.date)}</span>
                 <div className="strip">
                   {Array.from({ length: 24 }, (_, hr) => {
-                    const cell = scored.find(({ h }) => dayKey(h.time) === day.key && nzHour(h.time) === hr);
+                    const cell = scored.find(({ hour }) => dayKey(hour.time) === day.key && nzHour(hour.time) === hr);
                     return cell ? (
                       <button key={hr} type="button" tabIndex={hr === firstH ? 0 : -1}
-                        aria-label={`${spot.name} ${day.label} ${fmtHour(cell.h.time)} score ${cell.score}. Arrow keys move between hours.`}
-                        className={`cell ${light(cell.score)}${cell.h.isDay ? '' : ' night'}`}
-                        onMouseEnter={(e) => showTip(spot, cell.h, cell.score, e.clientX, e.clientY)}
+                        aria-label={`${spot.name} ${day.label} ${fmtHour(cell.hour.time)} score ${cell.score}. Arrow keys move between hours.`}
+                        className={`cell ${light(cell.score)}${cell.hour.isDay ? '' : ' night'}`}
+                        onMouseEnter={(e) => showTip(spot, cell.hour, cell.score, e.clientX, e.clientY)}
                         onMouseMove={(e) => moveTip(e.clientX, e.clientY)}
                         onMouseLeave={hideTip}
-                        onFocus={(e) => { const r = e.currentTarget.getBoundingClientRect(); showTip(spot, cell.h, cell.score, r.left + r.width / 2, r.top); }}
+                        onFocus={(e) => { const r = e.currentTarget.getBoundingClientRect(); showTip(spot, cell.hour, cell.score, r.left + r.width / 2, r.top); }}
                         onBlur={hideTip}
                         onKeyDown={(e) => {
                           if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
@@ -361,7 +367,7 @@ export default function Pump() {
                             : cardCells[i + (e.key === 'ArrowRight' ? 1 : -1)];
                           if (next) { e.preventDefault(); next.focus(); }
                         }}
-                        onClick={(e) => showTip(spot, cell.h, cell.score, e.clientX, e.clientY)} />
+                        onClick={(e) => showTip(spot, cell.hour, cell.score, e.clientX, e.clientY)} />
                     ) : <span key={hr} className="cell empty" />;
                   })}
                   {day.key === dayKey(new Date()) && (
@@ -388,7 +394,9 @@ export default function Pump() {
                       token={scoreToken(light(best?.score ?? 0))} />
                   </Suspense>
                 </MapBoundary>
-                {best && <p className="meta">Best upcoming {dayFmt.format(best.h.time)} {fmtHour(best.h.time)} · {Math.round(best.h.windKn)} kn {compass(best.h.windDir)} · tide {best.h.tide}{tideSince(best.h) ? ` (${tideSince(best.h)})` : ''} · score {best.score}</p>}
+                {best && <p className="meta">Best upcoming {fmtDayLabel(best.hour.time)} {windowText(scored, best, now)} · {Math.round(best.hour.windKn)} kn {compass(best.hour.windDir)} · tide {best.hour.tide}{tideSince(best.hour) ? ` (${tideSince(best.hour)})` : ''} · score {best.score}</p>}
+                {best && pumpWhy(spot, best.hour).map((w) => <p key={w}>{w}</p>)}
+                <p>{pumpIdealText(spot)}</p>
                 <p>{spot.notes}</p>
                 <p>
                   <Link to={`/tauranga/dock-start?view=map&spot=${slug(spot.name)}`}>View on map →</Link>

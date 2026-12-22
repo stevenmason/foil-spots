@@ -15,6 +15,7 @@ import Tabs from './Tabs';
 import MapBoundary from './MapBoundary';
 import UnifiedMap from './UnifiedMap';
 import { esc, surfWhy, swellWindowText } from './map-content';
+import { orderSpotBoards, windowText } from './spot-board';
 import { compass, ft, periodText, tideKnown, tideSince } from './conditions';
 import { cssVar, scoreToken, type TokenName } from './theme';
 
@@ -35,9 +36,6 @@ const verdictDay = (d: Date): string =>
 interface SurfBoard {
   spot: SurfSpot;
   scored: SurfScoredHour[];
-  best?: SurfScoredHour;
-  bestToday?: SurfScoredHour;
-  bestTomorrow?: SurfScoredHour;
   nowScore: number;
 }
 
@@ -93,7 +91,7 @@ export default function Surf() {
   }, [setSearchParams]);
   const wideLayout = useWideLayout();
 
-  const board = useMemo<SurfBoard[]>(() => {
+  const rawBoards = useMemo<SurfBoard[]>(() => {
     // Coast series: swell components live there; wind/tide ride along
     // on the same hours (tide is the shared LINZ harmonic).
     const hours = forecast.data?.coast ?? [];
@@ -101,26 +99,24 @@ export default function Surf() {
     const upcoming = hours.filter((h) => h.time.getTime() + HOUR_MS > now);
     const current = upcoming.reduce<Hour | undefined>((a, b) =>
       !a || Math.abs(b.time.getTime() - now) < Math.abs(a.time.getTime() - now) ? b : a, undefined);
-    const todayKey = dayKey(new Date());
-    const tomorrow = tomorrowKey(now);
-    return SURF_SPOTS.map((spot) => {
-      const scored = upcoming.map((h) => scoreSurfSpot(spot, h));
-      const daylight = scored.filter((s) => s.hour.isDay);
-      const byScore = (a: SurfScoredHour, b: SurfScoredHour) => b.score - a.score;
-      return {
-        spot,
-        scored,
-        best: [...daylight].sort(byScore)[0],
-        bestToday: daylight.filter((s) => dayKey(s.hour.time) === todayKey).sort(byScore)[0],
-        bestTomorrow: daylight.filter((s) => dayKey(s.hour.time) === tomorrow).sort(byScore)[0],
-        nowScore: current ? scoreSurfSpot(spot, current).score : 0,
-      };
-    }).sort((a, b) => (b.best?.score ?? 0) - (a.best?.score ?? 0));
+    return SURF_SPOTS.map((spot) => ({
+      spot,
+      scored: upcoming.map((h) => scoreSurfSpot(spot, h)),
+      nowScore: current ? scoreSurfSpot(spot, current).score : 0,
+    }));
   }, [forecast.data]);
+  // List order + pill follow the verdict day (best remaining today,
+  // tomorrow after sunset), not best overall — shared with pump and
+  // Best today via orderSpotBoards, so list head, verdict and
+  // summary row always name the same spot, ties included.
+  const now = Date.now();
+  const { day: rankDay, entries: board } = orderSpotBoards(
+    rawBoards.map((b) => ({ board: b, hours: b.scored })), now,
+  );
 
-  const hasData = board.some((b) => b.scored.length > 0);
+  const hasData = rawBoards.some((b) => b.scored.length > 0);
   const dayRows: { key: string; label: string; date: Date }[] = [];
-  for (const s of board[0]?.scored ?? []) {
+  for (const s of rawBoards[0]?.scored ?? []) {
     const key = dayKey(s.hour.time);
     if (!dayRows.some((d) => d.key === key)) {
       dayRows.push({ key, label: dayFmt.format(s.hour.time), date: s.hour.time });
@@ -128,19 +124,14 @@ export default function Surf() {
   }
   const days = dayRows.slice(0, 4);
 
-  // Verdict: best today while daylight remains, tomorrow after
-  // sunset, else best upcoming — same rule as Runs/Spots.
-  const bestToday = board.filter((b) => b.bestToday)
-    .sort((a, b) => (b.bestToday?.score ?? 0) - (a.bestToday?.score ?? 0))[0];
-  const bestTomorrow = board.filter((b) => b.bestTomorrow)
-    .sort((a, b) => (b.bestTomorrow?.score ?? 0) - (a.bestTomorrow?.score ?? 0))[0];
-  const verdict = bestToday?.bestToday
-    ? { label: 'Best today', board: bestToday, scored: bestToday.bestToday }
-    : bestTomorrow?.bestTomorrow
-      ? { label: 'Best tomorrow', board: bestTomorrow, scored: bestTomorrow.bestTomorrow }
-      : board[0]?.best
-        ? { label: `Best ${verdictDay(board[0].best.hour.time)}`, board: board[0], scored: board[0].best }
-        : null;
+  // Verdict: head of the day-ordered list — best today while
+  // daylight remains, tomorrow after sunset, else best upcoming.
+  const head = board[0];
+  const headPeak = head?.dayPeak ?? head?.best;
+  const verdict = head && headPeak
+    ? { label: head.dayPeak && rankDay ? `Best ${rankDay}` : `Best ${verdictDay(headPeak.hour.time)}`,
+        board: head.board, scored: headPeak }
+    : null;
 
   // Scroll to a card after its expansion renders (same pending-jump
   // dance as Pump/Downwind: the ?spot= change goes through React
@@ -245,7 +236,7 @@ export default function Surf() {
           <section className="verdict" aria-label="Best spot verdict">
             <button type="button" className="verdict-main" onClick={() => jumpTo(verdict.board.spot.id)}>
               <span className="verdict-chevron" aria-hidden>›</span>
-              <span className="verdict-line">{verdict.label}: <strong className={light(verdict.scored.score)}>{verdict.board.spot.name}, {verdict.scored.score}</strong> · {fmtHour(verdict.scored.hour.time)}</span>
+              <span className="verdict-line">{verdict.label}: <strong className={light(verdict.scored.score)}>{verdict.board.spot.name}, {verdict.scored.score}</strong> · {windowText(verdict.board.scored, verdict.scored, now)}</span>
               <span className="verdict-sub">
                 {ft(verdict.scored.effectiveSwellM)} swell
                 {verdict.scored.dominant ? ` ${compass(verdict.scored.dominant.dir)}${periodText(verdict.scored.dominant.periodS)}` : ''}
@@ -302,25 +293,25 @@ export default function Surf() {
       <div className="card-grid">
         {(wideLayout ? [0, 1] : [0]).map((col) => (
           <div className="card-col" key={col}>
-            {board.filter((_, i) => !wideLayout || i % 2 === col).map(({ spot, scored, best, bestToday, nowScore }) => (
+            {board.filter((_, i) => !wideLayout || i % 2 === col).map(({ board: { spot, scored, nowScore }, best, pillScore, pillLabel }) => (
               <article className="card" id={`surf-spot-${spot.id}`} key={spot.id}>
                 <button type="button" className="card-head" aria-expanded={open === spot.id}
                   aria-controls={`surf-spot-detail-${spot.id}`}
                   onClick={() => setOpen(open === spot.id ? null : spot.id)}>
                   <span className="name">{spot.name}
-                    {best && <span className={`window-line ${light(best.score)}`}>Best {dayFmt.format(best.hour.time)} {fmtHour(best.hour.time)}</span>}
+                    {best && <span className={`window-line ${light(best.score)}`}>Best window {fmtDayLabel(best.hour.time)} {windowText(scored, best, now)}</span>}
                   </span>
-                  {/* Pill is best upcoming overall, not today's —
-                      labelled "best" like RunCard's fallback pill. */}
-                  <span className={`pill ${light(best?.score ?? 0)}`} title={best ? `Best upcoming: ${best.score}` : undefined}>
-                    {best?.score ?? '—'}<small>{best ? verdictWord(best.score) : '—'}</small>
-                    {best && <small className="pill-context">best</small>}
+                  {/* Pill is the verdict day's score (today/tomorrow),
+                      matching list order and verdict; "best" only as
+                      the data-gap fallback. */}
+                  <span className={`pill ${light(pillScore ?? 0)}`} title={pillScore !== null ? `${pillLabel}: ${pillScore}` : undefined}>
+                    {pillScore ?? '—'}<small>{pillScore !== null ? verdictWord(pillScore) : '—'}</small>
+                    {pillScore !== null && <small className="pill-context">{pillLabel}</small>}
                   </span>
                   <span className="chevron" aria-hidden>{open === spot.id ? '▾' : '▸'}</span>
                 </button>
                 <p className="meta">
-                  {best ? `${ft(best.effectiveSwellM)} swell${best.dominant ? ` ${compass(best.dominant.dir)}${periodText(best.dominant.periodS)}` : ''} · ${Math.round(best.hour.windKn)} kn ${compass(best.hour.windDir)} (${best.windClass}) at best` : ''}
-                  {bestToday ? ` · today ${fmtHour(bestToday.hour.time)} (${bestToday.score})` : ''}
+                  {best ? `${ft(best.effectiveSwellM)} swell${best.dominant ? ` ${compass(best.dominant.dir)}${periodText(best.dominant.periodS)}` : ''} · ${Math.round(best.hour.windKn)} kn ${compass(best.hour.windDir)} (${best.windClass}) at best (${best.score})` : ''}
                   {hasData ? ` · now ${nowScore}` : ''}
                 </p>
                 {days.map((day) => {
@@ -382,7 +373,7 @@ export default function Surf() {
                     </MapBoundary>
                     {best && (
                       <p className="meta">
-                        Best upcoming {dayFmt.format(best.hour.time)} {fmtHour(best.hour.time)} · score {best.score}
+                        Best upcoming {fmtDayLabel(best.hour.time)} {windowText(scored, best, now)} · score {best.score}
                         {' '}(swell {Math.round(best.parts.swell)}, wind {Math.round(best.parts.wind)}
                         {spot.tidePreference !== 'any' && spot.tideStrength > 0 ? `, tide ${Math.round(best.parts.tide)}` : ', tide any'})
                       </p>

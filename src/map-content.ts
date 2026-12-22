@@ -120,9 +120,45 @@ export function pumpWhy(spot: Spot, h: Hour): string[] {
   return out;
 }
 
+// Ideal conditions from the spot's own fields, for the expanded
+// card (surf's "Rules:" line equivalent): direction ranges read as
+// compass spans, tide preference in the same words as pumpWhy.
+export function pumpIdealText(spot: Spot): string {
+  const span = ([a, b]: [number, number]) => `${compass(a)}–${compass(b)}`;
+  const wind = spot.goodWind?.length
+    ? `${spot.goodWind.map(span).join(' or ')} wind if it blows`
+    : spot.badWind?.length
+      ? `avoid ${spot.badWind.map(span).join(' or ')} wind`
+      : 'any wind direction';
+  const tide = spot.tide === 'high-only' ? 'high tide (too shallow at low)'
+    : spot.tide === 'slack-best' ? 'slack tide'
+    : spot.tide === 'high-best' ? 'near high best, any tide works'
+    : 'any tide';
+  return `Ideal: little or no wind · ${wind} · ${tide}`;
+}
+
+// Slack/tide timing for the pump verdict sub-line, replacing the
+// generic "best in little or no wind" (true of every pump hour, so
+// it said nothing about this one): where the tide is in its cycle
+// and when slack next arrives. Half-cycle ~6.2h, as in scoring.
+export function pumpTideTiming(h: Hour): string {
+  if (!tideKnown(h)) return 'tide unknown';
+  const since = h.tide === 'incoming' ? h.hoursSinceLow : h.hoursSinceHigh;
+  const last = h.tide === 'incoming' ? 'low' : 'high';
+  const next = h.tide === 'incoming' ? 'high' : 'low';
+  if (since < 0.75) return `slack tide near ${last}`;
+  const toSlack = 6.2 - since;
+  if (toSlack < 0.75) return `slack tide approaching near ${next}`;
+  return `tide ${h.tide}, ~${Math.round(since)}h after ${last} · slack in ~${Math.round(toSlack)}h`;
+}
+
 export function pumpPopup(spot: Spot, h: Hour, score: number): string {
   return `<div class="map-popup">
     ${head(spot.name, score, 'Pump foil spot', h.time)}
+    <ul>
+      <li>Wind ${Math.round(h.windKn)} kn ${compass(h.windDir)} (${Math.round(h.windDir)}°), gusting ${Math.round(h.gustKn)} kn</li>
+      <li>${tideKnown(h) ? `Tide ${h.tide}${tideSince(h) ? ` · ${tideSince(h)}` : ''} · ${h.seaLevelM.toFixed(1)} m` : 'Tide unknown'}</li>
+    </ul>
     <ul class="tip-why">${pumpWhy(spot, h).map((w) => `<li>${esc(w)}</li>`).join('')}</ul>
     <p class="tip-notes">${esc(spot.notes)}</p>
     <p class="tip-links"><a href="#/tauranga/dock-start?view=spots&amp;spot=${spotSlug(spot.name)}">Open spot card →</a>
