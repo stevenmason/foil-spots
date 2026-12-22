@@ -145,9 +145,9 @@ function DayPanel({ config, day, axisMax, marks, isToday, now, geo, registerSvg 
   );
 }
 
-function HourGraph({ config, hours, defaultOpen = false, tideStation = 'tauranga' }: {
+function HourGraph({ config, hours, defaultOpen = false, tideStation }: {
   config: GraphConfig; hours: Hour[]; defaultOpen?: boolean;
-  tideStation?: import('./tide').TideStation;
+  tideStation: import('./tide').TideStation;
 }) {
   // On the Weather tab the graph is the point of the page, so it starts
   // expanded — but only until the user hides it: a remembered choice
@@ -463,13 +463,13 @@ const swellConfig: GraphConfig = {
 };
 
 export default function WindGraph({ hours, defaultOpen = false, tideStation }: {
-  hours: Hour[]; defaultOpen?: boolean; tideStation?: import('./tide').TideStation;
+  hours: Hour[]; defaultOpen?: boolean; tideStation: import('./tide').TideStation;
 }) {
   return <HourGraph config={windConfig} hours={hours} defaultOpen={defaultOpen} tideStation={tideStation} />;
 }
 
 export function SwellGraph({ hours, defaultOpen = false, tideStation }: {
-  hours: Hour[]; defaultOpen?: boolean; tideStation?: import('./tide').TideStation;
+  hours: Hour[]; defaultOpen?: boolean; tideStation: import('./tide').TideStation;
 }) {
   return <HourGraph config={swellConfig} hours={hours} defaultOpen={defaultOpen} tideStation={tideStation} />;
 }

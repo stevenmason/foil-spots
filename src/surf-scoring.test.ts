@@ -51,14 +51,14 @@ describe('surf spot data', () => {
 
 describe('swell scoring', () => {
   it('ideal swell + light offshore scores green', () => {
-    const s = scoreSurfSpot(spot, goodHour());
+    const s = scoreSurfSpot(spot, goodHour(), 2.2);
     expect(s.score).toBeGreaterThanOrEqual(80);
     expect(s.effectiveSwellM).toBeCloseTo(0.9, 5);
     expect(s.windClass).toBe('offshore');
   });
 
   it('flat cannot be green however perfect wind and tide are', () => {
-    const s = scoreSurfSpot(spot, goodHour({ swells: [] }));
+    const s = scoreSurfSpot(spot, goodHour({ swells: [] }), 2.2);
     expect(s.parts.swell).toBe(0);
     expect(s.score).toBeLessThanOrEqual(25);
   });
@@ -66,7 +66,7 @@ describe('swell scoring', () => {
   it('tiny perfect swell stays amber at best (height gate)', () => {
     const s = scoreSurfSpot(spot, goodHour({
       swells: [{ ...idealSwell, heightM: 0.2 }],
-    }));
+    }), 2.2);
     expect(s.score).toBeLessThan(70);
     expect(swellSizeWord(spot, s.effectiveSwellM)).toBe('small');
   });
@@ -74,7 +74,7 @@ describe('swell scoring', () => {
   it('oversize swell is gated down too', () => {
     const s = scoreSurfSpot(spot, goodHour({
       swells: [{ ...idealSwell, heightM: 3.5 }],
-    }));
+    }), 2.2);
     expect(s.score).toBeLessThan(55);
     expect(swellSizeWord(spot, s.effectiveSwellM)).toBe('too big');
   });
@@ -84,7 +84,7 @@ describe('swell scoring', () => {
     // 30–100° window by 125°, alignment zero.
     const s = scoreSurfSpot(spot, goodHour({
       swells: [{ ...idealSwell, dir: 225 }],
-    }));
+    }), 2.2);
     expect(s.effectiveSwellM).toBe(0);
     expect(s.score).toBeLessThan(40);
   });
@@ -95,17 +95,17 @@ describe('swell scoring', () => {
         { kind: 'primary', heightM: 0.5, dir: 65, periodS: 9 },
         { kind: 'secondary', heightM: 0.5, dir: 65, periodS: 12 },
       ],
-    }));
+    }), 2.2);
     expect(withSecondary.effectiveSwellM).toBeCloseTo(Math.SQRT1_2, 5);
     const windWaveOnly = scoreSurfSpot(spot, goodHour({
       swells: [{ kind: 'wind', heightM: 1.2, dir: 65, periodS: 5 }],
-    }));
+    }), 2.2);
     expect(windWaveOnly.effectiveSwellM).toBe(0);
   });
 
   it('exposure scale shrinks effective height (Pāpāmoa shadow)', () => {
     const papamoa = SURF_SPOTS.find((s) => s.id === 'papamoa-domain')!;
-    const s = scoreSurfSpot(papamoa, goodHour());
+    const s = scoreSurfSpot(papamoa, goodHour(), 2.2);
     expect(s.effectiveSwellM).toBeCloseTo(0.9 * papamoa.swellScale, 5);
   });
 
@@ -116,10 +116,10 @@ describe('swell scoring', () => {
 
   it('score is continuous as swell height and direction sweep', () => {
     const byHeight = Array.from({ length: 61 }, (_, i) =>
-      scoreSurfSpot(spot, goodHour({ swells: [{ ...idealSwell, heightM: i / 20 }] })).score);
+      scoreSurfSpot(spot, goodHour({ swells: [{ ...idealSwell, heightM: i / 20 }] }), 2.2).score);
     expect(maxStep(byHeight)).toBeLessThanOrEqual(6); // per 5 cm
     const byDir = Array.from({ length: 73 }, (_, i) =>
-      scoreSurfSpot(spot, goodHour({ swells: [{ ...idealSwell, dir: i * 5 }] })).score);
+      scoreSurfSpot(spot, goodHour({ swells: [{ ...idealSwell, dir: i * 5 }] }), 2.2).score);
     expect(maxStep(byDir)).toBeLessThanOrEqual(6); // per 5°
     // Wrap: 355° and 0° are neighbours, not a cliff.
     expect(Math.abs(byDir[71] - byDir[72])).toBeLessThanOrEqual(6);
@@ -154,18 +154,18 @@ describe('wind scoring', () => {
   });
 
   it('blown-out onshore cannot be green on perfect swell', () => {
-    const s = scoreSurfSpot(spot, goodHour({ windKn: 22, windDir: 65 }));
+    const s = scoreSurfSpot(spot, goodHour({ windKn: 22, windDir: 65 }), 2.2);
     expect(s.score).toBeLessThan(55);
   });
 
   it('score is continuous as wind strength and direction sweep', () => {
     for (const dir of [245, 335, 65]) {
       const byKn = Array.from({ length: 81 }, (_, i) =>
-        scoreSurfSpot(spot, goodHour({ windKn: i / 2, windDir: dir })).score);
+        scoreSurfSpot(spot, goodHour({ windKn: i / 2, windDir: dir }), 2.2).score);
       expect(maxStep(byKn), `dir ${dir}`).toBeLessThanOrEqual(4); // per 0.5 kn
     }
     const byDir = Array.from({ length: 73 }, (_, i) =>
-      scoreSurfSpot(spot, goodHour({ windKn: 15, windDir: i * 5 })).score);
+      scoreSurfSpot(spot, goodHour({ windKn: 15, windDir: i * 5 }), 2.2).score);
     expect(maxStep(byDir)).toBeLessThanOrEqual(5); // per 5°
   });
 });
@@ -173,29 +173,29 @@ describe('wind scoring', () => {
 describe('tide scoring', () => {
   it('preferred height scores full, opposite end fades by strength', () => {
     // Playgrounds prefers low-mid (target 0.35 × 2.2 m ≈ 0.77 m).
-    expect(tideScore(spot, goodHour({ seaLevelM: 0.77 }))).toBeCloseTo(100, 0);
-    const atHigh = tideScore(spot, goodHour({ seaLevelM: 2.1 }));
+    expect(tideScore(spot, goodHour({ seaLevelM: 0.77 }), 2.2)).toBeCloseTo(100, 0);
+    const atHigh = tideScore(spot, goodHour({ seaLevelM: 2.1 }), 2.2);
     expect(atHigh).toBeLessThan(65);
     expect(atHigh).toBeGreaterThan(30); // preference, not a gate, at strength 0.6
   });
 
   it('any-tide spot: tide part neutral and weight renormalised', () => {
     const tay = SURF_SPOTS.find((s) => s.id === 'tay-street')!;
-    const low = scoreSurfSpot(tay, goodHour({ seaLevelM: 0.1 }));
-    const high = scoreSurfSpot(tay, goodHour({ seaLevelM: 2.1 }));
+    const low = scoreSurfSpot(tay, goodHour({ seaLevelM: 0.1 }), 2.2);
+    const high = scoreSurfSpot(tay, goodHour({ seaLevelM: 2.1 }), 2.2);
     expect(low.score).toBe(high.score);
-    expect(tideWord(tay, goodHour())).toBe('any tide');
+    expect(tideWord(tay, goodHour(), 2.2)).toBe('any tide');
   });
 
   it('unknown tide is neutral, not scored as a guess', () => {
     const unknown = goodHour({ hoursSinceLow: 99, hoursSinceHigh: 99 });
-    expect(tideScore(spot, unknown)).toBe(75);
-    expect(tideWord(spot, unknown)).toBe('tide unknown');
+    expect(tideScore(spot, unknown, 2.2)).toBe(75);
+    expect(tideWord(spot, unknown, 2.2)).toBe('tide unknown');
   });
 
   it('score is continuous across the tide range', () => {
     const values = Array.from({ length: 45 }, (_, i) =>
-      scoreSurfSpot(spot, goodHour({ seaLevelM: i / 20 })).score);
+      scoreSurfSpot(spot, goodHour({ seaLevelM: i / 20 }), 2.2).score);
     expect(maxStep(values)).toBeLessThanOrEqual(3); // per 5 cm
   });
 });
@@ -227,7 +227,7 @@ describe('labels match geometry', () => {
     for (const s of SURF_SPOTS) {
       for (let kn = 0; kn <= 35; kn += 5) {
         for (let dir = 0; dir < 360; dir += 30) {
-          const scored = scoreSurfSpot(s, goodHour({ windKn: kn, windDir: dir }));
+          const scored = scoreSurfSpot(s, goodHour({ windKn: kn, windDir: dir }), 2.2);
           expect(scored.score, `${s.name} ${kn}kn ${dir}°`).toBeGreaterThanOrEqual(0);
           expect(scored.score, `${s.name} ${kn}kn ${dir}°`).toBeLessThanOrEqual(100);
         }

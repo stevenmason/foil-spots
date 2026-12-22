@@ -212,7 +212,7 @@ const TIDE_TARGET: Record<Exclude<TidePreference, 'any'>, number> = {
   low: 0.15, 'low-mid': 0.35, mid: 0.5, 'mid-high': 0.7, high: 0.9,
 };
 
-export function tideScore(spot: SurfSpot, h: Hour, tideHatM = 2.2): number {
+export function tideScore(spot: SurfSpot, h: Hour, tideHatM: number): number {
   if (spot.tidePreference === 'any' || spot.tideStrength <= 0) return 100;
   // Unknown tide state (99 sentinels): neutral, don't score a guess.
   if (h.hoursSinceLow >= 99 && h.hoursSinceHigh >= 99) return 75;
@@ -225,7 +225,7 @@ export function tideScore(spot: SurfSpot, h: Hour, tideHatM = 2.2): number {
   return clamp100(100 - dist * 130 * spot.tideStrength);
 }
 
-export function scoreSurfSpot(spot: SurfSpot, h: Hour, tideHatM = 2.2): SurfScoredHour {
+export function scoreSurfSpot(spot: SurfSpot, h: Hour, tideHatM: number): SurfScoredHour {
   const swell = swellPart(spot, h);
   const wind = windScore(spot, h.windKn, h.windDir);
   const tide = tideScore(spot, h, tideHatM);
@@ -270,7 +270,7 @@ export function swellDirectionWord(outsideDeg: number): string {
   return 'well outside ideal window';
 }
 
-export function tideWord(spot: SurfSpot, h: Hour, tideHatM = 2.2): string {
+export function tideWord(spot: SurfSpot, h: Hour, tideHatM: number): string {
   if (spot.tidePreference === 'any' || spot.tideStrength <= 0) return 'any tide';
   if (h.hoursSinceLow >= 99 && h.hoursSinceHigh >= 99) return 'tide unknown';
   const frac = Math.max(0, Math.min(1, h.seaLevelM / tideHatM));

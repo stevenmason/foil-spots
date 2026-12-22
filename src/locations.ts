@@ -1,8 +1,8 @@
 // Location configuration: everything that differs between Tauranga
 // and Wellington in one place — forecast points, tide station, runs,
 // spots, map framing. Pages/components take a LocationConfig and
-// stay location-agnostic; adding a location is a new entry here plus
-// routes in App.tsx.
+// stay location-agnostic; adding a location is a new entry here
+// (routes, cards and map options all derive from LOCATIONS).
 import { RUNS, WELLINGTON_RUNS, type Run } from './runs';
 import { SURF_SPOTS, WELLINGTON_SURF_SPOTS, type SurfSpot } from './surf-spots';
 import { SPOTS, type Spot } from './pump-scoring';

@@ -18,13 +18,13 @@ describe('unified map popups', () => {
 
   it('downwind popup names the kind and links to the run card', () => {
     const run = RUNS[0];
-    const html = downwindPopup(run, scoreRun(run, hour));
+    const html = downwindPopup(run, scoreRun(run, hour), 'tauranga');
     expect(html).toContain('Downwind run ·');
     expect(html).toContain(`#/tauranga/downwind?view=list&amp;run=${run.id}`);
   });
 
   it('pump popup names the kind and links to the spot card', () => {
-    const html = pumpPopup(SPOTS[0], hour, 42);
+    const html = pumpPopup(SPOTS[0], hour, 42, 'tauranga');
     expect(html).toContain('Pump foil spot ·');
     expect(html).toContain('#/tauranga/dock-start?view=spots&amp;spot=tauranga-marina');
     expect(html).toContain('>42<');
@@ -32,7 +32,7 @@ describe('unified map popups', () => {
 
   it('surf popup names the kind and links to the spot card', () => {
     const spot = SURF_SPOTS[2];
-    const html = surfPopup(spot, scoreSurfSpot(spot, hour));
+    const html = surfPopup(spot, scoreSurfSpot(spot, hour, 2.2), 'tauranga', 2.2);
     expect(html).toContain('Surf foil spot ·');
     expect(html).toContain('#/tauranga/surf-foil?view=spots&amp;spot=tay-street');
   });
@@ -77,7 +77,7 @@ describe('pump ideal + tide timing', () => {
   });
 
   it('pump popup carries the conditions list like surf/downwind', () => {
-    const html = pumpPopup(SPOTS[0], makeHour({ seaLevelM: 1.1 }), 42);
+    const html = pumpPopup(SPOTS[0], makeHour({ seaLevelM: 1.1 }), 42, 'tauranga');
     expect(html).toContain('Wind 22 kn WSW (250°), gusting 26 kn');
     expect(html).toContain('Tide incoming');
   });

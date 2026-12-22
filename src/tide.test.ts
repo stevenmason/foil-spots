@@ -19,7 +19,7 @@ function expectExtremaNear(
   start: Date, end: Date,
   expected: { time: Date; type: 'high' | 'low'; heightM: number }[],
 ) {
-  const got = tideExtremaBetween(start, end);
+  const got = tideExtremaBetween(start, end, 'tauranga');
   expect(got).toHaveLength(expected.length);
   got.forEach((m, i) => {
     expect(m.type).toBe(expected[i].type);
@@ -63,7 +63,7 @@ describe('LINZ harmonic tide predictions', () => {
       { time: nzdt(2026, 12, 17, 13, 41), type: 'high', heightM: 1.8 },
       { time: nzdt(2026, 12, 17, 19, 52), type: 'low', heightM: 0.5 },
     ]);
-    const spring = tideExtremaBetween(nzdt(2026, 12, 26, 0, 0), nzdt(2026, 12, 27, 0, 0));
+    const spring = tideExtremaBetween(nzdt(2026, 12, 26, 0, 0), nzdt(2026, 12, 27, 0, 0), 'tauranga');
     const range = Math.max(...spring.map((m) => m.heightM)) - Math.min(...spring.map((m) => m.heightM));
     expect(range).toBeGreaterThan(1.9);
   });
@@ -90,7 +90,7 @@ describe('LINZ harmonic tide predictions', () => {
   it('state: direction and fractional hours since turning points', () => {
     // 12:52 NZDT 21 Dec is ~2h after the 10:52 low — Sulphur Point's
     // ideal offset; the old modelled tide put this at ~12:07.
-    const s = tideStateAt(nzdt(2026, 12, 21, 12, 52));
+    const s = tideStateAt(nzdt(2026, 12, 21, 12, 52), undefined, 'tauranga');
     expect(s.tide).toBe('incoming');
     expect(s.hoursSinceLow).toBeGreaterThan(1.9);
     expect(s.hoursSinceLow).toBeLessThan(2.1);
@@ -98,16 +98,16 @@ describe('LINZ harmonic tide predictions', () => {
     expect(s.heightM).toBeGreaterThan(0.5);
     expect(s.heightM).toBeLessThan(1.8);
 
-    const out = tideStateAt(nzdt(2026, 12, 21, 19, 6)); // ~2h after 17:06 high
+    const out = tideStateAt(nzdt(2026, 12, 21, 19, 6), undefined, 'tauranga'); // ~2h after 17:06 high
     expect(out.tide).toBe('outgoing');
     expect(out.hoursSinceHigh).toBeGreaterThan(1.9);
     expect(out.hoursSinceHigh).toBeLessThan(2.1);
   });
 
   it('height is continuous and bounded by chart-datum range', () => {
-    let prev = tideHeightM(nzdt(2026, 12, 21, 0, 0));
+    let prev = tideHeightM(nzdt(2026, 12, 21, 0, 0), 'tauranga');
     for (let i = 1; i <= 24 * 12; i++) {
-      const h = tideHeightM(new Date(nzdt(2026, 12, 21, 0, 0).getTime() + i * 5 * 60_000));
+      const h = tideHeightM(new Date(nzdt(2026, 12, 21, 0, 0).getTime() + i * 5 * 60_000), 'tauranga');
       expect(h).toBeGreaterThan(-0.1); // LAT ≈ −0.03 m
       expect(h).toBeLessThan(2.25); // HAT ≈ 2.20 m
       expect(Math.abs(h - prev)).toBeLessThan(0.05); // no jumps in 5 min
@@ -117,8 +117,8 @@ describe('LINZ harmonic tide predictions', () => {
 
   it('empty or reversed windows yield no extrema', () => {
     const t = nzdt(2026, 12, 21, 12, 0);
-    expect(tideExtremaBetween(t, t)).toEqual([]);
-    expect(tideExtremaBetween(new Date(t.getTime() + 3_600_000), t)).toEqual([]);
+    expect(tideExtremaBetween(t, t, 'tauranga')).toEqual([]);
+    expect(tideExtremaBetween(new Date(t.getTime() + 3_600_000), t, 'tauranga')).toEqual([]);
   });
 });
 

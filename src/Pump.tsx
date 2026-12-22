@@ -8,11 +8,11 @@ import {
 } from './nztime';
 import { light } from './scoring';
 import { verdictWord } from './verdict';
-import { SPOTS, scoreSpot, spotSlug, type Spot } from './pump-scoring';
+import { scoreSpot, spotSlug, type Spot } from './pump-scoring';
 import Tabs from './Tabs';
 import MapBoundary from './MapBoundary';
 import UnifiedMap from './UnifiedMap';
-import { TAURANGA } from './locations';
+import type { LocationConfig } from './locations';
 import { esc, pumpIdealText, pumpTideTiming, pumpWhy } from './map-content';
 import { orderSpotBoards, windowText } from './spot-board';
 import { cssVar, scoreToken, type TokenName } from './theme';
@@ -31,8 +31,9 @@ const verdictDay = (d: Date): string =>
   dayKey(d) === tomorrowKey(Date.now()) ? 'tomorrow' : dayFmt.format(d);
 const slug = spotSlug;
 
-export default function Pump() {
-  const forecast = useForecast(TAURANGA);
+export default function Pump({ location }: { location: LocationConfig }) {
+  const spots = location.pumpSpots;
+  const forecast = useForecast(location);
   // View + open spot in the URL (?view=map&spot=tauranga-strand) so a
   // spot can be shared/bookmarked in either view, matching downwind's
   // ?view=map&run=. Tab switches PUSH (Back returns to the previous
@@ -40,7 +41,7 @@ export default function Pump() {
   // expanding cards or tapping pins doesn't bury the previous page.
   const [searchParams, setSearchParams] = useSearchParams();
   const view = searchParams.get('view') === 'map' ? 'map' : 'spots';
-  const open = SPOTS.find((sp) => slug(sp.name) === searchParams.get('spot'))?.name ?? null;
+  const open = spots.find((sp) => slug(sp.name) === searchParams.get('spot'))?.name ?? null;
   const setOpen = useCallback((name: string | null) => {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
@@ -84,11 +85,11 @@ export default function Pump() {
       const val = searchParams.get(k);
       if (val) next.set(k, val);
     }
-    return `/tauranga/dock-start?${next.toString()}`;
+    return `/${location.slug}/dock-start?${next.toString()}`;
   };
   const tabItems = [
     { id: 'spots', label: 'Spots', to: tabHref('spots'), active: view === 'spots' },
-    { id: 'weather', label: 'Weather', to: '/tauranga/weather?from=dock-start', active: false },
+    { id: 'weather', label: 'Weather', to: `/${location.slug}/weather?from=dock-start`, active: false },
     { id: 'map', label: 'Map', to: tabHref('map'), active: view === 'map' },
   ];
   const wideLayout = useWideLayout();
@@ -100,7 +101,7 @@ export default function Pump() {
   // while 8pm was a minute away. Downwind already does this.
   const current = upcoming.reduce<Hour | undefined>((a, b) =>
     !a || Math.abs(b.time.getTime() - now) < Math.abs(a.time.getTime() - now) ? b : a, undefined);
-  const rawBoards = SPOTS.map((spot) => ({
+  const rawBoards = spots.map((spot) => ({
     spot,
     scored: upcoming.map((hour) => ({ hour, score: scoreSpot(spot, hour) })),
     nowScore: current ? scoreSpot(spot, current) : 0,
@@ -168,7 +169,7 @@ export default function Pump() {
       const op = 0.45 + Math.min(1, strength / max) * 0.55;
       return `<svg class="dir-arrow" width="22" height="22" viewBox="0 0 24 24" style="transform:rotate(${(from + 180) % 360}deg) scale(${scale});opacity:${op};color:${cssVar(token)}"><path d="M12 2 L17 14 L12 11 L7 14 Z" fill="currentColor"/><rect x="11" y="11" width="2" height="9" fill="currentColor"/></svg>`;
     };
-    const tidePct = Math.max(4, Math.min(96, (h.seaLevelM / 2.2) * 100));
+    const tidePct = Math.max(4, Math.min(96, (h.seaLevelM / location.tideHatM) * 100));
     el.innerHTML = `
       <div class="tip-head"><strong>${esc(spot.name)}</strong>
         <span class="pill ${light(score)}">${score}<small>${verdict(score)}</small></span></div>
@@ -183,7 +184,7 @@ export default function Pump() {
       <ul class="tip-why">${pumpWhy(spot, h).map((w) => `<li>${esc(w)}</li>`).join('')}</ul>`;
     el.style.display = 'block';
     moveTip(x, y);
-  }, [moveTip]);
+  }, [moveTip, location.tideHatM]);
 
   // Scroll after the expansion renders, not before: opening this card
   // (and closing one above it) shifts the target, so scrolling in the
@@ -226,8 +227,8 @@ export default function Pump() {
         <div className="view-toggle-top">
           <Tabs label="Dock start views" items={tabItems} />
         </div>
-      <h1>Tauranga dock start</h1>
-      <p className="crumbs"><Link to="/">Foil Spots</Link> / <Link to="/tauranga">Tauranga</Link> / Dock start / pump foil{forecast.dataUpdatedAt > 0 && <> · updated {dayKey(new Date(forecast.dataUpdatedAt)) === dayKey(new Date()) ? clockFmt.format(new Date(forecast.dataUpdatedAt)) : `${dayFmt.format(new Date(forecast.dataUpdatedAt))} ${clockFmt.format(new Date(forecast.dataUpdatedAt))}`}</>}</p>
+      <h1>{location.name} dock start</h1>
+      <p className="crumbs"><Link to="/">Foil Spots</Link> / <Link to={`/${location.slug}`}>{location.name}</Link> / Dock start / pump foil{forecast.dataUpdatedAt > 0 && <> · updated {dayKey(new Date(forecast.dataUpdatedAt)) === dayKey(new Date()) ? clockFmt.format(new Date(forecast.dataUpdatedAt)) : `${dayFmt.format(new Date(forecast.dataUpdatedAt))} ${clockFmt.format(new Date(forecast.dataUpdatedAt))}`}</>}</p>
       {view === 'spots' && current && bestNow && (() => {
         // Verdict-led like Runs; circles/graph live on the Weather tab.
         // Today while daylight remains, tomorrow after sunset —
@@ -252,9 +253,11 @@ export default function Pump() {
               </button>
             )}
             <p className="verdict-links">
-              <Link to="/tauranga/weather?from=dock-start">Forecast now →</Link>
-              <span aria-hidden>·</span>
-              <LiveHarbourLink className="verdict-live" />
+              <Link to={`/${location.slug}/weather?from=dock-start`}>Forecast now →</Link>
+              {location.liveHarbour && <>
+                <span aria-hidden>·</span>
+                <LiveHarbourLink className="verdict-live" />
+              </>}
             </p>
           </section>
         );
@@ -283,7 +286,7 @@ export default function Pump() {
 
       {view === 'map' && forecast.data && (
         <UnifiedMap
-          location={TAURANGA}
+          location={location}
           discipline="pump"
           tabItems={tabItems}
           data={forecast.data}
@@ -392,7 +395,7 @@ export default function Pump() {
                 <MapBoundary fallback={<div className="mini-map-wrap"><div className="mini-map map-unavailable">Map unavailable — reload the page to retry.</div></div>}>
                   <Suspense fallback={<div className="mini-map-wrap"><div className="mini-map" aria-hidden /></div>}>
                     <SpotMiniMap name={spot.name} lat={spot.lat} lng={spot.lng}
-                      others={SPOTS.filter((o) => o.name !== spot.name)}
+                      others={spots.filter((o) => o.name !== spot.name)}
                       token={scoreToken(light(best?.score ?? 0))} />
                   </Suspense>
                 </MapBoundary>
@@ -401,7 +404,7 @@ export default function Pump() {
                 <p>{pumpIdealText(spot)}</p>
                 <p>{spot.notes}</p>
                 <p>
-                  <Link to={`/tauranga/dock-start?view=map&spot=${slug(spot.name)}`}>View on map →</Link>
+                  <Link to={`/${location.slug}/dock-start?view=map&spot=${slug(spot.name)}`}>View on map →</Link>
                   {' · '}
                   <a href={`https://www.google.com/maps?q=${spot.lat},${spot.lng}`} target="_blank" rel="noreferrer">Open in Google Maps ↗</a>
                 </p>
