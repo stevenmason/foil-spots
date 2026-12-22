@@ -211,7 +211,9 @@ nav { display: flex; flex-wrap: wrap; gap: var(--space-2-5); justify-content: sp
    --day-label-w + gap) line up with the cells on both pages. */
 .day-label, .strip-day { flex: none; width: var(--day-label-w); color: var(--muted);
   font-size: 0.72rem; text-align: right; white-space: nowrap; }
-.strip { display: flex; gap: 2px; flex: 1; position: relative; }
+/* pan-y: vertical drags scroll the page natively, horizontal drags
+   are delivered as pointermove for hour scrubbing (strip-tip.ts). */
+.strip { display: flex; gap: 2px; flex: 1; position: relative; touch-action: pan-y; }
 .now-marker { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px;
   background: var(--white); border-radius: 1px;
   box-shadow: 0 0 3px color-mix(in srgb, var(--shadow) 80%, transparent); }
@@ -223,6 +225,8 @@ nav { display: flex; flex-wrap: wrap; gap: var(--space-2-5); justify-content: sp
 .cell.empty { background: var(--surface-3); opacity: 0.5; }
 button.cell { border: none; padding: 0; cursor: pointer; }
 button.cell:hover, button.cell:focus-visible { outline: 2px solid var(--white); outline-offset: 0; opacity: 1; }
+/* Hour the open tooltip describes (scrub/step selection). */
+button.cell.tip-current { outline: 2px solid var(--white); outline-offset: 0; opacity: 1; }
 .strip-labels { position: relative; height: 1em; color: var(--muted-2); font-size: 0.72rem;
   margin: var(--space-1) 0 0 calc(var(--day-label-w) + var(--space-2)); }
 .strip-labels span { position: absolute; transform: translateX(-50%); }
@@ -272,6 +276,16 @@ button.cell:hover, button.cell:focus-visible { outline: 2px solid var(--white); 
 .tip-bar .bar .amber { background: var(--amber); }
 .tip-bar .bar .red { background: var(--red); }
 .tip-why { color: var(--text-2); margin-bottom: 0; }
+/* ±1h step buttons: the only interactive part of the tooltip, so
+   they re-enable pointer events the tooltip itself turns off. */
+.tip-nav { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
+  margin-top: var(--space-2-5); padding-top: var(--space-2-5); border-top: 1px solid var(--border); }
+.tip-nav span { color: var(--muted-2); font-size: 0.72rem; }
+.tip-nav button { pointer-events: auto; min-width: 56px; min-height: 38px; padding: var(--space-1) var(--space-2-5);
+  background: var(--surface-3); color: var(--text); border: 1px solid var(--border-hover);
+  border-radius: var(--radius-control); font: inherit; font-weight: 600; cursor: pointer; }
+.tip-nav button:active { background: var(--border-strong); }
+.tip-nav button:disabled { opacity: 0.35; cursor: default; }
 .map-popup { font-size: 0.88rem; color: var(--text); }
 .map-popup ul { margin: 0 0 var(--space-2); padding-left: 18px; }
 .map-popup .tip-notes { color: var(--muted); margin: var(--space-2) 0 0; }

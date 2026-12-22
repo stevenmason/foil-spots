@@ -17,6 +17,7 @@ import { esc, pumpIdealText, pumpTideTiming, pumpWhy } from './map-content';
 import { orderSpotBoards, windowText } from './spot-board';
 import { cssVar, scoreToken, type TokenName } from './theme';
 import { LiveHarbourLink, compass as compassShared, tideKnown as tideKnownShared, tideSince } from './conditions';
+import { tipNavHtml, useStripTooltip } from './strip-tip';
 
 // Leaflet is ~150 kB and only the map view / an expanded card's
 // mini-map need it, so load both on demand (same split as Downwind /
@@ -128,39 +129,7 @@ export default function Pump({ location }: { location: LocationConfig }) {
   // React state) so hovering across hour cells never re-renders the
   // board. Dock start previously relied on the native title=, which
   // touch devices never show — tap parity needs the real tooltip.
-  const tipRef = useRef<HTMLDivElement>(null);
-  const moveTip = useCallback((x: number, y: number) => {
-    const el = tipRef.current;
-    if (el) {
-      const cx = Math.min(Math.max(x, 140), Math.max(140, window.innerWidth - 140));
-      const h = el.offsetHeight;
-      const above = y - h - 12;
-      const below = y + 12;
-      const top = above >= 8 ? above
-        : below + h <= window.innerHeight - 8 ? below
-        : Math.max(8, Math.min(above, window.innerHeight - h - 8));
-      el.style.transform = `translate(${cx}px, ${top}px) translate(-50%, 0)`;
-    }
-  }, []);
-  const hideTip = useCallback(() => { if (tipRef.current) tipRef.current.style.display = 'none'; }, []);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') hideTip(); };
-    const onPointerDown = (e: PointerEvent) => {
-      if (!(e.target as Element | null)?.closest?.('button.cell')) hideTip();
-    };
-    window.addEventListener('touchmove', hideTip, { passive: true });
-    window.addEventListener('wheel', hideTip, { passive: true });
-    window.addEventListener('resize', hideTip);
-    window.addEventListener('keydown', onKey);
-    window.addEventListener('pointerdown', onPointerDown);
-    return () => {
-      window.removeEventListener('touchmove', hideTip);
-      window.removeEventListener('wheel', hideTip);
-      window.removeEventListener('resize', hideTip);
-      window.removeEventListener('keydown', onKey);
-      window.removeEventListener('pointerdown', onPointerDown);
-    };
-  }, [hideTip]);
+  const { tipRef, moveTip, hideTip, finishTip } = useStripTooltip();
   const showTip = useCallback((spot: Spot, h: Hour, score: number, x: number, y: number) => {
     const el = tipRef.current;
     if (!el) return;
@@ -183,10 +152,9 @@ export default function Pump({ location }: { location: LocationConfig }) {
           Tide ${h.tide}${tideSince(h) ? ` · ${tideSince(h)}` : ''} · ${h.seaLevelM.toFixed(1)} m`
             : 'Tide unknown'}</li>
       </ul>
-      <ul class="tip-why">${pumpWhy(spot, h).map((w) => `<li>${esc(w)}</li>`).join('')}</ul>`;
-    el.style.display = 'block';
-    moveTip(x, y);
-  }, [moveTip, location.tideHatM]);
+      <ul class="tip-why">${pumpWhy(spot, h).map((w) => `<li>${esc(w)}</li>`).join('')}</ul>${tipNavHtml}`;
+    finishTip(x, y);
+  }, [finishTip, tipRef, location.tideHatM]);
 
   // Scroll after the expansion renders, not before: opening this card
   // (and closing one above it) shifts the target, so scrolling in the
@@ -312,7 +280,7 @@ export default function Pump({ location }: { location: LocationConfig }) {
           <span className="legend-swatch red" /> no
           <span className="legend-now" /> white = now
           <span aria-hidden>·</span> dimmed = night
-          <span aria-hidden>·</span> tap hour for detail
+          <span aria-hidden>·</span> tap or drag across hours
         </p>
       )}
       {view === 'spots' && (

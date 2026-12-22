@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { startTransition, useCallback, useMemo, useState } from 'react';
 import type { Run } from './runs';
 import type { LocationConfig } from './locations';
 import type { Hour } from './weather';
@@ -21,6 +21,7 @@ import Tabs from './Tabs';
 import { LiveHarbourLink, compass, ft, periodText, tideKnown, tideSince } from './conditions';
 import { cssVar, type TokenName } from './theme';
 import { RunCard } from './RunCard';
+import { tipNavHtml, useStripTooltip } from './strip-tip';
 
 function groupByDay(hours: ScoredHour[]): [string, ScoredHour[]][] {
   // Group by calendar date, not display label, so distinct dates can
@@ -78,46 +79,7 @@ export default function Downwind({ location }: { location: LocationConfig }) {
   const wideLayout = useWideLayout();
   // Tooltip is fully imperative (one DOM node, no React state) so hovering
   // across hour cells never re-renders the board.
-  const tipRef = useRef<HTMLDivElement>(null);
-  const moveTip = useCallback((x: number, y: number) => {
-    const el = tipRef.current;
-    if (el) {
-      const cx = Math.min(Math.max(x, 140), Math.max(140, window.innerWidth - 140));
-      // Prefer above the cell, then below; on a short (landscape phone)
-      // viewport neither may fit, so clamp into view instead of letting
-      // the fixed tooltip run off the bottom where it can't be scrolled.
-      const h = el.offsetHeight;
-      const above = y - h - 12;
-      const below = y + 12;
-      const top = above >= 8 ? above
-        : below + h <= window.innerHeight - 8 ? below
-        : Math.max(8, Math.min(above, window.innerHeight - h - 8));
-      el.style.transform = `translate(${cx}px, ${top}px) translate(-50%, 0)`;
-    }
-  }, []);
-  const hideTip = useCallback(() => { if (tipRef.current) tipRef.current.style.display = 'none'; }, []);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') hideTip(); };
-    // Tap/click anywhere except an hour cell dismisses a tap-opened tooltip
-    // (cells re-show it on click, which fires after pointerdown).
-    const onPointerDown = (e: PointerEvent) => {
-      if (!(e.target as Element | null)?.closest?.('button.cell')) hideTip();
-    };
-    window.addEventListener('touchmove', hideTip, { passive: true });
-    // Wheel/trackpad scroll moves the cell but not the fixed tooltip.
-    // (Not 'scroll': focus-triggered scrolling would hide a keyboard tooltip.)
-    window.addEventListener('wheel', hideTip, { passive: true });
-    window.addEventListener('resize', hideTip);
-    window.addEventListener('keydown', onKey);
-    window.addEventListener('pointerdown', onPointerDown);
-    return () => {
-      window.removeEventListener('touchmove', hideTip);
-      window.removeEventListener('wheel', hideTip);
-      window.removeEventListener('resize', hideTip);
-      window.removeEventListener('keydown', onKey);
-      window.removeEventListener('pointerdown', onPointerDown);
-    };
-  }, [hideTip]);
+  const { tipRef, moveTip, hideTip, finishTip } = useStripTooltip();
   const showTip = useCallback((run: Run, s: ScoredHour, x: number, y: number) => {
     const el = tipRef.current;
     if (!el) return;
@@ -144,10 +106,9 @@ export default function Downwind({ location }: { location: LocationConfig }) {
             : 'Tide unknown'}</li>`}
       </ul>
       <div class="tip-bars">${bar('Direction', s.parts.direction)}${bar('Strength', s.parts.strength)}${run.area === 'coast' ? bar('Swell', s.parts.swell) : bar('Tide', s.parts.tide)}</div>
-      <ul class="tip-why">${downwindWhy(run, s).map((w) => `<li>${w}</li>`).join('')}</ul>`;
-    el.style.display = 'block';
-    moveTip(x, y);
-  }, [moveTip, location.tideHatM]);
+      <ul class="tip-why">${downwindWhy(run, s).map((w) => `<li>${w}</li>`).join('')}</ul>${tipNavHtml}`;
+    finishTip(x, y);
+  }, [finishTip, tipRef, location.tideHatM]);
 
   const fetchedAt = forecast.dataUpdatedAt ? new Date(forecast.dataUpdatedAt) : null;
 
@@ -347,7 +308,7 @@ export default function Downwind({ location }: { location: LocationConfig }) {
           <span className="legend-swatch red" /> no
           <span className="legend-now" /> white = now
           <span aria-hidden>·</span> dimmed = night
-          <span aria-hidden>·</span> tap hour for detail
+          <span aria-hidden>·</span> tap or drag across hours
         </p>
       )}
       {view === 'list' && (

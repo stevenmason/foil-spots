@@ -19,6 +19,7 @@ import { esc, surfWhy, swellWindowText } from './map-content';
 import { orderSpotBoards, windowText } from './spot-board';
 import { compass, ft, periodText, tideKnown, tideSince } from './conditions';
 import { cssVar, scoreToken, type TokenName } from './theme';
+import { tipNavHtml, useStripTooltip } from './strip-tip';
 
 // Leaflet only for expanded-card mini-maps; the full map lazy-loads
 // inside UnifiedMap.
@@ -167,38 +168,7 @@ export default function Surf({ location }: { location: LocationConfig }) {
 
   // Strip tooltip: one imperative node like Downwind's, so hovering
   // across hour cells never re-renders the board.
-  const tipRef = useRef<HTMLDivElement>(null);
-  const moveTip = useCallback((x: number, y: number) => {
-    const el = tipRef.current;
-    if (!el) return;
-    const cx = Math.min(Math.max(x, 140), Math.max(140, window.innerWidth - 140));
-    const h = el.offsetHeight;
-    const above = y - h - 12;
-    const below = y + 12;
-    const top = above >= 8 ? above
-      : below + h <= window.innerHeight - 8 ? below
-      : Math.max(8, Math.min(above, window.innerHeight - h - 8));
-    el.style.transform = `translate(${cx}px, ${top}px) translate(-50%, 0)`;
-  }, []);
-  const hideTip = useCallback(() => { if (tipRef.current) tipRef.current.style.display = 'none'; }, []);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') hideTip(); };
-    const onPointerDown = (e: PointerEvent) => {
-      if (!(e.target as Element | null)?.closest?.('button.cell')) hideTip();
-    };
-    window.addEventListener('touchmove', hideTip, { passive: true });
-    window.addEventListener('wheel', hideTip, { passive: true });
-    window.addEventListener('resize', hideTip);
-    window.addEventListener('keydown', onKey);
-    window.addEventListener('pointerdown', onPointerDown);
-    return () => {
-      window.removeEventListener('touchmove', hideTip);
-      window.removeEventListener('wheel', hideTip);
-      window.removeEventListener('resize', hideTip);
-      window.removeEventListener('keydown', onKey);
-      window.removeEventListener('pointerdown', onPointerDown);
-    };
-  }, [hideTip]);
+  const { tipRef, moveTip, hideTip, finishTip } = useStripTooltip();
   const showTip = useCallback((spot: SurfSpot, s: SurfScoredHour, x: number, y: number) => {
     const el = tipRef.current;
     if (!el) return;
@@ -225,10 +195,9 @@ export default function Surf({ location }: { location: LocationConfig }) {
           : 'Tide unknown'}</li>
       </ul>
       <div class="tip-bars">${bar('Swell', s.parts.swell)}${bar('Wind', s.parts.wind)}${tideCounts ? bar('Tide', s.parts.tide) : ''}</div>
-      <ul class="tip-why">${surfWhy(spot, s, location.tideHatM).map((w) => `<li>${esc(w)}</li>`).join('')}</ul>`;
-    el.style.display = 'block';
-    moveTip(x, y);
-  }, [moveTip, location.tideHatM]);
+      <ul class="tip-why">${surfWhy(spot, s, location.tideHatM).map((w) => `<li>${esc(w)}</li>`).join('')}</ul>${tipNavHtml}`;
+    finishTip(x, y);
+  }, [finishTip, tipRef, location.tideHatM]);
 
   return (
     <main className={view === 'map' && forecast.data ? 'map-open' : undefined}>
@@ -293,7 +262,7 @@ export default function Surf({ location }: { location: LocationConfig }) {
           <span className="legend-swatch red" /> no
           <span className="legend-now" /> white = now
           <span aria-hidden>·</span> dimmed = night
-          <span aria-hidden>·</span> tap hour for detail
+          <span aria-hidden>·</span> tap or drag across hours
         </p>
       )}
       {view === 'spots' && (
