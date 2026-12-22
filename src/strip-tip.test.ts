@@ -36,4 +36,8 @@ describe('tipNavHtml', () => {
     expect(tipNavHtml).toContain('aria-label="Previous hour"');
     expect(tipNavHtml).toContain('aria-label="Next hour"');
   });
+  it('uses plain slide wording, not scrub jargon', () => {
+    expect(tipNavHtml).toContain('slide to compare hours');
+    expect(tipNavHtml).not.toContain('scrub');
+  });
 });

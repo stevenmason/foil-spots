@@ -41,7 +41,7 @@ export function nearestColumn(col: number, present: boolean[]): number {
 export const tipNavHtml = `
       <div class="tip-nav">
         <button type="button" data-tip-step="-1" aria-label="Previous hour">‹ 1h</button>
-        <span aria-hidden>drag strip to scrub</span>
+        <span aria-hidden>slide to compare hours</span>
         <button type="button" data-tip-step="1" aria-label="Next hour">1h ›</button>
       </div>`;
 
