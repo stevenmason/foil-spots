@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { fetchForecast, type Hour } from './weather';
+import { fetchForecast, type ForecastData, type Hour } from './weather';
 import type { LocationConfig } from './locations';
 
 // The one forecast query every page shares (Runs, Spots, Weather
@@ -8,9 +8,15 @@ import type { LocationConfig } from './locations';
 // every render, invalidating downstream memos. The select also
 // revives hour times into Dates: JSON persistence turns them into
 // strings, and .getTime() on a string blows up.
-const revive = (d: { harbour: Hour[]; coast: Hour[] }) => ({
-  harbour: d.harbour.map((h) => ({ ...h, time: new Date(h.time) })),
-  coast: d.coast.map((h) => ({ ...h, time: new Date(h.time) })),
+const reviveHours = (hours: Hour[]) =>
+  hours.map((h) => ({ ...h, time: new Date(h.time) }));
+const revive = (d: ForecastData): ForecastData => ({
+  harbour: reviveHours(d.harbour),
+  coast: reviveHours(d.coast),
+  ...(d.spotHours
+    ? { spotHours: Object.fromEntries(
+        Object.entries(d.spotHours).map(([id, hours]) => [id, reviveHours(hours)])) }
+    : {}),
 });
 
 export function useForecast(loc: LocationConfig) {

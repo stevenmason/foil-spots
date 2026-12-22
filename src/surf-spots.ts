@@ -23,6 +23,10 @@
 //   tidePreference     'any' | 'low' | 'low-mid' | 'mid' | 'mid-high'
 //                      | 'high' (by tide height, LINZ chart datum)
 //   tideStrength       0–1, how much tide preference matters here
+//   forecastPoint     optional own Open-Meteo point for spots whose
+//                      coast faces a different way from the location's
+//                      coast point (Titahi Bay vs Wellington's south
+//                      coast); omit to share the coast series
 //   source            keep for anything taken from a public guide;
 //                      anything still taken from a public guide.
 
@@ -43,6 +47,9 @@ export interface SurfSpot {
   strongOffshoreKn: number;
   tidePreference: TidePreference;
   tideStrength: number; // 0–1; 0 (or preference 'any') = tide not scored
+  // Own forecast point (wind + marine) when the location's coast
+  // point would mislead for this spot; see weather.ts fetchForecast.
+  forecastPoint?: { lat: number; lon: number };
   source?: { label: string; url: string };
 }
 
@@ -142,10 +149,11 @@ export const SURF_SPOTS: SurfSpot[] = [
 
 // Wellington surf-foil spots (beta, Dec 2026): public-guide spots,
 // pins approximate (Lyall Bay from published spot coordinates).
-// Plimmerton/Whitireia is deliberately not included yet: it is
-// ~27 km north with NW swell exposure, so scoring it off the
-// south-coast forecast point would mislead — it needs its own
-// forecast series first.
+// Titahi Bay (added at Steven's request, 22 Dec 2026) faces NW on
+// the Porirua west coast, ~20 km from the south-coast spots, so it
+// carries its own forecast point off that coast — scoring it off
+// the Lyall Bay series would mislead. Plimmerton/Whitireia could
+// now join the same way (own point); not included yet.
 export const WELLINGTON_SURF_SPOTS: SurfSpot[] = [
   {
     id: 'lyall-bay',
@@ -175,5 +183,33 @@ export const WELLINGTON_SURF_SPOTS: SurfSpot[] = [
     strongOffshoreKn: 20,
     tidePreference: 'any',
     tideStrength: 0,
+  },
+  {
+    id: 'titahi-bay',
+    name: 'Titahi Bay',
+    // Beach pin (12 Beach Rd area); the bay is ~1 km end to end.
+    lat: -41.1047, lng: 174.8360,
+    notes: 'NW-facing Porirua beach break — catches west-coast swell the south coast misses, so check it when Lyall Bay is flat. Sandy peaks along the beach; the northern point (Fishermans / Slipperies) is rockier and hollower on bigger days. Hazards: rips, rocks at the point, cold water, busy patrolled beach in summer.',
+    // Sources: Coworksurf guide — faces NW, swell W/SW (NW swell +
+    // SE offshore "the recipe"), E/SE wind, mid tide, typical
+    // 0.6–2.5 m, sand and reef, rocks/rips/cold. Surfnerd: best NW
+    // swell, SE offshore, any tide (rising better), beach break.
+    // Window below spans the two (SW–NW); heights shifted down for
+    // foil like the Tauranga spots; tide kept weak because the
+    // sources disagree (mid vs any). All assumptions to tune.
+    // https://www.coworksurf.com/surf/new-zealand/titahi-bay/
+    // https://www.surfnerd.com/surf-forecast/titahi-bay
+    swellDirIdealDeg: [255, 330],
+    swellHeightM: { minM: 0.35, idealMinM: 0.65, idealMaxM: 1.4, maxM: 2.2 },
+    swellScale: 1,
+    idealPeriodS: 9,
+    offshoreDirDeg: 135, // SE offshore
+    strongOffshoreKn: 18,
+    tidePreference: 'mid',
+    tideStrength: 0.3,
+    // Offshore of the bay on the west coast, clear of the harbour
+    // entrance — its own wind/marine series (see weather.ts).
+    forecastPoint: { lat: -41.10, lon: 174.80 },
+    source: { label: 'Coworksurf — Titahi Bay surf guide', url: 'https://www.coworksurf.com/surf/new-zealand/titahi-bay/' },
   },
 ];

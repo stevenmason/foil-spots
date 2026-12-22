@@ -15,9 +15,9 @@ import { scoreSurfSpot } from './surf-scoring';
 import { compass, ft, periodText, tideKnown } from './conditions';
 import { orderSpotBoards, windowText } from './spot-board';
 import { HOUR_MS, dayFmt, dayKey, tomorrowKey } from './nztime';
-import type { Hour } from './weather';
+import { surfSpotHours, type ForecastData } from './weather';
 
-export interface ForecastData { harbour: Hour[]; coast: Hour[] }
+export type { ForecastData };
 
 export interface BestEntry {
   discipline: string;
@@ -90,10 +90,11 @@ export function bestSummary(data: ForecastData, now: number, loc: LocationConfig
     });
   }
 
-  // Surf: coast series, same scoring/verdict chain as Surf.tsx.
+  // Surf: each spot's own series (Titahi Bay has its own point),
+  // same scoring/verdict chain as Surf.tsx.
   const surfBoards = loc.surfSpots.map((spot) => ({
     spot,
-    hours: data.coast
+    hours: surfSpotHours(data, spot)
       .filter((h) => h.time.getTime() + HOUR_MS > now)
       .map((h) => scoreSurfSpot(spot, h, loc.tideHatM)),
   }));

@@ -125,4 +125,34 @@ describe('bestSummary', () => {
     expect(s.entries[0].href).toMatch(/^\/wellington\/downwind\?run=/);
     expect(s.entries[1].href).toMatch(/^\/wellington\/surf-foil\?spot=/);
   });
+
+  it('Wellington surf pick reads Titahi Bay from its own series, not the south coast', () => {
+    // South coast flat + onshore southerly (Lyall/Breaker poor),
+    // while Titahi Bay's own west-coast series has its recipe:
+    // NW swell, SE offshore. The summary must name Titahi Bay —
+    // scored off the coast series it would read the flat southerly
+    // swell as misaligned and never win.
+    const harbour = [11, 12].map((h) => makeHour({
+      time: nzTime(0, h), windKn: 25, gustKn: 32, windDir: 340,
+      tide: 'incoming', hoursSinceLow: 1, hoursSinceHigh: 7,
+    }));
+    const coast = [11, 12].map((h) => coastHour(nzTime(0, h), {
+      windKn: 18, gustKn: 24, windDir: 180,
+      swells: [{ kind: 'primary', heightM: 0.3, dir: 180, periodS: 7 }],
+    }));
+    const titahi = [11, 12].map((h) => coastHour(nzTime(0, h), {
+      windKn: 8, gustKn: 11, windDir: 135,
+      swells: [{ kind: 'primary', heightM: 1.0, dir: 315, periodS: 10 }],
+      seaLevelM: 1.0,
+    }));
+    const s = bestSummary(
+      { harbour, coast, spotHours: { 'titahi-bay': titahi } },
+      nzTime(0, 9).getTime(), WELLINGTON,
+    );
+    const surf = s.entries.find((e) => e.discipline.startsWith('Surf'));
+    expect(surf?.name).toBe('Titahi Bay');
+    expect(surf?.score).toBeGreaterThanOrEqual(80);
+    expect(surf?.href).toBe('/wellington/surf-foil?spot=titahi-bay');
+    expect(surf?.conditions).toContain('NW');
+  });
 });

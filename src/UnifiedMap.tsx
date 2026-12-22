@@ -5,7 +5,7 @@ import { scoreRun } from './scoring';
 import { scoreSpot, spotShortName, spotSlug } from './pump-scoring';
 import type { LocationConfig } from './locations';
 import { scoreSurfSpot } from './surf-scoring';
-import type { Hour } from './weather';
+import { surfSpotHours, type ForecastData } from './weather';
 import { HOUR_MS, compactDayFmt, fmtDayLabel, fmtHour } from './nztime';
 import { compass, tideKnown } from './conditions';
 import { fetchWindGrid } from './windgrid';
@@ -60,7 +60,7 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
   location: LocationConfig;
   discipline: MapDiscipline;
   tabItems: TabItem[];
-  data: { harbour: Hour[]; coast: Hour[] };
+  data: ForecastData;
   // Downwind owns area/layer in its nav hook (list filter + stored
   // prefs); surf/pump let this component own them via URL params.
   area?: Area;
@@ -206,10 +206,18 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
     () => new Map(data.coast.map((h) => [h.time.getTime(), h])), [data]);
   const harbourByTime = useMemo(
     () => new Map(data.harbour.map((h) => [h.time.getTime(), h])), [data]);
+  // Per-spot series (Titahi Bay) indexed the same way; spots
+  // without their own point fall back to the coast map above.
+  const spotByTime = useMemo(() => new Map(
+    location.surfSpots.map((spot) => [
+      spot.id,
+      new Map(surfSpotHours(data, spot).map((h) => [h.time.getTime(), h])),
+    ])), [data, location]);
 
   // Score everything shown at the timeline hour. Each discipline
   // reads its own forecast series (coast swell for surf/coast runs,
-  // harbour for pump/harbour runs) at the same instant.
+  // harbour for pump/harbour runs, a spot's own point where it has
+  // one) at the same instant.
   const { runs, pins } = useMemo(() => {
     if (!sel) return { runs: [], pins: [] };
     const t = sel.time.getTime();
@@ -237,18 +245,20 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
             popupHtml: pumpPopup(spot, harbourHour, score, location.slug),
           };
         }) : []),
-        ...(showSurf && coastHour ? location.surfSpots.map((spot) => {
-          const s = scoreSurfSpot(spot, coastHour, location.tideHatM);
-          return {
+        ...(showSurf ? location.surfSpots.flatMap((spot) => {
+          const h = spotByTime.get(spot.id)?.get(t);
+          if (!h) return [];
+          const s = scoreSurfSpot(spot, h, location.tideHatM);
+          return [{
             id: `surf:${spot.id}`, kind: 'surf' as const,
             name: spot.name, shortName: surfShortName(spot.name),
             lat: spot.lat, lng: spot.lng, score: s.score,
             popupHtml: surfPopup(spot, s, location.slug, location.tideHatM),
-          };
+          }];
         }) : []),
       ],
     };
-  }, [sel, show, area, coastByTime, harbourByTime, location]);
+  }, [sel, show, area, coastByTime, harbourByTime, spotByTime, location]);
 
   // Day segments under the slider, sized by hour count. Later days
   // use the compact "Fri 25" label: the full "Fri, 25 Dec" clipped
@@ -269,7 +279,13 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
   // from: surf pins read the coast point, so a harbour-wind readout
   // above them contradicted their scores (Wellington: 22 kn harbour
   // vs 8 kn coast in the same northerly). All/downwind keep harbour.
-  const readout = show === 'surf' ? coastByTime.get(sel.time.getTime()) ?? sel : sel;
+  // A selected surf spot with its own point (Titahi Bay) reads that
+  // series, so the readout matches its pin/popup.
+  const selectedSurfId = selectedId?.startsWith('surf:') ? selectedId.slice('surf:'.length) : null;
+  const readout = show === 'surf'
+    ? (selectedSurfId ? spotByTime.get(selectedSurfId)?.get(sel.time.getTime()) : undefined)
+      ?? coastByTime.get(sel.time.getTime()) ?? sel
+    : sel;
   return (
     <div className="map-mode">
       <MapBoundary fallback={<div className="map-full map-unavailable">Map unavailable — reload the page to retry, or switch back to the list.</div>}>

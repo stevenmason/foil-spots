@@ -4,6 +4,7 @@
 // ~50 min early against LINZ predictions.
 import { tideExtremaBetween, tideStateAt, type TideStation } from './tide';
 import type { LocationConfig } from './locations';
+import type { SurfSpot } from './surf-spots';
 
 export interface SwellComponent {
   kind: 'primary' | 'secondary' | 'wind';
@@ -84,12 +85,37 @@ async function getJson<T>(url: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-export async function fetchForecast(loc: LocationConfig): Promise<{ harbour: Hour[]; coast: Hour[] }> {
-  const [harbour, coast] = await Promise.all([
+// One location's forecast: harbour + coast series, plus a series
+// per surf spot that carries its own forecastPoint (Titahi Bay —
+// west coast, where the south-coast series would mislead). Extra
+// points fetch in parallel inside the same shared query, so Best
+// today / Surf / map all read them from the one cached result; a
+// location with no such spots fetches exactly what it did before.
+export interface ForecastData {
+  harbour: Hour[];
+  coast: Hour[];
+  spotHours?: Record<string, Hour[]>;
+}
+
+// The series a surf spot is scored from: its own point's hours when
+// it has one, else the location's coast series.
+export function surfSpotHours(data: ForecastData, spot: SurfSpot): Hour[] {
+  return data.spotHours?.[spot.id] ?? data.coast;
+}
+
+export async function fetchForecast(loc: LocationConfig): Promise<ForecastData> {
+  const own = loc.surfSpots.filter((s) => s.forecastPoint);
+  const [harbour, coast, ...spotSeries] = await Promise.all([
     fetchPoint(loc.harbourPoint, loc.tideStation),
     fetchPoint(loc.coastPoint, loc.tideStation),
+    ...own.map((s) => fetchPoint(s.forecastPoint!, loc.tideStation)),
   ]);
-  return { harbour, coast };
+  if (!own.length) return { harbour, coast };
+  return {
+    harbour,
+    coast,
+    spotHours: Object.fromEntries(own.map((s, i) => [s.id, spotSeries[i]])),
+  };
 }
 
 async function fetchPoint(p: { lat: number; lon: number }, station: TideStation): Promise<Hour[]> {

@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import type { Hour } from './weather';
+import { surfSpotHours, type Hour } from './weather';
 import { useForecast } from './useForecast';
 import { useWideLayout } from './hooks';
 import {
@@ -94,18 +94,22 @@ export default function Surf({ location }: { location: LocationConfig }) {
   const wideLayout = useWideLayout();
 
   const rawBoards = useMemo<SurfBoard[]>(() => {
-    // Coast series: swell components live there; wind/tide ride along
-    // on the same hours (tide is the shared LINZ harmonic).
-    const hours = forecast.data?.coast ?? [];
+    // Coast series per spot: swell components live there; wind/tide
+    // ride along on the same hours (tide is the shared LINZ
+    // harmonic). A spot with its own forecast point (Titahi Bay)
+    // reads that series instead of the location's coast point.
     const now = Date.now();
-    const upcoming = hours.filter((h) => h.time.getTime() + HOUR_MS > now);
-    const current = upcoming.reduce<Hour | undefined>((a, b) =>
-      !a || Math.abs(b.time.getTime() - now) < Math.abs(a.time.getTime() - now) ? b : a, undefined);
-    return spots.map((spot) => ({
-      spot,
-      scored: upcoming.map((h) => scoreSurfSpot(spot, h, location.tideHatM)),
-      nowScore: current ? scoreSurfSpot(spot, current, location.tideHatM).score : 0,
-    }));
+    return spots.map((spot) => {
+      const hours = forecast.data ? surfSpotHours(forecast.data, spot) : [];
+      const upcoming = hours.filter((h) => h.time.getTime() + HOUR_MS > now);
+      const current = upcoming.reduce<Hour | undefined>((a, b) =>
+        !a || Math.abs(b.time.getTime() - now) < Math.abs(a.time.getTime() - now) ? b : a, undefined);
+      return {
+        spot,
+        scored: upcoming.map((h) => scoreSurfSpot(spot, h, location.tideHatM)),
+        nowScore: current ? scoreSurfSpot(spot, current, location.tideHatM).score : 0,
+      };
+    });
   }, [forecast.data, spots, location.tideHatM]);
   // List order + pill follow the verdict day (best remaining today,
   // tomorrow after sunset), not best overall — shared with pump and

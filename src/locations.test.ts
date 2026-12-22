@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LOCATIONS, TAURANGA, WELLINGTON } from './locations';
 import { scoreRun } from './scoring';
+import { scoreSurfSpot } from './surf-scoring';
 import { makeHour } from './test-helpers';
 
 describe('locations', () => {
@@ -25,9 +26,42 @@ describe('locations', () => {
       }
     }
     for (const s of WELLINGTON.surfSpots) {
-      expect(s.lat).toBeLessThan(-41.3);
+      // South-coast spots plus Titahi Bay up the Porirua west coast.
+      expect(s.lat).toBeLessThan(-41.05);
+      expect(s.lat).toBeGreaterThan(-41.5);
       expect(s.lng).toBeGreaterThan(174.7);
+      expect(s.lng).toBeLessThan(175);
     }
+  });
+
+  it('Titahi Bay has its own west-coast forecast point and scores its recipe green', () => {
+    const titahi = WELLINGTON.surfSpots.find((s) => s.id === 'titahi-bay')!;
+    expect(titahi).toBeDefined();
+    // Own point offshore of the bay, well west/north of the
+    // south-coast series the other Wellington surf spots read.
+    expect(titahi.forecastPoint).toBeDefined();
+    expect(titahi.forecastPoint!.lat).toBeGreaterThan(WELLINGTON.coastPoint.lat + 0.2);
+    expect(titahi.forecastPoint!.lon).toBeLessThan(titahi.lng);
+    for (const s of WELLINGTON.surfSpots) {
+      if (s.id !== 'titahi-bay') expect(s.forecastPoint).toBeUndefined();
+    }
+    // Guide recipe: NW swell, SE offshore, mid tide.
+    const good = scoreSurfSpot(titahi, makeHour({
+      windKn: 8, gustKn: 11, windDir: 135,
+      swells: [{ kind: 'primary', heightM: 1.0, dir: 315, periodS: 10 }],
+      seaLevelM: 1.0,
+    }), WELLINGTON.tideHatM);
+    expect(good.score).toBeGreaterThanOrEqual(80);
+    expect(good.windClass).toBe('offshore');
+    // South swell (Lyall Bay's recipe) + NW onshore is not Titahi's.
+    const wrong = scoreSurfSpot(titahi, makeHour({
+      windKn: 18, gustKn: 24, windDir: 315,
+      swells: [{ kind: 'primary', heightM: 1.0, dir: 180, periodS: 10 }],
+      seaLevelM: 1.0,
+    }), WELLINGTON.tideHatM);
+    expect(wrong.score).toBeLessThan(55);
+    expect(wrong.score).toBeLessThan(good.score - 30);
+    expect(wrong.windClass).toBe('onshore');
   });
 
   it('Wellington northerly scores Kau Bay green, wrong tide only dents it', () => {

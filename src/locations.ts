@@ -67,8 +67,8 @@ export const WELLINGTON: LocationConfig = {
   name: 'Wellington',
   region: 'Wellington, NZ',
   // Harbour point mid-harbour; coast point off the south coast
-  // (Lyall Bay/Breaker Bay swell). Plimmerton would need its own
-  // point — see surf-spots.ts.
+  // (Lyall Bay/Breaker Bay swell). Titahi Bay carries its own
+  // west-coast point in surf-spots.ts.
   harbourPoint: { lat: -41.28, lon: 174.85 },
   coastPoint: { lat: -41.36, lon: 174.79 },
   tideStation: 'wellington',
