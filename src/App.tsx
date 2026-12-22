@@ -183,12 +183,12 @@ function NotFound() {
           <span className="chevron" aria-hidden>›</span>
         </Link>,
         <Link key={`${loc.slug}-surf`} to={`/${loc.slug}/surf-foil`} className="location-card">
-          <span className="name">{loc.name} Surf foil (beta)<span className="meta">{loc.surfSpots.length} spots</span></span>
+          <span className="name">{loc.name} Surf foil (beta)<span className="meta">{loc.surfSpots.length} spot{loc.surfSpots.length === 1 ? '' : 's'}</span></span>
           <span className="chevron" aria-hidden>›</span>
         </Link>,
         ...(loc.pumpSpots.length > 0 ? [
           <Link key={`${loc.slug}-pump`} to={`/${loc.slug}/dock-start`} className="location-card">
-            <span className="name">{loc.name} Dock start / pump foil<span className="meta">{loc.pumpSpots.length} spots</span></span>
+            <span className="name">{loc.name} Dock start / pump foil<span className="meta">{loc.pumpSpots.length} spot{loc.pumpSpots.length === 1 ? '' : 's'}</span></span>
             <span className="chevron" aria-hidden>›</span>
           </Link>,
         ] : []),
