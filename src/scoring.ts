@@ -305,8 +305,12 @@ export function scoreRun(run: Run, h: Hour): ScoredHour {
     // (Wellington QA: Eastbourne → Petone scored 55 as "second
     // window" in a northerly, direction part 0). Cap by direction
     // part — 100 inside ideal (no cap), 72 at 20° out, 30 at 60°+
-    // out where direction scores zero.
-    score = Math.min(score, 30 + parts.direction * 0.7);
+    // out where direction scores zero. Soft cap (10% of the excess
+    // survives) rather than a hard min: a hard cap flattened every
+    // wrong-direction hour to exactly 30 whatever the wind/tide, so
+    // red hours stopped ranking against each other.
+    const dirCeiling = 30 + parts.direction * 0.7;
+    if (score > dirCeiling) score = dirCeiling + (score - dirCeiling) * 0.1;
     if (!best || score > best.score) best = { hour: h, score: Math.round(score), variant: v, variantLabel: v.label, parts };
   }
   return best!;

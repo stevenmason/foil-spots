@@ -60,4 +60,17 @@ describe('locations', () => {
     expect(southerly.score).toBeGreaterThanOrEqual(80);
     expect(northerly.score).toBeLessThan(40);
   });
+
+  it('wrong-direction hours stay red but still rank by wind', () => {
+    // Direction ceiling is a soft cap: a hard cap flattened every
+    // wrong-direction hour to exactly 30, so red hours tied.
+    const run = WELLINGTON.runs.find((r) => r.id === 'eastbourne-petone')!;
+    const at = (windKn: number) => scoreRun(run, makeHour({
+      windKn, gustKn: windKn + 6, windDir: 0,
+      tide: 'outgoing', hoursSinceHigh: 1, hoursSinceLow: 7,
+    })).score;
+    expect(at(25)).toBeLessThan(40);
+    expect(at(25)).toBeGreaterThan(at(15));
+    expect(at(15)).toBeGreaterThan(at(8));
+  });
 });

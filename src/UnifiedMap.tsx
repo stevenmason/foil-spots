@@ -100,7 +100,16 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
     writeParams({ layer: v === 'wind' ? null : v });
   };
 
-  const area = areaProp ?? param('filter', ['all', 'harbour', 'coast'] as const) ?? 'all';
+  // Area options this location actually has runs for (Wellington is
+  // all harbour): offering Coast there was a no-op click that still
+  // wrote the stored filter, and a shared ?filter=coast on the surf
+  // map silently hid every downwind run in the All view.
+  const areaOptions = (['all',
+    ...(location.runs.some((r) => r.area === 'harbour') ? ['harbour'] : []),
+    ...(location.runs.some((r) => r.area === 'coast') ? ['coast'] : []),
+  ] as readonly Area[]);
+  const rawArea = areaProp ?? param('filter', ['all', 'harbour', 'coast'] as const) ?? 'all';
+  const area = areaOptions.includes(rawArea) ? rawArea : 'all';
   const setArea = (v: Area) => {
     if (onArea) { onArea(v); return; }
     writeParams({ filter: v === 'all' ? null : v });
@@ -122,7 +131,8 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
     if (!layerProp && !searchParams.has('layer') && layer !== 'wind') updates.layer = layer;
     if (!areaProp && searchParams.has('filter')
       && (param('filter', ['all', 'harbour', 'coast'] as const) === null
-        || searchParams.get('filter') === 'all')) updates.filter = null;
+        || searchParams.get('filter') === 'all'
+        || !areaOptions.includes(searchParams.get('filter') as Area))) updates.filter = null;
     if (Object.keys(updates).length) writeParams(updates);
     // writeParams/param are recreated per render; the params are the input.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -255,6 +265,11 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
   }
 
   if (!sel) return null;
+  // Timeline readout follows the series the shown spots are scored
+  // from: surf pins read the coast point, so a harbour-wind readout
+  // above them contradicted their scores (Wellington: 22 kn harbour
+  // vs 8 kn coast in the same northerly). All/downwind keep harbour.
+  const readout = show === 'surf' ? coastByTime.get(sel.time.getTime()) ?? sel : sel;
   return (
     <div className="map-mode">
       <MapBoundary fallback={<div className="map-full map-unavailable">Map unavailable — reload the page to retry, or switch back to the list.</div>}>
@@ -301,10 +316,10 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
               : ['downwind', 'surf', 'all']) as readonly MapShow[]} value={show}
             onChange={(v) => startTransition(() => setShow(v))}
             label="Spots to show" labels={MAP_SHOW_LABELS} />
-          {(show === 'downwind' || show === 'all') && (
+          {(show === 'downwind' || show === 'all') && areaOptions.length > 2 && (
             <>
               <span className="map-options-label">Downwind area</span>
-              <Segmented options={['all', 'harbour', 'coast'] as const} value={area}
+              <Segmented options={areaOptions} value={area}
                 onChange={(v) => startTransition(() => setArea(v))} label="Downwind area filter" />
             </>
           )}
@@ -340,7 +355,7 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
         <div className="timeline-main">
           <div className="timeline-label">
             <strong>{fmtDayLabel(sel.time)} {fmtHour(sel.time)}</strong>
-            <span>{Math.round(sel.windKn)} kn {compass(sel.windDir)}{tideKnown(sel) ? ` · tide ${sel.tide}` : ''}{sel.isDay ? '' : ' · night'}</span>
+            <span>{Math.round(readout.windKn)} kn {compass(readout.windDir)}{tideKnown(readout) ? ` · tide ${readout.tide}` : ''}{readout.isDay ? '' : ' · night'}</span>
           </div>
           <input type="range" min={0} max={maxIdx} value={idx} aria-label="Forecast time"
             aria-valuetext={`${fmtDayLabel(sel.time)} ${fmtHour(sel.time)}`}

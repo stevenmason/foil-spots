@@ -35,7 +35,10 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <PersistQueryClientProvider
       client={queryClient}
-      persistOptions={{ persister, maxAge: 6 * 3600_000, buster: 'v4' }}
+      // v5: forecast/wind-grid query keys gained the location slug
+      // (Wellington); the old unkeyed entries would otherwise linger
+      // in the persisted cache as orphans.
+      persistOptions={{ persister, maxAge: 6 * 3600_000, buster: 'v5' }}
     >
       <App />
     </PersistQueryClientProvider>
