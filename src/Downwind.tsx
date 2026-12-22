@@ -16,7 +16,7 @@ import {
   accessNote, bestWindow, byRankPeak, contextScore, isScoreSort, sortBoards, sortDay,
   type RunBoard,
 } from './daylogic';
-import { pickVerdict, rankVerdictWindows, verdictWord } from './verdict';
+import { pickVerdict, rankVerdictWindows, secondWindowWhen, verdictWord } from './verdict';
 import Tabs from './Tabs';
 import { LiveHarbourLink, compass, ft, periodText, tideKnown, tideSince } from './conditions';
 import { cssVar, type TokenName } from './theme';
@@ -207,7 +207,7 @@ export default function Downwind({ location }: { location: LocationConfig }) {
                 {second && (
                   <span className="verdict-second">
                     Second window: {second.run.name}, {second.scored.score} ·{' '}
-                    {fmtDayLabel(second.scored.hour.time)} {fmtHour(second.start.hour.time)}–{fmtHour(new Date(second.end.hour.time.getTime() + HOUR_MS))}
+                    {secondWindowWhen(v.hour, second)}
                     {accessNote(second.run, true) && <> · <span className="access-note">{accessNote(second.run, true)}</span></>}
                   </span>
                 )}

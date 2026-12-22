@@ -31,6 +31,17 @@ export function rankVerdictWindows(
       || b.scored.score - a.scored.score);
 }
 
+// Second-window time text ("2pm–3pm"), with a day label only when
+// it falls on a different day from the verdict's — the verdict line
+// already names the day ("Best tomorrow: … 3pm–8pm"), so repeating
+// it ("Second window: … Tomorrow 2pm–3pm") read as a different day.
+export function secondWindowWhen(verdictHour: Hour, second: DayWindow): string {
+  const range = `${fmtHour(second.start.hour.time)}–${fmtHour(new Date(second.end.hour.time.getTime() + HOUR_MS))}`;
+  return dayKey(second.scored.hour.time) === dayKey(verdictHour.time)
+    ? range
+    : `${fmtDayLabel(second.scored.hour.time)} ${range}`;
+}
+
 export interface VerdictPick {
   label: string;
   run: Run;
