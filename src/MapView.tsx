@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { Run } from './runs';
+import { displayPath, metersPerPixel } from './run-path';
 import { light } from './scoring';
 import { meanWindSpeed, sampleWind, windParticleDensity, type WindGrid } from './windgrid';
 import { resolveToken, scoreToken, tokenAlpha, type TokenName } from './theme';
@@ -53,6 +54,7 @@ const setLazyPopupContent = <T extends L.Layer>(layer: T, content: () => string)
 // Per-run Leaflet layers kept together, rather than stashing extra
 // properties on the polyline objects with `as any`.
 interface RunLayers {
+  run: Run;
   line: L.Polyline;
   hit: L.Polyline;
   start: L.CircleMarker;
@@ -142,6 +144,21 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
   useEffect(() => {
     if (!ref.current) return;
     tearingDownRef.current = false; // StrictMode remount after teardown
+    // Offset lines (run.mapOffsetPx) are separated by screen
+    // pixels, so their lat/lngs depend on zoom: redraw line + hit
+    // line together whenever zoom settles, keeping taps on the
+    // line the user sees. Reads refs only, so the handler
+    // registered at map creation stays valid across renders.
+    const refreshOffsetLines = () => {
+      const m = mapRef.current;
+      if (!m) return;
+      for (const entry of linesRef.current.values()) {
+        if (!entry.run.mapOffsetPx) continue;
+        const drawn = displayPath(entry.run, metersPerPixel(entry.run.path[0][0], m.getZoom()));
+        entry.line.setLatLngs(drawn);
+        entry.hit.setLatLngs(drawn);
+      }
+    };
     if (!mapRef.current) {
       mapRef.current = L.map(ref.current, { zoomControl: false,
         // No CSS zoom animation: leaving for the list mid-animation
@@ -153,6 +170,7 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
         maxZoom: 17,
       }).addTo(mapRef.current);
+      mapRef.current.on('zoomend', refreshOffsetLines);
       // Container is fixed full-screen; Leaflet's own resize listener
       // handles orientation/window changes after this first settle.
       setTimeout(() => mapRef.current?.invalidateSize(), 50);
@@ -170,7 +188,10 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
       const color = resolveToken(scoreToken(light(score)));
       let entry = linesRef.current.get(run.id);
       if (!entry) {
-        const line = L.polyline(run.path, { weight: 5, opacity: 0.95 }).addTo(map);
+        // Smoothed (and sideways-offset where the run declares it)
+        // display line; hit line below uses the identical geometry.
+        const drawn = displayPath(run, metersPerPixel(run.path[0][0], map.getZoom()));
+        const line = L.polyline(drawn, { weight: 5, opacity: 0.95 }).addTo(map);
         const bindLazy = (layer: L.Polyline) => {
           const content = (): string => linesRef.current.get(run.id)?.html ?? '';
           // Autopan clear of the centred controls (top) and timeline
@@ -206,15 +227,18 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
         bindLazy(line);
         // A 5px line is a hard tap target on a phone; an invisible wider
         // line underneath carries the same popup.
-        const hit = L.polyline(run.path, { weight: 22, opacity: 0 }).addTo(map);
+        const hit = L.polyline(drawn, { weight: run.mapHitPx ?? 22, opacity: 0 }).addTo(map);
         bindLazy(hit);
         // Non-interactive: the start dot sits on top of the hit line and
-        // would otherwise swallow taps meant to open the popup.
+        // would otherwise swallow taps meant to open the popup. The
+        // offset tapers to zero at the start, so the dot stays on
+        // the true endpoint and on the drawn line.
         const start = L.circleMarker(run.path[0], { radius: 5, fillOpacity: 1, interactive: false });
         start.addTo(map);
-        entry = { line, hit, start, html: popupHtml };
+        entry = { run, line, hit, start, html: popupHtml };
         linesRef.current.set(run.id, entry);
       }
+      entry.run = run;
       entry.html = popupHtml;
       entry.line.setStyle({ color });
       entry.start.setStyle({ color, fillColor: color });
@@ -338,6 +362,10 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
         paddingBottomRight: [showLabels && pins.length ? 90 : 30, showLabels ? 112 : 140],
         maxZoom: runs.length ? undefined : 14,
       });
+      // fitBounds may have changed zoom under the offset lines;
+      // zoomend will also fire, but refresh now so the first paint
+      // at the fitted zoom already has the right separation.
+      refreshOffsetLines();
       if (wasOpen && reopenId) {
         requestAnimationFrame(() => reopenPopup(reopenId));
       }

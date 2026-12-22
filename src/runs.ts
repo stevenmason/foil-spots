@@ -36,6 +36,16 @@ export interface Run {
   // [lat, lng] line for the map view, from the Spot Guide's KML export
   // (coast lines re-oriented so the first point is the start).
   path: [number, number][];
+  // Draw the map line this many screen pixels to the left of travel
+  // (run-path.ts displayPath) so it stays visible where it overlaps
+  // another run's line. Display only — path stays the true line,
+  // and the offset tapers to zero at both endpoints.
+  mapOffsetPx?: number;
+  // Narrower invisible tap-target line (default 22 px). Runs that
+  // overlap another line need this: at 22 px wide (±11) the
+  // topmost hit line swallows taps meant for a line 9 px away, so
+  // one of the pair becomes unclickable where they run together.
+  mapHitPx?: number;
 }
 
 const coast = (min = 310): RunVariant[] => [
@@ -100,12 +110,19 @@ export const RUNS: Run[] = [
 // Wellington runs are logged in 25 kn+ and the harbour needs wind
 // to build fetch bumps; tide weight is lower (see RunVariant).
 export const WELLINGTON_RUNS: Run[] = [
-  { id: 'kau-bay-seatoun', path: [[-41.295, 174.838], [-41.305, 174.840], [-41.315, 174.838], [-41.322, 174.836]], name: 'Kau Bay → Seatoun', area: 'harbour', distanceKm: '4.5', notes: 'Most popular Wellington harbour run in a northerly. Road alongside the whole way with bailout options; does not cross the ferry channel.',
+  { id: 'kau-bay-seatoun', mapHitPx: 14, path: [[-41.295, 174.838], [-41.305, 174.840], [-41.315, 174.838], [-41.322, 174.836]], name: 'Kau Bay → Seatoun', area: 'harbour', distanceKm: '4.5', notes: 'Most popular Wellington harbour run in a northerly. Road alongside the whole way with bailout options; does not cross the ferry channel.',
     variants: [{ windMin: 300, windMax: 390, windOptMin: 330, windOptMax: 370, minWindKn: 12, tide: 'incoming', tideOffsetH: 1, tideWeight: 0.2 }] },
-  { id: 'petone-eastbourne', path: [[-41.224, 174.875], [-41.240, 174.885], [-41.260, 174.895], [-41.280, 174.898], [-41.290, 174.897]], name: 'Petone → Eastbourne', area: 'harbour', distanceKm: '8.3', notes: 'The classic northerly harbour run, heavily logged on DWLeaderboard in 25 kn+. Crosses ferry routes — watch vessel movements.',
+  { id: 'petone-eastbourne', mapHitPx: 14, path: [[-41.224, 174.875], [-41.240, 174.885], [-41.260, 174.895], [-41.280, 174.898], [-41.290, 174.897]], name: 'Petone → Eastbourne', area: 'harbour', distanceKm: '8.3', notes: 'The classic northerly harbour run, heavily logged on DWLeaderboard in 25 kn+. Crosses ferry routes — watch vessel movements.',
     variants: [{ windMin: 280, windMax: 360, windOptMin: 300, windOptMax: 340, minWindKn: 15, tide: 'incoming', tideOffsetH: 1, tideWeight: 0.2 }] },
-  { id: 'eastbourne-petone', path: [[-41.290, 174.897], [-41.280, 174.898], [-41.260, 174.895], [-41.240, 174.885], [-41.224, 174.875]], name: 'Eastbourne → Petone', area: 'harbour', distanceKm: '8.3', notes: 'Southerly reverse of the classic run. Cold southerlies can build quickly — check the forecast before committing.',
+  // mapOffsetPx: this reverse shares its geometry with Petone →
+  // Eastbourne, so without an offset one line hides the other
+  // entirely. Left of travel here is west, out in the harbour.
+  { id: 'eastbourne-petone', mapOffsetPx: 9, mapHitPx: 14, path: [[-41.290, 174.897], [-41.280, 174.898], [-41.260, 174.895], [-41.240, 174.885], [-41.224, 174.875]], name: 'Eastbourne → Petone', area: 'harbour', distanceKm: '8.3', notes: 'Southerly reverse of the classic run. Cold southerlies can build quickly — check the forecast before committing.',
     variants: [{ windMin: 140, windMax: 220, windOptMin: 160, windOptMax: 200, minWindKn: 15, tide: 'outgoing', tideOffsetH: 1, tideWeight: 0.2 }] },
-  { id: 'petone-seatoun', path: [[-41.224, 174.872], [-41.250, 174.855], [-41.280, 174.845], [-41.305, 174.840], [-41.322, 174.836]], name: 'Petone → Seatoun', area: 'harbour', distanceKm: '12', notes: 'Windy City Downwind course in a northerly. Long harbour crossing past the entrance — experienced riders, watch ferries and shipping.',
+  // mapOffsetPx (Steven, 22 Dec 2026): the approach to Seatoun
+  // shares its last stretch with Kau Bay → Seatoun, so this line
+  // sits slightly to the side — left of travel is east, out in the
+  // harbour — and both stay visible. Tapers onto the beach.
+  { id: 'petone-seatoun', mapOffsetPx: 9, mapHitPx: 14, path: [[-41.224, 174.872], [-41.250, 174.855], [-41.280, 174.845], [-41.305, 174.840], [-41.322, 174.836]], name: 'Petone → Seatoun', area: 'harbour', distanceKm: '12', notes: 'Windy City Downwind course in a northerly. Long harbour crossing past the entrance — experienced riders, watch ferries and shipping.',
     variants: [{ windMin: 320, windMax: 400, windOptMin: 340, windOptMax: 380, minWindKn: 15, tide: 'incoming', tideOffsetH: 1, tideWeight: 0.2 }] },
 ];

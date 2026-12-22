@@ -5,6 +5,7 @@ import L from 'leaflet';
 // MapView's stylesheet having been loaded first.
 import 'leaflet/dist/leaflet.css';
 import type { Run } from './runs';
+import { smoothPath } from './run-path';
 import { resolveToken, type TokenName } from './theme';
 
 // Small static map shown in an expanded run card: the run line with
@@ -29,7 +30,10 @@ export default function MiniMap({ run, token }: { run: Run; token: TokenName }) 
       attribution: '© OpenStreetMap contributors',
     }).addTo(map);
     const color = resolveToken(token); // Leaflet needs a concrete colour, not var()
-    const line = L.polyline(run.path, { color, weight: 4, opacity: 0.95 }).addTo(map);
+    // Same smoothing as the main map, but no lateral offset: a
+    // single run has nothing to separate from, so the mini-map
+    // shows the true line (endpoints exact either way).
+    const line = L.polyline(smoothPath(run.path), { color, weight: 4, opacity: 0.95 }).addTo(map);
     L.circleMarker(run.path[0], { radius: 5, color, fillColor: color, fillOpacity: 1 }).addTo(map);
     L.circleMarker(run.path[run.path.length - 1], {
       radius: 5, color: resolveToken('bg'), fillColor: resolveToken('white'), fillOpacity: 1, weight: 2,
