@@ -286,6 +286,12 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
     ? (selectedSurfId ? spotByTime.get(selectedSurfId)?.get(sel.time.getTime()) : undefined)
       ?? coastByTime.get(sel.time.getTime()) ?? sel
     : sel;
+  // A lake has no tide to read out: Auckland's only pump spot is
+  // Lake Pupuke (tideWeight 0), and "20 kn W · tide outgoing" above
+  // its pin contradicted the popup's "No tide or current (lake)".
+  const readoutTide = !(show === 'pump'
+    && location.pumpSpots.length > 0
+    && location.pumpSpots.every((s) => s.tideWeight === 0));
   return (
     <div className="map-mode">
       <MapBoundary fallback={<div className="map-full map-unavailable">Map unavailable — reload the page to retry, or switch back to the list.</div>}>
@@ -371,7 +377,7 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
         <div className="timeline-main">
           <div className="timeline-label">
             <strong>{fmtDayLabel(sel.time)} {fmtHour(sel.time)}</strong>
-            <span>{Math.round(readout.windKn)} kn {compass(readout.windDir)}{tideKnown(readout) ? ` · tide ${readout.tide}` : ''}{readout.isDay ? '' : ' · night'}</span>
+            <span>{Math.round(readout.windKn)} kn {compass(readout.windDir)}{readoutTide && tideKnown(readout) ? ` · tide ${readout.tide}` : ''}{readout.isDay ? '' : ' · night'}</span>
           </div>
           <input type="range" min={0} max={maxIdx} value={idx} aria-label="Forecast time"
             aria-valuetext={`${fmtDayLabel(sel.time)} ${fmtHour(sel.time)}`}

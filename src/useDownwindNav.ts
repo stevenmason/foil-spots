@@ -151,6 +151,14 @@ export function useDownwindNav(dataReady: boolean, runs: Run[]) {
     put('run', openId);
     if (desired.toString() !== searchParams.toString()) {
       setSearchParams(desired, { replace: true });
+      // Don't boot yet: seed must stay alive until the canonical URL
+      // actually lands. Booting in the same commit re-rendered with
+      // the old (clean) searchParams but seed off, so view/filter/
+      // sort fell back to defaults and this effect overwrote the
+      // pending canonicalisation — a stored map view + stored
+      // swell layer (the layer exception keeps writing) landed on
+      // the list with only ?layer=swell in the URL.
+      return;
     }
     if (!booted) setBooted(true);
   }, [searchParams, view, filter, sort, layer, openId, setSearchParams, booted]);
