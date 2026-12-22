@@ -84,7 +84,11 @@ export function bestSummary(data: ForecastData, now: number, loc: LocationConfig
       when: windows.length ? v.when : `${dayLabel(v.hour.time, now)} ${v.when}`,
       conditions: `${Math.round(v.hour.windKn)} kn ${compass(v.hour.windDir)}`
         + (v.hour.gustKn - v.hour.windKn >= 8 ? ` · gusts ${Math.round(v.hour.gustKn)} kn` : '')
-        + (tideKnown(v.hour) ? ` · ${v.hour.tide} tide` : ''),
+        // Coast runs ignore tide in scoring (swell is their second
+        // input); naming the tide there implies it earned the score.
+        + (v.run.area === 'coast'
+          ? ` · swell ${ft(Math.sqrt(v.hour.swells.reduce((a, c) => a + c.heightM ** 2, 0)))}`
+          : tideKnown(v.hour) ? ` · ${v.hour.tide} tide` : ''),
       note: accessNote(v.run, true),
       href: `/${loc.slug}/downwind?run=${v.run.id}`,
     });

@@ -142,7 +142,7 @@ export const WELLINGTON_RUNS: Run[] = [
 // the harbour run carries tideWeight 0.3 (Auckland's range is big,
 // ~2.9 m springs, but the Waitematā is wide and fetch-driven).
 export const AUCKLAND_RUNS: Run[] = [
-  { id: 'orewa-army-bay', mapHitPx: 14, path: [[-36.585, 174.695], [-36.580, 174.730], [-36.585, 174.765], [-36.597, 174.799]], name: 'Orewa → Army Bay', area: 'coast', distanceKm: '10', notes: 'Whangaparāoa Peninsula run in a westerly, along the south side of the peninsula. Plenty of entry/exit beaches to shorten it; cliffs wrap the wind around points.',
+  { id: 'orewa-army-bay', mapHitPx: 14, path: [[-36.585, 174.695], [-36.580, 174.730], [-36.585, 174.765], [-36.597, 174.799]], name: 'Orewa → Army Bay', area: 'coast', distanceKm: '10', notes: 'Whangaparāoa Peninsula run in a westerly, along the north side of the peninsula to north-facing Army Bay. Plenty of entry/exit beaches to shorten it; cliffs wrap the wind around points.',
     variants: [{ windMin: 230, windMax: 320, windOptMin: 250, windOptMax: 295, minWindKn: 12, tide: 'any' }] },
   // mapOffsetPx: reverse shares geometry with Orewa → Army Bay;
   // left of travel here is south, offshore, so both lines show.

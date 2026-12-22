@@ -231,7 +231,9 @@ export default function Downwind({ location }: { location: LocationConfig }) {
                 <span className="verdict-line">{v.label}: <strong className={light(v.score)}>{v.run.name}, {v.score}</strong> · {v.when}</span>
                 <span className="verdict-sub">
                   {Math.round(v.hour.windKn)} kn {compass(v.hour.windDir)}
-                  {tideKnown(v.hour) ? ` on the ${v.hour.tide} tide` : ''}
+                  {v.run.area === 'coast'
+                    ? ` · swell ${ft(Math.sqrt(v.hour.swells.reduce((a, c) => a + c.heightM ** 2, 0)))}`
+                    : tideKnown(v.hour) ? ` on the ${v.hour.tide} tide` : ''}
                   {v.hour.gustKn - v.hour.windKn >= 8 ? ` · gusts ${Math.round(v.hour.gustKn)} kn (score uses sustained wind)` : ''}
                   {/* Verdict/second are always rankScore-ordered, so
                       the marker always claims the −20 here: it

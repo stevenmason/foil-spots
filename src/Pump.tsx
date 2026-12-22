@@ -176,10 +176,12 @@ export default function Pump({ location }: { location: LocationConfig }) {
       <p class="tip-time">${fmtDayLabel(h.time)} ${fmtHour(h.time)}</p>
       <ul>
         <li>${arrow(h.windDir, h.windKn, 30, 'accent-2')} Wind ${Math.round(h.windKn)} kn ${compass(h.windDir)} (${Math.round(h.windDir)}°), gusting ${Math.round(h.gustKn)} kn</li>
-        <li>${tideKnownShared(h)
-          ? `<span class="tide-gauge"><span class="tide-fill" style="height:${tidePct}%"></span><span class="tide-arrow">${h.tide === 'incoming' ? '▲' : '▼'}</span></span>
+        <li>${spot.tideWeight === 0
+          ? 'No tide or current (lake)'
+          : tideKnownShared(h)
+            ? `<span class="tide-gauge"><span class="tide-fill" style="height:${tidePct}%"></span><span class="tide-arrow">${h.tide === 'incoming' ? '▲' : '▼'}</span></span>
           Tide ${h.tide}${tideSince(h) ? ` · ${tideSince(h)}` : ''} · ${h.seaLevelM.toFixed(1)} m`
-          : 'Tide unknown'}</li>
+            : 'Tide unknown'}</li>
       </ul>
       <ul class="tip-why">${pumpWhy(spot, h).map((w) => `<li>${esc(w)}</li>`).join('')}</ul>`;
     el.style.display = 'block';
@@ -399,7 +401,7 @@ export default function Pump({ location }: { location: LocationConfig }) {
                       token={scoreToken(light(best?.score ?? 0))} />
                   </Suspense>
                 </MapBoundary>
-                {best && <p className="meta">Best upcoming {fmtDayLabel(best.hour.time)} {windowText(scored, best, now)} · {Math.round(best.hour.windKn)} kn {compass(best.hour.windDir)} · tide {best.hour.tide}{tideSince(best.hour) ? ` (${tideSince(best.hour)})` : ''} · score {best.score}</p>}
+                {best && <p className="meta">Best upcoming {fmtDayLabel(best.hour.time)} {windowText(scored, best, now)} · {Math.round(best.hour.windKn)} kn {compass(best.hour.windDir)}{spot.tideWeight > 0 ? <> · tide {best.hour.tide}{tideSince(best.hour) ? ` (${tideSince(best.hour)})` : ''}</> : ' · no tide or current'} · score {best.score}</p>}
                 {best && pumpWhy(spot, best.hour).map((w) => <p key={w}>{w}</p>)}
                 <p>{pumpIdealText(spot)}</p>
                 <p>{spot.notes}</p>

@@ -156,23 +156,27 @@ describe('Wellington station (LINZ 071)', () => {
 });
 
 describe('Auckland LINZ tide (station 070)', () => {
-  it('matches published Auckland/Orewa predictions for 22–23 Dec 2026', () => {
-    // NIWA predictions via CamJam Orewa/Takapuna, 22 Dec 2026:
-    // high 18:03 2.6 m; 23 Dec low 00:23 0.3, high 06:49 2.9,
-    // low 13:00 0.6. Orewa is a secondary port a few minutes off
-    // Auckland standard port, hence the wider tolerance.
-    const got = tideExtremaBetween(nzdt(2026, 12, 22, 13, 0), nzdt(2026, 12, 23, 18, 0), 'auckland');
+  it('matches LINZ Auckland standard-port predictions for 22–23 Dec 2026', () => {
+    // LINZ daily predictions, Auckland (standard port), checked
+    // 22 Dec 2026: 22 Dec low 12:11 0.9 m, high 18:26 3.1 m;
+    // 23 Dec high 07:08 3.2 m. (An earlier version of this test
+    // compared against Orewa secondary-port values with a loose
+    // 25 min / 0.5 m tolerance, which would have hidden a real
+    // constituent error; against the standard port the harmonic
+    // model lands within ~1 min / 0.06 m.)
+    const got = tideExtremaBetween(nzdt(2026, 12, 22, 9, 0), nzdt(2026, 12, 23, 9, 0), 'auckland');
     const expected = [
-      { time: nzdt(2026, 12, 22, 18, 3), type: 'high' as const, heightM: 2.6 },
-      { time: nzdt(2026, 12, 23, 0, 23), type: 'low' as const, heightM: 0.3 },
-      { time: nzdt(2026, 12, 23, 6, 49), type: 'high' as const, heightM: 2.9 },
-      { time: nzdt(2026, 12, 23, 13, 0), type: 'low' as const, heightM: 0.6 },
+      { time: nzdt(2026, 12, 22, 12, 11), type: 'low' as const, heightM: 0.9 },
+      { time: nzdt(2026, 12, 22, 18, 26), type: 'high' as const, heightM: 3.1 },
+      { time: nzdt(2026, 12, 23, 7, 8), type: 'high' as const, heightM: 3.2 },
     ];
-    expect(got).toHaveLength(expected.length);
-    got.forEach((m, i) => {
+    // A low falls between the two highs; check the named extrema
+    // in order rather than pinning the whole sequence.
+    const named = [got[0], got[1], got[got.length - 1]];
+    named.forEach((m, i) => {
       expect(m.type).toBe(expected[i].type);
-      expect(Math.abs(m.time.getTime() - expected[i].time.getTime()) / 60_000).toBeLessThanOrEqual(25);
-      expect(Math.abs(m.heightM - expected[i].heightM)).toBeLessThanOrEqual(0.5); // chart-datum/secondary-port offset
+      expect(Math.abs(m.time.getTime() - expected[i].time.getTime()) / 60_000).toBeLessThanOrEqual(5);
+      expect(Math.abs(m.heightM - expected[i].heightM)).toBeLessThanOrEqual(0.15);
     });
   });
 
