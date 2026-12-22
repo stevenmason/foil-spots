@@ -18,7 +18,14 @@ import { compass, ft, periodText, tideKnown, tideSince } from './conditions';
 // lines, surf pins, pump pins on one map) and the list strip
 // tooltips, so every surface explains a score in the same words.
 // Extracted from Downwind/Pump/Surf when the map unified (22 Dec
-// 2026); the wording is theirs, unchanged.
+// 2026).
+//
+// One fact, once (Steven, 22 Dec 2026 — Lake Pupuke's popup named
+// its wind and "no tide" twice each): the conditions list on each
+// popup/tooltip (and the meta line on expanded cards) carries the
+// facts; the why-lines below carry only the judgement on those
+// facts — ideal/poor, inside/outside the window, what the spot
+// wants — never a restatement of the numbers above them.
 
 export type MapDiscipline = 'downwind' | 'surf' | 'pump';
 export type MapShow = MapDiscipline | 'all';
@@ -47,13 +54,16 @@ export function downwindWhy(run: Run, s: ScoredHour): string[] {
   const out: string[] = [];
   const dirFit = directionVsIdeal(h.windDir, s.variant);
   const idealRange = `ideal ${dirFit.idealMin}–${dirFit.idealMax}°`;
-  out.push(`Direction ${directionWord(dirFit.outsideDeg)} — ${Math.round(h.windDir)}° ${compass(h.windDir)}, ${
+  out.push(`Direction ${directionWord(dirFit.outsideDeg)} — ${
     dirFit.outsideDeg === 0 ? `inside ${idealRange}` : `${Math.round(dirFit.outsideDeg)}° outside ${idealRange}`}`);
-  out.push(`Strength ${strengthWord(h.windKn, s.variant.minWindKn)} — ${Math.round(h.windKn)} kn (gusting ${Math.round(h.gustKn)})`);
+  const strength = strengthWord(h.windKn, s.variant.minWindKn);
+  out.push(`Strength ${strength}${strength === 'ideal' || strength === 'good' ? '' : ` — this run wants ${s.variant.minWindKn}+ kn`}`);
   if (run.area === 'coast') {
     const comps = h.swells.filter((c) => c.kind !== 'wind');
     // Rank by scoring's own penalty, so the component named here is
-    // the one that actually cost the points.
+    // the one that actually cost the points. Naming which component
+    // is the judgement; its height/direction are in the conditions
+    // list above, so they are not repeated here.
     const worst = comps.reduce((a, c) => {
       const d = Math.abs(((c.dir - h.windDir + 540) % 360) - 180);
       const penalty = swellComponentPenalty(c.heightM, c.dir, h.windDir);
@@ -61,15 +71,18 @@ export function downwindWhy(run: Run, s: ScoredHour): string[] {
     }, { c: comps[0], d: 0, penalty: -1 });
     if (worst.c) {
       const diff = Math.round(worst.d);
-      out.push(`Swell ${partWord(s.parts.swell)} — ${worst.c.kind} ${ft(worst.c.heightM)} ${compass(worst.c.dir)}, ${diff}° off the wind${diff > 60 ? ', bumps hard to read' : ', lining up with the run'}`);
+      const label = worst.c.kind === 'primary' ? 'Swell' : 'Swell 2';
+      out.push(`Swell ${partWord(s.parts.swell)} — ${label} ${diff}° off the wind${diff > 60 ? ', bumps hard to read' : ', lining up with the run'}`);
     }
   } else if (!tideKnown(h)) {
-    out.push('Tide unknown — no sea-level data for this hour, scored neutrally');
+    out.push('Scored neutrally — no tide data for this hour');
   } else {
-    const sinceText = tideSince(h);
     const since = h.tide === 'incoming' ? h.hoursSinceLow : h.hoursSinceHigh;
     const building = s.variant.tide === h.tide && since < (s.variant.tideOffsetH ?? 2);
-    out.push(`Tide ${downwindTideWord(s.parts.tide, building, since)} — ${h.tide}${sinceText ? `, ${sinceText}` : ''}${building ? ' (current still building after slack)' : s.parts.tide >= 60 ? ' (wind against tide, bumps stack up)' : ''}`);
+    const word = downwindTideWord(s.parts.tide, building, since);
+    out.push(`Tide ${word} — ${building ? 'current still building after slack'
+      : s.parts.tide >= 60 ? 'wind against tide, bumps stack up'
+      : `this run wants the ${s.variant.tide} tide`}`);
   }
   if (!h.isDay) out.push('Night — excluded from best windows');
   return out;
@@ -82,8 +95,10 @@ export function downwindPopup(run: Run, s: ScoredHour, slug: string): string {
       `${s.variantLabel ? ` · ${esc(s.variantLabel)}` : ''}${run.distanceKm ? ` · ${run.distanceKm} km` : ''}`)}
     <ul>
       <li>Wind ${Math.round(h.windKn)} kn ${compass(h.windDir)} (${Math.round(h.windDir)}°), gusting ${Math.round(h.gustKn)} kn</li>
-      ${run.area === 'coast' ? h.swells.map((c) => `<li>${c.kind === 'wind' ? 'Wind wave' : c.kind === 'primary' ? 'Swell' : 'Swell 2'} ${ft(c.heightM)} ${compass(c.dir)}${periodText(c.periodS)}</li>`).join('') : ''}
-      <li>${tideKnown(h) ? `Tide ${h.tide}${tideSince(h) ? ` · ${tideSince(h)}` : ''}` : 'Tide unknown'}</li>
+      ${run.area === 'coast' ? h.swells.map((c) => `<li>${c.kind === 'wind' ? 'Wind wave' : c.kind === 'primary' ? 'Swell' : 'Swell 2'} ${ft(c.heightM)} ${compass(c.dir)}${periodText(c.periodS)}</li>`).join('')
+        // Coast runs ignore tide in scoring; naming it here implies
+        // it earned the score (same rule as verdict/Best today).
+        : `<li>${tideKnown(h) ? `Tide ${h.tide}${tideSince(h) ? ` · ${tideSince(h)}` : ''}` : 'Tide unknown'}</li>`}
     </ul>
     <div class="tip-bars">${bar('Direction', s.parts.direction)}${bar('Strength', s.parts.strength)}${run.area === 'coast' ? bar('Swell', s.parts.swell) : bar('Tide', s.parts.tide)}</div>
     <ul class="tip-why">${downwindWhy(run, s).map((w) => `<li>${esc(w)}</li>`).join('')}</ul>
@@ -102,23 +117,36 @@ export function pumpWhy(spot: Spot, h: Hour): string[] {
     : 'strong — poor everywhere';
   const dirNote = windDirectionNote(spot, h);
   const out = [
-    `Wind ${windWord} — ${Math.round(h.windKn)} kn ${compass(h.windDir)} (${Math.round(h.windDir)}°), gusting ${Math.round(h.gustKn)} kn${
+    `Wind ${windWord}${
       dirNote === 'good' ? ' · good direction for this spot'
       : dirNote === 'bad' ? ' · bad direction for this spot' : ''}`,
   ];
   if (spot.tideWeight === 0) {
-    // Tide not scored at this spot (Lake Pupuke — a lake): naming
-    // the harbour tide would mislead.
-    out.push('No tide or current at this spot');
+    // Tide not scored at this spot (Lake Pupuke — a lake): the
+    // conditions list / card meta already says "no tide or
+    // current" once; a why-line repeating it was Steven's report.
   } else if (!tideKnown(h)) {
-    out.push('Tide unknown — no sea-level data for this hour, scored neutrally');
+    out.push('Scored neutrally — no tide data for this hour');
   } else {
-    const sinceText = tideSince(h);
-    const pref = spot.tide === 'high-only' ? 'best at high, too shallow at low'
-      : spot.tide === 'slack-best' ? 'slack tide is best, running tide hurts'
-      : spot.tide === 'high-best' ? 'near high is best, any tide works'
-      : 'any tide';
-    out.push(`Tide ${h.tide}${sinceText ? `, ${sinceText}` : ''} — ${pref}`);
+    // Judgement on where the tide sits for this spot, not the tide
+    // fact itself (conditions list / card meta carry that).
+    // Distances as in scoring: relevant "since", other extremum
+    // ~6.2h minus it.
+    const since = h.tide === 'incoming' ? h.hoursSinceLow : h.hoursSinceHigh;
+    const distLow = h.tide === 'incoming' ? since : Math.max(0, 6.2 - since);
+    const distHigh = h.tide === 'incoming' ? Math.max(0, 6.2 - since) : since;
+    const distSlack = Math.min(distLow, distHigh);
+    out.push(spot.tide === 'high-only'
+      ? distHigh <= 1 ? 'Near high tide — best depth here'
+        : distLow <= 1 ? 'Near low tide — too shallow here'
+        : 'Away from high tide — depth limited here'
+      : spot.tide === 'slack-best'
+        ? distSlack <= 1 ? 'Near slack tide — best here'
+          : distSlack >= 2 ? 'Running tide — hurts here, slack is best'
+          : 'Tide starting to run — slack is best here'
+        : spot.tide === 'high-best'
+          ? distHigh <= 1 ? 'Near high tide — best here' : 'Any tide works here, near high is best'
+          : 'Any tide works here');
   }
   if (!h.isDay) out.push('Night — excluded from best windows');
   return out;
@@ -186,17 +214,28 @@ export function surfWhy(spot: SurfSpot, s: SurfScoredHour, tideHatM: number): st
   const lines: string[] = [];
   if (s.dominant) {
     const outside = degreesOutsideWindow(s.dominant.dir, spot.swellDirIdealDeg);
+    // Effective height is derived (exposure-scaled), not in the
+    // conditions list, so it stays; the raw direction/period are
+    // in that list and are not repeated.
     lines.push(
-      `Swell ${swellSizeWord(spot, s.effectiveSwellM)} — ${ft(s.effectiveSwellM)} effective`
-      + ` from ${compass(s.dominant.dir)}${periodText(s.dominant.periodS)},`
+      `Swell ${swellSizeWord(spot, s.effectiveSwellM)} — ${ft(s.effectiveSwellM)} effective,`
       + ` ${outside === 0 ? `inside ideal ${swellWindowText(spot)}` : `${Math.round(outside)}° ${swellDirectionWord(outside)} (${swellWindowText(spot)})`}`,
     );
   } else {
     lines.push('Swell too small — no swell component in the forecast');
   }
-  lines.push(`Wind ${s.windClass} — ${Math.round(h.windKn)} kn ${compass(h.windDir)}`
-    + ` (offshore is ${compass(spot.offshoreDirDeg)})`);
-  lines.push(`Tide — ${surfTideWord(spot, h, tideHatM)}${tideKnown(h) && tideSince(h) ? `, ${tideSince(h)}` : ''}`);
+  // Wind class is already in the conditions list / card meta, so
+  // this line adds only what the class means for the face — plus
+  // the strong-offshore caveat the class alone hides.
+  const face = s.windClass === 'glassy' ? 'glassy — clean faces'
+    : s.windClass === 'offshore' ? (h.windKn > spot.strongOffshoreKn
+        ? 'offshore, but strong enough to hold waves up' : 'offshore — clean faces')
+    : s.windClass === 'cross-offshore' ? 'cross-offshore — mostly clean'
+    : s.windClass === 'cross-shore' ? 'cross-shore — some texture on the face'
+    : s.windClass === 'cross-onshore' ? 'cross-onshore — choppy'
+    : 'onshore — choppy, bumps hard to read';
+  lines.push(`Wind ${face} (offshore is ${compass(spot.offshoreDirDeg)})`);
+  lines.push(`Tide — ${surfTideWord(spot, h, tideHatM)}`);
   if (!h.isDay) lines.push('Night — excluded from best windows');
   return lines;
 }

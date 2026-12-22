@@ -63,7 +63,9 @@ export const SPOTS: Spot[] = [
 export const AUCKLAND_PUMP_SPOTS: Spot[] = [
   { name: 'Lake Pupuke', lat: -36.780, lng: 174.766, tide: 'any',
     tideWeight: 0, currentDrop: 0, currentGateDrop: 0, lowDrop: 0, awayFromHighDrop: 0,
-    notes: 'Flat, deep freshwater crater lake in Takapuna, sheltered by the crater rim and home to a wingfoil school. No tide or current. Dock-start access points and lake rules are not documented here — check locally before launching.' },
+    // No "no tide or current" here: conditions/meta/ideal already
+    // say it once on every surface (Steven's duplication report).
+    notes: 'Flat, deep freshwater crater lake in Takapuna, sheltered by the crater rim and home to a wingfoil school. Dock-start access points and lake rules are not documented here — check locally before launching.' },
 ];
 
 // How strongly a direction counts as in a good/bad range: full inside

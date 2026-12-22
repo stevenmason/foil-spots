@@ -83,6 +83,63 @@ describe('pump ideal + tide timing', () => {
   });
 });
 
+// One fact, once (Steven, 22 Dec 2026): conditions list carries
+// the facts, why-lines only the judgement — no restated wind/tide.
+describe('popup dedupe', () => {
+  const count = (html: string, needle: string) => html.split(needle).length - 1;
+
+  it('Lake Pupuke popup names wind and no-tide once each', () => {
+    const pupuke = AUCKLAND_PUMP_SPOTS[0];
+    const html = pumpPopup(pupuke, makeHour({
+      windKn: 6, gustKn: 15, windDir: 213, isDay: false,
+      tide: 'outgoing', hoursSinceHigh: 1, hoursSinceLow: 8,
+    }), 75, 'auckland');
+    expect(count(html, '6 kn SSW')).toBe(1);
+    expect(count(html, 'gusting 15 kn')).toBe(1);
+    expect(count(html, 'No tide or current')).toBe(1);
+    expect(html).toContain('Wind light');
+    expect(html).toContain('Night — excluded from best windows');
+  });
+
+  it('pump popup why-line judges the tide, not restates it', () => {
+    const strand = SPOTS.find((sp) => sp.name === 'Tauranga Strand')!;
+    const html = pumpPopup(strand, makeHour({ seaLevelM: 1.1 }), 42, 'tauranga');
+    expect(count(html, 'Wind 22 kn')).toBe(1);
+    expect(count(html, 'Tide incoming')).toBe(1);
+    expect(html).toContain('Running tide — hurts here, slack is best');
+  });
+
+  it('downwind popup why-lines judge, conditions carry facts', () => {
+    const run = RUNS[0];
+    const html = downwindPopup(run, scoreRun(run, makeHour({ seaLevelM: 1.1 })), 'tauranga');
+    expect(count(html, '22 kn WSW')).toBe(1);
+    expect(count(html, 'gusting 26 kn')).toBe(1);
+    expect(html).toContain('Direction ideal — inside ideal');
+    expect(html).toContain('Strength ideal');
+  });
+
+  it('coast downwind popup names swell, never tide', () => {
+    const coast = RUNS.find((r) => r.area === 'coast')!;
+    const html = downwindPopup(coast, scoreRun(coast, makeHour({
+      swells: [{ kind: 'primary', heightM: 0.9, dir: 60, periodS: 10 }],
+    })), 'tauranga');
+    expect(html).not.toContain('Tide incoming');
+    expect(html).not.toContain('Tide unknown');
+    expect(html).toContain('Swell');
+  });
+
+  it('surf popup names wind once, why-line judges the face', () => {
+    const spot = SURF_SPOTS[2];
+    const html = surfPopup(spot, scoreSurfSpot(spot, makeHour({
+      swells: [{ kind: 'primary', heightM: 0.9, dir: 60, periodS: 10 }],
+      seaLevelM: 1.1,
+    }), 2.2), 'tauranga', 2.2);
+    expect(count(html, '22 kn WSW')).toBe(1);
+    expect(count(html, 'gusting 26 kn')).toBe(1);
+    expect(html).toContain('effective');
+  });
+});
+
 describe('lake pump wording', () => {
   it('Lake Pupuke wording never names a tide (a lake)', () => {
     const pupuke = AUCKLAND_PUMP_SPOTS[0];

@@ -401,7 +401,7 @@ export default function Pump({ location }: { location: LocationConfig }) {
                       token={scoreToken(light(best?.score ?? 0))} />
                   </Suspense>
                 </MapBoundary>
-                {best && <p className="meta">Best upcoming {fmtDayLabel(best.hour.time)} {windowText(scored, best, now)} · {Math.round(best.hour.windKn)} kn {compass(best.hour.windDir)}{spot.tideWeight > 0 ? <> · tide {best.hour.tide}{tideSince(best.hour) ? ` (${tideSince(best.hour)})` : ''}</> : ' · no tide or current'} · score {best.score}</p>}
+                {best && <p className="meta">Best upcoming {fmtDayLabel(best.hour.time)} {windowText(scored, best, now)} · {Math.round(best.hour.windKn)} kn {compass(best.hour.windDir)}, gusting {Math.round(best.hour.gustKn)} kn{spot.tideWeight > 0 ? <> · tide {best.hour.tide}{tideSince(best.hour) ? ` (${tideSince(best.hour)})` : ''}</> : ' · no tide or current'} · score {best.score}</p>}
                 {best && pumpWhy(spot, best.hour).map((w) => <p key={w}>{w}</p>)}
                 <p>{pumpIdealText(spot)}</p>
                 <p>{spot.notes}</p>

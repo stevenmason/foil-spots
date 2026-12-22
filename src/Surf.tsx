@@ -381,6 +381,8 @@ export default function Surf({ location }: { location: LocationConfig }) {
                     {best && (
                       <p className="meta">
                         Best upcoming {fmtDayLabel(best.hour.time)} {windowText(scored, best, now)} · score {best.score}
+                        {' '}· gusting {Math.round(best.hour.gustKn)} kn
+                        {tideKnown(best.hour) ? ` · tide ${best.hour.tide}${tideSince(best.hour) ? ` (${tideSince(best.hour)})` : ''}` : ' · tide unknown'}
                         {' '}(swell {Math.round(best.parts.swell)}, wind {Math.round(best.parts.wind)}
                         {spot.tidePreference !== 'any' && spot.tideStrength > 0 ? `, tide ${Math.round(best.parts.tide)}` : ', tide any'})
                       </p>
