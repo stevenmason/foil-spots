@@ -95,9 +95,10 @@ export function downwindPopup(run: Run, s: ScoredHour): string {
 // --- Pump / dock start ----------------------------------------------
 
 export function pumpWhy(spot: Spot, h: Hour): string[] {
-  const windWord = h.windKn <= 5 ? 'calm — ideal'
-    : h.windKn <= 12 ? 'light'
-    : h.windKn <= 20 ? 'mid wind'
+  const windWord = h.windKn <= 3 ? 'calm — ideal'
+    : h.windKn <= 6 ? 'light'
+    : h.windKn <= 10 ? 'moderate — hard work for pump foil'
+    : h.windKn <= 15 ? 'fresh — poor for pump foil'
     : 'strong — poor everywhere';
   const dirNote = windDirectionNote(spot, h);
   const out = [
@@ -110,7 +111,8 @@ export function pumpWhy(spot: Spot, h: Hour): string[] {
   } else {
     const sinceText = tideSince(h);
     const pref = spot.tide === 'high-only' ? 'best at high, too shallow at low'
-      : spot.tide === 'high-best' ? 'near high is best'
+      : spot.tide === 'slack-best' ? 'slack tide is best, running tide hurts'
+      : spot.tide === 'high-best' ? 'near high is best, any tide works'
       : 'any tide';
     out.push(`Tide ${h.tide}${sinceText ? `, ${sinceText}` : ''} — ${pref}`);
   }

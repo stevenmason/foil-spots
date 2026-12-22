@@ -2,29 +2,55 @@ import type { Hour } from './weather';
 
 // Pump foil / dock start spots around Tauranga (Steven's map, Dec 2026).
 // All work best in no/little wind; mid wind from a good direction can
-// still rate well, very high wind rates low everywhere.
+// still rate okay, high wind rates low everywhere. Recalibrated
+// 22 Dec 2026 (Steven: ratings seemed high vs downwind/surf; the
+// Strand should only be very high on slack tide with very little/no
+// wind) — see scoreSpot for the model.
 export interface Spot {
   name: string; lat: number; lng: number; notes: string;
   // Wind directions (from, degrees) that shelter/help; empty = any.
   goodWind?: [number, number][];
   badWind?: [number, number][];
-  tide: 'high-best' | 'high-only' | 'any';
+  tide: 'high-best' | 'high-only' | 'slack-best' | 'any';
+  // Share of the score the tide/current part carries (wind carries
+  // the rest). Slack-critical spots weight tide heavily; any-tide
+  // spots barely.
+  tideWeight: number;
+  // Tide-part points lost at maximum current (mid-tide), and the
+  // percentage the whole score is gated down by at maximum current.
+  // The gate is what stops a calm-but-ripping hour reading green at
+  // a slack spot; multiplicative so wind/direction variation still
+  // shows through it instead of flattening at a hard ceiling.
+  currentDrop: number;
+  currentGateDrop: number;
+  // Tide-part points lost near low (murky water / clarity), full
+  // within 1h of low tapering to 2.5h. Salisbury's shallowness is a
+  // depth cap instead, so its lowDrop is 0.
+  lowDrop: number;
+  // Tide-part points lost when away from high water (Salisbury depth
+  // preference beyond the hard shallow cap); 0 elsewhere.
+  awayFromHighDrop: number;
 }
 export const SPOTS: Spot[] = [
   { name: 'Tauranga Marina', lat: -37.673862, lng: 176.1775893, tide: 'high-best',
     badWind: [[225, 315]],
+    tideWeight: 0.25, currentDrop: 12, currentGateDrop: 15, lowDrop: 6, awayFromHighDrop: 0,
     notes: 'Well sheltered spot on non-westerly wind. Works on any tide, 1 hour either side of high is best. Start from the long dock wrapping the marina.' },
-  { name: 'Tauranga Strand', lat: -37.682666, lng: 176.171151, tide: 'high-best',
+  { name: 'Tauranga Strand', lat: -37.682666, lng: 176.171151, tide: 'slack-best',
     goodWind: [[225, 315]],
+    tideWeight: 0.4, currentDrop: 58, currentGateDrop: 35, lowDrop: 30, awayFromHighDrop: 0,
     notes: 'Beginner friendly dock start. Best on westerly wind and slack tide; 1 hour either side of high best, low works but water can be murky. Busy in summer with people jumping off the wharf. Four wharfs to foil between.' },
   { name: 'Salisbury Wharf', lat: -37.6402702, lng: 176.1809562, tide: 'high-only',
     goodWind: [[45, 135]],
+    tideWeight: 0.4, currentDrop: 18, currentGateDrop: 25, lowDrop: 0, awayFromHighDrop: 30,
     notes: 'Best at high tide, too shallow at low. Drop start works best, difficult for beginners. Best on easterly wind. Very busy with kids swimming in summer.' },
   { name: 'Leisure Island Rock Start', lat: -37.6313901, lng: 176.1840826, tide: 'any',
     badWind: [[315, 405]],
+    tideWeight: 0.2, currentDrop: 12, currentGateDrop: 10, lowDrop: 0, awayFromHighDrop: 0,
     notes: 'Very difficult start, difficulty changes with tide; spots on both sides of the island. Fun during small swell. Non-northerly wind best. Any tide, change which rock you start from.' },
-  { name: 'Sulphur Point Boat Ramp', lat: -37.6707459, lng: 176.1644089, tide: 'high-best',
+  { name: 'Sulphur Point Boat Ramp', lat: -37.6707459, lng: 176.1644089, tide: 'slack-best',
     badWind: [[270, 405]],
+    tideWeight: 0.4, currentDrop: 62, currentGateDrop: 40, lowDrop: 28, awayFromHighDrop: 0,
     notes: 'Best on slack tide as tide rips through here; high best for water clarity. Best on non north/west wind.' },
 ];
 
@@ -61,65 +87,98 @@ function tideWeight(distH: number, taperEndH: number): number {
   return (taperEndH - distH) / (taperEndH - 1);
 }
 
-export function scoreSpot(spot: Spot, h: Hour): number {
-  // Calm is king: full marks to ~5 kn, fading through mid wind,
-  // poor in very high wind.
-  let score = h.windKn <= 5 ? 100
-    : h.windKn <= 12 ? 100 - (h.windKn - 5) * 4
-    : h.windKn <= 20 ? 72 - (h.windKn - 12) * 4
-    : Math.max(5, 40 - (h.windKn - 20) * 3);
-  // Mid wind from a good direction helps (shelter/assist); bad direction
-  // hurts. Ramp the modifier in from 5 to 10 kn: applying it in full the
-  // moment wind passes 5 kn dropped a bad-direction spot ~18 points for
-  // a 0.1 kn change (Marina in a westerly: 100 at 5.0 kn, 82 at 5.1).
-  const dirFactor = Math.max(0, Math.min(1, (h.windKn - 5) / 5));
-  if (dirFactor > 0) {
-    score += 12 * dirFactor * rangeWeight(h.windDir, spot.goodWind);
-    score -= 18 * dirFactor * rangeWeight(h.windDir, spot.badWind);
+// Piecewise-linear curve through [x, y] anchors, flat beyond the ends.
+function curve(anchors: [number, number][], x: number): number {
+  if (x <= anchors[0][0]) return anchors[0][1];
+  for (let i = 1; i < anchors.length; i++) {
+    if (x <= anchors[i][0]) {
+      const [x0, y0] = anchors[i - 1];
+      const [x1, y1] = anchors[i];
+      return y0 + (y1 - y0) * (x - x0) / (x1 - x0);
+    }
   }
-  // Tide: near high best; high-only spots are unusable near low.
-  // The adjustment used to be binary inside/outside 1h of high/low,
-  // which cliffed hard now that LINZ tide gives accurate fractional
-  // hours: calm Salisbury jumped 15 → 100 between 1h and 1.5h after
-  // low, calm Strand 88 → 100, and at 12 kn Strand stepped 60 → 72
-  // leaving low and 72 → 77 entering the near-high window. Depth and
-  // clarity don't switch at a clock boundary, so weight the stated
-  // +5 / −12 (and Salisbury's 15 cap) by proximity instead: full
-  // within 1h of the extremum as before, tapering to nothing 2.5h
-  // away. Endpoints are unchanged; only the transitions smooth.
+  return anchors[anchors.length - 1][1];
+}
+
+// Wind part-score on *effective* wind (direction-adjusted, below).
+// Pump foiling wants calm: 5 kn is already a noticeable chop on the
+// start, 10 kn is hard work, 15+ is poor everywhere. The old curve
+// (100 to 5 kn, 72 at 12 kn, +12 for a good direction) read green in
+// a 15 kn westerly at the Strand.
+const WIND_PART: [number, number][] = [
+  [0, 100], [2, 99], [5, 90], [8, 76], [10, 64], [12, 52],
+  [15, 38], [20, 20], [25, 8], [30, 0],
+];
+
+// Gate from actual (unadjusted) wind, whatever the direction or
+// tide: shelter softens the wind part but cannot cancel the gate.
+// This is the pump twin of downwind's weak-wind ceiling, inverted —
+// very high (85+) needs very little wind, 10 kn lands amber even
+// perfectly aligned, 15 kn red. Multiplicative (conditions compound)
+// rather than a hard cap, so good/bad direction and tide still move
+// the score at every wind speed instead of flattening at a ceiling.
+const WIND_GATE: [number, number][] = [
+  [0, 1], [2, 1], [5, 0.9], [8, 0.84], [10, 0.74], [12, 0.64],
+  [15, 0.5], [20, 0.34], [25, 0.22], [30, 0.14],
+];
+
+export function scoreSpot(spot: Spot, h: Hour): number {
+  // Direction scales the wind you actually feel: a good (sheltering/
+  // assisting) direction ~28% less, a bad direction ~40% more,
+  // tapered at range edges by rangeWeight. At calm the multiplier is
+  // naturally irrelevant, so no separate ramp-in is needed. Spots
+  // whose notes only name bad directions (Marina "sheltered on
+  // non-westerly") are sheltered everywhere else, so their good
+  // weight is the complement of the bad weight — otherwise they
+  // could never earn the shelter their notes promise.
+  const badW = rangeWeight(h.windDir, spot.badWind);
+  const goodW = spot.goodWind ? rangeWeight(h.windDir, spot.goodWind)
+    : spot.badWind ? 1 - badW : 0;
+  const effWind = h.windKn * (1 - 0.28 * goodW + 0.4 * badW);
+  const windPart = curve(WIND_PART, effWind);
+
+  // Tide/current part. Current strength follows the derivative of
+  // the tide height: zero at slack (high or low), maximum mid-tide
+  // ~3.1h from an extremum — sin over the 6.2h half-cycle. The old
+  // model only nudged +5 near high / −12 near low and gave a running
+  // mid-tide no penalty at all, so calm on a ripping tide scored 100
+  // at the Strand and Sulphur Point, the two spots whose notes say
+  // slack is the whole point.
   //
   // Distance to each extremum comes from the one "since" the tide
   // direction makes relevant — hoursSinceLow keeps counting past
-  // high (and vice versa), so the other extremum is ~6.2h (half a
-  // semidiurnal cycle) minus the relevant since. The 99 sentinel on
-  // the relevant since means the tide state is unknown, so no tide
-  // adjustment applies, as before.
+  // high (and vice versa), so the other extremum is ~6.2h minus the
+  // relevant since. The 99 sentinel means tide unknown: neutral
+  // tide part, no tide ceiling (why-text says scored neutrally).
   const since = h.tide === 'incoming' ? h.hoursSinceLow : h.hoursSinceHigh;
-  if (spot.tide !== 'any' && since < 99) {
+  let tidePart = 60;
+  let currentGate = 1;
+  let depthCap = 100;
+  if (since < 99) {
     const distNear = Math.max(0, since);
     const distFar = Math.max(0, 6.2 - since);
     const distLow = h.tide === 'incoming' ? distNear : distFar;
     const distHigh = h.tide === 'incoming' ? distFar : distNear;
-    const wHigh = tideWeight(distHigh, 2.5);
+    const distSlack = Math.min(distLow, distHigh);
+    // ^1.2 keeps the first half-hour either side of slack gentle
+    // (current genuinely is near zero then) while mid-tide bites.
+    const current = Math.pow(Math.sin(Math.PI * Math.min(distSlack, 3.1) / 6.2), 1.2);
+    tidePart = 100
+      - spot.currentDrop * current
+      - spot.lowDrop * tideWeight(distLow, 2.5)
+      - spot.awayFromHighDrop * (1 - tideWeight(distHigh, 2.5));
+    currentGate = 1 - (spot.currentGateDrop / 100) * current;
     if (spot.tide === 'high-only') {
-      // Salisbury's cap rises with the returning depth instead of
-      // lifting in one step: 15 within 1h of low, full score from
-      // 3h away (calm: 36 at 1.5h, 58 at 2h, 79 at 2.5h, 100 at
-      // 3h). The 3h depth-recovery ramp is a tuning assumption for
-      // Steven to adjust — his notes only say best at high, too
-      // shallow at low, with no timing for when it becomes usable.
-      // The near-high +5 still applies on top, as before; the cap
-      // taper and the bonus window can't overlap (3 + 2.5 < 6.2).
-      const cap = 15 + 85 * (1 - tideWeight(distLow, 3));
-      score = Math.min(score + 5 * wHigh, cap);
-    } else {
-      // At most one weight is materially non-zero (the windows are
-      // 2.5h each on a 6.2h half-cycle), but apply the net so the
-      // formula stays honest if the tapers are ever widened.
-      score += 5 * wHigh - 12 * tideWeight(distLow, 2.5);
+      // Salisbury depth cap, as before: 15 within 1h of low, rising
+      // with returning depth to no cap 3h away (the 3h ramp remains
+      // a tuning assumption; notes only say too shallow at low).
+      depthCap = 15 + 85 * (1 - tideWeight(distLow, 3));
     }
   }
-  return Math.max(0, Math.min(100, Math.round(score)));
+
+  const raw = windPart * (1 - spot.tideWeight) + tidePart * spot.tideWeight;
+  const gated = raw * curve(WIND_GATE, h.windKn) * currentGate;
+  return Math.max(0, Math.min(100, Math.round(Math.min(gated, depthCap))));
 }
 
 // URL slug for ?spot= deep links (shared by the list's expanded card
@@ -141,7 +200,10 @@ export const spotShortName = (name: string): string =>
 // in the score at all (the modifier ramps in from 5 kn).
 export function windDirectionNote(spot: Spot, h: Hour): 'good' | 'bad' | null {
   if (h.windKn <= 5) return null;
-  if (rangeWeight(h.windDir, spot.goodWind) >= 0.5) return 'good';
-  if (rangeWeight(h.windDir, spot.badWind) >= 0.5) return 'bad';
+  const badW = rangeWeight(h.windDir, spot.badWind);
+  const goodW = spot.goodWind ? rangeWeight(h.windDir, spot.goodWind)
+    : spot.badWind ? 1 - badW : 0;
+  if (goodW >= 0.5) return 'good';
+  if (badW >= 0.5) return 'bad';
   return null;
 }

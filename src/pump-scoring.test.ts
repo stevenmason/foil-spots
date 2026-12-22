@@ -23,93 +23,119 @@ function maxStep(values: number[]): number {
   return max;
 }
 
-// The tide adjustment used to be binary inside/outside 1h of high/low:
-// calm Salisbury jumped 15 → 100 between 1h and 1.5h after low, calm
-// Strand 88 → 100, 12 kn Strand 60 → 72 leaving low and 72 → 77
-// entering the near-high window. These tables pin the smoothed
-// transitions with the endpoints (full +5/−12 and the 15 cap within
-// 1h of the extremum) unchanged.
-describe('Salisbury Wharf (high-only) tide cap', () => {
-  it('cap rises smoothly after low instead of lifting in one step', () => {
+// Recalibrated 22 Dec 2026 (Steven: pump ratings seemed high vs
+// downwind/surf; Strand only very high on slack tide + very little
+// wind). The old model — 100 to 5 kn, 72 at 12 kn +12 good direction,
+// tide only +5/−12 and no running-tide penalty — scored Strand 100
+// calm on a ripping mid-tide, 92 at 10 kn westerly mid-tide and 77
+// (green) at 15 kn. Now: weighted wind/tide parts, direction scales
+// effective wind, and multiplicative wind + current gates, so 85+
+// needs genuinely aligned conditions and 10 kn+ lands amber/red.
+describe('Strand: very high only on slack + very little wind', () => {
+  const slackHigh = (over: Partial<Hour> = {}) => afterHigh(0, over);
+  it('slack high: calm/3 kn very high, 5 kn high, 8 kn green, 10+ amber/red', () => {
     const table: [number, number][] = [
-      [0, 15], [0.5, 15], [1, 15], // within 1h of low: capped as before
-      [1.5, 36], [2, 58], [2.5, 79], // depth-recovery ramp (cap 36.25/57.5/78.75)
-      [3, 100], [4, 100], // ramp done by 3h from low
+      [0, 100], [3, 96], [5, 87], [8, 77], [10, 65], [12, 53], [15, 38], [20, 22],
+    ];
+    for (const [kn, expected] of table) {
+      expect(scoreSpot(strand, slackHigh({ windKn: kn, windDir: 270 })), `${kn} kn westerly slack`).toBe(expected);
+    }
+  });
+
+  it('running tide drops it materially even when calm', () => {
+    // Calm (3 kn), hours after high: slack 94 (neutral dir), then the
+    // current gate + tide part pull it down through amber to red.
+    const table: [number, number][] = [
+      [0, 94], [0.5, 84], [1, 72], [2, 54], [3.1, 47],
+    ];
+    for (const [h, expected] of table) {
+      expect(scoreSpot(strand, afterHigh(h)), `${h}h after high`).toBe(expected);
+    }
+    // Slack low works but murky: below slack high, still good calm.
+    expect(scoreSpot(strand, afterLow(0))).toBe(83);
+    expect(scoreSpot(strand, afterLow(0, { windKn: 0 }))).toBe(88);
+  });
+
+  it('wind and running tide compound', () => {
+    expect(scoreSpot(strand, afterHigh(3.1, { windKn: 0 }))).toBe(50); // calm, ripping
+    expect(scoreSpot(strand, afterHigh(3.1, { windKn: 10, windDir: 270 }))).toBe(31);
+    expect(scoreSpot(strand, afterHigh(1, { windKn: 10, windDir: 270 }))).toBe(49);
+  });
+});
+
+describe('all spots: aligned vs misaligned scale', () => {
+  // Good/bad directions per spot notes; slack high vs mid-tide.
+  const dirs: Record<string, [number, number]> = {
+    'Tauranga Marina': [90, 270], 'Tauranga Strand': [270, 90],
+    'Salisbury Wharf': [90, 270], 'Leisure Island Rock Start': [180, 0],
+    'Sulphur Point Boat Ramp': [180, 315],
+  };
+  it('85+ only calm/light + slack; 10 kn good-direction slack is amber; 15 kn red', () => {
+    for (const spot of SPOTS) {
+      const [good] = dirs[spot.name];
+      const at = (kn: number, h: number) =>
+        scoreSpot(spot, afterHigh(h, { windKn: kn, windDir: good }));
+      expect(at(3, 0), `${spot.name} 3 kn slack`).toBeGreaterThanOrEqual(85);
+      expect(at(10, 0), `${spot.name} 10 kn slack`).toBeLessThan(70);
+      expect(at(10, 0), `${spot.name} 10 kn slack`).toBeGreaterThanOrEqual(40);
+      expect(at(15, 0), `${spot.name} 15 kn slack`).toBeLessThan(40);
+    }
+  });
+
+  it('slack-critical spots fall to red/amber mid-tide calm; any-tide spots stay green', () => {
+    const calmMid = (name: string) => scoreSpot(byName(name), afterHigh(3.1, { windKn: 0 }));
+    expect(calmMid('Tauranga Strand')).toBe(50);
+    expect(calmMid('Sulphur Point Boat Ramp')).toBe(45);
+    expect(calmMid('Salisbury Wharf')).toBe(61); // depth ok, not high
+    expect(calmMid('Tauranga Marina')).toBe(82); // any tide
+    expect(calmMid('Leisure Island Rock Start')).toBe(88); // any tide
+  });
+
+  it('bad direction hurts at mid wind, shelter helps', () => {
+    for (const spot of SPOTS) {
+      const [good, bad] = dirs[spot.name];
+      const g = scoreSpot(spot, afterHigh(0, { windKn: 10, windDir: good }));
+      const b = scoreSpot(spot, afterHigh(0, { windKn: 10, windDir: bad }));
+      expect(g - b, spot.name).toBeGreaterThanOrEqual(7);
+    }
+    // Marina sheltered easterly vs exposed westerly at 8 kn slack.
+    const marina = byName('Tauranga Marina');
+    expect(scoreSpot(marina, afterHigh(0, { windKn: 8, windDir: 90 }))).toBe(75);
+    expect(scoreSpot(marina, afterHigh(0, { windKn: 8, windDir: 270 }))).toBe(57);
+  });
+});
+
+describe('Salisbury Wharf (high-only) depth cap', () => {
+  it('cap rises smoothly after low; gated score takes over once depth returns', () => {
+    const table: [number, number][] = [
+      [0, 15], [0.5, 15], [1, 15], // within 1h of low: too shallow
+      [1.5, 36], [2, 58], // depth cap binding
+      [2.5, 59], [3, 58], [4, 63], // depth back; current/away-from-high hold it amber
+      [5.7, 90], // near high, calm: very high
     ];
     for (const [h, expected] of table) {
       expect(scoreSpot(salisbury, afterLow(h)), `${h}h after low`).toBe(expected);
     }
   });
 
-  it('approaching low on the outgoing tide mirrors leaving it', () => {
-    // hoursSinceHigh 5.7 ≈ 0.5h before low, 4.2 ≈ 2h before low
-    // (6.2h half-cycle), so the cap must match the after-low table.
+  it('approaching low mirrors leaving it', () => {
     const table: [number, number][] = [
-      [3.2, 100], [3.7, 79], [4.2, 58], [4.7, 36], [5.2, 15], [5.7, 15],
+      [3.2, 58], [3.7, 59], [4.2, 58], [4.7, 36], [5.2, 15], [5.7, 15],
     ];
     for (const [h, expected] of table) {
       expect(scoreSpot(salisbury, afterHigh(h)), `${h}h after high`).toBe(expected);
     }
   });
 
-  it('near-high bonus endpoint is preserved, tapering on approach', () => {
-    // 12 kn easterly (good direction): 72 + 12 = 84 before tide.
+  it('12 kn easterly near high is amber, not the old 89', () => {
     const easterly = { windKn: 12, windDir: 90 };
-    expect(scoreSpot(salisbury, afterLow(3.1, easterly))).toBe(84); // mid-tide
-    expect(scoreSpot(salisbury, afterLow(4.2, easterly))).toBe(86); // 2h before high: +5/3
-    expect(scoreSpot(salisbury, afterLow(5.7, easterly))).toBe(89); // within 1h of high: +5
-    expect(scoreSpot(salisbury, afterHigh(0.5, easterly))).toBe(89);
+    expect(scoreSpot(salisbury, afterLow(3.1, easterly))).toBe(31); // mid-tide
+    expect(scoreSpot(salisbury, afterLow(5.7, easterly))).toBe(50); // near high
+    expect(scoreSpot(salisbury, afterHigh(0.5, easterly))).toBe(50);
   });
 });
 
-describe('high-best tide bonus/penalty (Strand)', () => {
-  it('calm: low penalty tapers away by 2.5h after low', () => {
-    const table: [number, number][] = [
-      [0.5, 88], [1, 88], // full −12 within 1h of low, as before
-      [1.5, 92], [2, 96], // −8, −4 as the weight tapers
-      [2.5, 100], [3.1, 100], // penalty gone; mid-tide full marks
-    ];
-    for (const [h, expected] of table) {
-      expect(scoreSpot(strand, afterLow(h)), `${h}h after low`).toBe(expected);
-    }
-  });
-
-  it('calm: approaching low on the outgoing tide mirrors leaving it', () => {
-    const table: [number, number][] = [
-      [3.7, 100], [4.2, 96], [4.7, 92], [5.2, 88], [5.7, 88],
-    ];
-    for (const [h, expected] of table) {
-      expect(scoreSpot(strand, afterHigh(h)), `${h}h after high`).toBe(expected);
-    }
-  });
-
-  it('12 kn neutral direction: both steps smooth out', () => {
-    // Base 72 at 12 kn; 90° is outside Strand's good range and its
-    // 20° taper, so only tide moves these.
-    const neutral = { windKn: 12, windDir: 90 };
-    const incoming: [number, number][] = [
-      [0.5, 60], // full −12 near low (was 60 → 72 in one step)
-      [1.5, 64], [2, 68], [2.5, 72], [3.1, 72],
-      [4.2, 74], // 2h before high: +5/3 (was 72 → 77 in one step)
-      [4.7, 75], // 1.5h before high: +10/3
-      [5.2, 77], [5.7, 77], // full +5 within 1h of high, as before
-    ];
-    for (const [h, expected] of incoming) {
-      expect(scoreSpot(strand, afterLow(h, neutral)), `${h}h after low`).toBe(expected);
-    }
-    const outgoing: [number, number][] = [
-      [0.5, 77], [1.5, 75], [2, 74], [2.5, 72], // bonus tapers after high
-      [4.2, 68], [5.7, 60], // penalty tapers in approaching low
-    ];
-    for (const [h, expected] of outgoing) {
-      expect(scoreSpot(strand, afterHigh(h, neutral)), `${h}h after high`).toBe(expected);
-    }
-  });
-});
-
-describe('tide continuity sweep', () => {
-  // A full semidiurnal cycle in 0.1h steps: incoming 0–6.2h after
-  // low, then outgoing 0–6.2h after high, wrapping back to low.
+describe('continuity sweeps (no cliffs, no flat ceilings)', () => {
   const cycle = (spot: Spot, over: Partial<Hour> = {}): number[] => {
     const scores = [];
     for (let i = 0; i <= 124; i++) {
@@ -119,60 +145,48 @@ describe('tide continuity sweep', () => {
     return scores;
   };
 
-  it('no cliff anywhere in the cycle (Salisbury ≤6, Strand ≤3 per 0.1h)', () => {
-    const sal = cycle(salisbury);
-    expect(maxStep(sal)).toBeLessThanOrEqual(6);
-    expect(Math.abs(sal[0] - sal[sal.length - 1])).toBeLessThanOrEqual(6);
-    for (const over of [{}, { windKn: 12, windDir: 90 }]) {
-      const scores = cycle(strand, over);
-      expect(maxStep(scores)).toBeLessThanOrEqual(3);
-      expect(Math.abs(scores[0] - scores[scores.length - 1])).toBeLessThanOrEqual(3);
-    }
-    // Every spot, calm: the old binary step was 85 points at Salisbury.
+  it('tide cycle: ≤6 per 0.1h everywhere (Salisbury depth ramp is steepest)', () => {
     for (const spot of SPOTS) {
-      expect(maxStep(cycle(spot)), spot.name).toBeLessThanOrEqual(6);
+      const scores = cycle(spot);
+      expect(maxStep(scores), spot.name).toBeLessThanOrEqual(6);
+      expect(Math.abs(scores[0] - scores[scores.length - 1]), spot.name).toBeLessThanOrEqual(6);
+    }
+  });
+
+  it('wind 0–30 kn and direction 0–360° move smoothly', () => {
+    for (const spot of SPOTS) {
+      const wind = Array.from({ length: 301 }, (_, i) =>
+        scoreSpot(spot, afterHigh(0, { windKn: i / 10, windDir: 270 })));
+      expect(maxStep(wind), `${spot.name} wind`).toBeLessThanOrEqual(2);
+      const dir = Array.from({ length: 181 }, (_, i) =>
+        scoreSpot(spot, afterHigh(0, { windKn: 12, windDir: i * 2 })));
+      expect(maxStep(dir), `${spot.name} direction`).toBeLessThanOrEqual(3);
     }
   });
 });
 
 describe('unknown tide (99 sentinel)', () => {
-  it('both sentinels: no tide adjustment at all', () => {
+  it('both sentinels: neutral tide part, no current gate or depth cap', () => {
     const unknown = { hoursSinceLow: 99, hoursSinceHigh: 99 };
-    expect(scoreSpot(salisbury, afterLow(0, unknown))).toBe(100); // not capped
-    expect(scoreSpot(strand, afterLow(0, unknown))).toBe(100); // not penalised
-    expect(scoreSpot(strand, afterLow(0, { ...unknown, windKn: 12 }))).toBe(72); // no bonus either
+    expect(scoreSpot(salisbury, afterLow(0, unknown))).toBe(80); // not capped at 15
+    expect(scoreSpot(strand, afterLow(0, unknown))).toBe(79); // not slack-100 either
+    expect(scoreSpot(strand, afterLow(0, { ...unknown, windKn: 12 }))).toBe(35);
   });
 
-  it('sentinel on the relevant since blocks adjustment; the other does not', () => {
-    // Incoming reads hoursSinceLow: 99 there means unknown even if
-    // hoursSinceHigh looks near-high (no +5), while 99 on
-    // hoursSinceHigh is just the previous cycle and must not block
-    // the near-low penalty/cap.
+  it('sentinel on the relevant since blocks tide; the other does not', () => {
     const neutral12 = { windKn: 12, windDir: 90 };
     expect(scoreSpot(strand, makeHour({
       ...neutral12, tide: 'incoming', hoursSinceLow: 99, hoursSinceHigh: 0.5,
-    }))).toBe(72);
+    }))).toBe(35);
     expect(scoreSpot(strand, makeHour({
       ...neutral12, tide: 'outgoing', hoursSinceHigh: 99, hoursSinceLow: 0.5,
-    }))).toBe(72);
+    }))).toBe(35);
     expect(scoreSpot(strand, makeHour({
       ...calm, tide: 'incoming', hoursSinceLow: 0.5, hoursSinceHigh: 99,
-    }))).toBe(88);
+    }))).toBe(73);
     expect(scoreSpot(salisbury, makeHour({
       ...calm, tide: 'incoming', hoursSinceLow: 0.5, hoursSinceHigh: 99,
     }))).toBe(15);
-  });
-});
-
-describe('wind/direction scoring unchanged by the extraction', () => {
-  it('any-tide spot ignores tide; good/bad direction still ± at 12 kn mid-tide', () => {
-    const leisure = byName('Leisure Island Rock Start');
-    expect(scoreSpot(leisure, afterLow(0.5))).toBe(100);
-    expect(scoreSpot(leisure, afterHigh(0.5, { windKn: 12, windDir: 90 }))).toBe(72);
-    // Strand good westerly, Marina bad westerly, both mid-tide (3.1h
-    // after low: no tide weight either way).
-    expect(scoreSpot(strand, afterLow(3.1, { windKn: 12, windDir: 270 }))).toBe(84);
-    expect(scoreSpot(byName('Tauranga Marina'), afterLow(3.1, { windKn: 12, windDir: 270 }))).toBe(54);
   });
 });
 
@@ -200,13 +214,15 @@ describe('windDirectionNote', () => {
     expect(windDirectionNote(marina, makeHour({ windKn: 12, windDir: 270 }))).toBe('bad');
     // Calm: direction doesn't move the score, so no claim.
     expect(windDirectionNote(marina, makeHour({ windKn: 3, windDir: 270 }))).toBeNull();
-    // Neutral direction for both.
-    expect(windDirectionNote(marina, makeHour({ windKn: 12, windDir: 90 }))).toBeNull();
+    // Marina is sheltered on non-westerly, so easterly is good there
+    // while neutral for Strand (good range is westerly only).
+    expect(windDirectionNote(marina, makeHour({ windKn: 12, windDir: 90 }))).toBe('good');
+    expect(windDirectionNote(strandSpot, makeHour({ windKn: 12, windDir: 90 }))).toBeNull();
   });
 
   it('handles ranges wrapping past north', () => {
     const leisure = byName('Leisure Island Rock Start'); // bad 315–405°
     expect(windDirectionNote(leisure, makeHour({ windKn: 12, windDir: 0 }))).toBe('bad');
-    expect(windDirectionNote(leisure, makeHour({ windKn: 12, windDir: 180 }))).toBeNull();
+    expect(windDirectionNote(leisure, makeHour({ windKn: 12, windDir: 180 }))).toBe('good'); // non-northerly = sheltered
   });
 });
