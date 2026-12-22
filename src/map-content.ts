@@ -75,7 +75,7 @@ export function downwindWhy(run: Run, s: ScoredHour): string[] {
   return out;
 }
 
-export function downwindPopup(run: Run, s: ScoredHour, slug = 'tauranga'): string {
+export function downwindPopup(run: Run, s: ScoredHour, slug: string): string {
   const h = s.hour;
   return `<div class="map-popup">
     ${head(run.name, s.score, 'Downwind run', h.time,
@@ -152,7 +152,7 @@ export function pumpTideTiming(h: Hour): string {
   return `tide ${h.tide}, ~${Math.round(since)}h after ${last} · slack in ~${Math.round(toSlack)}h`;
 }
 
-export function pumpPopup(spot: Spot, h: Hour, score: number, slug = 'tauranga'): string {
+export function pumpPopup(spot: Spot, h: Hour, score: number, slug: string): string {
   return `<div class="map-popup">
     ${head(spot.name, score, 'Pump foil spot', h.time)}
     <ul>
@@ -175,7 +175,7 @@ const deg = (d: number) => (d === 360 ? 360 : ((d % 360) + 360) % 360);
 export const swellWindowText = (spot: SurfSpot) =>
   `${deg(spot.swellDirIdealDeg[0])}–${deg(spot.swellDirIdealDeg[1])}°`;
 
-export function surfWhy(spot: SurfSpot, s: SurfScoredHour, tideHatM = 2.2): string[] {
+export function surfWhy(spot: SurfSpot, s: SurfScoredHour, tideHatM: number): string[] {
   const h = s.hour;
   const lines: string[] = [];
   if (s.dominant) {
@@ -195,7 +195,7 @@ export function surfWhy(spot: SurfSpot, s: SurfScoredHour, tideHatM = 2.2): stri
   return lines;
 }
 
-export function surfPopup(spot: SurfSpot, s: SurfScoredHour, slug = 'tauranga', tideHatM = 2.2): string {
+export function surfPopup(spot: SurfSpot, s: SurfScoredHour, slug: string, tideHatM: number): string {
   const h = s.hour;
   const tideCounts = spot.tidePreference !== 'any' && spot.tideStrength > 0;
   return `<div class="map-popup">

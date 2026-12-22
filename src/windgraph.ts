@@ -111,7 +111,7 @@ export type TideMark = TideExtreme;
 // High/low turning points from the LINZ harmonic prediction
 // (src/tide.ts) over the series' span — exact turning times, not
 // snapped to forecast hours.
-export function tideExtrema(hours: Hour[], station: TideStation = 'tauranga'): TideMark[] {
+export function tideExtrema(hours: Hour[], station: TideStation): TideMark[] {
   if (hours.length === 0) return [];
   const times = hours.map((h) => h.time.getTime());
   return tideExtremaBetween(new Date(Math.min(...times)), new Date(Math.max(...times)), station);

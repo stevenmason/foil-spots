@@ -213,7 +213,7 @@ function correction(name: string, a: Astro): NodalCorrection {
 }
 
 /** Predicted tide height, metres above the station's chart datum. */
-export function tideHeightM(time: Date, station: TideStation = 'tauranga'): number {
+export function tideHeightM(time: Date, station: TideStation): number {
   const a = astro(time);
   const { z0M, constituents } = STATIONS[station];
   let height = z0M;
@@ -239,7 +239,7 @@ const STEP_MS = 5 * 60_000;
  * neighbours (sub-minute timing; a raw 5-min grid would quantise
  * extrema to the step).
  */
-export function tideExtremaBetween(start: Date, end: Date, station: TideStation = 'tauranga'): TideExtreme[] {
+export function tideExtremaBetween(start: Date, end: Date, station: TideStation): TideExtreme[] {
   const startMs = start.getTime();
   const endMs = end.getTime();
   if (!(endMs > startMs)) return [];
@@ -284,7 +284,7 @@ export interface TideState {
  * and low always exist). Direction is by the most recent turning
  * point: after low = incoming, after high = outgoing.
  */
-export function tideStateAt(time: Date, extrema?: readonly TideExtreme[], station: TideStation = 'tauranga'): TideState {
+export function tideStateAt(time: Date, extrema: readonly TideExtreme[] | undefined, station: TideStation): TideState {
   const ms = time.getTime();
   const marks = extrema ?? tideExtremaBetween(
     new Date(ms - 14 * 3_600_000), new Date(ms + 14 * 3_600_000), station,

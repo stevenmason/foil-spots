@@ -30,8 +30,8 @@ export function DirArrow({ fromDeg, strength, max, token, size = 22 }: {
 }
 
 // Tide as a circle whose background fills to tide height with a wave top.
-export function TideCircle({ levelM, tide, clipId, hatM = 2.2 }: {
-  levelM: number; tide: 'incoming' | 'outgoing'; clipId: string; hatM?: number;
+export function TideCircle({ levelM, tide, clipId, hatM }: {
+  levelM: number; tide: 'incoming' | 'outgoing'; clipId: string; hatM: number;
 }) {
   // levelM is metres above chart datum; LAT ≈ 0, HAT ≈ hatM
   // (Tauranga 2.2 m, Wellington 1.95 m).

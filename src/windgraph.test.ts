@@ -138,7 +138,7 @@ describe('tideExtrema', () => {
     // high 04:50, low 10:52, high 17:06, low 23:26.
     const hours = Array.from({ length: 25 }, (_, i) =>
       makeHour({ time: new Date(Date.UTC(2026, 11, 20, 11 + i)) }));
-    const marks = tideExtrema(hours);
+    const marks = tideExtrema(hours, 'tauranga');
     expect(marks.map((m) => m.type)).toEqual(['high', 'low', 'high', 'low']);
     const nzMinutes = marks.map((m) =>
       (m.time.getUTCHours() + 13) % 24 * 60 + m.time.getUTCMinutes());
@@ -147,6 +147,6 @@ describe('tideExtrema', () => {
   });
 
   it('empty series yields no marks', () => {
-    expect(tideExtrema([])).toEqual([]);
+    expect(tideExtrema([], 'tauranga')).toEqual([]);
   });
 });

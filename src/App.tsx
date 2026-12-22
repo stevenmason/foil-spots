@@ -5,14 +5,14 @@ import Pump from './Pump';
 import Surf from './Surf';
 import Weather from './Weather';
 import BestSummary from './BestSummary';
-import { LOCATIONS, WELLINGTON, type LocationConfig } from './locations';
+import { LOCATIONS, type LocationConfig } from './locations';
 
 // Structure:
 //   /                      locations list
 //   /<location>            disciplines at a location + Best today
 //   /<location>/downwind   downwind runs
 //   /<location>/surf-foil  surf foil spots (beta)
-//   /<location>/dock-start dock start / pump foil (Tauranga only yet)
+//   /<location>/dock-start dock start / pump foil (where spots known)
 //   /<location>/weather    shared weather tab (circles, graph, tides)
 // HashRouter because GitHub Pages has no server-side rewrites for SPA routes.
 
@@ -177,26 +177,22 @@ function NotFound() {
       <p className="crumbs"><Link to="/">Foil Spots</Link> / Not found</p>
       <h1>Page not found</h1>
       <p className="current">That link doesn't match a page here — it may be mistyped or from an older version.</p>
-      <Link to="/tauranga/downwind" className="location-card">
-        <span className="name">Tauranga Downwind<span className="meta">Harbour &amp; coast runs</span></span>
-        <span className="chevron" aria-hidden>›</span>
-      </Link>
-      <Link to="/tauranga/surf-foil" className="location-card">
-        <span className="name">Tauranga Surf foil (beta)<span className="meta">4 spots</span></span>
-        <span className="chevron" aria-hidden>›</span>
-      </Link>
-      <Link to="/tauranga/dock-start" className="location-card">
-        <span className="name">Tauranga Dock start / pump foil<span className="meta">5 spots</span></span>
-        <span className="chevron" aria-hidden>›</span>
-      </Link>
-      <Link to="/wellington/downwind" className="location-card">
-        <span className="name">Wellington Downwind<span className="meta">Harbour runs</span></span>
-        <span className="chevron" aria-hidden>›</span>
-      </Link>
-      <Link to="/wellington/surf-foil" className="location-card">
-        <span className="name">Wellington Surf foil (beta)<span className="meta">{WELLINGTON.surfSpots.length} spots</span></span>
-        <span className="chevron" aria-hidden>›</span>
-      </Link>
+      {LOCATIONS.flatMap((loc) => [
+        <Link key={`${loc.slug}-dw`} to={`/${loc.slug}/downwind`} className="location-card">
+          <span className="name">{loc.name} Downwind<span className="meta">{loc.runs.some((r) => r.area === 'coast') ? 'Harbour & coast runs' : 'Harbour runs'}</span></span>
+          <span className="chevron" aria-hidden>›</span>
+        </Link>,
+        <Link key={`${loc.slug}-surf`} to={`/${loc.slug}/surf-foil`} className="location-card">
+          <span className="name">{loc.name} Surf foil (beta)<span className="meta">{loc.surfSpots.length} spots</span></span>
+          <span className="chevron" aria-hidden>›</span>
+        </Link>,
+        ...(loc.pumpSpots.length > 0 ? [
+          <Link key={`${loc.slug}-pump`} to={`/${loc.slug}/dock-start`} className="location-card">
+            <span className="name">{loc.name} Dock start / pump foil<span className="meta">{loc.pumpSpots.length} spots</span></span>
+            <span className="chevron" aria-hidden>›</span>
+          </Link>,
+        ] : []),
+      ])}
       <Link to="/" className="location-card">
         <span className="name">All locations<span className="meta">Foil Spots home</span></span>
         <span className="chevron" aria-hidden>›</span>
@@ -216,8 +212,10 @@ export default function App() {
           <Route key={`${loc.slug}-dw`} path={`/${loc.slug}/downwind`} element={<Downwind location={loc} />} />,
           <Route key={`${loc.slug}-surf`} path={`/${loc.slug}/surf-foil`} element={<Surf location={loc} />} />,
           <Route key={`${loc.slug}-wx`} path={`/${loc.slug}/weather`} element={<Weather location={loc} />} />,
+          ...(loc.pumpSpots.length > 0
+            ? [<Route key={`${loc.slug}-pump`} path={`/${loc.slug}/dock-start`} element={<Pump location={loc} />} />]
+            : []),
         ])}
-        <Route path="/tauranga/dock-start" element={<Pump />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </HashRouter>
