@@ -266,7 +266,7 @@ export default function Downwind({ location }: { location: LocationConfig }) {
           <Segmented options={(['all',
             ...(location.runs.some((r) => r.area === 'harbour') ? ['harbour'] : []),
             ...(location.runs.some((r) => r.area === 'coast') ? ['coast'] : []),
-          ] as const)} value={filter} onChange={(v) => startTransition(() => setFilter(v))} label="Area filter" />
+          ] as readonly ('all' | 'harbour' | 'coast')[])} value={filter} onChange={(v) => startTransition(() => setFilter(v))} label="Area filter" />
           <label className="sort-label"><span className="sort-word">Sort</span>
             <select className="sort-select" value={sort} aria-label="Sort runs"
               onChange={(e) => startTransition(() => setSort(e.target.value as typeof sort))}>
