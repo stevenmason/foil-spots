@@ -79,7 +79,7 @@ export default function Downwind({ location }: { location: LocationConfig }) {
   const wideLayout = useWideLayout();
   // Tooltip is fully imperative (one DOM node, no React state) so hovering
   // across hour cells never re-renders the board.
-  const { tipRef, moveTip, hideTip, finishTip } = useStripTooltip();
+  const { tipRef, moveTip, hideTipOnBlur, hideTipSoon, finishTip } = useStripTooltip();
   const showTip = useCallback((run: Run, s: ScoredHour, x: number, y: number) => {
     const el = tipRef.current;
     if (!el) return;
@@ -325,7 +325,7 @@ export default function Downwind({ location }: { location: LocationConfig }) {
                 return (
                   <RunCard key={b.run.id} board={b} groups={dayGroups.get(b.run.id)}
                     open={openId === b.run.id} onToggle={toggleCard}
-                    showTip={showTip} moveTip={moveTip} hideTip={hideTip}
+                    showTip={showTip} moveTip={moveTip} hideTipSoon={hideTipSoon} hideTipOnBlur={hideTipOnBlur}
                     pillScore={cs ?? b.window.peak.score}
                     pillLabel={cs === null ? 'best' : sort === 'today' ? sortDayLabel : 'next 2h'} speedKmh={speedKmh}
                     ranked={isScoreSort(sort)} showArea={filter === 'all'} />
@@ -336,7 +336,7 @@ export default function Downwind({ location }: { location: LocationConfig }) {
         </div>
       )}
 
-      <div className="tooltip" role="tooltip" ref={tipRef} style={{ display: 'none' }} />
+      <div className="tooltip" role="dialog" aria-label="Hour detail" ref={tipRef} style={{ display: 'none' }} />
 
       <footer>
         Best windows use daylight hours only (sunrise–sunset); night hours are dimmed in the strip.

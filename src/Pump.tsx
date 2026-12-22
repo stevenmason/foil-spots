@@ -129,7 +129,7 @@ export default function Pump({ location }: { location: LocationConfig }) {
   // React state) so hovering across hour cells never re-renders the
   // board. Dock start previously relied on the native title=, which
   // touch devices never show — tap parity needs the real tooltip.
-  const { tipRef, moveTip, hideTip, finishTip } = useStripTooltip();
+  const { tipRef, moveTip, hideTipOnBlur, hideTipSoon, finishTip } = useStripTooltip();
   const showTip = useCallback((spot: Spot, h: Hour, score: number, x: number, y: number) => {
     const el = tipRef.current;
     if (!el) return;
@@ -329,9 +329,9 @@ export default function Pump({ location }: { location: LocationConfig }) {
                         className={`cell ${light(cell.score)}${cell.hour.isDay ? '' : ' night'}`}
                         onMouseEnter={(e) => showTip(spot, cell.hour, cell.score, e.clientX, e.clientY)}
                         onMouseMove={(e) => moveTip(e.clientX, e.clientY)}
-                        onMouseLeave={hideTip}
+                        onMouseLeave={hideTipSoon}
                         onFocus={(e) => { const r = e.currentTarget.getBoundingClientRect(); showTip(spot, cell.hour, cell.score, r.left + r.width / 2, r.top); }}
-                        onBlur={hideTip}
+                        onBlur={hideTipOnBlur}
                         onKeyDown={(e) => {
                           if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
                           const rowCells = [...(e.currentTarget.closest('.strip')?.querySelectorAll<HTMLButtonElement>('button.cell') ?? [])];
@@ -386,7 +386,7 @@ export default function Pump({ location }: { location: LocationConfig }) {
         ))}
       </div>
       )}
-      <div className="tooltip" role="tooltip" ref={tipRef} style={{ display: 'none' }} />
+      <div className="tooltip" role="dialog" aria-label="Hour detail" ref={tipRef} style={{ display: 'none' }} />
       {/* No LINZ tide credit when every spot is a lake (Auckland's
           Lake Pupuke): the page names no tide anywhere else. */}
       <footer>Best in no or little wind; mid wind from a good direction can still work, very high wind rates low everywhere. Forecast data by <a href="https://open-meteo.com">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; free tier is non-commercial).{spots.some((s) => s.tideWeight > 0) && <> Tide from LINZ harmonic constituents (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), computed locally; not for navigation.</>} Scores are estimates — check depth and other water users before starting.</footer>

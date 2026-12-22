@@ -46,14 +46,15 @@ function fmtDuration(totalMinutes: number): string {
 // Memoised so expanding one card (or changing the filter) doesn't
 // re-render all 14 cards and their ~1,000 hour cells — the board,
 // day groups and callbacks are all stable identities between renders.
-export const RunCard = memo(function RunCard({ board, groups, open, onToggle, showTip, moveTip, hideTip, pillScore, pillLabel, speedKmh, ranked, showArea }: {
+export const RunCard = memo(function RunCard({ board, groups, open, onToggle, showTip, moveTip, hideTipSoon, hideTipOnBlur, pillScore, pillLabel, speedKmh, ranked, showArea }: {
   board: RunBoard;
   groups: [string, ScoredHour[]][] | undefined;
   open: boolean;
   onToggle: (id: string) => void;
   showTip: (run: Run, s: ScoredHour, x: number, y: number) => void;
   moveTip: (x: number, y: number) => void;
-  hideTip: () => void;
+  hideTipSoon: () => void;
+  hideTipOnBlur: () => void;
   pillScore: number;
   pillLabel: string;
   speedKmh: number;
@@ -119,9 +120,9 @@ export const RunCard = memo(function RunCard({ board, groups, open, onToggle, sh
                     className={`cell ${light(s.score)}${s.hour.isDay ? '' : ' night'}`}
                     onMouseEnter={(e) => showTip(run, s, e.clientX, e.clientY)}
                     onMouseMove={(e) => moveTip(e.clientX, e.clientY)}
-                    onMouseLeave={hideTip}
+                    onMouseLeave={hideTipSoon}
                     onFocus={(e) => { const r = e.currentTarget.getBoundingClientRect(); showTip(run, s, r.left + r.width / 2, r.top); }}
-                    onBlur={hideTip}
+                    onBlur={hideTipOnBlur}
                     onKeyDown={(e) => {
                       if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
                       // Arrows cross midnight into the adjacent day row;

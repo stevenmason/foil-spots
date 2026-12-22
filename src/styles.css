@@ -213,7 +213,8 @@ nav { display: flex; flex-wrap: wrap; gap: var(--space-2-5); justify-content: sp
   font-size: 0.72rem; text-align: right; white-space: nowrap; }
 /* pan-y: vertical drags scroll the page natively, horizontal drags
    are delivered as pointermove for hour scrubbing (strip-tip.ts). */
-.strip { display: flex; gap: 2px; flex: 1; position: relative; touch-action: pan-y; }
+.strip { display: flex; gap: 2px; flex: 1; position: relative; touch-action: pan-y;
+  -webkit-touch-callout: none; user-select: none; }
 .now-marker { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px;
   background: var(--white); border-radius: 1px;
   box-shadow: 0 0 3px color-mix(in srgb, var(--shadow) 80%, transparent); }
