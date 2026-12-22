@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { downwindPopup, pumpIdealText, pumpPopup, pumpTideTiming, surfPopup } from './map-content';
 import { RUNS } from './runs';
 import { scoreRun } from './scoring';
-import { SPOTS } from './pump-scoring';
+import { SPOTS, AUCKLAND_PUMP_SPOTS } from './pump-scoring';
 import { SURF_SPOTS } from './surf-spots';
 import { scoreSurfSpot } from './surf-scoring';
 import { makeHour } from './test-helpers';
@@ -66,13 +66,13 @@ describe('pump ideal + tide timing', () => {
   });
 
   it('names slack and time to slack', () => {
-    expect(pumpTideTiming(makeHour({ tide: 'incoming', hoursSinceLow: 0.4, hoursSinceHigh: 8 })))
+    expect(pumpTideTiming(SPOTS[0], makeHour({ tide: 'incoming', hoursSinceLow: 0.4, hoursSinceHigh: 8 })))
       .toBe('slack tide near low');
-    expect(pumpTideTiming(makeHour({ tide: 'outgoing', hoursSinceHigh: 5.8, hoursSinceLow: 8 })))
+    expect(pumpTideTiming(SPOTS[0], makeHour({ tide: 'outgoing', hoursSinceHigh: 5.8, hoursSinceLow: 8 })))
       .toBe('slack tide approaching near low');
-    expect(pumpTideTiming(makeHour({ tide: 'incoming', hoursSinceLow: 2, hoursSinceHigh: 8 })))
+    expect(pumpTideTiming(SPOTS[0], makeHour({ tide: 'incoming', hoursSinceLow: 2, hoursSinceHigh: 8 })))
       .toBe('tide incoming, ~2h after low · slack in ~4h');
-    expect(pumpTideTiming(makeHour({ hoursSinceLow: 99, hoursSinceHigh: 99 })))
+    expect(pumpTideTiming(SPOTS[0], makeHour({ hoursSinceLow: 99, hoursSinceHigh: 99 })))
       .toBe('tide unknown');
   });
 
@@ -80,5 +80,17 @@ describe('pump ideal + tide timing', () => {
     const html = pumpPopup(SPOTS[0], makeHour({ seaLevelM: 1.1 }), 42, 'tauranga');
     expect(html).toContain('Wind 22 kn WSW (250°), gusting 26 kn');
     expect(html).toContain('Tide incoming');
+  });
+});
+
+describe('lake pump wording', () => {
+  it('Lake Pupuke wording never names a tide (a lake)', () => {
+    const pupuke = AUCKLAND_PUMP_SPOTS[0];
+    const hour = makeHour({ tide: 'outgoing', hoursSinceHigh: 1, hoursSinceLow: 8 });
+    expect(pumpTideTiming(pupuke, hour)).toBe('no tide or current');
+    expect(pumpIdealText(pupuke)).toContain('no tide (lake)');
+    const html = pumpPopup(pupuke, hour, 42, 'auckland');
+    expect(html).toContain('No tide or current (lake)');
+    expect(html).not.toContain('Tide outgoing');
   });
 });

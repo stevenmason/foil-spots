@@ -54,6 +54,18 @@ export const SPOTS: Spot[] = [
     notes: 'Best on slack tide as tide rips through here; high best for water clarity. Best on non north/west wind.' },
 ];
 
+// Auckland pump spots (beta, Dec 2026): only Lake Pupuke is
+// defensible from public sources — flat, deep freshwater, home to
+// NZ's first wingfoil school. Dock-start specifics (which dock,
+// height, access rules) are not documented publicly, so notes say
+// to check locally; tide fields are inert (a lake has no tide —
+// tideWeight 0 keeps the harbour tide series out of the score).
+export const AUCKLAND_PUMP_SPOTS: Spot[] = [
+  { name: 'Lake Pupuke', lat: -36.780, lng: 174.766, tide: 'any',
+    tideWeight: 0, currentDrop: 0, currentGateDrop: 0, lowDrop: 0, awayFromHighDrop: 0,
+    notes: 'Flat, deep freshwater crater lake in Takapuna, sheltered by the crater rim and home to a wingfoil school. No tide or current. Dock-start access points and lake rules are not documented here — check locally before launching.' },
+];
+
 // How strongly a direction counts as in a good/bad range: full inside
 // the stated range, tapering to nothing 20° outside it. Shelter doesn't
 // switch on at a compass point — a binary in/out dropped Marina 18

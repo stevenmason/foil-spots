@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { LOCATIONS, TAURANGA, WELLINGTON } from './locations';
+import { LOCATIONS, TAURANGA, WELLINGTON, AUCKLAND } from './locations';
+import { scoreSpot } from './pump-scoring';
 import { scoreRun } from './scoring';
 import { scoreSurfSpot } from './surf-scoring';
 import { makeHour } from './test-helpers';
 
 describe('locations', () => {
-  it('has Tauranga and Wellington with distinct forecast/tide setup', () => {
-    expect(LOCATIONS.map((l) => l.slug)).toEqual(['tauranga', 'wellington']);
+  it('has Tauranga, Wellington and Auckland with distinct forecast/tide setup', () => {
+    expect(LOCATIONS.map((l) => l.slug)).toEqual(['tauranga', 'wellington', 'auckland']);
+    expect(AUCKLAND.tideStation).toBe('auckland');
+    expect(AUCKLAND.liveHarbour).toBe(false);
+    expect(AUCKLAND.pumpSpots).toHaveLength(1); // Lake Pupuke only
     expect(WELLINGTON.tideStation).toBe('wellington');
     expect(WELLINGTON.liveHarbour).toBe(false);
     expect(WELLINGTON.pumpSpots).toEqual([]);
@@ -106,5 +110,74 @@ describe('locations', () => {
     expect(at(25)).toBeLessThan(40);
     expect(at(25)).toBeGreaterThan(at(15));
     expect(at(15)).toBeGreaterThan(at(8));
+  });
+});
+
+describe('Auckland (beta)', () => {
+  it('runs/spots have unique ids and Auckland coords', () => {
+    const ids = [...AUCKLAND.runs.map((r) => r.id), ...AUCKLAND.surfSpots.map((s) => s.id)];
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const r of AUCKLAND.runs) {
+      expect(r.path.length).toBeGreaterThan(1);
+      for (const [lat, lng] of r.path) {
+        expect(lat).toBeLessThan(-36.5);
+        expect(lat).toBeGreaterThan(-37);
+        expect(lng).toBeGreaterThan(174.5);
+        expect(lng).toBeLessThan(175);
+      }
+    }
+    for (const s of AUCKLAND.surfSpots) {
+      expect(s.lat).toBeLessThan(-36.5);
+      expect(s.lat).toBeGreaterThan(-37);
+      expect(s.lng).toBeGreaterThan(174.5);
+      expect(s.lng).toBeLessThan(175);
+    }
+    // No Manukau run: expert/fast-tide, no sourced lines yet.
+    expect(AUCKLAND.runs.some((r) => /manukau/i.test(r.name))).toBe(false);
+  });
+
+  it('Orewa → Army Bay wants a westerly, the reverse an easterly', () => {
+    const west = AUCKLAND.runs.find((r) => r.id === 'orewa-army-bay')!;
+    const east = AUCKLAND.runs.find((r) => r.id === 'army-bay-orewa')!;
+    const westerly = makeHour({ windKn: 20, gustKn: 26, windDir: 270 });
+    const easterly = makeHour({ windKn: 20, gustKn: 26, windDir: 90 });
+    expect(scoreRun(west, westerly).score).toBeGreaterThanOrEqual(70);
+    expect(scoreRun(west, easterly).score).toBeLessThan(40);
+    expect(scoreRun(east, easterly).score).toBeGreaterThanOrEqual(70);
+    expect(scoreRun(east, westerly).score).toBeLessThan(40);
+  });
+
+  it('Takapuna Reef has its own Gulf forecast point; Orewa scores its recipe green', () => {
+    const taka = AUCKLAND.surfSpots.find((s) => s.id === 'takapuna-reef')!;
+    expect(taka.forecastPoint).toBeDefined();
+    expect(taka.forecastPoint!.lat).toBeLessThan(AUCKLAND.coastPoint.lat - 0.1);
+    const orewa = AUCKLAND.surfSpots.find((s) => s.id === 'orewa')!;
+    expect(orewa.forecastPoint).toBeUndefined();
+    const good = scoreSurfSpot(orewa, makeHour({
+      windKn: 8, gustKn: 11, windDir: 250,
+      swells: [{ kind: 'primary', heightM: 1.0, dir: 45, periodS: 10 }],
+      seaLevelM: 1.2,
+    }), AUCKLAND.tideHatM);
+    expect(good.score).toBeGreaterThanOrEqual(75);
+    const flat = scoreSurfSpot(orewa, makeHour({
+      windKn: 15, gustKn: 20, windDir: 60,
+      swells: [{ kind: 'primary', heightM: 0.2, dir: 180, periodS: 6 }],
+      seaLevelM: 1.2,
+    }), AUCKLAND.tideHatM);
+    expect(flat.score).toBeLessThan(45);
+  });
+
+  it('Lake Pupuke pump score ignores tide (a lake) and wants calm', () => {
+    const pupuke = AUCKLAND.pumpSpots[0];
+    const calmSlack = scoreSpot(pupuke, makeHour({
+      windKn: 2, gustKn: 4, windDir: 270, tide: 'incoming', hoursSinceLow: 0, hoursSinceHigh: 6,
+    }));
+    const calmMidTide = scoreSpot(pupuke, makeHour({
+      windKn: 2, gustKn: 4, windDir: 270, tide: 'incoming', hoursSinceLow: 3.1, hoursSinceHigh: 3.1,
+    }));
+    expect(calmSlack).toBe(calmMidTide);
+    expect(calmSlack).toBeGreaterThanOrEqual(90);
+    const windy = scoreSpot(pupuke, makeHour({ windKn: 15, gustKn: 20, windDir: 270 }));
+    expect(windy).toBeLessThan(45);
   });
 });

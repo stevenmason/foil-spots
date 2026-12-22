@@ -213,3 +213,77 @@ export const WELLINGTON_SURF_SPOTS: SurfSpot[] = [
     source: { label: 'Coworksurf — Titahi Bay surf guide', url: 'https://www.coworksurf.com/surf/new-zealand/titahi-bay/' },
   },
 ];
+
+// Auckland surf-foil spots (beta, Dec 2026): public-guide spots on
+// the Hibiscus Coast / North Shore. All face the Hauraki Gulf and
+// wake up on NE swell with W/SW offshore; flat most of the time.
+// Orewa/Hatfields/Long Bay share the location coast point off the
+// Hibiscus Coast; Takapuna Reef carries its own Gulf point ~25 km
+// south, where swell is more shadowed (swellScale < 1 as well).
+// Heights shifted down for foil like the other locations.
+export const AUCKLAND_SURF_SPOTS: SurfSpot[] = [
+  {
+    id: 'orewa',
+    name: 'Orewa',
+    lat: -36.585, lng: 174.695,
+    notes: 'Sheltered 3 km beach/bar break, the handiest east-coast surf beach for the northern suburbs. Best on a NE swell that has run for a day; soft peaks suit foil, busy in summer, river-mouth current at the south end.',
+    // SurfCheck/Surfnerd: best swell NE/E, offshore W/SW, works
+    // 0.3–1.5 m, low-to-mid incoming tide.
+    swellDirIdealDeg: [20, 100],
+    swellHeightM: { minM: 0.25, idealMinM: 0.5, idealMaxM: 1.1, maxM: 1.8 },
+    swellScale: 0.9,
+    idealPeriodS: 9,
+    offshoreDirDeg: 250,
+    strongOffshoreKn: 18,
+    tidePreference: 'low-mid',
+    tideStrength: 0.5,
+    source: { label: 'SurfCheck NZ — Orewa', url: 'https://surfcheck.nz/spots/orewa/' },
+  },
+  {
+    id: 'hatfields-beach',
+    name: 'Hatfields Beach',
+    lat: -36.573, lng: 174.690,
+    notes: 'Just north of Orewa, mainly popular for waves in easterlies and flat water in offshore winds. Protected from all but easterly winds; shallow shelving beach.',
+    swellDirIdealDeg: [30, 110],
+    swellHeightM: { minM: 0.25, idealMinM: 0.5, idealMaxM: 1.1, maxM: 1.8 },
+    swellScale: 0.9,
+    idealPeriodS: 9,
+    offshoreDirDeg: 250,
+    strongOffshoreKn: 18,
+    tidePreference: 'any',
+    tideStrength: 0,
+    source: { label: 'Water Nomads — Best places to wing foil in NZ', url: 'https://waternomads.co.nz/best-places-to-wingfoil-in-new-zealand/' },
+  },
+  {
+    id: 'long-bay',
+    name: 'Long Bay',
+    lat: -36.685, lng: 174.740,
+    notes: 'Sheltered reef break on the North Shore, inconsistent like the rest of this coast. Opens up in easterly/northerly swell; further from the Hibiscus Coast forecast point, so treat scores as indicative.',
+    swellDirIdealDeg: [20, 100],
+    swellHeightM: { minM: 0.3, idealMinM: 0.55, idealMaxM: 1.2, maxM: 2.0 },
+    swellScale: 0.8,
+    idealPeriodS: 9,
+    offshoreDirDeg: 250,
+    strongOffshoreKn: 18,
+    tidePreference: 'any',
+    tideStrength: 0,
+  },
+  {
+    id: 'takapuna-reef',
+    name: 'Takapuna Reef',
+    lat: -36.787, lng: 174.773,
+    notes: 'Urban reef in front of the Takapuna boat ramp. Needs a NE swell pushing through the Hauraki Gulf — flat most days, crowded and competitive when it fires, shallow uneven reef. Confident riders only.',
+    // Surfnerd: swell N–E ideally NE, 0.6–2.4 m, W offshore,
+    // low-to-mid tide. Gulf shadowing in swellScale.
+    swellDirIdealDeg: [0, 90],
+    swellHeightM: { minM: 0.4, idealMinM: 0.7, idealMaxM: 1.4, maxM: 2.2 },
+    swellScale: 0.75,
+    idealPeriodS: 10,
+    offshoreDirDeg: 270,
+    strongOffshoreKn: 18,
+    tidePreference: 'low-mid',
+    tideStrength: 0.6,
+    forecastPoint: { lat: -36.79, lon: 174.85 },
+    source: { label: 'Surfnerd — Takapuna Reef', url: 'https://www.surfnerd.com/surf-forecast/takapuna-reef' },
+  },
+];

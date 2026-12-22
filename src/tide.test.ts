@@ -154,3 +154,33 @@ describe('Wellington station (LINZ 071)', () => {
     expect(range('wellington')).toBeGreaterThan(0.8);
   });
 });
+
+describe('Auckland LINZ tide (station 070)', () => {
+  it('matches published Auckland/Orewa predictions for 22–23 Dec 2026', () => {
+    // NIWA predictions via CamJam Orewa/Takapuna, 22 Dec 2026:
+    // high 18:03 2.6 m; 23 Dec low 00:23 0.3, high 06:49 2.9,
+    // low 13:00 0.6. Orewa is a secondary port a few minutes off
+    // Auckland standard port, hence the wider tolerance.
+    const got = tideExtremaBetween(nzdt(2026, 12, 22, 13, 0), nzdt(2026, 12, 23, 18, 0), 'auckland');
+    const expected = [
+      { time: nzdt(2026, 12, 22, 18, 3), type: 'high' as const, heightM: 2.6 },
+      { time: nzdt(2026, 12, 23, 0, 23), type: 'low' as const, heightM: 0.3 },
+      { time: nzdt(2026, 12, 23, 6, 49), type: 'high' as const, heightM: 2.9 },
+      { time: nzdt(2026, 12, 23, 13, 0), type: 'low' as const, heightM: 0.6 },
+    ];
+    expect(got).toHaveLength(expected.length);
+    got.forEach((m, i) => {
+      expect(m.type).toBe(expected[i].type);
+      expect(Math.abs(m.time.getTime() - expected[i].time.getTime()) / 60_000).toBeLessThanOrEqual(25);
+      expect(Math.abs(m.heightM - expected[i].heightM)).toBeLessThanOrEqual(0.5); // chart-datum/secondary-port offset
+    });
+  });
+
+  it('spring range is ~2.9 m, far bigger than Wellington', () => {
+    const week = tideExtremaBetween(nzdt(2026, 12, 21, 0, 0), nzdt(2026, 12, 28, 0, 0), 'auckland');
+    const heights = week.map((m) => m.heightM);
+    expect(Math.max(...heights)).toBeGreaterThan(3.0);
+    expect(Math.min(...heights)).toBeLessThan(0.4);
+    expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(2.7);
+  });
+});

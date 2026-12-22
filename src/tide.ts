@@ -1,5 +1,5 @@
-// Tide predictions from LINZ harmonic constituents (Tauranga and
-// Wellington stations),
+// Tide predictions from LINZ harmonic constituents (Tauranga,
+// Wellington and Auckland stations),
 // computed locally — no API call, works offline, DST-safe (all maths
 // on UTC instants; NZ local time is only a display concern).
 //
@@ -12,8 +12,9 @@
 // heights to 0.1 m and use an older constituent set).
 //
 // Constituents: LINZ station 073 (Tauranga, analysis of hourly
-// heights 01/01/2006–31/12/2025) and station 071 (Wellington,
-// 01/01/2007–31/12/2025), from NZ_Tide_Constituents_2025.zip
+// heights 01/01/2006–31/12/2025), station 071 (Wellington,
+// 01/01/2007–31/12/2025) and station 070 (Auckland,
+// 01/01/2004–31/12/2025), from NZ_Tide_Constituents_2025.zip
 // (https://www.linz.govt.nz/products-services/data/types-linz-data/
 // sea-level-data/tide-constituents). Amplitudes converted cm → m;
 // phases converted from NZST (UTC+12, the file's TIME ZONE = 180°)
@@ -37,7 +38,7 @@ const R2D = 180 / Math.PI;
 /** Mean sea level above Tauranga chart datum, metres (LINZ Z0). */
 export const TIDE_Z0_M = 1.13084;
 
-export type TideStation = 'tauranga' | 'wellington';
+export type TideStation = 'tauranga' | 'wellington' | 'auckland';
 
 interface Constituent {
   name: string;
@@ -112,15 +113,50 @@ const WELLINGTON_CONSTITUENTS: readonly Constituent[] = [
   { name: '2MS6', amplitudeM: 0.004172, phaseDeg: 180.9216, coefficients: [6, 2, -2, 0, 0, 0, 0], members: [['M2', 2], ['S2', 1]] },
 ];
 
+// Auckland (LINZ 070): the big range of the three (M2 1.14 m,
+// springs ~2.9 m, HAT 3.74 m). Same conversion as above; the
+// file's LDA2 is lambda2 and H2 takes M(KS)2's nodal members.
+const AUCKLAND_Z0_M = 1.94345;
+const AUCKLAND_CONSTITUENTS: readonly Constituent[] = [
+  { name: 'Sa', amplitudeM: 0.049046, phaseDeg: 98.9072, coefficients: [0, 0, 1, 0, 0, 0, 0] },
+  { name: 'O1', amplitudeM: 0.017485, phaseDeg: 322.7036, coefficients: [1, -1, 0, 0, 0, 0, 1] },
+  { name: 'P1', amplitudeM: 0.023451, phaseDeg: 350.0528, coefficients: [1, 1, -2, 0, 0, 0, 1] },
+  { name: 'S1', amplitudeM: 0.004938, phaseDeg: 58.7700, coefficients: [1, 1, -1, 0, 0, 0, 0] },
+  { name: 'K1', amplitudeM: 0.070875, phaseDeg: 355.4072, coefficients: [1, 1, 0, 0, 0, 0, -1] },
+  { name: 'J1', amplitudeM: 0.005602, phaseDeg: 18.1047, coefficients: [1, 2, 0, -1, 0, 0, -1] },
+  { name: 'eps2', amplitudeM: 0.007662, phaseDeg: 174.0340, coefficients: [2, -3, 2, 1, 0, 0, 0], members: [['M2', 1]] },
+  { name: '2N2', amplitudeM: 0.030063, phaseDeg: 173.8257, coefficients: [2, -2, 0, 2, 0, 0, 0], members: [['M2', 1]] },
+  { name: 'mu2', amplitudeM: 0.032616, phaseDeg: 181.2215, coefficients: [2, -2, 2, 0, 0, 0, 0], members: [['M2', 1]] },
+  { name: 'N2', amplitudeM: 0.233332, phaseDeg: 190.3932, coefficients: [2, -1, 0, 1, 0, 0, 0], members: [['M2', 1]] },
+  { name: 'nu2', amplitudeM: 0.045285, phaseDeg: 192.8990, coefficients: [2, -1, 2, -1, 0, 0, 0], members: [['M2', 1]] },
+  { name: 'H1', amplitudeM: 0.007108, phaseDeg: 141.5135, coefficients: [2, 0, -1, 0, 0, 0, 0], members: [['M2', 1]] },
+  { name: 'M2', amplitudeM: 1.141986, phaseDeg: 216.6908, coefficients: [2, 0, 0, 0, 0, 0, 0] },
+  { name: 'H2', amplitudeM: 0.003319, phaseDeg: 154.9280, coefficients: [2, 0, 1, 0, 0, 0, 0], members: [['M2', 1], ['K2', 1], ['S2', -1]] },
+  { name: 'lambda2', amplitudeM: 0.010286, phaseDeg: 223.0625, coefficients: [2, 1, -2, 1, 0, 0, -2], members: [['M2', 1]] },
+  { name: 'L2', amplitudeM: 0.031061, phaseDeg: 232.0583, coefficients: [2, 1, 0, -1, 0, 0, -2] },
+  { name: 'T2', amplitudeM: 0.013939, phaseDeg: 311.9228, coefficients: [2, 2, -3, 0, 0, 1, 0] },
+  { name: 'S2', amplitudeM: 0.177299, phaseDeg: 275.2400, coefficients: [2, 2, -2, 0, 0, 0, 0] },
+  { name: 'K2', amplitudeM: 0.043164, phaseDeg: 263.1944, coefficients: [2, 2, 0, 0, 0, 0, 0] },
+  { name: 'M3', amplitudeM: 0.013797, phaseDeg: 40.5761, coefficients: [3, 0, 0, 0, 0, 0, 0], members: [['M2', 1.5]] },
+  { name: 'SK3', amplitudeM: 0.013966, phaseDeg: 159.4971, coefficients: [3, 3, -2, 0, 0, 0, -1], members: [['S2', 1], ['K1', 1]] },
+  { name: 'M4', amplitudeM: 0.026390, phaseDeg: 137.2415, coefficients: [4, 0, 0, 0, 0, 0, 0], members: [['M2', 2]] },
+  { name: 'MS4', amplitudeM: 0.013403, phaseDeg: 223.1909, coefficients: [4, 2, -2, 0, 0, 0, 0], members: [['M2', 1], ['S2', 1]] },
+  { name: '2MN6', amplitudeM: 0.006850, phaseDeg: 292.4950, coefficients: [6, -1, 0, 1, 0, 0, 0], members: [['M2', 2], ['N2', 1]] },
+  { name: 'M6', amplitudeM: 0.011327, phaseDeg: 324.5123, coefficients: [6, 0, 0, 0, 0, 0, 0], members: [['M2', 3]] },
+  { name: '2MS6', amplitudeM: 0.004691, phaseDeg: 329.6516, coefficients: [6, 2, -2, 0, 0, 0, 0], members: [['M2', 2], ['S2', 1]] },
+  { name: 'M8', amplitudeM: 0.004676, phaseDeg: 287.8130, coefficients: [8, 0, 0, 0, 0, 0, 0], members: [['M2', 4]] },
+];
+
 const STATIONS: Record<TideStation, { z0M: number; constituents: readonly Constituent[] }> = {
   tauranga: { z0M: TIDE_Z0_M, constituents: TAURANGA_CONSTITUENTS },
   wellington: { z0M: WELLINGTON_Z0_M, constituents: WELLINGTON_CONSTITUENTS },
+  auckland: { z0M: AUCKLAND_Z0_M, constituents: AUCKLAND_CONSTITUENTS },
 };
 
 // Members lookup for nodal corrections: member names are shared
 // across stations, so one map over both sets is enough.
 const BY_NAME = new Map(
-  [...TAURANGA_CONSTITUENTS, ...WELLINGTON_CONSTITUENTS].map((c) => [c.name, c]),
+  [...TAURANGA_CONSTITUENTS, ...WELLINGTON_CONSTITUENTS, ...AUCKLAND_CONSTITUENTS].map((c) => [c.name, c]),
 );
 
 interface Astro {

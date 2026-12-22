@@ -139,7 +139,9 @@ export function bestSummary(data: ForecastData, now: number, loc: LocationConfig
       score: p.score,
       when: (pumpEntry.dayPeak ? '' : `${dayLabel(p.hour.time, now)} `) + windowText(hours, p, now),
       conditions: `${Math.round(p.hour.windKn)} kn ${compass(p.hour.windDir)}`
-        + (tideKnown(p.hour) ? ` · tide ${p.hour.tide}` : ''),
+        // tideWeight 0 = tide not scored (Lake Pupuke, a lake) —
+        // naming the harbour tide there would mislead.
+        + (spot.tideWeight > 0 && tideKnown(p.hour) ? ` · tide ${p.hour.tide}` : ''),
       note: null,
       href: `/${loc.slug}/dock-start?spot=${spotSlug(spot.name)}`,
     });

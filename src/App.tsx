@@ -53,7 +53,7 @@ function LocationPage({ location }: { location: LocationConfig }) {
       <Link to={`/${location.slug}/surf-foil`} className="location-card">
         <span className="name">
           Surf foil (beta)
-          <span className="meta">{location.surfSpots.length} spots · swell, wind and tide scoring</span>
+          <span className="meta">{location.surfSpots.length} spot{location.surfSpots.length === 1 ? '' : 's'} · swell, wind and tide scoring</span>
         </span>
         <span className="chevron" aria-hidden>›</span>
       </Link>
@@ -61,7 +61,7 @@ function LocationPage({ location }: { location: LocationConfig }) {
         <Link to={`/${location.slug}/dock-start`} className="location-card">
           <span className="name">
             Dock start / pump foil
-            <span className="meta">{location.pumpSpots.length} spots · best in little or no wind</span>
+            <span className="meta">{location.pumpSpots.length} spot{location.pumpSpots.length === 1 ? '' : 's'} · best in little or no wind</span>
           </span>
           <span className="chevron" aria-hidden>›</span>
         </Link>

@@ -1,11 +1,11 @@
-// Location configuration: everything that differs between Tauranga
-// and Wellington in one place — forecast points, tide station, runs,
+// Location configuration: everything that differs between locations
+// in one place — forecast points, tide station, runs,
 // spots, map framing. Pages/components take a LocationConfig and
 // stay location-agnostic; adding a location is a new entry here
 // (routes, cards and map options all derive from LOCATIONS).
-import { RUNS, WELLINGTON_RUNS, type Run } from './runs';
-import { SURF_SPOTS, WELLINGTON_SURF_SPOTS, type SurfSpot } from './surf-spots';
-import { SPOTS, type Spot } from './pump-scoring';
+import { RUNS, WELLINGTON_RUNS, AUCKLAND_RUNS, type Run } from './runs';
+import { SURF_SPOTS, WELLINGTON_SURF_SPOTS, AUCKLAND_SURF_SPOTS, type SurfSpot } from './surf-spots';
+import { SPOTS, AUCKLAND_PUMP_SPOTS, type Spot } from './pump-scoring';
 import type { TideStation } from './tide';
 
 export interface LocationConfig {
@@ -91,4 +91,37 @@ export const WELLINGTON: LocationConfig = {
   ],
 };
 
-export const LOCATIONS: LocationConfig[] = [TAURANGA, WELLINGTON];
+export const AUCKLAND: LocationConfig = {
+  slug: 'auckland',
+  name: 'Auckland',
+  region: 'Auckland, NZ',
+  // Harbour point in the Waitematā (inner-harbour run, weather,
+  // Lake Pupuke pump wind); coast point off the Hibiscus Coast
+  // (Whangaparāoa runs, Orewa/Hatfields/Long Bay swell). Takapuna
+  // Reef carries its own Gulf point in surf-spots.ts — Auckland
+  // spans ~35 km of coast, so one point would mislead somewhere.
+  harbourPoint: { lat: -36.84, lon: 174.78 },
+  coastPoint: { lat: -36.60, lon: 174.78 },
+  tideStation: 'auckland',
+  tideHatM: 3.74, // LINZ standard-port HAT, Auckland
+  runs: AUCKLAND_RUNS,
+  surfSpots: AUCKLAND_SURF_SPOTS,
+  pumpSpots: AUCKLAND_PUMP_SPOTS,
+  liveHarbour: false,
+  downwindNote: 'Scores are beta estimates from public Auckland run guides — tune them against your sessions.',
+  mapCentre: [-36.72, 174.76],
+  windGridLats: [-36.50, -36.60, -36.70, -36.80, -36.90, -37.00],
+  windGridLons: [174.55, 174.65, 174.75, 174.85, 174.95, 175.05],
+  // Rough water outline: Hauraki Gulf + Waitematā, clipped at the
+  // North Shore / Hibiscus Coast shoreline (approximate).
+  swellMask: [
+    [-36.40, 174.60], [-36.40, 175.20], [-37.10, 175.20], [-37.05, 174.95],
+    [-36.92, 174.88], [-36.86, 174.86], [-36.845, 174.82], [-36.84, 174.76],
+    [-36.82, 174.70], [-36.80, 174.64], [-36.78, 174.72], [-36.79, 174.77],
+    [-36.76, 174.76], [-36.72, 174.745], [-36.685, 174.74], [-36.65, 174.71],
+    [-36.62, 174.695], [-36.60, 174.72], [-36.595, 174.80], [-36.57, 174.80],
+    [-36.55, 174.72], [-36.50, 174.68], [-36.40, 174.60],
+  ],
+};
+
+export const LOCATIONS: LocationConfig[] = [TAURANGA, WELLINGTON, AUCKLAND];

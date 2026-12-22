@@ -237,7 +237,7 @@ export default function Pump({ location }: { location: LocationConfig }) {
         const peak = head?.dayPeak ?? head?.best;
         const v = head && peak
           ? { label: head.dayPeak && rankDay ? `Best ${rankDay}` : `Best ${verdictDay(peak.hour.time)}`,
-              name: head.board.spot.name, score: peak.score,
+              name: head.board.spot.name, spot: head.board.spot, score: peak.score,
               when: windowText(head.board.scored, peak, now), hour: peak.hour }
           : null;
         return (
@@ -248,7 +248,7 @@ export default function Pump({ location }: { location: LocationConfig }) {
                 <span className="verdict-line">{v.label}: <strong className={light(v.score)}>{v.name}, {v.score}</strong> · {v.when}</span>
                 <span className="verdict-sub">
                   {Math.round(v.hour.windKn)} kn {compass(v.hour.windDir)}
-                  {' · '}{pumpTideTiming(v.hour)}
+                  {' · '}{pumpTideTiming(v.spot, v.hour)}
                 </span>
               </button>
             )}

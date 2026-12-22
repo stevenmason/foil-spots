@@ -126,3 +126,28 @@ export const WELLINGTON_RUNS: Run[] = [
   { id: 'petone-seatoun', mapOffsetPx: 9, mapHitPx: 14, path: [[-41.224, 174.872], [-41.250, 174.855], [-41.280, 174.845], [-41.305, 174.840], [-41.322, 174.836]], name: 'Petone → Seatoun', area: 'harbour', distanceKm: '12', notes: 'Windy City Downwind course in a northerly. Long harbour crossing past the entrance — experienced riders, watch ferries and shipping.',
     variants: [{ windMin: 320, windMax: 400, windOptMin: 340, windOptMax: 380, minWindKn: 15, tide: 'incoming', tideOffsetH: 1, tideWeight: 0.2 }] },
 ];
+
+// Auckland downwind runs (beta, Dec 2026): Water Nomads names the
+// Whangaparāoa Peninsula a downwind paradise — Orewa → Army Bay in
+// a westerly, Army Bay → Orewa in an easterly (surfski guides put
+// Army Bay → Orewa at ~15 km SE-to-NW; the straight beach-to-beach
+// line here is ~10 km, riders tack offshore). Hobsonville → Okahu
+// Bay is a documented Waitematā harbour downwinder (~16 km) for
+// westerlies. Manukau Harbour is deliberately excluded for now:
+// guides call it epic but expert-only with a very fast-running
+// tide, and no sourced run lines/timing were found — adding it on
+// guesses would be irresponsible. Paths are approximate lines
+// between named endpoints, not GPS tracks. Windows/minimums/tide
+// are Muse's translation: coast runs ignore tide like Tauranga's;
+// the harbour run carries tideWeight 0.3 (Auckland's range is big,
+// ~2.9 m springs, but the Waitematā is wide and fetch-driven).
+export const AUCKLAND_RUNS: Run[] = [
+  { id: 'orewa-army-bay', mapHitPx: 14, path: [[-36.585, 174.695], [-36.580, 174.730], [-36.585, 174.765], [-36.597, 174.799]], name: 'Orewa → Army Bay', area: 'coast', distanceKm: '10', notes: 'Whangaparāoa Peninsula run in a westerly, along the south side of the peninsula. Plenty of entry/exit beaches to shorten it; cliffs wrap the wind around points.',
+    variants: [{ windMin: 230, windMax: 320, windOptMin: 250, windOptMax: 295, minWindKn: 12, tide: 'any' }] },
+  // mapOffsetPx: reverse shares geometry with Orewa → Army Bay;
+  // left of travel here is south, offshore, so both lines show.
+  { id: 'army-bay-orewa', mapOffsetPx: 9, mapHitPx: 14, path: [[-36.597, 174.799], [-36.585, 174.765], [-36.580, 174.730], [-36.585, 174.695]], name: 'Army Bay → Orewa', area: 'coast', distanceKm: '10–15', notes: 'Easterly reverse along the peninsula. Surfski guides log ~15 km with offshore tacking; bumps build further down the track.',
+    variants: [{ windMin: 50, windMax: 140, windOptMin: 70, windOptMax: 115, minWindKn: 12, tide: 'any' }] },
+  { id: 'hobsonville-okahu', path: [[-36.795, 174.645], [-36.820, 174.700], [-36.835, 174.760], [-36.845, 174.815]], name: 'Hobsonville → Okahu Bay', area: 'harbour', distanceKm: '16', notes: 'Waitematā harbour run in a westerly, past the city waterfront. Busy harbour — ferries, shipping and the harbour bridge area; experienced riders.',
+    variants: [{ windMin: 230, windMax: 320, windOptMin: 250, windOptMax: 295, minWindKn: 15, tide: 'incoming', tideOffsetH: 2, tideWeight: 0.3 }] },
+];

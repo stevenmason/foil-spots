@@ -106,7 +106,11 @@ export function pumpWhy(spot: Spot, h: Hour): string[] {
       dirNote === 'good' ? ' · good direction for this spot'
       : dirNote === 'bad' ? ' · bad direction for this spot' : ''}`,
   ];
-  if (!tideKnown(h)) {
+  if (spot.tideWeight === 0) {
+    // Tide not scored at this spot (Lake Pupuke — a lake): naming
+    // the harbour tide would mislead.
+    out.push('No tide or current at this spot');
+  } else if (!tideKnown(h)) {
     out.push('Tide unknown — no sea-level data for this hour, scored neutrally');
   } else {
     const sinceText = tideSince(h);
@@ -130,7 +134,8 @@ export function pumpIdealText(spot: Spot): string {
     : spot.badWind?.length
       ? `avoid ${spot.badWind.map(span).join(' or ')} wind`
       : 'any wind direction';
-  const tide = spot.tide === 'high-only' ? 'high tide (too shallow at low)'
+  const tide = spot.tideWeight === 0 ? 'no tide (lake)'
+    : spot.tide === 'high-only' ? 'high tide (too shallow at low)'
     : spot.tide === 'slack-best' ? 'slack tide'
     : spot.tide === 'high-best' ? 'near high best, any tide works'
     : 'any tide';
@@ -141,7 +146,8 @@ export function pumpIdealText(spot: Spot): string {
 // generic "best in little or no wind" (true of every pump hour, so
 // it said nothing about this one): where the tide is in its cycle
 // and when slack next arrives. Half-cycle ~6.2h, as in scoring.
-export function pumpTideTiming(h: Hour): string {
+export function pumpTideTiming(spot: Spot, h: Hour): string {
+  if (spot.tideWeight === 0) return 'no tide or current';
   if (!tideKnown(h)) return 'tide unknown';
   const since = h.tide === 'incoming' ? h.hoursSinceLow : h.hoursSinceHigh;
   const last = h.tide === 'incoming' ? 'low' : 'high';
@@ -157,7 +163,7 @@ export function pumpPopup(spot: Spot, h: Hour, score: number, slug: string): str
     ${head(spot.name, score, 'Pump foil spot', h.time)}
     <ul>
       <li>Wind ${Math.round(h.windKn)} kn ${compass(h.windDir)} (${Math.round(h.windDir)}°), gusting ${Math.round(h.gustKn)} kn</li>
-      <li>${tideKnown(h) ? `Tide ${h.tide}${tideSince(h) ? ` · ${tideSince(h)}` : ''} · ${h.seaLevelM.toFixed(1)} m` : 'Tide unknown'}</li>
+      ${spot.tideWeight === 0 ? '<li>No tide or current (lake)</li>' : `<li>${tideKnown(h) ? `Tide ${h.tide}${tideSince(h) ? ` · ${tideSince(h)}` : ''} · ${h.seaLevelM.toFixed(1)} m` : 'Tide unknown'}</li>`}
     </ul>
     <ul class="tip-why">${pumpWhy(spot, h).map((w) => `<li>${esc(w)}</li>`).join('')}</ul>
     <p class="tip-notes">${esc(spot.notes)}</p>
