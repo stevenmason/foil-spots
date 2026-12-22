@@ -46,7 +46,7 @@ function LocationPage({ location }: { location: LocationConfig }) {
       <Link to={`/${location.slug}/downwind`} className="location-card">
         <span className="name">
           Downwind
-          <span className="meta">{location.runs.length} {coastRuns ? 'harbour & coast' : 'harbour'} runs · wind, swell and tide scoring</span>
+          <span className="meta">{location.runs.length} {coastRuns ? 'harbour & coast' : 'harbour'} runs · wind{coastRuns ? ', swell' : ''} and tide scoring</span>
         </span>
         <span className="chevron" aria-hidden>›</span>
       </Link>
@@ -66,7 +66,7 @@ function LocationPage({ location }: { location: LocationConfig }) {
           <span className="chevron" aria-hidden>›</span>
         </Link>
       ) : (
-        <div className="location-card" aria-disabled="true">
+        <div className="location-card disabled" aria-disabled="true">
           <span className="name">
             Dock start / pump foil
             <span className="meta">Coming later — no spots mapped yet</span>
@@ -133,7 +133,7 @@ function RouteChrome() {
       !loc ? (pathname === '/' ? 'Foil Spots' : 'Not found — Foil Spots')
       : pathname === `/${loc.slug}/downwind`
         ? `${loc.name} Downwind${view === 'map' ? ' Map' : ''} — Foil Spots`
-      : pathname === `/${loc.slug}/dock-start`
+      : pathname === `/${loc.slug}/dock-start` && loc.pumpSpots.length > 0
         ? `${loc.name} Dock Start${view === 'map' ? ' Map' : ''} — Foil Spots`
       : pathname === `/${loc.slug}/surf-foil`
         ? `${loc.name} Surf Foil${view === 'map' ? ' Map' : ''} (beta) — Foil Spots`

@@ -221,6 +221,16 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
       if (entry.line.isPopupOpen()) entry.line.setPopupContent(popupHtml);
       if (entry.hit.isPopupOpen()) entry.hit.setPopupContent(popupHtml);
     }
+    // Best-scoring line on top: Wellington's Petone ↔ Eastbourne
+    // pair shares identical geometry in reverse, so draw order
+    // decided whether the map showed the green run or the red
+    // reverse over it (and which popup a tap opened).
+    for (const { run } of [...runs].sort((a, b) => a.score - b.score)) {
+      const entry = linesRef.current.get(run.id);
+      entry?.line.bringToFront();
+      entry?.hit.bringToFront();
+      entry?.start.bringToFront();
+    }
     suppressCloseRef.current = true;
     for (const [id, entry] of linesRef.current) {
       if (!seen.has(id)) {
