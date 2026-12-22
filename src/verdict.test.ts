@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { pickVerdict, rankVerdictWindows, secondWindowWhen, verdictWord } from './verdict';
+import { pickVerdict, rankVerdictWindows, secondWindowLabel, secondWindowWhen, verdictWord } from './verdict';
 import type { RunBoard } from './daylogic';
 import { RUNS } from './runs';
 import { makeScored, nzTime } from './test-helpers';
@@ -75,24 +75,33 @@ describe('pickVerdict', () => {
     expect(pickVerdict(solo, [a], 'today', now).second).toBeUndefined();
   });
 
-  it('second window omits the day label when it is the verdict day', () => {
-    // Steven, 22 Dec 2026: "Best tomorrow: … 3pm–8pm / Second
-    // window: … Tomorrow 2pm–3pm" read as two different days.
+  it('second window is labelled "Also <day>" with a bare time range', () => {
+    // Steven, 22 Dec 2026: "Second window" read as a window after
+    // the verdict's, when it is the best alternative that same day
+    // and can peak earlier — "Also tomorrow: … · 2pm–3pm".
+    vi.useFakeTimers();
+    vi.setSystemTime(nzTime(0, 9));
     const a = board(0, [makeScored(nzTime(1, 18), 76)]);
     const b = board(1, [makeScored(nzTime(1, 14), 42)]);
     const { verdict, second } = pickVerdict(
       rankVerdictWindows([a, b], 'tomorrow', now), [a, b], 'tomorrow', now);
     expect(verdict!.label).toBe('Best tomorrow');
-    expect(secondWindowWhen(verdict!.hour, second!)).toBe('2pm–3pm');
-    // A genuinely different day keeps its label.
-    vi.useFakeTimers();
-    vi.setSystemTime(nzTime(0, 9));
+    expect(secondWindowLabel(second!)).toBe('Also tomorrow');
+    expect(secondWindowWhen(second!)).toBe('2pm–3pm');
+    // Same-day verdict: "Also today".
+    const todaySecond = pickVerdict(
+      rankVerdictWindows(
+        [board(0, [makeScored(nzTime(0, 11), 90)]), board(1, [makeScored(nzTime(0, 16), 75)])],
+        'today', now),
+      [a, b], 'today', now).second!;
+    expect(secondWindowLabel(todaySecond)).toBe('Also today');
+    expect(secondWindowWhen(todaySecond)).toBe('4pm–5pm');
+    // A different-day second window labels its own day, full form
+    // when further out than tomorrow.
     const later = rankVerdictWindows(
-      [board(1, [makeScored(nzTime(1, 14), 42)])], 'tomorrow', now)[0];
-    const todayVerdict = pickVerdict(
-      rankVerdictWindows([board(0, [makeScored(nzTime(0, 11), 90)])], 'today', now),
-      [a], 'today', now).verdict!;
-    expect(secondWindowWhen(todayVerdict.hour, later)).toBe('Tomorrow 2pm–3pm');
+      [board(1, [makeScored(nzTime(3, 14), 42)])], 'tomorrow', nzTime(2, 9).getTime())[0];
+    expect(secondWindowLabel(later)).toBe('Also Wed, 23 Dec');
+    expect(secondWindowWhen(later)).toBe('2pm–3pm');
   });
 
   it('labels tomorrow after sunset', () => {

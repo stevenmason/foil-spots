@@ -31,15 +31,27 @@ export function rankVerdictWindows(
       || b.scored.score - a.scored.score);
 }
 
-// Second-window time text ("2pm–3pm"), with a day label only when
-// it falls on a different day from the verdict's — the verdict line
-// already names the day ("Best tomorrow: … 3pm–8pm"), so repeating
-// it ("Second window: … Tomorrow 2pm–3pm") read as a different day.
-export function secondWindowWhen(verdictHour: Hour, second: DayWindow): string {
-  const range = `${fmtHour(second.start.hour.time)}–${fmtHour(new Date(second.end.hour.time.getTime() + HOUR_MS))}`;
-  return dayKey(second.scored.hour.time) === dayKey(verdictHour.time)
-    ? range
-    : `${fmtDayLabel(second.scored.hour.time)} ${range}`;
+// Day wording inside a sentence: "today" / "tomorrow" lowercase to
+// match "Best today", further-out days keep their full label
+// ("Wed, 23 Dec").
+const dayWord = (d: Date): string => {
+  const label = fmtDayLabel(d);
+  return label === 'Today' || label === 'Tomorrow' ? label.toLowerCase() : label;
+};
+
+// Second-window label ("Also tomorrow"). "Second window" read as
+// sequential — a window after the verdict's — when it is really
+// the best alternative run that same day and can peak earlier
+// (Steven, 22 Dec 2026). Naming the day in the label keeps it
+// obvious, and the time after it stays a bare range. The day is
+// the second window's own, so a different-day fallback would
+// still label honestly ("Also Wed, 23 Dec").
+export function secondWindowLabel(second: DayWindow): string {
+  return `Also ${dayWord(second.scored.hour.time)}`;
+}
+
+export function secondWindowWhen(second: DayWindow): string {
+  return `${fmtHour(second.start.hour.time)}–${fmtHour(new Date(second.end.hour.time.getTime() + HOUR_MS))}`;
 }
 
 export interface VerdictPick {
@@ -78,7 +90,7 @@ export function pickVerdict(
         when: `${fmtHour(best.start.hour.time)}–${fmtHour(new Date(best.end.hour.time.getTime() + HOUR_MS))}`,
         hour: best.scored.hour }
     : fallback
-      ? { label: `Best ${['today', 'tomorrow'].includes(fmtDayLabel(fallback.window.peak.hour.time).toLowerCase()) ? fmtDayLabel(fallback.window.peak.hour.time).toLowerCase() : fmtDayLabel(fallback.window.peak.hour.time)}`,
+      ? { label: `Best ${dayWord(fallback.window.peak.hour.time)}`,
           run: fallback.run, score: fallback.window.peak.score,
           when: `${fmtHour(fallback.window.start.hour.time)}–${fmtHour(new Date(fallback.window.end.hour.time.getTime() + HOUR_MS))}`,
           hour: fallback.window.peak.hour }
