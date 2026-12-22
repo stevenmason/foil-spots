@@ -86,7 +86,12 @@ export function useDownwindNav(dataReady: boolean, runs: Run[]) {
   // A deep-linked run must be visible: if the effective filter would
   // hide it, show all areas for this link (stored pref untouched).
   const openRun = runs.find((r) => r.id === openId);
-  const filter = openRun && rawFilter !== 'all' && openRun.area !== rawFilter ? 'all' : rawFilter;
+  // A stored/URL area filter this location has no runs for (Coast
+  // in Wellington, all harbour) falls back to all rather than an
+  // empty list.
+  const areaExists = rawFilter === 'all' || runs.some((r) => r.area === rawFilter);
+  const filter = !areaExists || (openRun && rawFilter !== 'all' && openRun.area !== rawFilter)
+    ? 'all' : rawFilter;
 
   // Write state changes to the URL; null removes the param (defaults
   // stay out of the URL so the common link stays clean).

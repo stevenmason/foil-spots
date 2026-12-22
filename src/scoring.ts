@@ -300,6 +300,13 @@ export function scoreRun(run: Run, h: Hour): ScoredHour {
     // starts); the curve still ranks hours below the ceiling
     // whenever direction/tide aren't perfect.
     score = Math.min(score, weakWindCeiling(h.windKn, v.minWindKn));
+    // Direction ceiling, same idea: strength+tide alone could make
+    // a run amber/green in a wind blowing the wrong way entirely
+    // (Wellington QA: Eastbourne → Petone scored 55 as "second
+    // window" in a northerly, direction part 0). Cap by direction
+    // part — 100 inside ideal (no cap), 72 at 20° out, 30 at 60°+
+    // out where direction scores zero.
+    score = Math.min(score, 30 + parts.direction * 0.7);
     if (!best || score > best.score) best = { hour: h, score: Math.round(score), variant: v, variantLabel: v.label, parts };
   }
   return best!;

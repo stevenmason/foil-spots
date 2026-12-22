@@ -58,6 +58,6 @@ describe('locations', () => {
       tide: 'outgoing', hoursSinceHigh: 1, hoursSinceLow: 7,
     }));
     expect(southerly.score).toBeGreaterThanOrEqual(80);
-    expect(northerly.score).toBeLessThan(southerly.score - 25);
+    expect(northerly.score).toBeLessThan(40);
   });
 });
