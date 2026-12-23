@@ -205,6 +205,24 @@ describe('Taupō (beta, lake)', () => {
     }
   });
 
+  it('stated distances match the drawn path lengths', () => {
+    // Regression (23 Dec 2026): Kinloch was labelled 14 km for a
+    // line drawn straight over land; the water route is 22.5 km.
+    const hav = (a: [number, number], b: [number, number]) => {
+      const la1 = (a[0] * Math.PI) / 180;
+      const la2 = (b[0] * Math.PI) / 180;
+      const dla = la2 - la1;
+      const dlo = ((b[1] - a[1]) * Math.PI) / 180;
+      const h = Math.sin(dla / 2) ** 2 + Math.cos(la1) * Math.cos(la2) * Math.sin(dlo / 2) ** 2;
+      return 12742 * Math.asin(Math.sqrt(h));
+    };
+    for (const r of TAUPO.runs) {
+      let len = 0;
+      for (let i = 1; i < r.path.length; i++) len += hav(r.path[i - 1], r.path[i]);
+      expect(Math.abs(len - Number(r.distanceKm))).toBeLessThan(1);
+    }
+  });
+
   it('lake scoring is wind-only: tide and swell inputs cannot move it', () => {
     const run = TAUPO.runs.find((r) => r.id === 'hatepe-four-mile')!;
     const base = scoreRun(run, makeHour({ windKn: 20, gustKn: 26, windDir: 215 }));
