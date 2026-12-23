@@ -20,12 +20,12 @@ function Home() {
   return (
     <main>
       <h1>Foil Spots</h1>
-      <p className="current">Which runs are working, based on forecast wind, swell and tide.</p>
+      <p className="current">Which runs are working, based on forecast wind, swell and tide — wind only on the lake.</p>
       {LOCATIONS.map((loc) => (
         <Link key={loc.slug} to={`/${loc.slug}`} className="location-card">
           <span className="name">
             {loc.name}
-            <span className="meta">{loc.region} · Downwind, Surf foil{loc.pumpSpots.length ? ', Dock start / pump foil' : ''}</span>
+            <span className="meta">{loc.region} · Downwind{loc.surfSpots.length ? ', Surf foil' : ''}{loc.pumpSpots.length ? ', Dock start / pump foil' : ''}</span>
           </span>
           <span className="chevron" aria-hidden>›</span>
         </Link>
@@ -35,8 +35,8 @@ function Home() {
 }
 
 function LocationPage({ location }: { location: LocationConfig }) {
-  const harbourRuns = location.runs.filter((r) => r.area === 'harbour').length;
-  const coastRuns = location.runs.length - harbourRuns;
+  const coastRuns = location.runs.filter((r) => r.area === 'coast').length;
+  const lakeRuns = location.runs.filter((r) => r.area === 'lake').length;
   return (
     <main>
       <p className="crumbs"><Link to="/">Foil Spots</Link> / {location.name}</p>
@@ -45,17 +45,26 @@ function LocationPage({ location }: { location: LocationConfig }) {
       <Link to={`/${location.slug}/downwind`} className="location-card">
         <span className="name">
           Downwind
-          <span className="meta">{location.runs.length} {coastRuns ? 'harbour & coast' : 'harbour'} runs · wind{coastRuns ? ', swell' : ''} and tide scoring</span>
+          <span className="meta">{location.runs.length} {lakeRuns ? 'lake' : coastRuns ? 'harbour & coast' : 'harbour'} runs · {lakeRuns ? 'wind scoring — no tide or ocean swell' : `wind${coastRuns ? ', swell' : ''} and tide scoring`}</span>
         </span>
         <span className="chevron" aria-hidden>›</span>
       </Link>
-      <Link to={`/${location.slug}/surf-foil`} className="location-card">
-        <span className="name">
-          Surf foil (beta)
-          <span className="meta">{location.surfSpots.length} spot{location.surfSpots.length === 1 ? '' : 's'} · swell, wind and tide scoring</span>
-        </span>
-        <span className="chevron" aria-hidden>›</span>
-      </Link>
+      {location.surfSpots.length > 0 ? (
+        <Link to={`/${location.slug}/surf-foil`} className="location-card">
+          <span className="name">
+            Surf foil (beta)
+            <span className="meta">{location.surfSpots.length} spot{location.surfSpots.length === 1 ? '' : 's'} · swell, wind and tide scoring</span>
+          </span>
+          <span className="chevron" aria-hidden>›</span>
+        </Link>
+      ) : (
+        <div className="location-card disabled" aria-disabled="true">
+          <span className="name">
+            Surf foil
+            <span className="meta">Coming later — no surf spots mapped yet{lakeRuns ? ' (a lake has no ocean swell)' : ''}</span>
+          </span>
+        </div>
+      )}
       {location.pumpSpots.length > 0 ? (
         <Link to={`/${location.slug}/dock-start`} className="location-card">
           <span className="name">
@@ -135,7 +144,7 @@ function RouteChrome() {
         ? `${loc.name} Downwind${view === 'map' ? ' Map' : ''} — Foil Spots`
       : pathname === `/${loc.slug}/dock-start` && loc.pumpSpots.length > 0
         ? `${loc.name} Dock Start${view === 'map' ? ' Map' : ''} — Foil Spots`
-      : pathname === `/${loc.slug}/surf-foil`
+      : pathname === `/${loc.slug}/surf-foil` && loc.surfSpots.length > 0
         ? `${loc.name} Surf Foil${view === 'map' ? ' Map' : ''} (beta) — Foil Spots`
       : pathname === `/${loc.slug}/weather` ? `${loc.name} Weather — Foil Spots`
       : pathname === `/${loc.slug}` ? `${loc.name} — Foil Spots`
@@ -179,13 +188,15 @@ function NotFound() {
       <p className="current">That link doesn't match a page here — it may be mistyped or from an older version.</p>
       {LOCATIONS.flatMap((loc) => [
         <Link key={`${loc.slug}-dw`} to={`/${loc.slug}/downwind`} className="location-card">
-          <span className="name">{loc.name} Downwind<span className="meta">{loc.runs.some((r) => r.area === 'coast') ? 'Harbour & coast runs' : 'Harbour runs'}</span></span>
+          <span className="name">{loc.name} Downwind<span className="meta">{loc.runs.some((r) => r.area === 'lake') ? 'Lake runs' : loc.runs.some((r) => r.area === 'coast') ? 'Harbour & coast runs' : 'Harbour runs'}</span></span>
           <span className="chevron" aria-hidden>›</span>
         </Link>,
-        <Link key={`${loc.slug}-surf`} to={`/${loc.slug}/surf-foil`} className="location-card">
-          <span className="name">{loc.name} Surf foil (beta)<span className="meta">{loc.surfSpots.length} spot{loc.surfSpots.length === 1 ? '' : 's'}</span></span>
-          <span className="chevron" aria-hidden>›</span>
-        </Link>,
+        ...(loc.surfSpots.length > 0 ? [
+          <Link key={`${loc.slug}-surf`} to={`/${loc.slug}/surf-foil`} className="location-card">
+            <span className="name">{loc.name} Surf foil (beta)<span className="meta">{loc.surfSpots.length} spot{loc.surfSpots.length === 1 ? '' : 's'}</span></span>
+            <span className="chevron" aria-hidden>›</span>
+          </Link>,
+        ] : []),
         ...(loc.pumpSpots.length > 0 ? [
           <Link key={`${loc.slug}-pump`} to={`/${loc.slug}/dock-start`} className="location-card">
             <span className="name">{loc.name} Dock start / pump foil<span className="meta">{loc.pumpSpots.length} spot{loc.pumpSpots.length === 1 ? '' : 's'}</span></span>
@@ -210,7 +221,9 @@ export default function App() {
         {LOCATIONS.flatMap((loc) => [
           <Route key={loc.slug} path={`/${loc.slug}`} element={<LocationPage location={loc} />} />,
           <Route key={`${loc.slug}-dw`} path={`/${loc.slug}/downwind`} element={<Downwind location={loc} />} />,
-          <Route key={`${loc.slug}-surf`} path={`/${loc.slug}/surf-foil`} element={<Surf location={loc} />} />,
+          ...(loc.surfSpots.length > 0
+            ? [<Route key={`${loc.slug}-surf`} path={`/${loc.slug}/surf-foil`} element={<Surf location={loc} />} />]
+            : []),
           <Route key={`${loc.slug}-wx`} path={`/${loc.slug}/weather`} element={<Weather location={loc} />} />,
           ...(loc.pumpSpots.length > 0
             ? [<Route key={`${loc.slug}-pump`} path={`/${loc.slug}/dock-start`} element={<Pump location={loc} />} />]

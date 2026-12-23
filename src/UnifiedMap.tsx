@@ -21,7 +21,7 @@ import {
 // need it, so load on demand instead of taxing every list visit.
 const MapView = lazy(() => import('./MapView'));
 
-type Area = 'all' | 'harbour' | 'coast';
+type Area = 'all' | 'harbour' | 'coast' | 'lake';
 type Layer = 'wind' | 'swell' | 'off';
 
 function Segmented<T extends string>({ options, value, onChange, label, labels }: {
@@ -86,14 +86,19 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
   };
 
   const rawShow = param('show', ['downwind', 'surf', 'pump', 'all'] as const) ?? discipline;
-  // No pump spots at this location (Wellington): a shared ?show=pump
-  // link falls back to the arrival discipline, canonicalised below.
-  const show = rawShow === 'pump' && location.pumpSpots.length === 0 ? discipline : rawShow;
+  // No pump/surf spots at this location (Wellington pump, Taupō
+  // both): a shared ?show=pump/surf link falls back to the arrival
+  // discipline, canonicalised below.
+  const show = (rawShow === 'pump' && location.pumpSpots.length === 0)
+    || (rawShow === 'surf' && location.surfSpots.length === 0) ? discipline : rawShow;
   const setShow = (v: MapShow) => writeParams({ show: v === discipline ? null : v });
 
   const [storedLayer, setStoredLayer] = useStoredState<Layer>(
     'foil-spots:layer', 'wind', ['wind', 'swell', 'off']);
-  const layer = layerProp ?? param('layer', ['wind', 'swell', 'off'] as const) ?? storedLayer;
+  const rawLayer = layerProp ?? param('layer', ['wind', 'swell', 'off'] as const) ?? storedLayer;
+  // No ocean swell on a lake: a remembered/shared swell layer reads
+  // as wind here (stored pref untouched for sea locations).
+  const layer = !location.tideStation && rawLayer === 'swell' ? 'wind' : rawLayer;
   const setLayer = (v: Layer) => {
     if (onLayer) { onLayer(v); return; }
     setStoredLayer(v);
@@ -107,8 +112,9 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
   const areaOptions = (['all',
     ...(location.runs.some((r) => r.area === 'harbour') ? ['harbour'] : []),
     ...(location.runs.some((r) => r.area === 'coast') ? ['coast'] : []),
+    ...(location.runs.some((r) => r.area === 'lake') ? ['lake'] : []),
   ] as readonly Area[]);
-  const rawArea = areaProp ?? param('filter', ['all', 'harbour', 'coast'] as const) ?? 'all';
+  const rawArea = areaProp ?? param('filter', ['all', 'harbour', 'coast', 'lake'] as const) ?? 'all';
   const area = areaOptions.includes(rawArea) ? rawArea : 'all';
   const setArea = (v: Area) => {
     if (onArea) { onArea(v); return; }
@@ -121,16 +127,18 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
     const updates: Record<string, string | null> = {};
     if (searchParams.has('show') && (param('show', ['downwind', 'surf', 'pump', 'all'] as const) === null
       || searchParams.get('show') === discipline
-      || (searchParams.get('show') === 'pump' && location.pumpSpots.length === 0))) updates.show = null;
-    if (!layerProp && searchParams.has('layer')
-      && param('layer', ['wind', 'swell', 'off'] as const) === null) updates.layer = null;
+      || (searchParams.get('show') === 'pump' && location.pumpSpots.length === 0)
+      || (searchParams.get('show') === 'surf' && location.surfSpots.length === 0))) updates.show = null;
+    if (searchParams.has('layer')
+      && (param('layer', ['wind', 'swell', 'off'] as const) === null
+        || (!location.tideStation && searchParams.get('layer') === 'swell'))) updates.layer = null;
     // A remembered non-default animation layer applies on arrival
     // (surf/pump); write it into the URL so a copied link shows the
     // recipient the same layer, as downwind's nav canonicalisation
     // already does.
     if (!layerProp && !searchParams.has('layer') && layer !== 'wind') updates.layer = layer;
     if (!areaProp && searchParams.has('filter')
-      && (param('filter', ['all', 'harbour', 'coast'] as const) === null
+      && (param('filter', ['all', 'harbour', 'coast', 'lake'] as const) === null
         || searchParams.get('filter') === 'all'
         || !areaOptions.includes(searchParams.get('filter') as Area))) updates.filter = null;
     if (Object.keys(updates).length) writeParams(updates);
@@ -289,7 +297,7 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
   // A lake has no tide to read out: Auckland's only pump spot is
   // Lake Pupuke (tideWeight 0), and "20 kn W · tide outgoing" above
   // its pin contradicted the popup's "No tide or current (lake)".
-  const readoutTide = !(show === 'pump'
+  const readoutTide = !!location.tideStation && !(show === 'pump'
     && location.pumpSpots.length > 0
     && location.pumpSpots.every((s) => s.tideWeight === 0));
   return (
@@ -333,9 +341,10 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
         </div>
         <div id="map-options" className={`map-options${optionsOpen ? ' open' : ''}`} aria-label="Map options">
           <span className="map-options-label">Show</span>
-          <Segmented options={(location.pumpSpots.length
-              ? ['downwind', 'surf', 'pump', 'all']
-              : ['downwind', 'surf', 'all']) as readonly MapShow[]} value={show}
+          <Segmented options={(['downwind',
+              ...(location.surfSpots.length ? ['surf'] : []),
+              ...(location.pumpSpots.length ? ['pump'] : []),
+              'all']) as readonly MapShow[]} value={show}
             onChange={(v) => startTransition(() => setShow(v))}
             label="Spots to show" labels={MAP_SHOW_LABELS} />
           {(show === 'downwind' || show === 'all') && areaOptions.length > 2 && (
@@ -346,7 +355,7 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
             </>
           )}
           <span className="map-options-label">Animation</span>
-          <Segmented options={['wind', 'swell', 'off'] as const} value={layer}
+          <Segmented options={(location.tideStation ? ['wind', 'swell', 'off'] : ['wind', 'off']) as readonly Layer[]} value={layer}
             onChange={setLayer} label="Animation layer" />
         </div>
         {layer === 'wind' && windGrid.isError && (
@@ -366,7 +375,7 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
       {show === 'all' && (
         <div className="map-legend" aria-label="Map legend">
           <span><span className="legend-line" aria-hidden /> Downwind run</span>
-          <span><span className="legend-pin surf" aria-hidden /> Surf spot</span>
+          {location.surfSpots.length > 0 && <span><span className="legend-pin surf" aria-hidden /> Surf spot</span>}
           {location.pumpSpots.length > 0 && <span><span className="legend-pin pump" aria-hidden /> Pump spot</span>}
           <span className="map-legend-note">number = score at timeline hour</span>
         </div>

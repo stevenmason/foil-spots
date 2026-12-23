@@ -58,7 +58,10 @@ export function downwindWhy(run: Run, s: ScoredHour): string[] {
     dirFit.outsideDeg === 0 ? `inside ${idealRange}` : `${Math.round(dirFit.outsideDeg)}° outside ${idealRange}`}`);
   const strength = strengthWord(h.windKn, s.variant.minWindKn);
   out.push(`Strength ${strength}${strength === 'ideal' || strength === 'good' ? '' : ` — this run wants ${s.variant.minWindKn}+ kn`}`);
-  if (run.area === 'coast') {
+  if (run.area === 'lake') {
+    // No tide or ocean swell on a lake — direction/strength
+    // judgement only, nothing else to name.
+  } else if (run.area === 'coast') {
     const comps = h.swells.filter((c) => c.kind !== 'wind');
     // Rank by scoring's own penalty, so the component named here is
     // the one that actually cost the points. Naming which component
@@ -95,12 +98,13 @@ export function downwindPopup(run: Run, s: ScoredHour, slug: string): string {
       `${s.variantLabel ? ` · ${esc(s.variantLabel)}` : ''}${run.distanceKm ? ` · ${run.distanceKm} km` : ''}`)}
     <ul>
       <li>Wind ${Math.round(h.windKn)} kn ${compass(h.windDir)} (${Math.round(h.windDir)}°), gusting ${Math.round(h.gustKn)} kn</li>
-      ${run.area === 'coast' ? h.swells.map((c) => `<li>${c.kind === 'wind' ? 'Wind wave' : c.kind === 'primary' ? 'Swell' : 'Swell 2'} ${ft(c.heightM)} ${compass(c.dir)}${periodText(c.periodS)}</li>`).join('')
+      ${run.area === 'lake' ? ''
+        : run.area === 'coast' ? h.swells.map((c) => `<li>${c.kind === 'wind' ? 'Wind wave' : c.kind === 'primary' ? 'Swell' : 'Swell 2'} ${ft(c.heightM)} ${compass(c.dir)}${periodText(c.periodS)}</li>`).join('')
         // Coast runs ignore tide in scoring; naming it here implies
         // it earned the score (same rule as verdict/Best today).
         : `<li>${tideKnown(h) ? `Tide ${h.tide}${tideSince(h) ? ` · ${tideSince(h)}` : ''}` : 'Tide unknown'}</li>`}
     </ul>
-    <div class="tip-bars">${bar('Direction', s.parts.direction)}${bar('Strength', s.parts.strength)}${run.area === 'coast' ? bar('Swell', s.parts.swell) : bar('Tide', s.parts.tide)}</div>
+    <div class="tip-bars">${bar('Direction', s.parts.direction)}${bar('Strength', s.parts.strength)}${run.area === 'lake' ? '' : run.area === 'coast' ? bar('Swell', s.parts.swell) : bar('Tide', s.parts.tide)}</div>
     <ul class="tip-why">${downwindWhy(run, s).map((w) => `<li>${esc(w)}</li>`).join('')}</ul>
     <p class="tip-notes">${esc(run.notes)}</p>
     <p class="tip-links"><a href="#/${slug}/downwind?view=list&amp;run=${run.id}">Open run card →</a></p>

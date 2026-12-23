@@ -104,6 +104,12 @@ export function surfSpotHours(data: ForecastData, spot: SurfSpot): Hour[] {
 }
 
 export async function fetchForecast(loc: LocationConfig): Promise<ForecastData> {
+  // A lake (no tide station): one wind-only series serves as both
+  // harbour and coast — no marine fetch, no tide computation.
+  if (!loc.tideStation) {
+    const lake = await fetchPoint(loc.harbourPoint, null);
+    return { harbour: lake, coast: lake };
+  }
   const own = loc.surfSpots.filter((s) => s.forecastPoint);
   const [harbour, coast, ...spotSeries] = await Promise.all([
     fetchPoint(loc.harbourPoint, loc.tideStation),
@@ -118,7 +124,7 @@ export async function fetchForecast(loc: LocationConfig): Promise<ForecastData> 
   };
 }
 
-async function fetchPoint(p: { lat: number; lon: number }, station: TideStation): Promise<Hour[]> {
+async function fetchPoint(p: { lat: number; lon: number }, station: TideStation | null): Promise<Hour[]> {
   // timeformat=unixtime: Open-Meteo's default local-time strings carry no
   // offset, so `new Date(t)` would parse them in the *device's* timezone
   // and shift every hour for anyone outside NZ. Unix seconds are exact.
@@ -130,9 +136,11 @@ async function fetchPoint(p: { lat: number; lon: number }, station: TideStation)
     `https://marine-api.open-meteo.com/v1/marine?latitude=${p.lat}&longitude=${p.lon}` +
     `&hourly=swell_wave_height,swell_wave_direction,swell_wave_period,secondary_swell_wave_height,secondary_swell_wave_direction,secondary_swell_wave_period,wind_wave_height,wind_wave_direction,wind_wave_period` +
     `&timezone=${encodeURIComponent(TZ)}&forecast_days=4&past_days=1&timeformat=unixtime`;
+  // Marine data only exists for the sea: at a lake the marine API
+  // has nothing honest to say, so it is not asked.
   const [w, m] = await Promise.all([
     getJson<WeatherResponse>(weatherUrl),
-    getJson<MarineResponse>(marineUrl),
+    station ? getJson<MarineResponse>(marineUrl) : Promise.resolve<MarineResponse>({}),
   ]);
 
   // A 200 with an unexpected shape (API change, partial response) should
@@ -141,29 +149,33 @@ async function fetchPoint(p: { lat: number; lon: number }, station: TideStation)
   const isNumArray = (a: unknown): a is number[] => Array.isArray(a) && a.length > 0;
   const wh = w?.hourly;
   const mh = m?.hourly;
-  if (!wh || !mh || !isNumArray(wh.time) || !isNumArray(wh.wind_speed_10m) ||
-      !isNumArray(wh.wind_direction_10m) || !isNumArray(mh.time)) {
+  if (!wh || !isNumArray(wh.time) || !isNumArray(wh.wind_speed_10m) ||
+      !isNumArray(wh.wind_direction_10m) || (station && (!mh || !isNumArray(mh.time)))) {
     throw new Error('Open-Meteo returned an unexpected response');
   }
 
   const times = wh.time;
   // Marine and weather series should line up hour-for-hour, but don't
   // assume it: index marine rows by timestamp and look each hour up.
-  const marineIdx = new Map<number, number>(mh.time.map((t, i) => [t, i]));
+  const marineIdx = new Map<number, number>((mh?.time ?? []).map((t, i) => [t, i]));
   // Harmonic tide extrema bracketing the whole series (±14 h so the
   // first/last hours still have a previous high and low), computed
   // once and shared by every hour's tide state.
-  const extrema = tideExtremaBetween(
+  const extrema = station ? tideExtremaBetween(
     new Date((times[0] - 14 * 3600) * 1000),
     new Date((times[times.length - 1] + 14 * 3600) * 1000),
     station,
-  );
+  ) : [];
 
   return times.map((t, i) => {
     // No marine row for this timestamp: leave swell missing rather
     // than borrowing the same-index row, which may be a different hour.
     const mi = marineIdx.get(t);
-    const tide = tideStateAt(new Date(t * 1000), extrema, station);
+    // No tide at a lake: the 99/99 unknown sentinel, so tideKnown()
+    // is false and nothing downstream names a tide.
+    const tide = station
+      ? tideStateAt(new Date(t * 1000), extrema, station)
+      : { heightM: 0, tide: 'incoming' as const, hoursSinceLow: 99, hoursSinceHigh: 99 };
     // Drop a component with no direction rather than defaulting to 0°:
     // a fake northerly swell would be displayed as fact and penalised
     // in coast scoring as misaligned.
@@ -180,9 +192,9 @@ async function fetchPoint(p: { lat: number; lon: number }, station: TideStation)
       return { kind, heightM, dir, periodS: period?.[mi] ?? 0 };
     };
     const swells = [
-      comp('primary', mh.swell_wave_height, mh.swell_wave_direction, mh.swell_wave_period),
-      comp('secondary', mh.secondary_swell_wave_height, mh.secondary_swell_wave_direction, mh.secondary_swell_wave_period),
-      comp('wind', mh.wind_wave_height, mh.wind_wave_direction, mh.wind_wave_period),
+      comp('primary', mh?.swell_wave_height, mh?.swell_wave_direction, mh?.swell_wave_period),
+      comp('secondary', mh?.secondary_swell_wave_height, mh?.secondary_swell_wave_direction, mh?.secondary_swell_wave_period),
+      comp('wind', mh?.wind_wave_height, mh?.wind_wave_direction, mh?.wind_wave_period),
     ].filter((c): c is SwellComponent => c !== null && c.heightM > 0.02);
     return {
       swells,
@@ -192,9 +204,9 @@ async function fetchPoint(p: { lat: number; lon: number }, station: TideStation)
       // under a 20 kn wind reads as a bug, and gusts are >= wind).
       gustKn: wh.wind_gusts_10m[i] ?? wh.wind_speed_10m[i] ?? 0,
       windDir: wh.wind_direction_10m[i] ?? 0,
-      swellM: mi === undefined ? 0 : mh.swell_wave_height[mi] ?? 0,
-      swellDir: mi === undefined ? 0 : mh.swell_wave_direction[mi] ?? 0,
-      swellPeriodS: mi === undefined ? 0 : mh.swell_wave_period[mi] ?? 0,
+      swellM: mi === undefined ? 0 : mh?.swell_wave_height[mi] ?? 0,
+      swellDir: mi === undefined ? 0 : mh?.swell_wave_direction[mi] ?? 0,
+      swellPeriodS: mi === undefined ? 0 : mh?.swell_wave_period[mi] ?? 0,
       seaLevelM: tide.heightM,
       tide: tide.tide,
       hoursSinceLow: tide.hoursSinceLow,

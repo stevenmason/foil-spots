@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { downwindPopup, pumpIdealText, pumpPopup, pumpTideTiming, surfPopup } from './map-content';
-import { RUNS } from './runs';
+import { downwindPopup, downwindWhy, pumpIdealText, pumpPopup, pumpTideTiming, surfPopup } from './map-content';
+import { RUNS, TAUPO_RUNS } from './runs';
 import { scoreRun } from './scoring';
 import { SPOTS, AUCKLAND_PUMP_SPOTS } from './pump-scoring';
 import { SURF_SPOTS } from './surf-spots';
@@ -149,5 +149,20 @@ describe('lake pump wording', () => {
     const html = pumpPopup(pupuke, hour, 42, 'auckland');
     expect(html).toContain('No tide or current (lake)');
     expect(html).not.toContain('Tide outgoing');
+  });
+});
+
+describe('lake run popup (Taupō)', () => {
+  it('names neither tide nor swell, in popup or why-lines', () => {
+    const run = TAUPO_RUNS[0];
+    const scored = scoreRun(run, makeHour({
+      windKn: 20, gustKn: 26, windDir: 215,
+      swells: [{ kind: 'primary', heightM: 1, dir: 215, periodS: 8 }],
+    }));
+    const html = downwindPopup(run, scored, 'taupo');
+    expect(html).toContain('Downwind run');
+    expect(html).not.toMatch(/tide/i);
+    expect(html).not.toMatch(/swell/i);
+    expect(downwindWhy(run, scored).join(' ')).not.toMatch(/tide|swell/i);
   });
 });

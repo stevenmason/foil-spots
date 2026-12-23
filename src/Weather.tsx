@@ -54,7 +54,7 @@ function CollapsibleCard({ title, note, storageKey, children }: {
 export default function Weather({ location }: { location: LocationConfig }) {
   const [searchParams] = useSearchParams();
   const fromDock = searchParams.get('from') === 'dock-start' && location.pumpSpots.length > 0;
-  const fromSurf = searchParams.get('from') === 'surf-foil';
+  const fromSurf = searchParams.get('from') === 'surf-foil' && location.surfSpots.length > 0;
   const forecast = useForecast(location);
   const data = forecast.data ?? null;
   const error = forecast.error instanceof Error ? forecast.error.message : forecast.error ? String(forecast.error) : null;
@@ -69,7 +69,7 @@ export default function Weather({ location }: { location: LocationConfig }) {
   const swellTotalFt = currentCoast ? combinedSwellFt(currentCoast) : 0;
   const dom = currentCoast ? dominantSwell(currentCoast) : null;
   // Upcoming harmonic tide extrema (next ~2 days), grouped by day.
-  const extrema = data
+  const extrema = data && location.tideStation
     ? tideExtrema(data.harbour, location.tideStation).filter((m) => m.time.getTime() > Date.now() - HOUR_MS).slice(0, 8)
     : [];
 
@@ -116,19 +116,20 @@ export default function Weather({ location }: { location: LocationConfig }) {
       {current && (
         <section className="overview" aria-label="Forecast now overview">
           <div className="ov-head"><span>Forecast now</span></div>
-          <div className="ov-grid">
+          <div className={`ov-grid${location.tideStation ? '' : ' two'}`}>
             <div className="kpi"><span className="kpi-icon"><DirArrow fromDeg={current.windDir} strength={current.windKn} max={30} token="accent-2" size={34} /></span><span className="ov-label">Wind</span><strong>{Math.round(current.windKn)} kn {compass(current.windDir)}</strong><small>gusts {Math.round(current.gustKn)} kn</small></div>
-            <div className="kpi"><span className="kpi-icon">{dom ? <DirArrow fromDeg={dom.dir} strength={swellTotalFt} max={6} token="green" size={34} /> : '—'}</span><span className="ov-label">Swell</span>
+            {location.tideStation && <div className="kpi"><span className="kpi-icon">{dom ? <DirArrow fromDeg={dom.dir} strength={swellTotalFt} max={6} token="green" size={34} /> : '—'}</span><span className="ov-label">Swell</span>
               {dom ? (
                 <>
                   <strong>{swellTotalFt.toFixed(1)} ft {compass(dom.dir)}</strong>
                   <small>{dom.periodS > 0 ? `@ ${Math.round(dom.periodS)}s` : 'combined'}</small>
                 </>
               ) : <strong>—</strong>}
-            </div>
-            <div className="kpi">{tideKnown(current)
+            </div>}
+            {!location.tideStation && <div className="kpi"><span className="kpi-icon">—</span><span className="ov-label">Lake</span><strong>no tide</strong><small>no ocean swell</small></div>}
+            {location.tideStation && <div className="kpi">{tideKnown(current)
               ? <><TideCircle levelM={current.seaLevelM} tide={current.tide} clipId="weather-tide-clip" hatM={location.tideHatM} /><span className="ov-label">Tide</span><strong>{current.tide}</strong><small>{tideSince(current) ?? ''}</small></>
-              : <><span className="kpi-icon">—</span><span className="ov-label">Tide</span><strong>—</strong><small>no tide data</small></>}</div>
+              : <><span className="kpi-icon">—</span><span className="ov-label">Tide</span><strong>—</strong><small>no tide data</small></>}</div>}
           </div>
         </section>
       )}
@@ -141,7 +142,7 @@ export default function Weather({ location }: { location: LocationConfig }) {
         </section>
       )}
 
-      {current && data && (
+      {current && data && location.tideStation && (
         <section className="overview graph-card" aria-label="Swell by hour">
           {/* Coast point: swell is a coast story, harbour marine grid
               is sheltered/coarse. Tide marks ride along from the same
@@ -150,7 +151,7 @@ export default function Weather({ location }: { location: LocationConfig }) {
         </section>
       )}
 
-      {comps.length > 0 && (
+      {location.tideStation && comps.length > 0 && (
         <CollapsibleCard title="Swell detail" storageKey="foil-spots:swell-detail">
           <ul className="swell-detail">
             {comps.map((c) => (
@@ -180,8 +181,8 @@ export default function Weather({ location }: { location: LocationConfig }) {
 
       <footer>
         Forecast data by <a href="https://open-meteo.com">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; free tier is
-        non-commercial). Tide computed locally from LINZ harmonic constituents (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>); astronomical prediction only, not for navigation.
-        Arrows point where wind and swell are heading.
+        non-commercial). {location.tideStation && <>Tide computed locally from LINZ harmonic constituents (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>); astronomical prediction only, not for navigation.</>}
+        {location.tideStation ? 'Arrows point where wind and swell are heading.' : 'Arrows point where the wind is heading.'}
       </footer>
     </main>
   );

@@ -3,7 +3,7 @@
 // spots, map framing. Pages/components take a LocationConfig and
 // stay location-agnostic; adding a location is a new entry here
 // (routes, cards and map options all derive from LOCATIONS).
-import { RUNS, WELLINGTON_RUNS, AUCKLAND_RUNS, type Run } from './runs';
+import { RUNS, WELLINGTON_RUNS, AUCKLAND_RUNS, TAUPO_RUNS, type Run } from './runs';
 import { SURF_SPOTS, WELLINGTON_SURF_SPOTS, AUCKLAND_SURF_SPOTS, type SurfSpot } from './surf-spots';
 import { SPOTS, AUCKLAND_PUMP_SPOTS, type Spot } from './pump-scoring';
 import type { TideStation } from './tide';
@@ -16,7 +16,9 @@ export interface LocationConfig {
   // and coast (swell for coast runs/surf).
   harbourPoint: { lat: number; lon: number };
   coastPoint: { lat: number; lon: number };
-  tideStation: TideStation;
+  // Null at a lake (Taupō): no tide exists, so no tide is fetched,
+  // scored or named anywhere for the location.
+  tideStation: TideStation | null;
   // Approx highest astronomical tide, metres above chart datum —
   // scales tide-height displays/preferences to the local range.
   tideHatM: number;
@@ -124,4 +126,28 @@ export const AUCKLAND: LocationConfig = {
   ],
 };
 
-export const LOCATIONS: LocationConfig[] = [TAURANGA, WELLINGTON, AUCKLAND];
+export const TAUPO: LocationConfig = {
+  slug: 'taupo',
+  name: 'Taupō',
+  region: 'Lake Taupō, Waikato, NZ',
+  // One mid-lake point: the runs span the north and east shores,
+  // and a lake has no harbour/coast split — harbour and coast
+  // series are the same fetch (weather.ts fetches it once).
+  harbourPoint: { lat: -38.80, lon: 175.97 },
+  coastPoint: { lat: -38.80, lon: 175.97 },
+  tideStation: null,
+  tideHatM: 0, // no tide at a lake; never displayed (guarded by tideStation)
+  runs: TAUPO_RUNS,
+  // No surf on a lake and no documented dock-start spots: both
+  // disciplines show as coming later, with no routes (App.tsx).
+  surfSpots: [],
+  pumpSpots: [],
+  liveHarbour: false,
+  downwindNote: 'beta estimates from public Lake Taupō spot guides and lake geography — no published foil run guide yet, so tune them against your sessions.',
+  mapCentre: [-38.79, 175.99],
+  windGridLats: [-38.55, -38.65, -38.75, -38.85, -38.95, -39.05],
+  windGridLons: [175.65, 175.75, 175.85, 175.95, 176.05, 176.15, 176.25],
+  swellMask: [], // no ocean swell layer on a lake
+};
+
+export const LOCATIONS: LocationConfig[] = [TAURANGA, WELLINGTON, AUCKLAND, TAUPO];

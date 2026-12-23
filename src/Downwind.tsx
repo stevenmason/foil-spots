@@ -57,7 +57,7 @@ export default function Downwind({ location }: { location: LocationConfig }) {
   const {
     searchParams, view, filter, sort, layer, openId,
     setFilter, setSort, setLayer, toggleCard, setOpenRun, jumpToRun, setStoredView,
-  } = useDownwindNav(data !== null, location.runs);
+  } = useDownwindNav(data !== null, location.runs, !!location.tideStation);
   const [speedKmh, setSpeedKmh] = useState(() => {
     const v = Number(localStorage.getItem('foil-spots:speed'));
     return v >= 5 && v <= 20 ? v : 12;
@@ -98,14 +98,15 @@ export default function Downwind({ location }: { location: LocationConfig }) {
       <p class="tip-time">${fmtDayLabel(h.time)} ${fmtHour(h.time)}${s.variantLabel ? ` · ${s.variantLabel}` : ''}</p>
       <ul>
         <li>${arrow(h.windDir, h.windKn, 30, 'accent-2')} Wind ${Math.round(h.windKn)} kn ${compass(h.windDir)} (${Math.round(h.windDir)}°), gusting ${Math.round(h.gustKn)} kn</li>
-        ${run.area === 'coast' ? h.swells.map((c) => `<li>${arrow(c.dir, c.heightM, 2, c.kind === 'wind' ? 'muted-2' : 'green')} ${c.kind === 'wind' ? 'Wind wave' : c.kind === 'primary' ? 'Swell' : 'Swell 2'} ${ft(c.heightM)} ${compass(c.dir)}${periodText(c.periodS)}</li>`).join('')
+        ${run.area === 'lake' ? ''
+          : run.area === 'coast' ? h.swells.map((c) => `<li>${arrow(c.dir, c.heightM, 2, c.kind === 'wind' ? 'muted-2' : 'green')} ${c.kind === 'wind' ? 'Wind wave' : c.kind === 'primary' ? 'Swell' : 'Swell 2'} ${ft(c.heightM)} ${compass(c.dir)}${periodText(c.periodS)}</li>`).join('')
           // Coast runs ignore tide; naming it implies it scored.
           : `<li>${tideKnown(h)
             ? `<span class="tide-gauge"><span class="tide-fill" style="height:${tidePct}%"></span><span class="tide-arrow">${h.tide === 'incoming' ? '▲' : '▼'}</span></span>
           Tide ${h.tide}${tideSince(h) ? ` · ${tideSince(h)}` : ''}`
             : 'Tide unknown'}</li>`}
       </ul>
-      <div class="tip-bars">${bar('Direction', s.parts.direction)}${bar('Strength', s.parts.strength)}${run.area === 'coast' ? bar('Swell', s.parts.swell) : bar('Tide', s.parts.tide)}</div>
+      <div class="tip-bars">${bar('Direction', s.parts.direction)}${bar('Strength', s.parts.strength)}${run.area === 'lake' ? '' : run.area === 'coast' ? bar('Swell', s.parts.swell) : bar('Tide', s.parts.tide)}</div>
       <ul class="tip-why">${downwindWhy(run, s).map((w) => `<li>${w}</li>`).join('')}</ul>${tipNavHtml}`;
     finishTip(x, y);
   }, [finishTip, tipRef, location.tideHatM]);
@@ -193,7 +194,8 @@ export default function Downwind({ location }: { location: LocationConfig }) {
                 <span className="verdict-line">{v.label}: <strong className={light(v.score)}>{v.run.name}, {v.score}</strong> · {v.when}</span>
                 <span className="verdict-sub">
                   {Math.round(v.hour.windKn)} kn {compass(v.hour.windDir)}
-                  {v.run.area === 'coast'
+                  {v.run.area === 'lake' ? ''
+                    : v.run.area === 'coast'
                     ? ` · swell ${ft(Math.sqrt(v.hour.swells.reduce((a, c) => a + c.heightM ** 2, 0)))}`
                     : tideKnown(v.hour) ? ` on the ${v.hour.tide} tide` : ''}
                   {v.hour.gustKn - v.hour.windKn >= 8 ? ` · gusts ${Math.round(v.hour.gustKn)} kn (score uses sustained wind)` : ''}
@@ -230,7 +232,8 @@ export default function Downwind({ location }: { location: LocationConfig }) {
           <Segmented options={(['all',
             ...(location.runs.some((r) => r.area === 'harbour') ? ['harbour'] : []),
             ...(location.runs.some((r) => r.area === 'coast') ? ['coast'] : []),
-          ] as readonly ('all' | 'harbour' | 'coast')[])} value={filter} onChange={(v) => startTransition(() => setFilter(v))} label="Area filter" />
+            ...(location.runs.some((r) => r.area === 'lake') ? ['lake'] : []),
+          ] as readonly ('all' | 'harbour' | 'coast' | 'lake')[])} value={filter} onChange={(v) => startTransition(() => setFilter(v))} label="Area filter" />
           <label className="sort-label"><span className="sort-word">Sort</span>
             <select className="sort-select" value={sort} aria-label="Sort runs"
               onChange={(e) => startTransition(() => setSort(e.target.value as typeof sort))}>
@@ -341,7 +344,7 @@ export default function Downwind({ location }: { location: LocationConfig }) {
       <footer>
         Best windows use daylight hours only (sunrise–sunset); night hours are dimmed in the strip.
         Forecast data by <a href="https://open-meteo.com">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; free tier is
-        non-commercial). Tide from LINZ harmonic constituents (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), computed locally; not for navigation. Scores are
+        non-commercial).{location.tideStation && <> Tide from LINZ harmonic constituents (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), computed locally; not for navigation.</>} Scores are
         {location.downwindNote}
       </footer>
     </main>

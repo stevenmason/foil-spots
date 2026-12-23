@@ -85,13 +85,15 @@ export const RunCard = memo(function RunCard({ board, groups, open, onToggle, sh
             {fmtHour(new Date(w.end.hour.time.getTime() + HOUR_MS))}
           </span>
           <span className="meta">
-            {showArea && <>{run.area === 'coast' ? 'Coast' : 'Harbour'} · </>}
+            {showArea && <>{run.area === 'coast' ? 'Coast' : run.area === 'lake' ? 'Lake' : 'Harbour'} · </>}
             {run.distanceKm && <>{run.distanceKm} km · {fmtDuration((distanceKmValue(run) ?? 0) / speedKmh * 60)} · </>}
-            <DirArrow fromDeg={peak.hour.windDir} strength={peak.hour.windKn} max={30} token="accent-2" /> {Math.round(peak.hour.windKn)} kn {compass(peak.hour.windDir)} · {run.area === 'coast'
-              ? <>swell {ft(peakSwellM)}</>
+            <DirArrow fromDeg={peak.hour.windDir} strength={peak.hour.windKn} max={30} token="accent-2" /> {Math.round(peak.hour.windKn)} kn {compass(peak.hour.windDir)}{run.area === 'lake'
+              ? ''
+              : run.area === 'coast'
+              ? <> · swell {ft(peakSwellM)}</>
               : tideKnown(peak.hour)
-                ? <>tide {peak.hour.tide} {peak.hour.tide === 'incoming' ? '▲' : '▼'}</>
-                : <>tide unknown</>}
+                ? <> · tide {peak.hour.tide} {peak.hour.tide === 'incoming' ? '▲' : '▼'}</>
+                : <> · tide unknown</>}
             {peak.variantLabel && <> · {peak.variantLabel}</>}
             {access && <> · <span className="access-note">{access}</span></>}
           </span>
@@ -170,13 +172,13 @@ export const RunCard = memo(function RunCard({ board, groups, open, onToggle, sh
               // Windows may run past 360 (350–380 = 350–20), but an
               // exact 360 should stay 360, not collapse to 0.
               const deg = (d: number) => (d === 360 ? 360 : d % 360);
-              return `${v.label ? v.label + ': ' : ''}wind ${deg(v.windMin)}–${deg(v.windMax)}° (best ${deg(v.windOptMin)}–${deg(v.windOptMax)}°), ${v.minWindKn}+ kn, tide ${v.tide}${v.tideOffsetH ? ` ~${v.tideOffsetH}h after ${v.tide === 'incoming' ? 'low' : 'high'}` : ''}`;
+              return `${v.label ? v.label + ': ' : ''}wind ${deg(v.windMin)}–${deg(v.windMax)}° (best ${deg(v.windOptMin)}–${deg(v.windOptMax)}°), ${v.minWindKn}+ kn${run.area === 'lake' ? '' : `, tide ${v.tide}${v.tideOffsetH ? ` ~${v.tideOffsetH}h after ${v.tide === 'incoming' ? 'low' : 'high'}` : ''}`}`;
             }).join(' · ')}
           </p>
           <p>
             At peak ({fmtDayLabel(peak.hour.time)} {fmtHour(peak.hour.time)}): direction{' '}
-            {Math.round(peak.parts.direction)}, strength {Math.round(peak.parts.strength)},
-            {run.area === 'coast' ? `swell ${Math.round(peak.parts.swell)}` : `tide ${Math.round(peak.parts.tide)}`} · gusts {Math.round(peak.hour.gustKn)} kn
+            {Math.round(peak.parts.direction)}, strength {Math.round(peak.parts.strength)}
+            {run.area === 'lake' ? '' : run.area === 'coast' ? `, swell ${Math.round(peak.parts.swell)}` : `, tide ${Math.round(peak.parts.tide)}`} · gusts {Math.round(peak.hour.gustKn)} kn
             {run.area === 'coast' && <> · swell {ft(peakSwellM)} combined</>}
           </p>
         </div>

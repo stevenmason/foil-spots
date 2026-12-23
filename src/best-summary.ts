@@ -86,7 +86,8 @@ export function bestSummary(data: ForecastData, now: number, loc: LocationConfig
         + (v.hour.gustKn - v.hour.windKn >= 8 ? ` · gusts ${Math.round(v.hour.gustKn)} kn` : '')
         // Coast runs ignore tide in scoring (swell is their second
         // input); naming the tide there implies it earned the score.
-        + (v.run.area === 'coast'
+        + (v.run.area === 'lake' ? ''
+          : v.run.area === 'coast'
           ? ` · swell ${ft(Math.sqrt(v.hour.swells.reduce((a, c) => a + c.heightM ** 2, 0)))}`
           : tideKnown(v.hour) ? ` · ${v.hour.tide} tide` : ''),
       note: accessNote(v.run, true),

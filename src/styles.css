@@ -363,6 +363,7 @@ a.best-row:hover { border-color: var(--border-hover); }
 /* Capped + centred so desktop stats don't spread across the card. */
 .ov-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-3);
   align-items: start; max-width: 640px; margin-inline: auto; }
+.ov-grid.two { grid-template-columns: repeat(2, 1fr); }
 .ov-grid > div.kpi { display: flex; flex-direction: column; align-items: center;
   text-align: center; gap: 2px; }
 .ov-grid .ov-label { display: block; color: var(--muted-2); font-size: 0.72rem;

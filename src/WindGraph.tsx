@@ -51,7 +51,9 @@ interface GraphConfig {
   gridStep: number;
   axisMax: (days: WindDay[]) => number;
   stripLabel: string;
-  legend: ReactNode;
+  // hasTide false at a lake: no tide marks are drawn, so the
+  // legend must not name them.
+  legend: (hasTide: boolean) => ReactNode;
   summary: (day: WindDay) => string;
   // Direction arrow every 3h: from-direction, 0–1 strength for
   // size/opacity, extra class for colour. Null = no arrow that hour.
@@ -147,7 +149,7 @@ function DayPanel({ config, day, axisMax, marks, isToday, now, geo, registerSvg 
 
 function HourGraph({ config, hours, defaultOpen = false, tideStation }: {
   config: GraphConfig; hours: Hour[]; defaultOpen?: boolean;
-  tideStation: import('./tide').TideStation;
+  tideStation: import('./tide').TideStation | null;
 }) {
   // On the Weather tab the graph is the point of the page, so it starts
   // expanded — but only until the user hides it: a remembered choice
@@ -184,7 +186,7 @@ function HourGraph({ config, hours, defaultOpen = false, tideStation }: {
   const axisMax = useMemo(() => config.axisMax(days), [config, days]);
   const marksByDay = useMemo(() => {
     const map = new Map<string, { time: Date; type: 'high' | 'low' }[]>();
-    if (open) for (const m of tideExtrema(hours, tideStation)) {
+    if (open && tideStation) for (const m of tideExtrema(hours, tideStation)) {
       const key = dayKey(m.time);
       if (!map.has(key)) map.set(key, []);
       map.get(key)!.push(m);
@@ -346,7 +348,7 @@ function HourGraph({ config, hours, defaultOpen = false, tideStation }: {
               </section>
             ))}
           </div>
-          <p className="wg-legend">{config.legend}</p>
+          <p className="wg-legend">{config.legend(!!tideStation)}</p>
           <div ref={tipRef} className="wg-tip" style={{ display: 'none' }} />
         </div>
       )}
@@ -362,11 +364,11 @@ const windConfig: GraphConfig = {
   gridStep: 10,
   axisMax: axisMaxKn,
   stripLabel: 'Wind by hour, one panel per day. Use left and right arrow keys to change day.',
-  legend: (
+  legend: (hasTide) => (
     <>
       <span className="wg-key wg-key-wind" /> Wind
       <span className="wg-key wg-key-gust" /> Gusts
-      <span className="wg-legend-note">arrows head where the wind blows · ▲▼ tide high/low (LINZ harmonic)</span>
+      <span className="wg-legend-note">arrows head where the wind blows{hasTide ? ' · ▲▼ tide high/low (LINZ harmonic)' : ''}</span>
     </>
   ),
   summary: (day) => {
@@ -406,14 +408,14 @@ const swellConfig: GraphConfig = {
   gridStep: 2,
   axisMax: axisMaxFt,
   stripLabel: 'Swell by hour, one panel per day. Use left and right arrow keys to change day.',
-  legend: (
+  legend: (hasTide) => (
     <>
       {SWELL_KINDS.map((kind) => (
         <span key={kind} className="wg-legend-item">
           <span className={`wg-key sg-key sg-key-${kind}`} /> {SWELL_LABEL[kind]}
         </span>
       ))}
-      <span className="wg-legend-note">stacked heights · arrows head where the swell travels · ▲▼ tide high/low (LINZ harmonic)</span>
+      <span className="wg-legend-note">stacked heights · arrows head where the swell travels{hasTide ? ' · ▲▼ tide high/low (LINZ harmonic)' : ''}</span>
     </>
   ),
   summary: (day) => {
@@ -463,13 +465,13 @@ const swellConfig: GraphConfig = {
 };
 
 export default function WindGraph({ hours, defaultOpen = false, tideStation }: {
-  hours: Hour[]; defaultOpen?: boolean; tideStation: import('./tide').TideStation;
+  hours: Hour[]; defaultOpen?: boolean; tideStation: import('./tide').TideStation | null;
 }) {
   return <HourGraph config={windConfig} hours={hours} defaultOpen={defaultOpen} tideStation={tideStation} />;
 }
 
 export function SwellGraph({ hours, defaultOpen = false, tideStation }: {
-  hours: Hour[]; defaultOpen?: boolean; tideStation: import('./tide').TideStation;
+  hours: Hour[]; defaultOpen?: boolean; tideStation: import('./tide').TideStation | null;
 }) {
   return <HourGraph config={swellConfig} hours={hours} defaultOpen={defaultOpen} tideStation={tideStation} />;
 }

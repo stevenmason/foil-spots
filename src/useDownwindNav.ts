@@ -21,15 +21,15 @@ import type { SortMode } from './daylogic';
 const DEFAULT_SORT: SortMode = 'today';
 
 
-export function useDownwindNav(dataReady: boolean, runs: Run[]) {
+export function useDownwindNav(dataReady: boolean, runs: Run[], hasSwell = true) {
   // Navigation state in the URL (hash search), persisted prefs as
   // fallback. History policy: view toggle PUSHES (Back from the map
   // returns to the list — the platform norm for a major view change);
   // filter/sort/layer/open-card REPLACE (faceted state; pushing each
   // tweak would bury the previous page under history entries).
   const [searchParams, setSearchParams] = useSearchParams();
-  const [storedFilter, setStoredFilter] = useStoredState<'all' | 'harbour' | 'coast'>(
-    'foil-spots:filter', 'all', ['all', 'harbour', 'coast']);
+  const [storedFilter, setStoredFilter] = useStoredState<'all' | 'harbour' | 'coast' | 'lake'>(
+    'foil-spots:filter', 'all', ['all', 'harbour', 'coast', 'lake']);
   // Migrate the retired 'distance' (best match for ability) persisted
   // sort to shortest-first so existing users keep a distance sort
   // instead of silently falling back to overall.
@@ -71,7 +71,7 @@ export function useDownwindNav(dataReady: boolean, runs: Run[]) {
   const [booted, setBooted] = useState(false);
   const seed = !booted && searchParams.toString() === '';
   const view = param('view', ['list', 'map'] as const) ?? (seed ? storedView : 'list');
-  const rawFilter = param('filter', ['all', 'harbour', 'coast'] as const) ?? (seed ? storedFilter : 'all');
+  const rawFilter = param('filter', ['all', 'harbour', 'coast', 'lake'] as const) ?? (seed ? storedFilter : 'all');
   const sort = param('sort', ['overall', 'today', 'next2h', 'distance-asc', 'distance-desc', 'soonest'] as const) ?? (seed ? storedSort : DEFAULT_SORT);
   // Animation layer is the exception to seed-only-on-clean-URL: it
   // is a personal map preference shared by the unified map's three
@@ -81,7 +81,11 @@ export function useDownwindNav(dataReady: boolean, runs: Run[]) {
   // in the URL), silently reset to Wind. An explicit ?layer= in a
   // shared link still wins; canonicalisation below writes a
   // remembered non-default into the URL so a copied link matches.
-  const layer = param('layer', ['wind', 'swell', 'off'] as const) ?? storedLayer;
+  const rawLayer = param('layer', ['wind', 'swell', 'off'] as const) ?? storedLayer;
+  // No swell layer at a lake: a remembered/shared swell reads as
+  // wind here and canonicalises out of the URL below, without
+  // touching the stored preference sea locations still use.
+  const layer = !hasSwell && rawLayer === 'swell' ? 'wind' : rawLayer;
   const openId = runs.some((r) => r.id === searchParams.get('run')) ? searchParams.get('run') : null;
   // A deep-linked run must be visible: if the effective filter would
   // hide it, show all areas for this link (stored pref untouched).
@@ -105,7 +109,7 @@ export function useDownwindNav(dataReady: boolean, runs: Run[]) {
     }, { replace });
   }, [setSearchParams]);
 
-  const setFilter = useCallback((v: 'all' | 'harbour' | 'coast') => {
+  const setFilter = useCallback((v: 'all' | 'harbour' | 'coast' | 'lake') => {
     setStoredFilter(v);
     writeParams({ filter: v === 'all' ? null : v }, true);
   }, [setStoredFilter, writeParams]);

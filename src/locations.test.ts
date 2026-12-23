@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { LOCATIONS, TAURANGA, WELLINGTON, AUCKLAND } from './locations';
+import { LOCATIONS, TAURANGA, WELLINGTON, AUCKLAND, TAUPO } from './locations';
 import { scoreSpot } from './pump-scoring';
 import { scoreRun } from './scoring';
 import { scoreSurfSpot } from './surf-scoring';
 import { makeHour } from './test-helpers';
 
 describe('locations', () => {
-  it('has Tauranga, Wellington and Auckland with distinct forecast/tide setup', () => {
-    expect(LOCATIONS.map((l) => l.slug)).toEqual(['tauranga', 'wellington', 'auckland']);
+  it('has Tauranga, Wellington, Auckland and Taupō with distinct forecast/tide setup', () => {
+    expect(LOCATIONS.map((l) => l.slug)).toEqual(['tauranga', 'wellington', 'auckland', 'taupo']);
     expect(AUCKLAND.tideStation).toBe('auckland');
     expect(AUCKLAND.liveHarbour).toBe(false);
     expect(AUCKLAND.pumpSpots).toHaveLength(1); // Lake Pupuke only
@@ -179,5 +179,56 @@ describe('Auckland (beta)', () => {
     expect(calmSlack).toBeGreaterThanOrEqual(90);
     const windy = scoreSpot(pupuke, makeHour({ windKn: 15, gustKn: 20, windDir: 270 }));
     expect(windy).toBeLessThan(45);
+  });
+});
+
+describe('Taupō (beta, lake)', () => {
+  it('is a lake: no tide station, no surf/pump spots, lake runs only', () => {
+    expect(TAUPO.tideStation).toBeNull();
+    expect(TAUPO.surfSpots).toEqual([]);
+    expect(TAUPO.pumpSpots).toEqual([]);
+    expect(TAUPO.liveHarbour).toBe(false);
+    expect(TAUPO.runs.length).toBeGreaterThanOrEqual(5);
+    expect(TAUPO.runs.every((r) => r.area === 'lake')).toBe(true);
+    const ids = TAUPO.runs.map((r) => r.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const r of TAUPO.runs) {
+      expect(r.path.length).toBeGreaterThan(1);
+      for (const [lat, lng] of r.path) {
+        expect(lat).toBeLessThan(-38.6);
+        expect(lat).toBeGreaterThan(-39);
+        expect(lng).toBeGreaterThan(175.85);
+        expect(lng).toBeLessThan(176.15);
+      }
+      // No tide preference can sneak into a lake variant.
+      for (const v of r.variants) expect(v.tide).toBe('any');
+    }
+  });
+
+  it('lake scoring is wind-only: tide and swell inputs cannot move it', () => {
+    const run = TAUPO.runs.find((r) => r.id === 'hatepe-four-mile')!;
+    const base = scoreRun(run, makeHour({ windKn: 20, gustKn: 26, windDir: 215 }));
+    const messed = scoreRun(run, makeHour({
+      windKn: 20, gustKn: 26, windDir: 215,
+      tide: 'outgoing', hoursSinceHigh: 3, hoursSinceLow: 9, seaLevelM: 0.1,
+      swells: [{ kind: 'primary', heightM: 2, dir: 90, periodS: 12 }],
+    }));
+    expect(base.score).toBeGreaterThanOrEqual(85);
+    expect(messed.score).toBe(base.score);
+    // Wrong-way wind stays red; weak wind cannot be green.
+    expect(scoreRun(run, makeHour({ windKn: 20, gustKn: 26, windDir: 35 })).score).toBeLessThan(40);
+    expect(scoreRun(run, makeHour({ windKn: 8, gustKn: 11, windDir: 215 })).score).toBeLessThan(60);
+    expect(scoreRun(run, makeHour({ windKn: 11, gustKn: 14, windDir: 215 })).score).toBeLessThanOrEqual(70);
+  });
+
+  it('Kinloch run wants a north-westerly, the east-shore reverse a north-easterly', () => {
+    const kinloch = TAUPO.runs.find((r) => r.id === 'kinloch-four-mile')!;
+    const reverse = TAUPO.runs.find((r) => r.id === 'four-mile-hatepe')!;
+    const nw = makeHour({ windKn: 20, gustKn: 26, windDir: 305 });
+    const ne = makeHour({ windKn: 20, gustKn: 26, windDir: 30 });
+    expect(scoreRun(kinloch, nw).score).toBeGreaterThanOrEqual(70);
+    expect(scoreRun(kinloch, ne).score).toBeLessThan(40);
+    expect(scoreRun(reverse, ne).score).toBeGreaterThanOrEqual(70);
+    expect(scoreRun(reverse, makeHour({ windKn: 20, gustKn: 26, windDir: 215 })).score).toBeLessThan(40);
   });
 });

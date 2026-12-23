@@ -250,13 +250,19 @@ export function scoreRun(run: Run, h: Hour): ScoredHour {
       swell: swellScore(h),
     };
     // Coast: tide irrelevant, swell alignment matters.
+    // Lake: neither tide nor ocean swell exists — direction and
+    // strength only, coast weights renormalised without swell
+    // (0.45/0.8, 0.35/0.8) so a lake score means the same as a
+    // coast score in the same wind.
     // Harbour: tide is key — wind against tide stacks the bumps up.
     // Harbour tide weight is per-variant (default 0.45 Tauranga;
     // Wellington 0.2, small range). Direction/strength split the
     // remainder in their usual 30:25 ratio, so Tauranga scores are
     // unchanged.
     const tideW = v.tideWeight ?? 0.45;
-    let score = run.area === 'coast'
+    let score = run.area === 'lake'
+      ? parts.direction * 0.5625 + parts.strength * 0.4375
+      : run.area === 'coast'
       ? parts.direction * 0.45 + parts.strength * 0.35 + parts.swell * 0.2
       : parts.direction * ((1 - tideW) * 0.3 / 0.55)
         + parts.strength * ((1 - tideW) * 0.25 / 0.55)
