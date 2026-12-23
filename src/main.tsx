@@ -35,10 +35,9 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <PersistQueryClientProvider
       client={queryClient}
-      // v7: forecast gained per-run series (Queenstown arms) and
-      // Queenstown switched to ICON; a v6 copy has no runHours
-      // and would score every arm off the old mountain cell.
-      persistOptions={{ persister, maxAge: 6 * 3600_000, buster: 'v7' }}
+      // v8: Taupō runs gained per-area series; a v7 copy has no
+      // Taupō runHours and would score every shore off mid-lake.
+      persistOptions={{ persister, maxAge: 6 * 3600_000, buster: 'v8' }}
     >
       <App />
     </PersistQueryClientProvider>

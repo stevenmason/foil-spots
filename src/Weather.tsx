@@ -183,7 +183,7 @@ export default function Weather({ location }: { location: LocationConfig }) {
         Forecast data by <a href="https://open-meteo.com">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; free tier is
         non-commercial). {location.tideStation && <>Tide computed locally from LINZ harmonic constituents (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>); astronomical prediction only, not for navigation.</>}
         {location.tideStation ? 'Arrows point where wind and swell are heading.' : 'Arrows point where the wind is heading.'}
-        {location.weatherPointLabel && <> Wind above is the {location.weatherPointLabel} series; downwind runs are scored per arm, and lake thermals can be stronger than forecast on hot afternoons — check live wind before you go.</>}
+        {location.weatherSeriesNote && <> {location.weatherSeriesNote}</>}
       </footer>
     </main>
   );

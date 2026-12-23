@@ -26,6 +26,9 @@ export interface LocationConfig {
   // speak for the whole location (Queenstown: Frankton, central arm;
   // runs are scored per arm from their own points).
   weatherPointLabel?: string;
+  // Footer sentence explaining that the Weather series is one
+  // point while runs score from their own area points.
+  weatherSeriesNote?: string;
   // Null at a lake (Taupō): no tide exists, so no tide is fetched,
   // scored or named anywhere for the location.
   tideStation: TideStation | null;
@@ -140,11 +143,15 @@ export const TAUPO: LocationConfig = {
   slug: 'taupo',
   name: 'Taupō',
   region: 'Lake Taupō, Waikato, NZ',
-  // One mid-lake point: the runs span the north and east shores,
-  // and a lake has no harbour/coast split — harbour and coast
-  // series are the same fetch (weather.ts fetches it once).
+  // Weather/harbour series = mid-lake (also the crossing run's
+  // point). Other runs carry per-area points (runs.ts TP_NORTH/
+  // EAST/SE): the network spans ~28 km, so one point scored the
+  // north and SE shores from the same wind. Best_match model —
+  // no ICON override (unvalidated at Taupō).
   harbourPoint: { lat: -38.80, lon: 175.97 },
   coastPoint: { lat: -38.80, lon: 175.97 },
+  weatherPointLabel: 'Mid-lake',
+  weatherSeriesNote: 'Wind above is the mid-lake series; downwind runs are scored per area (north / east shore / south-east, crossing mid-lake), and lake-breeze wind can differ from shore to shore — check live wind before you go.',
   tideStation: null,
   tideHatM: 0, // no tide at a lake; never displayed (guarded by tideStation)
   runs: TAUPO_RUNS,
@@ -153,7 +160,7 @@ export const TAUPO: LocationConfig = {
   surfSpots: [],
   pumpSpots: [],
   liveHarbour: false,
-  downwindNote: 'Scores are beta estimates — runs labelled unconfirmed are inferred from public spot guides and lake geography, not logged local runs; tune them against your sessions.',
+  downwindNote: 'Scores are beta estimates — runs labelled unconfirmed are inferred from public spot guides and lake geography, not logged local runs; tune them against your sessions. Wind is modelled per area (north / east shore / south-east; the crossing mid-lake), and lake-breeze wind can differ from shore to shore — check live wind before you go.',
   mapCentre: [-38.79, 175.99],
   windGridLats: [-38.55, -38.65, -38.75, -38.85, -38.95, -39.05],
   windGridLons: [175.65, 175.75, 175.85, 175.95, 176.05, 176.15, 176.25],
@@ -172,6 +179,7 @@ export const QUEENSTOWN: LocationConfig = {
   coastPoint: { lat: -45.025, lon: 168.720 },
   forecastModel: 'icon_seamless',
   weatherPointLabel: 'Frankton · central arm',
+  weatherSeriesNote: 'Wind above is the Frankton · central arm series; downwind runs are scored per arm, and lake thermals can be stronger than forecast on hot afternoons — check live wind before you go.',
   tideStation: null,
   tideHatM: 0,
   runs: QUEENSTOWN_RUNS,

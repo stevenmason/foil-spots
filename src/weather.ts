@@ -89,13 +89,15 @@ async function getJson<T>(url: string): Promise<T> {
 // One location's forecast: harbour + coast series, plus a series
 // per surf spot / run that carries its own forecastPoint (Titahi
 // Bay's west coast; Queenstown's north/central/south arms, where
-// one point scored every arm from a sheltered mountain cell).
+// one point scored every arm from a sheltered mountain cell;
+// Taupō's north/east/SE shores across a 28 km network).
 // Extra points fetch in parallel inside the same shared query, so
 // Best today / Surf / map all read them from the one cached
 // result; points are deduped by coordinates, so Queenstown's
 // 8 runs on 3 arm points (central = the Weather series) cost
-// 3 fetches, and a location with no such spots/runs fetches
-// exactly what it did before.
+// 3 fetches and Taupō's 8 runs on 4 area points (mid-lake =
+// the Weather series) cost 4, while a location with no such
+// spots/runs fetches exactly what it did before.
 export interface ForecastData {
   harbour: Hour[];
   coast: Hour[];
@@ -120,8 +122,8 @@ export async function fetchForecast(loc: LocationConfig): Promise<ForecastData> 
   const ownSpots = loc.surfSpots.filter((s) => s.forecastPoint);
   const ownRuns = loc.runs.filter((r) => r.forecastPoint);
   // Unique points across harbour/coast/spots/runs. A lake's
-  // harbour and coast are the same point, so it still fetches
-  // once when no run carries its own (Taupō).
+  // harbour and coast are the same point, and a run point equal
+  // to it (Taupō crossing, Queenstown central) dedupes away.
   const points = new Map<string, ForecastPoint>();
   const key = (pt: ForecastPoint) => `${pt.lat},${pt.lon}`;
   for (const pt of [loc.harbourPoint, loc.coastPoint,
