@@ -105,6 +105,46 @@ describe('displayPath offset', () => {
     }
   });
 
+  it('Taupō east-shore lanes are separately visible at fit zoom', () => {
+    // Four runs share the east shore in baked offshore lanes;
+    // at phone fit zoom (z10) each drawn line must sit ~9 px
+    // from its neighbour
+    // mid-shore, west of the base line, so all four show and
+    // their 14 px hit lines leave each centre tappable.
+    const m = metersPerPixel(-38.8, 10);
+    const lanes = ['hatepe-four-mile', 'waitetoko-four-mile', 'motutere-taupo', 'four-mile-hatepe']
+      .map((id) => displayPath(byId(id), m));
+    // Cross-section at one latitude: lanes taper at different
+    // rates along their lengths, so compare where each line
+    // crosses lat -38.8 rather than nearest-point distances.
+    const mid = (line: LatLng[]) => line.reduce((best, p) =>
+      Math.abs(p[0] + 38.8) < Math.abs(best[0] + 38.8) ? p : best);
+    for (let i = 1; i < lanes.length; i++) {
+      const sepPx = distM(mid(lanes[i]), mid(lanes[i - 1])) / m;
+      expect(sepPx).toBeGreaterThan(6);
+      expect(sepPx).toBeLessThan(12);
+      expect(mid(lanes[i])[1]).toBeLessThan(mid(lanes[i - 1])[1]); // west/offshore
+    }
+    // North shore: Kinloch sits south of the Whakaipo line.
+    const kinloch = displayPath(byId('kinloch-four-mile'), m);
+    const whakaipo = displayPath(byId('whakaipo-four-mile'), m);
+    const near = kinloch.reduce((best, p) =>
+      distM(p, [-38.735, 175.98]) < distM(best, [-38.735, 175.98]) ? p : best);
+    expect(distToPathM(near, whakaipo) / m).toBeGreaterThan(5);
+    expect(near[0]).toBeLessThan(-38.735); // south/water side
+  });
+
+  it('offset ground distance is capped when zoomed far out', () => {
+    // 9 px at z6 would be ~17 km of fake detour (over land);
+    // the cap keeps the drawn line within 3.2 km of the true line.
+    const reverse = byId('kinloch-four-mile');
+    const m = metersPerPixel(-38.8, 6);
+    const drawn = displayPath(reverse, m);
+    const mid = drawn[Math.floor(drawn.length / 2)];
+    expect(distToPathM(mid, smoothPath(reverse.path))).toBeLessThan(3300);
+    expect(distToPathM(mid, smoothPath(reverse.path))).toBeGreaterThan(2500);
+  });
+
   it('separation in pixels is zoom-independent', () => {
     const reverse = byId('eastbourne-petone');
     const forward = smoothPath(byId('petone-eastbourne').path);

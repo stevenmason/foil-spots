@@ -93,10 +93,22 @@ export const metersPerPixel = (lat: number, zoom: number): number =>
 
 // Offset ramps in/out over this fraction of the run's length at
 // each end, so the line leaves and arrives on its true endpoints.
-// Kept short: the Seatoun overlap is only the last ~2 km of a
-// 12 km run, and a longer taper would shrink the separation (and
-// with it, which line a tap lands on) over most of that stretch.
+// Kept short by default: the Seatoun overlap is only the last
+// ~2 km of a 12 km run, and a longer taper would shrink the
+// separation (and with it, which line a tap lands on) over most
+// of that stretch. A run can declare a longer `mapOffsetTaper`
+// when the shore curves back toward the lane near an endpoint
+// (Kinloch's lane fans out from the shared Four Mile finish
+// instead of cutting across the Rangatira/Acacia peninsula).
 const TAPER_FRACTION = 0.06;
+
+// Ground-distance cap on the offset. Pixel separation is the
+// point, but zoomed far out even a 9 px offset grows into a
+// multi-km fake detour (Kinloch at z8 drew over land). Capping
+// the metres lets lanes compress when zoomed out instead; the
+// cap only bites below z9, so separation is unchanged at every
+// practical zoom.
+const MAX_OFFSET_M = 3200;
 
 const smoothstep = (t: number): number => {
   const c = Math.max(0, Math.min(1, t));
@@ -114,7 +126,7 @@ const smoothstep = (t: number): number => {
  * result so taps land on the line the user sees.
  */
 export const displayPath = (
-  run: { path: LatLng[]; mapOffsetPx?: number },
+  run: { path: LatLng[]; mapOffsetPx?: number; mapOffsetTaper?: number },
   mPerPx: number,
 ): LatLng[] => {
   const smoothed = smoothPath(run.path);
@@ -128,7 +140,8 @@ export const displayPath = (
     cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
   }
   const total = cum[cum.length - 1] || 1;
-  const offsetM = offsetPx * mPerPx;
+  const offsetM = Math.sign(offsetPx) * Math.min(Math.abs(offsetPx) * mPerPx, MAX_OFFSET_M);
+  const taperFraction = run.mapOffsetTaper ?? TAPER_FRACTION;
   return pts.map((p, i) => {
     const a = pts[Math.max(0, i - 1)];
     const b = pts[Math.min(pts.length - 1, i + 1)];
@@ -139,7 +152,7 @@ export const displayPath = (
     const nx = -dy / len;
     const ny = dx / len;
     const frac = cum[i] / total;
-    const taper = smoothstep(Math.min(frac, 1 - frac) / TAPER_FRACTION);
+    const taper = smoothstep(Math.min(frac, 1 - frac) / taperFraction);
     return proj.toLatLng([p[0] + nx * offsetM * taper, p[1] + ny * offsetM * taper]);
   });
 };
