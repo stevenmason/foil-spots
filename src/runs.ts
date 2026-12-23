@@ -152,8 +152,12 @@ export const AUCKLAND_RUNS: Run[] = [
     variants: [{ windMin: 230, windMax: 320, windOptMin: 250, windOptMax: 295, minWindKn: 15, tide: 'incoming', tideOffsetH: 2, tideWeight: 0.3 }] },
 ];
 
-// Taupō downwind runs (beta, Dec 2026): no named point-to-point
-// foil run is documented publicly — Wharewaka Point/Four Mile Bay
+// Taupō downwind runs (beta, Dec 2026): two are logged runs on
+// race.downwind.app (checked 23 Dec 2026) — Motutere → Taupō
+// township (1 upload) and Hapete [Hatepe] → Waihaha, 23.2 km
+// (2 uploads), the middle-of-the-lake crossing. The rest join
+// documented shores: no other named point-to-point foil run is
+// documented publicly — Wharewaka Point/Four Mile Bay
 // is the documented wing/kite launch (best S–SW), Waitetoko Beach
 // the documented SE-shore kite launch (W best sideshore, N/NE/W/NW
 // suitable), and Five Mile Bay/Waitahanui/Hatepe/Kinloch/Whakaipo
@@ -164,8 +168,10 @@ export const AUCKLAND_RUNS: Run[] = [
 // between named endpoints, not GPS tracks. A lake has no tide and
 // no ocean swell: scoring is wind direction + strength only (see
 // scoring.ts), and no surface names tide/swell for these runs.
-// Windows/minimums are Muse's translation, to tune: the NE reverse
-// carries min 15 kn (less prevailing wind). Safety: cold
+// Windows/minimums are Muse's translation from geometry, to tune:
+// the NE reverse and the Waihaha crossing carry min 15 kn (less
+// prevailing wind / long no-bailout exposure). The crossing heads
+// WNW, so its tailwind is ESE–SE, not the prevailing W/SW. Safety: cold
 // freshwater (10–23 °C), steep chop builds fast over long fetch,
 // boat traffic and swim/ski lanes near town bays — carry
 // comms/flotation and plan bailouts; eastern SH1 shore bails out
@@ -185,4 +191,11 @@ export const TAUPO_RUNS: Run[] = [
   // Hatepe → Four Mile Bay; left of travel is east, toward shore.
   { id: 'four-mile-hatepe', mapOffsetPx: 9, mapHitPx: 14, path: [[-38.730, 176.055], [-38.755, 176.052], [-38.785, 176.045], [-38.820, 176.025], [-38.855, 176.000]], name: 'Four Mile Bay → Hatepe', area: 'lake', distanceKm: '14', notes: 'North-easterly reverse down the east shore. NE is documented as usable at Wharewaka and Waitetoko but is not the prevailing wind — check it is established, and mind ski lanes and swim areas at the start.',
     variants: [{ windMin: 350, windMax: 440, windOptMin: 370, windOptMax: 415, minWindKn: 15, tide: 'any' }] },
+  // Logged run on race.downwind.app (1 upload, checked 23 Dec 2026).
+  { id: 'motutere-taupo', mapHitPx: 14, path: [[-38.887, 175.955], [-38.868, 175.988], [-38.820, 176.020], [-38.770, 176.045], [-38.730, 176.052], [-38.692, 176.062]], name: 'Motutere → Taupō township', area: 'lake', distanceKm: '25', notes: 'Logged run on race.downwind.app. Long east-shore run NNE from Motutere Bay past Hatepe, Waitahanui and Four Mile Bay to the Taupō lakefront in a southerly. SH1 bailouts and shuttle the whole way; mind ski lanes, swim areas and town-bay boat traffic near the finish.',
+    variants: [{ windMin: 155, windMax: 260, windOptMin: 185, windOptMax: 230, minWindKn: 12, tide: 'any' }] },
+  // Logged run on race.downwind.app as 'Hapete - Waihaha' 23.2 km
+  // (2 uploads, checked 23 Dec 2026): the full-lake crossing.
+  { id: 'hatepe-waihaha', path: [[-38.855, 176.000], [-38.825, 175.940], [-38.790, 175.880], [-38.755, 175.815], [-38.725, 175.755]], name: 'Hatepe → Waihaha', area: 'lake', distanceKm: '23.2', notes: 'Logged run on race.downwind.app (spelt Hapete there). Expert full-lake crossing WNW to the Waihaha River mouth on the western shore in an ESE–SE. No bailouts mid-lake, cold water and steep chop over the full fetch, remote finish off Western Bay Road — experienced riders only, buddy or boat support, carry comms and file a plan.',
+    variants: [{ windMin: 80, windMax: 175, windOptMin: 105, windOptMax: 145, minWindKn: 15, tide: 'any' }] },
 ];

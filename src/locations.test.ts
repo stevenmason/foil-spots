@@ -197,7 +197,7 @@ describe('Taupō (beta, lake)', () => {
       for (const [lat, lng] of r.path) {
         expect(lat).toBeLessThan(-38.6);
         expect(lat).toBeGreaterThan(-39);
-        expect(lng).toBeGreaterThan(175.85);
+        expect(lng).toBeGreaterThan(175.7);
         expect(lng).toBeLessThan(176.15);
       }
       // No tide preference can sneak into a lake variant.
@@ -230,5 +230,16 @@ describe('Taupō (beta, lake)', () => {
     expect(scoreRun(kinloch, ne).score).toBeLessThan(40);
     expect(scoreRun(reverse, ne).score).toBeGreaterThanOrEqual(70);
     expect(scoreRun(reverse, makeHour({ windKn: 20, gustKn: 26, windDir: 215 })).score).toBeLessThan(40);
+  });
+
+  it('leaderboard runs: Motutere wants a southerly, Waihaha crossing an ESE–SE', () => {
+    const motutere = TAUPO.runs.find((r) => r.id === 'motutere-taupo')!;
+    const crossing = TAUPO.runs.find((r) => r.id === 'hatepe-waihaha')!;
+    expect(scoreRun(motutere, makeHour({ windKn: 20, gustKn: 26, windDir: 205 })).score).toBeGreaterThanOrEqual(70);
+    expect(scoreRun(motutere, makeHour({ windKn: 20, gustKn: 26, windDir: 25 })).score).toBeLessThan(40);
+    // Crossing heads WNW: tailwind is ESE–SE; prevailing SW is wrong-way.
+    expect(scoreRun(crossing, makeHour({ windKn: 20, gustKn: 26, windDir: 125 })).score).toBeGreaterThanOrEqual(70);
+    expect(scoreRun(crossing, makeHour({ windKn: 20, gustKn: 26, windDir: 225 })).score).toBeLessThan(40);
+    expect(crossing.variants[0].minWindKn).toBe(15);
   });
 });
