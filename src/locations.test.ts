@@ -250,6 +250,45 @@ describe('Taupō (beta, lake)', () => {
     expect(scoreRun(reverse, makeHour({ windKn: 20, gustKn: 26, windDir: 215 })).score).toBeLessThan(40);
   });
 
+  it('ideal windows are centred on each run\'s tailwind bearing', () => {
+    // Regression (23 Dec 2026): skewed windows read broken in a
+    // correct direction — Hatepe perfect in a SW, 86 in a
+    // near-tailwind S; Whakaipo shared Kinloch's window despite a
+    // different bearing. Centre of ideal = start→finish bearing
+    // + 180°, within the ±20° half-width rounding.
+    const bearing = (a: [number, number], b: [number, number]) => {
+      const y = Math.sin(((b[1] - a[1]) * Math.PI) / 180) * Math.cos((b[0] * Math.PI) / 180);
+      const x = Math.cos((a[0] * Math.PI) / 180) * Math.sin((b[0] * Math.PI) / 180)
+        - Math.sin((a[0] * Math.PI) / 180) * Math.cos((b[0] * Math.PI) / 180)
+        * Math.cos(((b[1] - a[1]) * Math.PI) / 180);
+      return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+    };
+    for (const r of TAUPO.runs) {
+      const tail = (bearing(r.path[0], r.path[r.path.length - 1]) + 180) % 360;
+      const v = r.variants[0];
+      const centre = ((v.windOptMin + v.windOptMax) / 2) % 360;
+      const off = Math.abs(((centre - tail + 540) % 360) - 180);
+      expect(off, r.id).toBeLessThan(6);
+      expect(v.windOptMax - v.windOptMin, r.id).toBeLessThanOrEqual(40);
+    }
+  });
+
+  it('northern runs go direct to Four Mile Bay, no NE hook', () => {
+    // Regression (23 Dec 2026): Kinloch/Whakaipo lines hooked NE
+    // up the bay past the finish latitude and back down. The
+    // direct ENE leg south of Rangatira Point is open water.
+    for (const id of ['kinloch-four-mile', 'whakaipo-four-mile']) {
+      const r = TAUPO.runs.find((x) => x.id === id)!;
+      const finish = r.path[r.path.length - 1];
+      // After the southernmost waypoint (south of Rangatira
+      // Point) no waypoint sits north of the finish — the old
+      // hook ran ~1.5 km north of it and back down.
+      const south = r.path.reduce((mi, p, i) => (p[0] < r.path[mi][0] ? i : mi), 0);
+      for (const p of r.path.slice(south)) expect(p[0], id).toBeLessThanOrEqual(finish[0] + 0.001);
+      expect(r.path.length, id).toBeLessThanOrEqual(6);
+    }
+  });
+
   it('leaderboard runs: Motutere wants a southerly, Waihaha crossing an ESE–SE', () => {
     const motutere = TAUPO.runs.find((r) => r.id === 'motutere-taupo')!;
     const crossing = TAUPO.runs.find((r) => r.id === 'hatepe-waihaha')!;
