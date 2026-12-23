@@ -7,7 +7,7 @@ import { makeHour } from './test-helpers';
 
 describe('locations', () => {
   it('has Tauranga, Wellington, Auckland and Taupō with distinct forecast/tide setup', () => {
-    expect(LOCATIONS.map((l) => l.slug)).toEqual(['tauranga', 'wellington', 'auckland', 'taupo']);
+    expect(LOCATIONS.map((l) => l.slug)).toEqual(['tauranga', 'wellington', 'auckland', 'taupo', 'queenstown']);
     expect(AUCKLAND.tideStation).toBe('auckland');
     expect(AUCKLAND.liveHarbour).toBe(false);
     expect(AUCKLAND.pumpSpots).toHaveLength(1); // Lake Pupuke only
@@ -314,5 +314,45 @@ describe('Taupō (beta, lake)', () => {
     expect(scoreRun(crossing, makeHour({ windKn: 20, gustKn: 26, windDir: 125 })).score).toBeGreaterThanOrEqual(70);
     expect(scoreRun(crossing, makeHour({ windKn: 20, gustKn: 26, windDir: 225 })).score).toBeLessThan(40);
     expect(crossing.variants[0].minWindKn).toBe(15);
+  });
+});
+
+describe('Queenstown (beta, lake)', () => {
+  it('is a lake: no tide station, no surf/pump spots, lake runs only, none unconfirmed', async () => {
+    const { QUEENSTOWN } = await import('./locations');
+    expect(QUEENSTOWN.tideStation).toBeNull();
+    expect(QUEENSTOWN.surfSpots).toEqual([]);
+    expect(QUEENSTOWN.pumpSpots).toEqual([]);
+    expect(QUEENSTOWN.liveHarbour).toBe(false);
+    expect(QUEENSTOWN.runs.length).toBeGreaterThanOrEqual(5);
+    // Every run is logged, guide-named or a race course — none
+    // inferred by joining shores, so none is unconfirmed.
+    expect(QUEENSTOWN.runs.some((r) => r.unconfirmed)).toBe(false);
+    const ids = QUEENSTOWN.runs.map((r) => r.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const r of QUEENSTOWN.runs) {
+      expect(r.area).toBe('lake');
+      for (const v of r.variants) expect(v.tide).toBe('any');
+      for (const [lat, lng] of r.path) {
+        expect(lat).toBeLessThan(-44.8);
+        expect(lat).toBeGreaterThan(-45.2);
+        expect(lng).toBeGreaterThan(168.3);
+        expect(lng).toBeLessThan(168.8);
+      }
+    }
+  });
+
+  it('north-arm runs want a northerly, Wye Creek a southerly, 12 Mile a westerly', async () => {
+    const { QUEENSTOWN } = await import('./locations');
+    const get = (id: string) => QUEENSTOWN.runs.find((r) => r.id === id)!;
+    const north = makeHour({ windKn: 20, gustKn: 26, windDir: 345 });
+    const south = makeHour({ windKn: 20, gustKn: 26, windDir: 160 });
+    const west = makeHour({ windKn: 20, gustKn: 26, windDir: 245 });
+    expect(scoreRun(get('25mile-rat-point'), north).score).toBeGreaterThanOrEqual(70);
+    expect(scoreRun(get('25mile-rat-point'), south).score).toBeLessThan(40);
+    expect(scoreRun(get('wye-creek-jardines'), south).score).toBeGreaterThanOrEqual(70);
+    expect(scoreRun(get('wye-creek-jardines'), north).score).toBeLessThan(40);
+    expect(scoreRun(get('12mile-frankton'), west).score).toBeGreaterThanOrEqual(70);
+    expect(scoreRun(get('12mile-frankton'), north).score).toBeLessThan(40);
   });
 });

@@ -3,7 +3,7 @@
 // spots, map framing. Pages/components take a LocationConfig and
 // stay location-agnostic; adding a location is a new entry here
 // (routes, cards and map options all derive from LOCATIONS).
-import { RUNS, WELLINGTON_RUNS, AUCKLAND_RUNS, TAUPO_RUNS, type Run } from './runs';
+import { RUNS, WELLINGTON_RUNS, AUCKLAND_RUNS, TAUPO_RUNS, QUEENSTOWN_RUNS, type Run } from './runs';
 import { SURF_SPOTS, WELLINGTON_SURF_SPOTS, AUCKLAND_SURF_SPOTS, type SurfSpot } from './surf-spots';
 import { SPOTS, AUCKLAND_PUMP_SPOTS, type Spot } from './pump-scoring';
 import type { TideStation } from './tide';
@@ -150,4 +150,26 @@ export const TAUPO: LocationConfig = {
   swellMask: [], // no ocean swell layer on a lake
 };
 
-export const LOCATIONS: LocationConfig[] = [TAURANGA, WELLINGTON, AUCKLAND, TAUPO];
+export const QUEENSTOWN: LocationConfig = {
+  slug: 'queenstown',
+  name: 'Queenstown',
+  region: 'Lake Wakatipu, Otago, NZ',
+  // One mid-lake point: runs span the north, central and south
+  // arms of an 80 km S-shaped lake, so no single point is right
+  // everywhere — beta limitation, flagged in the footer note.
+  harbourPoint: { lat: -45.03, lon: 168.58 },
+  coastPoint: { lat: -45.03, lon: 168.58 },
+  tideStation: null,
+  tideHatM: 0,
+  runs: QUEENSTOWN_RUNS,
+  surfSpots: [],
+  pumpSpots: [],
+  liveHarbour: false,
+  downwindNote: 'beta estimates from logged runs and public guides; one mid-lake forecast point for an 80 km lake, so arm conditions can differ — tune them against your sessions.',
+  mapCentre: [-45.0, 168.55],
+  windGridLats: [-44.8, -44.9, -45.0, -45.1, -45.2, -45.3],
+  windGridLons: [168.3, 168.4, 168.5, 168.6, 168.7, 168.8],
+  swellMask: [],
+};
+
+export const LOCATIONS: LocationConfig[] = [TAURANGA, WELLINGTON, AUCKLAND, TAUPO, QUEENSTOWN];
