@@ -1,5 +1,5 @@
 import { Suspense, lazy, memo } from 'react';
-import type { Run } from './runs';
+import { UNCONFIRMED_LABEL, UNCONFIRMED_NOTE, type Run } from './runs';
 import { HOUR_MS, compactDayFmt, fmtDayLabel, fmtHour, nzHour, nzMinutes } from './nztime';
 import { light, type ScoredHour } from './scoring';
 import { INCONVENIENT_PENALTY, accessNote, distanceKmValue, type RunBoard } from './daylogic';
@@ -96,6 +96,7 @@ export const RunCard = memo(function RunCard({ board, groups, open, onToggle, sh
                 : <> · tide unknown</>}
             {peak.variantLabel && <> · {peak.variantLabel}</>}
             {access && <> · <span className="access-note">{access}</span></>}
+            {run.unconfirmed && <> · <span className="unconfirmed-note">{UNCONFIRMED_LABEL}</span></>}
           </span>
         </span>
         <span className={`pill ${light(pillScore)}`} title={access
@@ -167,6 +168,9 @@ export const RunCard = memo(function RunCard({ board, groups, open, onToggle, sh
             </Suspense>
           </MapBoundary>
           <p>{run.notes}</p>
+          {run.unconfirmed && (
+            <p className="unconfirmed-detail"><strong>Unconfirmed run.</strong> {UNCONFIRMED_NOTE}</p>
+          )}
           <p>
             Ideal: {run.variants.map((v) => {
               // Windows may run past 360 (350–380 = 350–20), but an

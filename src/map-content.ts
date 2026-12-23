@@ -1,4 +1,4 @@
-import type { Run } from './runs';
+import { UNCONFIRMED_LABEL, UNCONFIRMED_NOTE, type Run } from './runs';
 import type { Hour } from './weather';
 import {
   directionVsIdeal, directionWord, light, strengthWord, swellComponentPenalty,
@@ -95,7 +95,7 @@ export function downwindPopup(run: Run, s: ScoredHour, slug: string): string {
   const h = s.hour;
   return `<div class="map-popup">
     ${head(run.name, s.score, 'Downwind run', h.time,
-      `${s.variantLabel ? ` · ${esc(s.variantLabel)}` : ''}${run.distanceKm ? ` · ${run.distanceKm} km` : ''}`)}
+      `${s.variantLabel ? ` · ${esc(s.variantLabel)}` : ''}${run.distanceKm ? ` · ${run.distanceKm} km` : ''}${run.unconfirmed ? ` · <span class="unconfirmed-note">${UNCONFIRMED_LABEL}</span>` : ''}`)}
     <ul>
       <li>Wind ${Math.round(h.windKn)} kn ${compass(h.windDir)} (${Math.round(h.windDir)}°), gusting ${Math.round(h.gustKn)} kn</li>
       ${run.area === 'lake' ? ''
@@ -107,6 +107,7 @@ export function downwindPopup(run: Run, s: ScoredHour, slug: string): string {
     <div class="tip-bars">${bar('Direction', s.parts.direction)}${bar('Strength', s.parts.strength)}${run.area === 'lake' ? '' : run.area === 'coast' ? bar('Swell', s.parts.swell) : bar('Tide', s.parts.tide)}</div>
     <ul class="tip-why">${downwindWhy(run, s).map((w) => `<li>${esc(w)}</li>`).join('')}</ul>
     <p class="tip-notes">${esc(run.notes)}</p>
+    ${run.unconfirmed ? `<p class="tip-notes unconfirmed-detail"><strong>Unconfirmed run.</strong> ${esc(UNCONFIRMED_NOTE)}</p>` : ''}
     <p class="tip-links"><a href="#/${slug}/downwind?view=list&amp;run=${run.id}">Open run card →</a></p>
   </div>`;
 }

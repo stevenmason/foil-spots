@@ -184,6 +184,11 @@ nav { display: flex; flex-wrap: wrap; gap: var(--space-2-5); justify-content: sp
    findable, kept on one line when the meta wraps on phones. No
    score colour — amber would read as "marginal". */
 .access-note { color: var(--text-2); font-weight: 600; white-space: nowrap; }
+/* Unconfirmed (inferred, unlogged) run marker: pale amber caution
+   token, semibold like hard access so it is findable in the meta
+   line without shouting over the score. */
+.unconfirmed-note { color: var(--amber-text); font-weight: 600; white-space: nowrap; }
+.unconfirmed-detail strong { color: var(--amber-text); }
 /* Dock-start meta is a <p> outside the card head: kill the UA bottom
    margin so its gap to the strips matches downwind's day-strips. */
 .card > .meta { margin-bottom: 0; }

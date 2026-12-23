@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { startTransition, useCallback, useMemo, useState } from 'react';
-import type { Run } from './runs';
+import { UNCONFIRMED_LABEL, type Run } from './runs';
 import type { LocationConfig } from './locations';
 import type { Hour } from './weather';
 import { useForecast } from './useForecast';
@@ -95,7 +95,7 @@ export default function Downwind({ location }: { location: LocationConfig }) {
     el.innerHTML = `
       <div class="tip-head"><strong>${run.name}</strong>
         <span class="pill ${light(s.score)}">${s.score}<small>${verdictWord(s.score)}</small></span></div>
-      <p class="tip-time">${fmtDayLabel(h.time)} ${fmtHour(h.time)}${s.variantLabel ? ` · ${s.variantLabel}` : ''}</p>
+      <p class="tip-time">${fmtDayLabel(h.time)} ${fmtHour(h.time)}${s.variantLabel ? ` · ${s.variantLabel}` : ''}${run.unconfirmed ? ` · <span class="unconfirmed-note">${UNCONFIRMED_LABEL}</span>` : ''}</p>
       <ul>
         <li>${arrow(h.windDir, h.windKn, 30, 'accent-2')} Wind ${Math.round(h.windKn)} kn ${compass(h.windDir)} (${Math.round(h.windDir)}°), gusting ${Math.round(h.gustKn)} kn</li>
         ${run.area === 'lake' ? ''
@@ -205,12 +205,14 @@ export default function Downwind({ location }: { location: LocationConfig }) {
                       and flags access when an inconvenient run wins
                       anyway. Scores shown stay actual. */}
                   {accessNote(v.run, true) && <> · <span className="access-note">{accessNote(v.run, true)}</span></>}
+                  {v.run.unconfirmed && <> · <span className="unconfirmed-note">{UNCONFIRMED_LABEL}</span></>}
                 </span>
                 {second && (
                   <span className="verdict-second">
                     {secondWindowLabel(second)}: {second.run.name}, {second.scored.score} ·{' '}
                     {secondWindowWhen(second)}
                     {accessNote(second.run, true) && <> · <span className="access-note">{accessNote(second.run, true)}</span></>}
+                    {second.run.unconfirmed && <> · <span className="unconfirmed-note">{UNCONFIRMED_LABEL}</span></>}
                   </span>
                 )}
               </button>

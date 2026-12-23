@@ -289,6 +289,22 @@ describe('Taupō (beta, lake)', () => {
     }
   });
 
+  it('only the inferred Taupō runs are labelled unconfirmed', () => {
+    // Steven, 23 Dec 2026: a run that hasn't been logged is
+    // labelled unconfirmed. The two race.downwind.app runs are
+    // logged; Wellington/Auckland runs are named in guides / a
+    // race course / logged uploads and Tauranga's are Spot Guide
+    // runs, so none of those carry the label — their beta status
+    // is in the page footer, not a per-run warning.
+    expect(TAUPO.runs.filter((r) => r.unconfirmed).map((r) => r.id)).toEqual([
+      'hatepe-four-mile', 'waitetoko-hatepe', 'waitetoko-four-mile',
+      'kinloch-four-mile', 'whakaipo-four-mile', 'four-mile-hatepe',
+    ]);
+    for (const loc of [TAURANGA, WELLINGTON, AUCKLAND]) {
+      expect(loc.runs.some((r) => r.unconfirmed), loc.slug).toBe(false);
+    }
+  });
+
   it('leaderboard runs: Motutere wants a southerly, Waihaha crossing an ESE–SE', () => {
     const motutere = TAUPO.runs.find((r) => r.id === 'motutere-taupo')!;
     const crossing = TAUPO.runs.find((r) => r.id === 'hatepe-waihaha')!;

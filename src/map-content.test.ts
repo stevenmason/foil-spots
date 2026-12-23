@@ -165,4 +165,16 @@ describe('lake run popup (Taupō)', () => {
     expect(html).not.toMatch(/swell/i);
     expect(downwindWhy(run, scored).join(' ')).not.toMatch(/tide|swell/i);
   });
+
+  it('labels inferred runs unconfirmed; logged runs carry their source instead', () => {
+    const hour = makeHour({ windKn: 20, gustKn: 26, windDir: 215 });
+    const inferred = TAUPO_RUNS.find((r) => r.id === 'hatepe-four-mile')!;
+    const html = downwindPopup(inferred, scoreRun(inferred, hour), 'taupo');
+    expect(html).toContain('unconfirmed run');
+    expect(html).toContain('not a logged local run');
+    const logged = TAUPO_RUNS.find((r) => r.id === 'motutere-taupo')!;
+    const loggedHtml = downwindPopup(logged, scoreRun(logged, hour), 'taupo');
+    expect(loggedHtml).toContain('Logged run on race.downwind.app');
+    expect(loggedHtml).not.toContain('unconfirmed');
+  });
 });

@@ -5,6 +5,7 @@
 // disagree with the page it links to. Pure selection + wording;
 // BestSummary.tsx renders it.
 import type { LocationConfig } from './locations';
+import { UNCONFIRMED_LABEL } from './runs';
 import { scoreRun } from './scoring';
 import {
   accessNote, bestWindow, byRankPeak, sortDay, type RunBoard,
@@ -28,8 +29,8 @@ export interface BestEntry {
   // so it never reads as today's under a "Best today" heading.
   when: string;
   conditions: string;
-  // Hard-access marker when the downwind pick is an inconvenient run,
-  // matching the verdict line's wording.
+  // Hard-access and/or unconfirmed marker when the downwind pick
+  // carries either, matching the verdict line's wording.
   note: string | null;
   href: string;
 }
@@ -90,7 +91,8 @@ export function bestSummary(data: ForecastData, now: number, loc: LocationConfig
           : v.run.area === 'coast'
           ? ` · swell ${ft(Math.sqrt(v.hour.swells.reduce((a, c) => a + c.heightM ** 2, 0)))}`
           : tideKnown(v.hour) ? ` · ${v.hour.tide} tide` : ''),
-      note: accessNote(v.run, true),
+      note: [accessNote(v.run, true), v.run.unconfirmed ? UNCONFIRMED_LABEL : null]
+        .filter(Boolean).join(' · ') || null,
       href: `/${loc.slug}/downwind?run=${v.run.id}`,
     });
   }

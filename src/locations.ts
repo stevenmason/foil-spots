@@ -143,7 +143,7 @@ export const TAUPO: LocationConfig = {
   surfSpots: [],
   pumpSpots: [],
   liveHarbour: false,
-  downwindNote: 'beta estimates from public Lake Taupō spot guides and lake geography — no published foil run guide yet, so tune them against your sessions.',
+  downwindNote: 'beta estimates — runs labelled unconfirmed are inferred from public spot guides and lake geography, not logged local runs; tune them against your sessions.',
   mapCentre: [-38.79, 175.99],
   windGridLats: [-38.55, -38.65, -38.75, -38.85, -38.95, -39.05],
   windGridLons: [175.65, 175.75, 175.85, 175.95, 176.05, 176.15, 176.25],

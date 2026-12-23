@@ -30,6 +30,15 @@ export interface Run {
   // actual score is 20+ higher. Displayed scores stay actual —
   // the penalty lives in ranking only (daylogic rankScore).
   inconvenient?: boolean;
+  // Provenance (Steven, 23 Dec 2026): true only for a run we
+  // inferred by joining documented launch spots along working
+  // winds — not a named run from a guide, race course, or logged
+  // GPS upload. Labelled "unconfirmed run" wherever the run is
+  // named, so it never reads as an established local line.
+  // Documented-but-beta runs (Wellington/Auckland guides, Tauranga
+  // Spot Guide) are not unconfirmed: their lines/windows are
+  // estimates, but the run itself is sourced.
+  unconfirmed?: boolean;
   distanceKm?: string;
   notes: string;
   variants: RunVariant[];
@@ -53,6 +62,12 @@ export interface Run {
   // one of the pair becomes unclickable where they run together.
   mapHitPx?: number;
 }
+
+// Shared wording for the unconfirmed label + explanation, so card,
+// tooltip, popup and verdict all say it the same way.
+export const UNCONFIRMED_LABEL = 'unconfirmed run';
+export const UNCONFIRMED_NOTE =
+  'Inferred from documented launch spots and geography, not a logged local run — check the launch, line and landing locally before relying on it.';
 
 const coast = (min = 310): RunVariant[] => [
   { label: 'NW run', windMin: min, windMax: 360, windOptMin: 310, windOptMax: 340, minWindKn: 12, tide: 'any' },
@@ -210,20 +225,20 @@ export const AUCKLAND_RUNS: Run[] = [
 // comms/flotation and plan bailouts; eastern SH1 shore bails out
 // easily, the western shore mostly does not.
 export const TAUPO_RUNS: Run[] = [
-  { id: 'hatepe-four-mile', mapHitPx: 14, path: [[-38.854, 176.006], [-38.8499, 176.004], [-38.8344, 176.0173], [-38.8177, 176.0282], [-38.8038, 176.0321], [-38.7951, 176.0458], [-38.7839, 176.0654], [-38.76, 176.0632], [-38.7398, 176.0542], [-38.7269, 176.0552], [-38.729, 176.059]], name: 'Hatepe → Four Mile Bay', area: 'lake', distanceKm: '16.5', notes: 'East-shore run NNE past Waitahanui and Five Mile Bay to Wharewaka Point/Four Mile Bay in a S–SSW. SH1 bailouts and shuttle the whole way; stay clear of ski lanes, swim areas and the Horomatangi Reef sector offshore.',
+  { id: 'hatepe-four-mile', unconfirmed: true, mapHitPx: 14, path: [[-38.854, 176.006], [-38.8499, 176.004], [-38.8344, 176.0173], [-38.8177, 176.0282], [-38.8038, 176.0321], [-38.7951, 176.0458], [-38.7839, 176.0654], [-38.76, 176.0632], [-38.7398, 176.0542], [-38.7269, 176.0552], [-38.729, 176.059]], name: 'Hatepe → Four Mile Bay', area: 'lake', distanceKm: '16.5', notes: 'East-shore run NNE past Waitahanui and Five Mile Bay to Wharewaka Point/Four Mile Bay in a S–SSW. SH1 bailouts and shuttle the whole way; stay clear of ski lanes, swim areas and the Horomatangi Reef sector offshore.',
     variants: [{ windMin: 150, windMax: 250, windOptMin: 180, windOptMax: 220, minWindKn: 12, tide: 'any' }] },
-  { id: 'waitetoko-hatepe', mapHitPx: 14, path: [[-38.903, 175.928], [-38.8936, 175.9369], [-38.8851, 175.9419], [-38.8764, 175.951], [-38.8717, 175.9748], [-38.8511, 176.002], [-38.854, 176.006]], name: 'Waitetoko → Hatepe', area: 'lake', distanceKm: '9.5', notes: 'SE-shore run NE from the documented Waitetoko kite beach (grassy self-launch) in a south-westerly — check the launch angle locally, as Waitetoko guides rate W/NW best. SH1 settlements for bailouts; cold water, steep lake chop in strong wind.',
+  { id: 'waitetoko-hatepe', unconfirmed: true, mapHitPx: 14, path: [[-38.903, 175.928], [-38.8936, 175.9369], [-38.8851, 175.9419], [-38.8764, 175.951], [-38.8717, 175.9748], [-38.8511, 176.002], [-38.854, 176.006]], name: 'Waitetoko → Hatepe', area: 'lake', distanceKm: '9.5', notes: 'SE-shore run NE from the documented Waitetoko kite beach (grassy self-launch) in a south-westerly — check the launch angle locally, as Waitetoko guides rate W/NW best. SH1 settlements for bailouts; cold water, steep lake chop in strong wind.',
     variants: [{ windMin: 180, windMax: 280, windOptMin: 210, windOptMax: 250, minWindKn: 12, tide: 'any' }] },
-  { id: 'waitetoko-four-mile', mapHitPx: 14, path: [[-38.903, 175.928], [-38.8927, 175.9346], [-38.8818, 175.9352], [-38.8694, 175.9469], [-38.8643, 175.9694], [-38.844, 175.9944], [-38.8295, 176.0093], [-38.8141, 176.0193], [-38.7989, 176.0242], [-38.7877, 176.0401], [-38.7802, 176.0559], [-38.7612, 176.0534], [-38.7407, 176.0445], [-38.7268, 176.0526], [-38.729, 176.059]], name: 'Waitetoko → Four Mile Bay', area: 'lake', distanceKm: '25.5', notes: 'The long east-shore run: documented kite beach to documented wing beach in a SSW. Long cold-water exposure and a ~40 km road shuttle — experienced riders, buddy or boat support, file a plan.',
+  { id: 'waitetoko-four-mile', unconfirmed: true, mapHitPx: 14, path: [[-38.903, 175.928], [-38.8927, 175.9346], [-38.8818, 175.9352], [-38.8694, 175.9469], [-38.8643, 175.9694], [-38.844, 175.9944], [-38.8295, 176.0093], [-38.8141, 176.0193], [-38.7989, 176.0242], [-38.7877, 176.0401], [-38.7802, 176.0559], [-38.7612, 176.0534], [-38.7407, 176.0445], [-38.7268, 176.0526], [-38.729, 176.059]], name: 'Waitetoko → Four Mile Bay', area: 'lake', distanceKm: '25.5', notes: 'The long east-shore run: documented kite beach to documented wing beach in a SSW. Long cold-water exposure and a ~40 km road shuttle — experienced riders, buddy or boat support, file a plan.',
     variants: [{ windMin: 160, windMax: 260, windOptMin: 190, windOptMax: 230, minWindKn: 12, tide: 'any' }] },
-  { id: 'kinloch-four-mile', mapOffsetPx: -9, mapOffsetTaper: 0.3, mapHitPx: 14, path: [[-38.665, 175.918], [-38.691, 175.8909], [-38.7113, 175.9078], [-38.7179, 175.9564], [-38.7452, 176.0082], [-38.729, 176.059]], name: 'Kinloch → Four Mile Bay', area: 'lake', distanceKm: '21', notes: 'Long north-shore run in a WNW–NW. Out of Kinloch bay SW, then SE past Whakaipo Bay and south of Rangatira Point, finishing ENE across the bay to Four Mile Bay. Bailouts thin out mid-run — experienced riders, carry comms.',
+  { id: 'kinloch-four-mile', unconfirmed: true, mapOffsetPx: -9, mapOffsetTaper: 0.3, mapHitPx: 14, path: [[-38.665, 175.918], [-38.691, 175.8909], [-38.7113, 175.9078], [-38.7179, 175.9564], [-38.7452, 176.0082], [-38.729, 176.059]], name: 'Kinloch → Four Mile Bay', area: 'lake', distanceKm: '21', notes: 'Long north-shore run in a WNW–NW. Out of Kinloch bay SW, then SE past Whakaipo Bay and south of Rangatira Point, finishing ENE across the bay to Four Mile Bay. Bailouts thin out mid-run — experienced riders, carry comms.',
     variants: [{ windMin: 250, windMax: 350, windOptMin: 280, windOptMax: 320, minWindKn: 12, tide: 'any' }] },
-  { id: 'whakaipo-four-mile', mapHitPx: 14, path: [[-38.694, 175.942], [-38.7179, 175.9564], [-38.7452, 176.0082], [-38.729, 176.059]], name: 'Whakaipo Bay → Four Mile Bay', area: 'lake', distanceKm: '13', notes: 'North-shore run in a W–NW from Whakaipo Bay (gravel-road access, offshore launch), SE south of Rangatira Point then ENE across the bay to Four Mile Bay. Acacia Bay moorings and town-bay boat traffic near the finish.',
+  { id: 'whakaipo-four-mile', unconfirmed: true, mapHitPx: 14, path: [[-38.694, 175.942], [-38.7179, 175.9564], [-38.7452, 176.0082], [-38.729, 176.059]], name: 'Whakaipo Bay → Four Mile Bay', area: 'lake', distanceKm: '13', notes: 'North-shore run in a W–NW from Whakaipo Bay (gravel-road access, offshore launch), SE south of Rangatira Point then ENE across the bay to Four Mile Bay. Acacia Bay moorings and town-bay boat traffic near the finish.',
     variants: [{ windMin: 240, windMax: 340, windOptMin: 270, windOptMax: 310, minWindKn: 12, tide: 'any' }] },
   // Outermost east-shore lane (~3.6 km offshore, see header):
   // the reverse shares the Hatepe ↔ Four Mile shore with three
   // northbound runs, so its line runs furthest out.
-  { id: 'four-mile-hatepe', mapHitPx: 14, path: [[-38.729, 176.059], [-38.726, 176.0518], [-38.7451, 176.0478], [-38.7687, 176.0339], [-38.7762, 176.0215], [-38.7822, 176.0129], [-38.8043, 175.9997], [-38.8205, 175.9919], [-38.8339, 175.9846], [-38.854, 176.006]], name: 'Four Mile Bay → Hatepe', area: 'lake', distanceKm: '17', notes: 'North-easterly reverse down the east shore. NE is documented as usable at Wharewaka and Waitetoko but is not the prevailing wind — check it is established, and mind ski lanes and swim areas at the start.',
+  { id: 'four-mile-hatepe', unconfirmed: true, mapHitPx: 14, path: [[-38.729, 176.059], [-38.726, 176.0518], [-38.7451, 176.0478], [-38.7687, 176.0339], [-38.7762, 176.0215], [-38.7822, 176.0129], [-38.8043, 175.9997], [-38.8205, 175.9919], [-38.8339, 175.9846], [-38.854, 176.006]], name: 'Four Mile Bay → Hatepe', area: 'lake', distanceKm: '17', notes: 'North-easterly reverse down the east shore. NE is documented as usable at Wharewaka and Waitetoko but is not the prevailing wind — check it is established, and mind ski lanes and swim areas at the start.',
     variants: [{ windMin: 330, windMax: 430, windOptMin: 360, windOptMax: 400, minWindKn: 15, tide: 'any' }] },
   // Logged run on race.downwind.app (1 upload, checked 23 Dec 2026).
   { id: 'motutere-taupo', mapHitPx: 14, path: [[-38.883, 175.953], [-38.8651, 175.9678], [-38.8384, 175.9873], [-38.8223, 176.0032], [-38.8069, 176.0098], [-38.7902, 176.0181], [-38.7795, 176.0383], [-38.7744, 176.0449], [-38.7608, 176.0425], [-38.7341, 176.051], [-38.7161, 176.0575], [-38.7096, 176.0621], [-38.7022, 176.07], [-38.69, 176.063]], name: 'Motutere → Taupō township', area: 'lake', distanceKm: '24.5', notes: 'Logged run on race.downwind.app. Long east-shore run NNE from Motutere Bay past Hatepe, Waitahanui and Four Mile Bay to the Taupō lakefront in a S–SSW. SH1 bailouts and shuttle the whole way; mind ski lanes, swim areas and town-bay boat traffic near the finish.',
