@@ -5,7 +5,7 @@ import { scoreRun } from './scoring';
 import { scoreSpot, spotShortName, spotSlug } from './pump-scoring';
 import type { LocationConfig } from './locations';
 import { scoreSurfSpot } from './surf-scoring';
-import { surfSpotHours, type ForecastData } from './weather';
+import { runHours, surfSpotHours, type ForecastData } from './weather';
 import { HOUR_MS, compactDayFmt, fmtDayLabel, fmtHour } from './nztime';
 import { compass, tideKnown } from './conditions';
 import { fetchWindGrid } from './windgrid';
@@ -221,6 +221,13 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
       spot.id,
       new Map(surfSpotHours(data, spot).map((h) => [h.time.getTime(), h])),
     ])), [data, location]);
+  // Per-run series (Queenstown arms) indexed the same way; runs
+  // without their own point fall back via runHours.
+  const runByTime = useMemo(() => new Map(
+    location.runs.map((run) => [
+      run.id,
+      new Map(runHours(data, run).map((h) => [h.time.getTime(), h])),
+    ])), [data, location]);
 
   // Score everything shown at the timeline hour. Each discipline
   // reads its own forecast series (coast swell for surf/coast runs,
@@ -237,7 +244,8 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
     return {
       runs: showRuns
         ? location.runs.filter((r) => area === 'all' || r.area === area).flatMap((run) => {
-            const h = run.area === 'coast' ? coastHour : harbourHour;
+            const h = runByTime.get(run.id)?.get(t)
+              ?? (run.area === 'coast' ? coastHour : harbourHour);
             if (!h) return [];
             const s = scoreRun(run, h);
             return [{ run, score: s.score, popupHtml: downwindPopup(run, s, location.slug) }];
@@ -266,7 +274,7 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
         }) : []),
       ],
     };
-  }, [sel, show, area, coastByTime, harbourByTime, spotByTime, location]);
+  }, [sel, show, area, coastByTime, harbourByTime, spotByTime, runByTime, location]);
 
   // Day segments under the slider, sized by hour count. Later days
   // use the compact "Fri 25" label: the full "Fri, 25 Dec" clipped
@@ -290,10 +298,20 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
   // A selected surf spot with its own point (Titahi Bay) reads that
   // series, so the readout matches its pin/popup.
   const selectedSurfId = selectedId?.startsWith('surf:') ? selectedId.slice('surf:'.length) : null;
+  const selectedRunId = selectedId?.startsWith('downwind:') ? selectedId.slice('downwind:'.length) : null;
+  const selectedRun = selectedRunId
+    ? location.runs.find((r) => r.id === selectedRunId) : undefined;
+  // A selected run with its own point (Queenstown arm) reads that
+  // series, so the readout matches its line/popup; unselected, the
+  // readout is the harbour/Weather series and is labelled as such
+  // where that point does not speak for the whole location.
   const readout = show === 'surf'
     ? (selectedSurfId ? spotByTime.get(selectedSurfId)?.get(sel.time.getTime()) : undefined)
       ?? coastByTime.get(sel.time.getTime()) ?? sel
-    : sel;
+    : (selectedRunId ? runByTime.get(selectedRunId)?.get(sel.time.getTime()) : undefined)
+      ?? sel;
+  const readoutLabel = selectedRun?.forecastPoint?.label
+    ?? (show === 'surf' ? undefined : location.weatherPointLabel);
   // A lake has no tide to read out: Auckland's only pump spot is
   // Lake Pupuke (tideWeight 0), and "20 kn W · tide outgoing" above
   // its pin contradicted the popup's "No tide or current (lake)".
@@ -386,7 +404,7 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
         <div className="timeline-main">
           <div className="timeline-label">
             <strong>{fmtDayLabel(sel.time)} {fmtHour(sel.time)}</strong>
-            <span>{Math.round(readout.windKn)} kn {compass(readout.windDir)}{readoutTide && tideKnown(readout) ? ` · tide ${readout.tide}` : ''}{readout.isDay ? '' : ' · night'}</span>
+            <span>{Math.round(readout.windKn)} kn {compass(readout.windDir)}{readoutLabel ? ` · ${readoutLabel}` : ''}{readoutTide && tideKnown(readout) ? ` · tide ${readout.tide}` : ''}{readout.isDay ? '' : ' · night'}</span>
           </div>
           <input type="range" min={0} max={maxIdx} value={idx} aria-label="Forecast time"
             aria-valuetext={`${fmtDayLabel(sel.time)} ${fmtHour(sel.time)}`}

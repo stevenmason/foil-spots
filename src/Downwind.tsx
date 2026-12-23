@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { startTransition, useCallback, useMemo, useState } from 'react';
 import { UNCONFIRMED_LABEL, type Run } from './runs';
 import type { LocationConfig } from './locations';
-import type { Hour } from './weather';
+import { runHours, type Hour } from './weather';
 import { useForecast } from './useForecast';
 import { useWideLayout } from './hooks';
 import { useDownwindNav } from './useDownwindNav';
@@ -117,7 +117,7 @@ export default function Downwind({ location }: { location: LocationConfig }) {
     if (!data) return [];
     const now = Date.now();
     return location.runs.flatMap((run) => {
-      const src = run.area === 'coast' ? data.coast : data.harbour;
+      const src = runHours(data, run);
       const hours = src
         .filter((h) => h.time.getTime() >= now - HOUR_MS && h.time.getTime() < now + 72 * HOUR_MS)
         .map((h) => scoreRun(run, h));

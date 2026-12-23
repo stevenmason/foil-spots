@@ -35,10 +35,10 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <PersistQueryClientProvider
       client={queryClient}
-      // v6: forecast gained per-spot series (Titahi Bay); a v5
-      // Wellington copy has no spotHours and would score Titahi
-      // Bay off the south-coast series until it went stale.
-      persistOptions={{ persister, maxAge: 6 * 3600_000, buster: 'v6' }}
+      // v7: forecast gained per-run series (Queenstown arms) and
+      // Queenstown switched to ICON; a v6 copy has no runHours
+      // and would score every arm off the old mountain cell.
+      persistOptions={{ persister, maxAge: 6 * 3600_000, buster: 'v7' }}
     >
       <App />
     </PersistQueryClientProvider>

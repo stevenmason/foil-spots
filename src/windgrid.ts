@@ -35,7 +35,10 @@ export async function fetchWindGrid(loc: LocationConfig): Promise<WindGrid> {
     `https://api.open-meteo.com/v1/forecast?latitude=${points.map((p) => p[0]).join(',')}` +
     `&longitude=${points.map((p) => p[1]).join(',')}` +
     `&hourly=wind_speed_10m,wind_direction_10m&wind_speed_unit=kn` +
-    `&timezone=Pacific%2FAuckland&forecast_days=4&past_days=1&timeformat=unixtime`;
+    `&timezone=Pacific%2FAuckland&forecast_days=4&past_days=1&timeformat=unixtime` +
+    // Same per-location model as the scored forecast (Queenstown
+    // ICON), so particles and scores describe the same wind.
+    (loc.forecastModel ? `&models=${encodeURIComponent(loc.forecastModel)}` : '');
   const res = await fetch(url, { signal: timeoutSignal() });
   if (!res.ok) throw new HttpError(res.status, `Wind grid request failed (${res.status})`);
   // Cast at the trust boundary; every point is shape-guarded below.

@@ -16,6 +16,16 @@ export interface LocationConfig {
   // and coast (swell for coast runs/surf).
   harbourPoint: { lat: number; lon: number };
   coastPoint: { lat: number; lon: number };
+  // Open-Meteo model override (models= param). Absent = best_match.
+  // Queenstown uses ICON: it showed the strongest afternoon thermal
+  // build and channelled directions on Wakatipu and sat closest to
+  // airport actuals (24 Dec 2026 investigation). Per-location data,
+  // so no slug branch decides the model.
+  forecastModel?: string;
+  // Label for the harbour/Weather series where one point does not
+  // speak for the whole location (Queenstown: Frankton, central arm;
+  // runs are scored per arm from their own points).
+  weatherPointLabel?: string;
   // Null at a lake (Taupō): no tide exists, so no tide is fetched,
   // scored or named anywhere for the location.
   tideStation: TideStation | null;
@@ -154,18 +164,21 @@ export const QUEENSTOWN: LocationConfig = {
   slug: 'queenstown',
   name: 'Queenstown',
   region: 'Lake Wakatipu, Otago, NZ',
-  // One mid-lake point: runs span the north, central and south
-  // arms of an 80 km S-shaped lake, so no single point is right
-  // everywhere — beta limitation, flagged in the footer note.
-  harbourPoint: { lat: -45.03, lon: 168.58 },
-  coastPoint: { lat: -45.03, lon: 168.58 },
+  // Weather/harbour series = Frankton (central arm). Runs carry
+  // their own per-arm points (runs.ts QT_NORTH/CENTRAL/SOUTH):
+  // the previous single mid-lake point snapped to an 827 m
+  // mountain cell and scored every arm from near-calm.
+  harbourPoint: { lat: -45.025, lon: 168.720 },
+  coastPoint: { lat: -45.025, lon: 168.720 },
+  forecastModel: 'icon_seamless',
+  weatherPointLabel: 'Frankton · central arm',
   tideStation: null,
   tideHatM: 0,
   runs: QUEENSTOWN_RUNS,
   surfSpots: [],
   pumpSpots: [],
   liveHarbour: false,
-  downwindNote: 'Scores are beta estimates from logged runs and public guides; one mid-lake forecast point for an 80 km lake, so arm conditions can differ — tune them against your sessions.',
+  downwindNote: 'Scores are beta estimates from logged runs and public guides. Wind is modelled per arm (north/central/south) with the ICON model, which picks up some afternoon thermal build — but lake thermals are local and can be stronger than forecast on hot afternoons, especially up the north arm and at Kingston. Check live wind before you go.',
   mapCentre: [-45.0, 168.55],
   windGridLats: [-44.8, -44.9, -45.0, -45.1, -45.2, -45.3],
   windGridLons: [168.3, 168.4, 168.5, 168.6, 168.7, 168.8],

@@ -21,6 +21,14 @@ export interface RunVariant {
   tideWeight?: number;
 }
 
+export interface ForecastPoint {
+  lat: number;
+  lon: number;
+  // Human label for the series ("25 Mile Creek · north arm"),
+  // shown where a readout names the wind it is describing.
+  label?: string;
+}
+
 export interface Run {
   id: string;
   name: string;
@@ -39,6 +47,11 @@ export interface Run {
   // Spot Guide) are not unconfirmed: their lines/windows are
   // estimates, but the run itself is sourced.
   unconfirmed?: boolean;
+  // Own Open-Meteo point where the location series would mislead
+  // (Queenstown's arms: one mid-lake point snapped to a mountain
+  // cell and scored every arm from it). Runs sharing a point
+  // share one fetch (weather.ts dedupes by coordinates).
+  forecastPoint?: ForecastPoint;
   distanceKm?: string;
   notes: string;
   variants: RunVariant[];
@@ -286,21 +299,30 @@ export const TAUPO_RUNS: Run[] = [
 // above 12 °C even in summer (Water Nomads) — warm wetsuit,
 // comms/flotation, plan bailouts; past 25 Mile there are no
 // exit points before Rat Point and it gets rough.
+// Per-arm forecast points (24 Dec 2026 thermal investigation):
+// the old single mid-lake point (-45.03, 168.58) snapped to an
+// 827 m mountain grid cell reading 0–2 kn while the arms read
+// 9–13 kn. North = 25 Mile, central = Frankton (also the Weather
+// tab series), south = Wye Creek.
+const QT_NORTH: ForecastPoint = { lat: -45.002, lon: 168.430, label: '25 Mile Creek · north arm' };
+const QT_CENTRAL: ForecastPoint = { lat: -45.025, lon: 168.720, label: 'Frankton · central arm' };
+const QT_SOUTH: ForecastPoint = { lat: -45.128, lon: 168.735, label: 'Wye Creek · south arm' };
+
 export const QUEENSTOWN_RUNS: Run[] = [
-  { id: 'glenorchy-25mile', mapHitPx: 14, path: [[-44.857, 168.378], [-44.88, 168.388], [-44.915, 168.403], [-44.95, 168.416], [-44.98, 168.428], [-45.002, 168.43]], name: 'Glenorchy → 25 Mile Creek', area: 'lake', distanceKm: '16.7', notes: 'North-arm run south from Glenorchy in a NNW–N (Water Nomads; Deep South Downwind course). Flat offshore start out of the Rees–Dart valley, bumps build down the lake; road alongside most of the way for bailouts. Cold water — warm wetsuit even in summer.',
+  { id: 'glenorchy-25mile', forecastPoint: QT_NORTH, mapHitPx: 14, path: [[-44.857, 168.378], [-44.88, 168.388], [-44.915, 168.403], [-44.95, 168.416], [-44.98, 168.428], [-45.002, 168.43]], name: 'Glenorchy → 25 Mile Creek', area: 'lake', distanceKm: '16.7', notes: 'North-arm run south from Glenorchy in a NNW–N (Water Nomads; Deep South Downwind course). Flat offshore start out of the Rees–Dart valley, bumps build down the lake; road alongside most of the way for bailouts. Cold water — warm wetsuit even in summer.',
     variants: [{ windMin: 296, windMax: 396, windOptMin: 326, windOptMax: 366, minWindKn: 12, tide: 'any' }] },
-  { id: 'pigeon-island-25mile', mapHitPx: 14, path: [[-44.94, 168.42], [-44.965, 168.4216], [-44.99, 168.4266], [-45.002, 168.43]], name: 'Pigeon Island → 25 Mile Creek', area: 'lake', distanceKm: '6.9', notes: 'Shorter north-arm start from the Pigeon Island boat ramp in a N, for when you need the bumps already formed to get going (Water Nomads). Road alongside for bailouts.',
+  { id: 'pigeon-island-25mile', forecastPoint: QT_NORTH, mapHitPx: 14, path: [[-44.94, 168.42], [-44.965, 168.4216], [-44.99, 168.4266], [-45.002, 168.43]], name: 'Pigeon Island → 25 Mile Creek', area: 'lake', distanceKm: '6.9', notes: 'Shorter north-arm start from the Pigeon Island boat ramp in a N, for when you need the bumps already formed to get going (Water Nomads). Road alongside for bailouts.',
     variants: [{ windMin: 303, windMax: 403, windOptMin: 333, windOptMax: 373, minWindKn: 12, tide: 'any' }] },
-  { id: 'lake-face-rat-point', mapHitPx: 14, path: [[-44.93, 168.42], [-44.96, 168.426], [-44.99, 168.43], [-45.01, 168.43], [-45.03, 168.434], [-45.04, 168.44], [-45.06, 168.45], [-45.072, 168.458]], name: 'Lake Face → Rat Point', area: 'lake', distanceKm: '16.2', notes: 'Logged run on race.downwind.app (12 uploads; its 17.5 km is gate-to-gate). Long north-arm run south to Rat Point at the elbow of the lake in a NNW–N. Past 25 Mile there are no exit points before Rat Point and it gets rough — experienced riders, carry comms.',
+  { id: 'lake-face-rat-point', forecastPoint: QT_NORTH, mapHitPx: 14, path: [[-44.93, 168.42], [-44.96, 168.426], [-44.99, 168.43], [-45.01, 168.43], [-45.03, 168.434], [-45.04, 168.44], [-45.06, 168.45], [-45.072, 168.458]], name: 'Lake Face → Rat Point', area: 'lake', distanceKm: '16.2', notes: 'Logged run on race.downwind.app (12 uploads; its 17.5 km is gate-to-gate). Long north-arm run south to Rat Point at the elbow of the lake in a NNW–N. Past 25 Mile there are no exit points before Rat Point and it gets rough — experienced riders, carry comms.',
     variants: [{ windMin: 299, windMax: 399, windOptMin: 329, windOptMax: 369, minWindKn: 12, tide: 'any' }] },
-  { id: '25mile-rat-point', mapHitPx: 14, path: [[-45.002, 168.43], [-45.03, 168.431], [-45.04, 168.4362], [-45.06, 168.447], [-45.072, 168.458]], name: '25 Mile Creek → Rat Point', area: 'lake', distanceKm: '8.2', notes: 'Logged run on race.downwind.app (43 uploads, the most-logged Otago run; its 9.7 km is gate-to-gate). Committed section south to Rat Point in a NNW–N — no exit points and rough conditions past 25 Mile, do not attempt it unless you know exactly what you are doing (Water Nomads).',
+  { id: '25mile-rat-point', forecastPoint: QT_NORTH, mapHitPx: 14, path: [[-45.002, 168.43], [-45.03, 168.431], [-45.04, 168.4362], [-45.06, 168.447], [-45.072, 168.458]], name: '25 Mile Creek → Rat Point', area: 'lake', distanceKm: '8.2', notes: 'Logged run on race.downwind.app (43 uploads, the most-logged Otago run; its 9.7 km is gate-to-gate). Committed section south to Rat Point in a NNW–N — no exit points and rough conditions past 25 Mile, do not attempt it unless you know exactly what you are doing (Water Nomads).',
     variants: [{ windMin: 294, windMax: 394, windOptMin: 324, windOptMax: 364, minWindKn: 12, tide: 'any' }] },
-  { id: '12mile-onemile', mapHitPx: 14, path: [[-45.065, 168.6], [-45.0625, 168.62], [-45.0525, 168.64], [-45.042, 168.648]], name: '12 Mile Delta → One Mile', area: 'lake', distanceKm: '4.8', notes: 'Logged run on race.downwind.app (4 uploads). Short central-arm run ENE to One Mile Creek in a WSW–W. Town-end boat traffic near the finish.',
+  { id: '12mile-onemile', forecastPoint: QT_CENTRAL, mapHitPx: 14, path: [[-45.065, 168.6], [-45.0625, 168.62], [-45.0525, 168.64], [-45.042, 168.648]], name: '12 Mile Delta → One Mile', area: 'lake', distanceKm: '4.8', notes: 'Logged run on race.downwind.app (4 uploads). Short central-arm run ENE to One Mile Creek in a WSW–W. Town-end boat traffic near the finish.',
     variants: [{ windMin: 186, windMax: 286, windOptMin: 216, windOptMax: 256, minWindKn: 12, tide: 'any' }] },
-  { id: '12mile-frankton', mapHitPx: 14, path: [[-45.065, 168.6], [-45.055, 168.632], [-45.042, 168.655], [-45.04, 168.67], [-45.03, 168.695], [-45.025, 168.72], [-45.024, 168.728]], name: '12 Mile Delta → Frankton Beach', area: 'lake', distanceKm: '11.2', notes: 'Deep South Downwind race course option for a W/SW. Central-arm run ENE past Queenstown Bay to Frankton Beach. Busy town water — ferries, jet boats and swim areas near the finish.',
+  { id: '12mile-frankton', forecastPoint: QT_CENTRAL, mapHitPx: 14, path: [[-45.065, 168.6], [-45.055, 168.632], [-45.042, 168.655], [-45.04, 168.67], [-45.03, 168.695], [-45.025, 168.72], [-45.024, 168.728]], name: '12 Mile Delta → Frankton Beach', area: 'lake', distanceKm: '11.2', notes: 'Deep South Downwind race course option for a W/SW. Central-arm run ENE past Queenstown Bay to Frankton Beach. Busy town water — ferries, jet boats and swim areas near the finish.',
     variants: [{ windMin: 196, windMax: 296, windOptMin: 226, windOptMax: 266, minWindKn: 12, tide: 'any' }] },
-  { id: 'wye-creek-jardines', mapHitPx: 14, path: [[-45.128, 168.735], [-45.118, 168.7246], [-45.108, 168.7146], [-45.1, 168.71]], name: 'Wye Creek → Jardines', area: 'lake', distanceKm: '3.7', notes: 'Most popular South Arm run in a southerly (Water Nomads), NW across to Jardines (Homestead Bay). Big cold lake — southerly swell builds and a swim can be long; warm wetsuit, carry comms.',
+  { id: 'wye-creek-jardines', forecastPoint: QT_SOUTH, mapHitPx: 14, path: [[-45.128, 168.735], [-45.118, 168.7246], [-45.108, 168.7146], [-45.1, 168.71]], name: 'Wye Creek → Jardines', area: 'lake', distanceKm: '3.7', notes: 'Most popular South Arm run in a southerly (Water Nomads), NW across to Jardines (Homestead Bay). Big cold lake — southerly swell builds and a swim can be long; warm wetsuit, carry comms.',
     variants: [{ windMin: 98, windMax: 198, windOptMin: 128, windOptMax: 168, minWindKn: 12, tide: 'any' }] },
-  { id: 'wye-creek-kelvin-heights', mapHitPx: 14, path: [[-45.128, 168.735], [-45.112, 168.722], [-45.09, 168.715], [-45.07, 168.712], [-45.056, 168.708]], name: 'Wye Creek → Kelvin Heights', area: 'lake', distanceKm: '8.4', notes: 'South Arm southerly run extended past Jardines to Kelvin Heights (Water Nomads). Long cold-water exposure — experienced riders, buddy or boat support, file a plan.',
+  { id: 'wye-creek-kelvin-heights', forecastPoint: QT_SOUTH, mapHitPx: 14, path: [[-45.128, 168.735], [-45.112, 168.722], [-45.09, 168.715], [-45.07, 168.712], [-45.056, 168.708]], name: 'Wye Creek → Kelvin Heights', area: 'lake', distanceKm: '8.4', notes: 'South Arm southerly run extended past Jardines to Kelvin Heights (Water Nomads). Long cold-water exposure — experienced riders, buddy or boat support, file a plan.',
     variants: [{ windMin: 115, windMax: 215, windOptMin: 145, windOptMax: 185, minWindKn: 12, tide: 'any' }] },
 ];

@@ -115,7 +115,7 @@ export default function Weather({ location }: { location: LocationConfig }) {
 
       {current && (
         <section className="overview" aria-label="Forecast now overview">
-          <div className="ov-head"><span>Forecast now</span></div>
+          <div className="ov-head"><span>Forecast now{location.weatherPointLabel && <> <small className="updated">{location.weatherPointLabel}</small></>}</span></div>
           <div className={`ov-grid${location.tideStation ? '' : ' two'}`}>
             <div className="kpi"><span className="kpi-icon"><DirArrow fromDeg={current.windDir} strength={current.windKn} max={30} token="accent-2" size={34} /></span><span className="ov-label">Wind</span><strong>{Math.round(current.windKn)} kn {compass(current.windDir)}</strong><small>gusts {Math.round(current.gustKn)} kn</small></div>
             {location.tideStation && <div className="kpi"><span className="kpi-icon">{dom ? <DirArrow fromDeg={dom.dir} strength={swellTotalFt} max={6} token="green" size={34} /> : '—'}</span><span className="ov-label">Swell</span>
@@ -183,6 +183,7 @@ export default function Weather({ location }: { location: LocationConfig }) {
         Forecast data by <a href="https://open-meteo.com">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; free tier is
         non-commercial). {location.tideStation && <>Tide computed locally from LINZ harmonic constituents (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>); astronomical prediction only, not for navigation.</>}
         {location.tideStation ? 'Arrows point where wind and swell are heading.' : 'Arrows point where the wind is heading.'}
+        {location.weatherPointLabel && <> Wind above is the {location.weatherPointLabel} series; downwind runs are scored per arm, and lake thermals can be stronger than forecast on hot afternoons — check live wind before you go.</>}
       </footer>
     </main>
   );

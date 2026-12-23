@@ -16,7 +16,7 @@ import { scoreSurfSpot } from './surf-scoring';
 import { compass, ft, periodText, tideKnown } from './conditions';
 import { orderSpotBoards, windowText } from './spot-board';
 import { HOUR_MS, dayFmt, dayKey, tomorrowKey } from './nztime';
-import { surfSpotHours, type ForecastData } from './weather';
+import { runHours, surfSpotHours, type ForecastData } from './weather';
 
 export type { ForecastData };
 
@@ -54,7 +54,7 @@ export function bestSummary(data: ForecastData, now: number, loc: LocationConfig
   // Downwind board built the same way Downwind.tsx builds it (72 h
   // window from an hour ago), so sortDay / verdict windows agree.
   const board: RunBoard[] = loc.runs.flatMap((run) => {
-    const src = run.area === 'coast' ? data.coast : data.harbour;
+    const src = runHours(data, run);
     const hours = src
       .filter((h) => h.time.getTime() >= now - HOUR_MS && h.time.getTime() < now + 72 * HOUR_MS)
       .map((h) => scoreRun(run, h));

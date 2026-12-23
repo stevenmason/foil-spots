@@ -5,6 +5,7 @@
 import { tideExtremaBetween, tideStateAt, type TideStation } from './tide';
 import type { LocationConfig } from './locations';
 import type { SurfSpot } from './surf-spots';
+import type { ForecastPoint, Run } from './runs';
 
 export interface SwellComponent {
   kind: 'primary' | 'secondary' | 'wind';
@@ -86,15 +87,20 @@ async function getJson<T>(url: string): Promise<T> {
 }
 
 // One location's forecast: harbour + coast series, plus a series
-// per surf spot that carries its own forecastPoint (Titahi Bay —
-// west coast, where the south-coast series would mislead). Extra
-// points fetch in parallel inside the same shared query, so Best
-// today / Surf / map all read them from the one cached result; a
-// location with no such spots fetches exactly what it did before.
+// per surf spot / run that carries its own forecastPoint (Titahi
+// Bay's west coast; Queenstown's north/central/south arms, where
+// one point scored every arm from a sheltered mountain cell).
+// Extra points fetch in parallel inside the same shared query, so
+// Best today / Surf / map all read them from the one cached
+// result; points are deduped by coordinates, so Queenstown's
+// 8 runs on 3 arm points (central = the Weather series) cost
+// 3 fetches, and a location with no such spots/runs fetches
+// exactly what it did before.
 export interface ForecastData {
   harbour: Hour[];
   coast: Hour[];
   spotHours?: Record<string, Hour[]>;
+  runHours?: Record<string, Hour[]>;
 }
 
 // The series a surf spot is scored from: its own point's hours when
@@ -103,35 +109,54 @@ export function surfSpotHours(data: ForecastData, spot: SurfSpot): Hour[] {
   return data.spotHours?.[spot.id] ?? data.coast;
 }
 
+// The series a run is scored from: its own point's hours when it
+// has one, else coast for coast runs and harbour for the rest
+// (the pre-per-arm behaviour everywhere else).
+export function runHours(data: ForecastData, run: Run): Hour[] {
+  return data.runHours?.[run.id] ?? (run.area === 'coast' ? data.coast : data.harbour);
+}
+
 export async function fetchForecast(loc: LocationConfig): Promise<ForecastData> {
-  // A lake (no tide station): one wind-only series serves as both
-  // harbour and coast — no marine fetch, no tide computation.
-  if (!loc.tideStation) {
-    const lake = await fetchPoint(loc.harbourPoint, null);
-    return { harbour: lake, coast: lake };
+  const ownSpots = loc.surfSpots.filter((s) => s.forecastPoint);
+  const ownRuns = loc.runs.filter((r) => r.forecastPoint);
+  // Unique points across harbour/coast/spots/runs. A lake's
+  // harbour and coast are the same point, so it still fetches
+  // once when no run carries its own (Taupō).
+  const points = new Map<string, ForecastPoint>();
+  const key = (pt: ForecastPoint) => `${pt.lat},${pt.lon}`;
+  for (const pt of [loc.harbourPoint, loc.coastPoint,
+    ...ownSpots.map((s) => s.forecastPoint!),
+    ...ownRuns.map((r) => r.forecastPoint!)]) {
+    if (!points.has(key(pt))) points.set(key(pt), pt);
   }
-  const own = loc.surfSpots.filter((s) => s.forecastPoint);
-  const [harbour, coast, ...spotSeries] = await Promise.all([
-    fetchPoint(loc.harbourPoint, loc.tideStation),
-    fetchPoint(loc.coastPoint, loc.tideStation),
-    ...own.map((s) => fetchPoint(s.forecastPoint!, loc.tideStation)),
-  ]);
-  if (!own.length) return { harbour, coast };
+  const fetched = new Map<string, Hour[]>();
+  await Promise.all([...points.entries()].map(async ([k, pt]) => {
+    fetched.set(k, await fetchPoint(pt, loc.tideStation, loc.forecastModel));
+  }));
+  const series = (pt: ForecastPoint) => fetched.get(key(pt))!;
   return {
-    harbour,
-    coast,
-    spotHours: Object.fromEntries(own.map((s, i) => [s.id, spotSeries[i]])),
+    harbour: series(loc.harbourPoint),
+    coast: series(loc.coastPoint),
+    ...(ownSpots.length ? {
+      spotHours: Object.fromEntries(ownSpots.map((s) => [s.id, series(s.forecastPoint!)])),
+    } : {}),
+    ...(ownRuns.length ? {
+      runHours: Object.fromEntries(ownRuns.map((r) => [r.id, series(r.forecastPoint!)])),
+    } : {}),
   };
 }
 
-async function fetchPoint(p: { lat: number; lon: number }, station: TideStation | null): Promise<Hour[]> {
+async function fetchPoint(p: ForecastPoint, station: TideStation | null, model?: string): Promise<Hour[]> {
   // timeformat=unixtime: Open-Meteo's default local-time strings carry no
   // offset, so `new Date(t)` would parse them in the *device's* timezone
   // and shift every hour for anyone outside NZ. Unix seconds are exact.
   const weatherUrl =
     `https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}` +
     `&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day&wind_speed_unit=kn` +
-    `&timezone=${encodeURIComponent(TZ)}&forecast_days=4&past_days=1&timeformat=unixtime`;
+    `&timezone=${encodeURIComponent(TZ)}&forecast_days=4&past_days=1&timeformat=unixtime` +
+    // Per-location model override (Queenstown ICON); absent keeps
+    // Open-Meteo's best_match, byte-identical for other locations.
+    (model ? `&models=${encodeURIComponent(model)}` : '');
   const marineUrl =
     `https://marine-api.open-meteo.com/v1/marine?latitude=${p.lat}&longitude=${p.lon}` +
     `&hourly=swell_wave_height,swell_wave_direction,swell_wave_period,secondary_swell_wave_height,secondary_swell_wave_direction,secondary_swell_wave_period,wind_wave_height,wind_wave_direction,wind_wave_period` +

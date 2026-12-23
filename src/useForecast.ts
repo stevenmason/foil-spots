@@ -17,6 +17,10 @@ const revive = (d: ForecastData): ForecastData => ({
     ? { spotHours: Object.fromEntries(
         Object.entries(d.spotHours).map(([id, hours]) => [id, reviveHours(hours)])) }
     : {}),
+  ...(d.runHours
+    ? { runHours: Object.fromEntries(
+        Object.entries(d.runHours).map(([id, hours]) => [id, reviveHours(hours)])) }
+    : {}),
 });
 
 export function useForecast(loc: LocationConfig) {
