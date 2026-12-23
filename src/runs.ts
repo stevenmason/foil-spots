@@ -244,9 +244,13 @@ export const AUCKLAND_RUNS: Run[] = [
 // Hatepe/Four Mile, SE = offshore Waitetoko/Motutere, and the
 // crossing keeps the mid-lake point (also the Weather series,
 // so it dedupes to no extra fetch). Best_match model kept —
-// ICON is unvalidated here. Points sit over open water; grid
-// elevation could not be re-checked on the day (Open-Meteo 429).
-const TP_NORTH: ForecastPoint = { lat: -38.71, lon: 175.97, label: 'Kinloch/Whakaipo · north' };
+// ICON is unvalidated here. Elevation audit 24 Dec 2026 (the
+// check the launch-day 429 blocked): east/SE/mid read 356 m
+// (lake surface), but the north point as first placed
+// (-38.71, 175.97) sat on the 501 m shore hill. Moved south
+// over open water to -38.73, 175.96: 356 m, same model grid
+// cell and identical wind series, so scores are unchanged.
+const TP_NORTH: ForecastPoint = { lat: -38.73, lon: 175.96, label: 'Kinloch/Whakaipo · north' };
 const TP_EAST: ForecastPoint = { lat: -38.79, lon: 176.02, label: 'Hatepe/Four Mile · east shore' };
 const TP_SE: ForecastPoint = { lat: -38.88, lon: 175.96, label: 'Waitetoko/Motutere · south-east' };
 const TP_MID: ForecastPoint = { lat: -38.80, lon: 175.97, label: 'Mid-lake · crossing' };

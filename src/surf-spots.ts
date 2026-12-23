@@ -283,7 +283,11 @@ export const AUCKLAND_SURF_SPOTS: SurfSpot[] = [
     strongOffshoreKn: 18,
     tidePreference: 'low-mid',
     tideStrength: 0.6,
-    forecastPoint: { lat: -36.79, lon: 174.85 },
+    // Channel point west of Rangitoto. Elevation audit 24 Dec
+    // 2026: the point as first placed (174.85) sat on Rangitoto
+    // at 109 m; 174.82 reads 0 m with the same model grid cell
+    // and identical wind series, so scores are unchanged.
+    forecastPoint: { lat: -36.79, lon: 174.82 },
     source: { label: 'Surfnerd — Takapuna Reef', url: 'https://www.surfnerd.com/surf-forecast/takapuna-reef' },
   },
 ];

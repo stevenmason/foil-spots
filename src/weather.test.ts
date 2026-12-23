@@ -72,7 +72,7 @@ describe('fetchForecast per-run points', () => {
       const p = new URL(u).searchParams;
       return `${p.get('latitude')},${p.get('longitude')}`;
     }).sort();
-    expect(points).toEqual(['-38.71,175.97', '-38.79,176.02', '-38.8,175.97', '-38.88,175.96']);
+    expect(points).toEqual(['-38.73,175.96', '-38.79,176.02', '-38.8,175.97', '-38.88,175.96']);
     expect(Object.keys(data.runHours!)).toHaveLength(8);
     const get = (id: string) => TAUPO.runs.find((r) => r.id === id)!;
     expect(runHours(data, get('kinloch-four-mile')))
