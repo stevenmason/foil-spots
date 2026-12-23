@@ -346,7 +346,7 @@ export default function Downwind({ location }: { location: LocationConfig }) {
       <footer>
         Best windows use daylight hours only (sunrise–sunset); night hours are dimmed in the strip.
         Forecast data by <a href="https://open-meteo.com">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; free tier is
-        non-commercial).{location.tideStation && <> Tide from LINZ harmonic constituents (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), computed locally; not for navigation.</>} Scores are
+        non-commercial).{location.tideStation && <> Tide from LINZ harmonic constituents (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), computed locally; not for navigation.</>}{' '}
         {location.downwindNote}
       </footer>
     </main>

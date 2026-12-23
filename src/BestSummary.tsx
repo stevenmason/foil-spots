@@ -40,7 +40,7 @@ export default function BestSummary({ location }: { location: LocationConfig }) 
           {/* Placeholder rows hold the card's height so the discipline
               list doesn't jump when the picks land. */}
           <div className="best-grid" aria-hidden>
-            {['Downwind', 'Surf foil (beta)', ...(location.pumpSpots.length ? ['Dock start / pump foil'] : [])].map((label) => (
+            {['Downwind', ...(location.surfSpots.length ? ['Surf foil (beta)'] : []), ...(location.pumpSpots.length ? ['Dock start / pump foil'] : [])].map((label) => (
               <div key={label} className="best-row best-row-skeleton">
                 <span className="best-discipline">{label}</span>
                 <span className="best-skeleton-line" />

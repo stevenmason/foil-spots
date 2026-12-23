@@ -355,4 +355,43 @@ describe('Queenstown (beta, lake)', () => {
     expect(scoreRun(get('12mile-frankton'), west).score).toBeGreaterThanOrEqual(70);
     expect(scoreRun(get('12mile-frankton'), north).score).toBeLessThan(40);
   });
+
+  it('subset runs carry a lane clear of their longer sibling', async () => {
+    const { QUEENSTOWN } = await import('./locations');
+    const get = (id: string) => QUEENSTOWN.runs.find((r) => r.id === id)!;
+    // Equirectangular metres around Lake Wakatipu; distance from a
+    // point to a sibling path's segments.
+    const KX = 78700, KY = 110540;
+    const segDist = (p: number[], a: number[], b: number[]) => {
+      const px = p[1] * KX, py = p[0] * KY;
+      const ax = a[1] * KX, ay = a[0] * KY;
+      const dx = b[1] * KX - ax, dy = b[0] * KY - ay;
+      const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1)));
+      return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+    };
+    const pairs: [string, string][] = [
+      ['pigeon-island-25mile', 'lake-face-rat-point'],
+      ['25mile-rat-point', 'lake-face-rat-point'],
+      ['12mile-onemile', '12mile-frankton'],
+      ['wye-creek-jardines', 'wye-creek-kelvin-heights'],
+    ];
+    for (const [sub, sib] of pairs) {
+      const sibling = get(sib).path;
+      // Intermediate points only: the lane tapers to the shared
+      // endpoints, which legitimately coincide.
+      for (const p of get(sub).path.slice(1, -1)) {
+        const d = Math.min(...sibling.slice(1).map((b, i) => segDist(p, sibling[i], b)));
+        expect(d, `${sub} lane vs ${sib}`).toBeGreaterThan(150);
+      }
+    }
+  });
+
+  it('every location footer note is a full sentence', async () => {
+    const { LOCATIONS } = await import('./locations');
+    // The footer renders the note as-is; sea notes always carried
+    // their own "Scores are", lake notes relied on a footer prefix
+    // that duplicated it there and ran into the lake text
+    // ("Scores areScores are…" / "Scores arebeta…").
+    for (const loc of LOCATIONS) expect(loc.downwindNote).toMatch(/^Scores are /);
+  });
 });
