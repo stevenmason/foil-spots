@@ -33,7 +33,7 @@ export interface Hour {
 // Open-Meteo hourly series as requested below (timeformat=unixtime, so
 // `time` is unix seconds). Values can be null where the model has no
 // data; `hourly` itself is optional because an error/partial body may
-// omit it — fetchPoint's shape guard is what actually validates these,
+// omit it — buildHours' shape guard is what actually validates these,
 // the types just stop `any` leaking past that boundary.
 type NumSeries = (number | null)[];
 
@@ -76,7 +76,7 @@ export function timeoutSignal(ms = 15_000): AbortSignal | undefined {
 }
 
 // The cast is the trust boundary: callers shape-guard the fields they
-// rely on before use (see fetchPoint), so a changed API surfaces as
+// rely on before use (see buildHours), so a changed API surfaces as
 // the clean load error rather than silently mistyped data.
 async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url, { signal: timeoutSignal() });
@@ -95,9 +95,9 @@ async function getJson<T>(url: string): Promise<T> {
 // Best today / Surf / map all read them from the one cached
 // result; points are deduped by coordinates, so Queenstown's
 // 8 runs on 3 arm points (central = the Weather series) cost
-// 3 fetches and Taupō's 8 runs on 4 area points (mid-lake =
-// the Weather series) cost 4, while a location with no such
-// spots/runs fetches exactly what it did before.
+// 3 weighted calls and Taupō's 8 runs on 4 area points
+// (mid-lake = the Weather series) cost 4, batched into one
+// HTTP request either way.
 export interface ForecastData {
   harbour: Hour[];
   coast: Hour[];
@@ -131,10 +131,18 @@ export async function fetchForecast(loc: LocationConfig): Promise<ForecastData> 
     ...ownRuns.map((r) => r.forecastPoint!)]) {
     if (!points.has(key(pt))) points.set(key(pt), pt);
   }
-  const fetched = new Map<string, Hour[]>();
-  await Promise.all([...points.entries()].map(async ([k, pt]) => {
-    fetched.set(k, await fetchPoint(pt, loc.tideStation, loc.forecastModel));
-  }));
+  // Marine only where swell is actually read: the coast series,
+  // surf spots with their own point, and coast runs with theirs.
+  // Harbour/pump/lake series never name swell, so fetching marine
+  // for the harbour point was a wasted weighted API call (and a
+  // wasted HTTP request) at every sea location. Lakes: none.
+  const marineKeys = new Set<string>();
+  if (loc.tideStation) {
+    marineKeys.add(key(loc.coastPoint));
+    for (const s of ownSpots) marineKeys.add(key(s.forecastPoint!));
+    for (const r of ownRuns) if (r.area === 'coast') marineKeys.add(key(r.forecastPoint!));
+  }
+  const fetched = await fetchPoints([...points.values()], marineKeys, key, loc.tideStation, loc.forecastModel);
   const series = (pt: ForecastPoint) => fetched.get(key(pt))!;
   return {
     harbour: series(loc.harbourPoint),
@@ -148,28 +156,63 @@ export async function fetchForecast(loc: LocationConfig): Promise<ForecastData> 
   };
 }
 
-async function fetchPoint(p: ForecastPoint, station: TideStation | null, model?: string): Promise<Hour[]> {
+// All points in ONE multi-location HTTP request per API (weather,
+// plus marine where needed) instead of one request per point.
+// Open-Meteo weights by location either way, so this saves round
+// trips and connection churn, not weighted calls — the weighted
+// saving is skipping marine where swell is never read (above)
+// and the coarser wind-particle grid (locations.ts).
+async function fetchPoints(
+  points: ForecastPoint[],
+  marineKeys: Set<string>,
+  key: (pt: ForecastPoint) => string,
+  station: TideStation | null,
+  model?: string,
+): Promise<Map<string, Hour[]>> {
+  const lats = (pts: ForecastPoint[]) => pts.map((p) => p.lat).join(',');
+  const lons = (pts: ForecastPoint[]) => pts.map((p) => p.lon).join(',');
   // timeformat=unixtime: Open-Meteo's default local-time strings carry no
   // offset, so `new Date(t)` would parse them in the *device's* timezone
   // and shift every hour for anyone outside NZ. Unix seconds are exact.
   const weatherUrl =
-    `https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}` +
+    `https://api.open-meteo.com/v1/forecast?latitude=${lats(points)}&longitude=${lons(points)}` +
     `&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day&wind_speed_unit=kn` +
     `&timezone=${encodeURIComponent(TZ)}&forecast_days=4&past_days=1&timeformat=unixtime` +
     // Per-location model override (Queenstown ICON); absent keeps
     // Open-Meteo's best_match, byte-identical for other locations.
     (model ? `&models=${encodeURIComponent(model)}` : '');
-  const marineUrl =
-    `https://marine-api.open-meteo.com/v1/marine?latitude=${p.lat}&longitude=${p.lon}` +
-    `&hourly=swell_wave_height,swell_wave_direction,swell_wave_period,secondary_swell_wave_height,secondary_swell_wave_direction,secondary_swell_wave_period,wind_wave_height,wind_wave_direction,wind_wave_period` +
-    `&timezone=${encodeURIComponent(TZ)}&forecast_days=4&past_days=1&timeformat=unixtime`;
-  // Marine data only exists for the sea: at a lake the marine API
-  // has nothing honest to say, so it is not asked.
-  const [w, m] = await Promise.all([
-    getJson<WeatherResponse>(weatherUrl),
-    station ? getJson<MarineResponse>(marineUrl) : Promise.resolve<MarineResponse>({}),
+  const marinePoints = points.filter((p) => marineKeys.has(key(p)));
+  const marineUrl = marinePoints.length
+    ? `https://marine-api.open-meteo.com/v1/marine?latitude=${lats(marinePoints)}&longitude=${lons(marinePoints)}` +
+      `&hourly=swell_wave_height,swell_wave_direction,swell_wave_period,secondary_swell_wave_height,secondary_swell_wave_direction,secondary_swell_wave_period,wind_wave_height,wind_wave_direction,wind_wave_period` +
+      `&timezone=${encodeURIComponent(TZ)}&forecast_days=4&past_days=1&timeformat=unixtime`
+    : null;
+  const asList = <T,>(data: T | T[], n: number): T[] => {
+    const list = Array.isArray(data) ? data : [data];
+    if (list.length !== n) throw new Error('Open-Meteo returned an unexpected response');
+    return list;
+  };
+  const [weather, marine] = await Promise.all([
+    getJson<WeatherResponse | WeatherResponse[]>(weatherUrl)
+      .then((d) => asList(d, points.length)),
+    marineUrl
+      ? getJson<MarineResponse | MarineResponse[]>(marineUrl)
+        .then((d) => asList(d, marinePoints.length))
+      : Promise.resolve<MarineResponse[]>([]),
   ]);
+  const marineByKey = new Map(marinePoints.map((p, i) => [key(p), marine[i]]));
+  return new Map(points.map((p, i) => [
+    key(p),
+    buildHours(weather[i], marineByKey.get(key(p)), station, marineKeys.has(key(p))),
+  ]));
+}
 
+function buildHours(
+  w: WeatherResponse,
+  m: MarineResponse | undefined,
+  station: TideStation | null,
+  expectMarine: boolean,
+): Hour[] {
   // A 200 with an unexpected shape (API change, partial response) should
   // surface as a clean load error with Retry, not a TypeError crash or
   // a board of NaNs.
@@ -177,10 +220,9 @@ async function fetchPoint(p: ForecastPoint, station: TideStation | null, model?:
   const wh = w?.hourly;
   const mh = m?.hourly;
   if (!wh || !isNumArray(wh.time) || !isNumArray(wh.wind_speed_10m) ||
-      !isNumArray(wh.wind_direction_10m) || (station && (!mh || !isNumArray(mh.time)))) {
+      !isNumArray(wh.wind_direction_10m) || (expectMarine && (!mh || !isNumArray(mh.time)))) {
     throw new Error('Open-Meteo returned an unexpected response');
   }
-
   const times = wh.time;
   // Marine and weather series should line up hour-for-hour, but don't
   // assume it: index marine rows by timestamp and look each hour up.

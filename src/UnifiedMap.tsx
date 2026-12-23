@@ -175,7 +175,12 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
     queryKey: ['wind-grid', location.slug],
     queryFn: () => fetchWindGrid(location),
     enabled: layer === 'wind',
-    refetchInterval: 30 * 60_000,
+    // Decorative layer: an hour-old particle field is fine, and
+    // the grid is the priciest request in the app (one weighted
+    // API call per grid point), so it refreshes half as often
+    // as the scored forecast.
+    staleTime: 60 * 60_000,
+    refetchInterval: 60 * 60_000,
   });
 
   // 72-hour timeline window, same as the downwind board's.
