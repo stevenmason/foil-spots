@@ -95,8 +95,10 @@ export function useDownwindNav(dataReady: boolean, runs: Run[], hasSwell = true)
   // touching the stored preference sea locations still use.
   const layer = !hasSwell && rawLayer === 'swell' ? 'wind' : rawLayer;
   const openId = runs.some((r) => r.id === searchParams.get('run')) ? searchParams.get('run') : null;
-  // A deep-linked run must be visible: if the effective filter would
-  // hide it, show all areas for this link (stored pref untouched).
+  // A deep-linked run must be visible on arrival: if the effective
+  // filter would hide it, show all areas for this link (stored pref
+  // untouched). An explicit filter tap after arrival instead closes
+  // the card (setFilter below), so this guard never eats a tap.
   const openRun = runs.find((r) => r.id === openId);
   // A stored/URL area filter this location has no runs for (Coast
   // in Wellington, all harbour) falls back to all rather than an
@@ -117,10 +119,28 @@ export function useDownwindNav(dataReady: boolean, runs: Run[], hasSwell = true)
     }, { replace });
   }, [setSearchParams]);
 
+  // A jump waiting for its card to open. `from` is the card open when
+  // the jump was requested, so the scroll effect below can tell "the
+  // URL update hasn't rendered yet" (openId still `from`) from "the
+  // user opened/closed something else meanwhile" (openId neither).
+  const [pendingJump, setPendingJump] = useState<{ id: string; from: string | null } | null>(null);
   const setFilter = useCallback((v: 'all' | 'harbour' | 'coast' | 'lake') => {
     setStoredFilter(v);
-    writeParams({ filter: v === 'all' ? null : v }, true);
-  }, [setStoredFilter, writeParams]);
+    // An explicit filter tap wins over the open card: if the new
+    // filter would hide it, close it in the same URL write. The
+    // deep-link guard above (open run forces filter 'all') is for
+    // arrival — a shared/Best-summary link must land on its card —
+    // but applied to a tap it silently undid the tap: the guard
+    // read the new filter as 'all', canonicalisation stripped it
+    // back out of the URL, and the segmented control never moved
+    // (Steven, 25 Dec 2026), while the stored pref still recorded
+    // the tap. Same path serves the map's Downwind area filter, so
+    // a hidden run's popup/selection closes there too. A card the
+    // filter keeps visible stays open.
+    const hidesOpen = openRun && v !== 'all' && openRun.area !== v;
+    if (hidesOpen) setPendingJump(null);
+    writeParams({ filter: v === 'all' ? null : v, ...(hidesOpen ? { run: null } : {}) }, true);
+  }, [openRun, setStoredFilter, writeParams]);
   const setSort = useCallback((v: SortMode) => {
     setStoredSort(v);
     writeParams({ sort: v === DEFAULT_SORT ? null : v }, true);
@@ -136,11 +156,6 @@ export function useDownwindNav(dataReady: boolean, runs: Run[], hasSwell = true)
   const setOpenRun = useCallback((id: string | null) => {
     writeParams({ run: id }, true);
   }, [writeParams]);
-  // A jump waiting for its card to open. `from` is the card open when
-  // the jump was requested, so the scroll effect below can tell "the
-  // URL update hasn't rendered yet" (openId still `from`) from "the
-  // user opened/closed something else meanwhile" (openId neither).
-  const [pendingJump, setPendingJump] = useState<{ id: string; from: string | null } | null>(null);
   // "Best today/upcoming" jump: open the card and scroll to it. From
   // the map this is a view change, so it pushes like the toggle does.
   const jumpToRun = useCallback((id: string) => {
