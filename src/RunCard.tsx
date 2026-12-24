@@ -89,20 +89,31 @@ export const RunCard = memo(function RunCard({ board, groups, open, onToggle, sh
           </span>
         </span>
         <span className="meta">
-          {showArea && <>{run.area === 'coast' ? 'Coast' : run.area === 'lake' ? 'Lake' : 'Harbour'} · </>}
-          {run.distanceKm && <>{run.distanceKm} km · {fmtDuration((distanceKmValue(run) ?? 0) / speedKmh * 60)} · </>}
-          {/* Conditions are the peak hour's, not now (Steven asked
-              24 Dec 2026) — label scopes wind/tide/swell after it. */}
-          at peak: <DirArrow fromDeg={peak.hour.windDir} strength={peak.hour.windKn} max={30} token="accent-2" /> {Math.round(peak.hour.windKn)} kn {compass(peak.hour.windDir)}{run.area === 'lake'
-            ? ''
-            : run.area === 'coast'
-            ? <> · swell {ft(peakSwellM)}</>
-            : tideKnown(peak.hour)
-              ? <> · tide {peak.hour.tide} {peak.hour.tide === 'incoming' ? '▲' : '▼'}</>
-              : <> · tide unknown</>}
-          {peak.variantLabel && <> · {peak.variantLabel}</>}
-          {access && <> · <span className="access-note">{access}</span></>}
-          {run.unconfirmed && <> · <span className="unconfirmed-note">{UNCONFIRMED_LABEL}</span></>}
+          {/* Facts and peak conditions on separate lines (Steven,
+              24 Dec 2026): inline, "~23 min · at peak: 18 kn" read
+              as the duration peaking; label-at-end orphaned and
+              scoped backwards. Own line, label first at the left
+              edge, groups the conditions and scans card to card —
+              same height, the meta already wrapped to two lines. */}
+          {(showArea || run.distanceKm || access || run.unconfirmed) && (
+            <span className="meta-line">
+              {showArea && <>{run.area === 'coast' ? 'Coast' : run.area === 'lake' ? 'Lake' : 'Harbour'}</>}
+              {run.distanceKm && <>{showArea ? ' · ' : ''}{run.distanceKm} km · {fmtDuration((distanceKmValue(run) ?? 0) / speedKmh * 60)}</>}
+              {access && <>{(showArea || run.distanceKm) ? ' · ' : ''}<span className="access-note">{access}</span></>}
+              {run.unconfirmed && <>{(showArea || run.distanceKm || access) ? ' · ' : ''}<span className="unconfirmed-note">{UNCONFIRMED_LABEL}</span></>}
+            </span>
+          )}
+          {/* Conditions are the peak hour's, not now. */}
+          <span className="meta-line">
+            At peak: <DirArrow fromDeg={peak.hour.windDir} strength={peak.hour.windKn} max={30} token="accent-2" /> {Math.round(peak.hour.windKn)} kn {compass(peak.hour.windDir)}{run.area === 'lake'
+              ? ''
+              : run.area === 'coast'
+              ? <> · swell {ft(peakSwellM)}</>
+              : tideKnown(peak.hour)
+                ? <> · tide {peak.hour.tide} {peak.hour.tide === 'incoming' ? '▲' : '▼'}</>
+                : <> · tide unknown</>}
+            {peak.variantLabel && <> · {peak.variantLabel}</>}
+          </span>
         </span>
         <span className={`pill ${light(pillScore)}`} title={access
           ? `${pillLabel}: ${pillScore} actual · hard access, ranked ${pillScore - INCONVENIENT_PENALTY}${ranked ? '' : ' in Best sorts'}`

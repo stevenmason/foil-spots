@@ -65,8 +65,10 @@ export default function BestSummary({ location }: { location: LocationConfig }) 
               </span>
               <span className="best-name">{e.name}</span>
               <span className="meta">
+                {/* When and peak conditions on separate lines, as
+                    the cards: "2pm–8pm · At peak:" read as a time. */}
                 <span className={`best-when ${light(e.score)}`}>{e.when}</span>
-                {' · '}{e.conditions}
+                {e.conditions}
                 {e.daylightWind && <> · {e.daylightWind}</>}
                 {e.note && <> · <span className="access-note">{e.note}</span></>}
               </span>

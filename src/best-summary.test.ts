@@ -56,7 +56,7 @@ describe('bestSummary', () => {
     expect(pump.daylightWind).toBe('wind 3–22 kn daylight');
     for (const e of s.entries) expect(e.when).not.toContain('Tomorrow');
     // Conditions are the peak hour's, not now — labelled so.
-    for (const e of s.entries) expect(e.conditions).toMatch(/^at peak: /);
+    for (const e of s.entries) expect(e.conditions).toMatch(/^At peak: /);
   });
 
   it('labels tomorrow after sunset instead of calling it today', () => {

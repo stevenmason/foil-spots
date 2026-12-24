@@ -220,7 +220,7 @@ export default function Pump({ location }: { location: LocationConfig }) {
                 <span className="verdict-chevron" aria-hidden>›</span>
                 <span className="verdict-line">{v.label}: <strong className={light(v.score)}>{v.name}, {v.score}</strong> · {v.when}</span>
                 <span className="verdict-sub">
-                  at peak: {Math.round(v.hour.windKn)} kn {compass(v.hour.windDir)}
+                  At peak: {Math.round(v.hour.windKn)} kn {compass(v.hour.windDir)}
                   {' · '}{pumpTideTiming(v.spot, v.hour)}
                 </span>
               </button>
@@ -304,7 +304,7 @@ export default function Pump({ location }: { location: LocationConfig }) {
                 {best && <span className={`window-line ${light(best.score)}`}>Best window {fmtDayLabel(best.hour.time)} {windowText(scored, best, now)}</span>}
               </span>
               <span className="meta">
-                {best ? `at peak: ${Math.round(best.hour.windKn)} kn ${compass(best.hour.windDir)} (${best.score})` : ''}
+                {best ? `At peak: ${Math.round(best.hour.windKn)} kn ${compass(best.hour.windDir)} (${best.score})` : ''}
                 {current ? ` · now ${nowScore}` : ''}
               </span>
               {/* Pill is the verdict day's score (today/tomorrow),

@@ -216,7 +216,7 @@ export default function Surf({ location }: { location: LocationConfig }) {
               <span className="verdict-chevron" aria-hidden>›</span>
               <span className="verdict-line">{verdict.label}: <strong className={light(verdict.scored.score)}>{verdict.board.spot.name}, {verdict.scored.score}</strong> · {windowText(verdict.board.scored, verdict.scored, now)}</span>
               <span className="verdict-sub">
-                at peak: {ft(verdict.scored.effectiveSwellM)} swell
+                At peak: {ft(verdict.scored.effectiveSwellM)} swell
                 {verdict.scored.dominant ? ` ${compass(verdict.scored.dominant.dir)}${periodText(verdict.scored.dominant.periodS)}` : ''}
                 {' · '}{Math.round(verdict.scored.hour.windKn)} kn {compass(verdict.scored.hour.windDir)} ({verdict.scored.windClass})
                 {tideKnown(verdict.scored.hour) ? ` · tide ${verdict.scored.hour.tide}` : ''}
@@ -283,7 +283,7 @@ export default function Surf({ location }: { location: LocationConfig }) {
                     {best && <span className={`window-line ${light(best.score)}`}>Best window {fmtDayLabel(best.hour.time)} {windowText(scored, best, now)}</span>}
                   </span>
                   <span className="meta">
-                    {best ? `at peak: ${ft(best.effectiveSwellM)} swell${best.dominant ? ` ${compass(best.dominant.dir)}${periodText(best.dominant.periodS)}` : ''} · ${Math.round(best.hour.windKn)} kn ${compass(best.hour.windDir)} (${best.windClass}) (${best.score})` : ''}
+                    {best ? `At peak: ${ft(best.effectiveSwellM)} swell${best.dominant ? ` ${compass(best.dominant.dir)}${periodText(best.dominant.periodS)}` : ''} · ${Math.round(best.hour.windKn)} kn ${compass(best.hour.windDir)} (${best.windClass}) (${best.score})` : ''}
                     {hasData ? ` · now ${nowScore}` : ''}
                   </span>
                   {/* Pill is the verdict day's score (today/tomorrow),
