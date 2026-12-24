@@ -868,9 +868,12 @@ main.map-open > *:not(.map-mode) { display: none; }
      padding and play-button gap on phones. */
   .timeline { gap: var(--space-2); padding: var(--space-1-5) var(--space-2-5); }
   /* 320px: a step smaller so wind + tide + night fit whole beside
-     the compact day; only the place label ellipsizes. */
+     the compact day; only the place label ellipsizes. "tide
+     falling" (was "tide out") needs the extra reclaim: without
+     it the readout spills left over the day. */
   @media (max-width: 360px) {
-    .timeline-label { font-size: 0.78rem; gap: var(--space-1-5); }
+    .timeline { gap: var(--space-1-5); padding: var(--space-1-5) var(--space-2); }
+    .timeline-label { font-size: 0.72rem; gap: var(--space-1); }
   }
 }
 

@@ -346,14 +346,17 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
   // labels). One line, always: compact day (the day segments under
   // the slider spell it out), place label cut to its first name
   // ("Waitetoko/Motutere · south-east" -> "Waitetoko"), "tide
-  // in/out". Only the place label may ellipsize at 320px — wind,
-  // tide and night are the readout's job and never truncate.
+  // rising/falling" (not in/out: that reads as full/low tide —
+  // Steven, 25 Dec 2026; arrows alone clash too, ▲ means high
+  // tide in the graphs). Only the place label may ellipsize at
+  // 320px — wind, tide and night are the readout's job and never
+  // truncate.
   const dayLabel = fmtDayLabel(sel.time);
   const compactDay = dayLabel === 'Tomorrow' ? 'Tmrw'
     : dayLabel === 'Today' ? dayLabel : compactDayFmt.format(sel.time);
   const shortReadoutLabel = readoutLabel?.split(' · ')[0].split('/')[0];
   const tideText = readoutTide && tideKnown(readout)
-    ? ` · tide ${readout.tide === 'incoming' ? 'in' : 'out'}` : '';
+    ? ` · tide ${readout.tide === 'incoming' ? 'rising' : 'falling'}` : '';
   return (
     <div className="map-mode">
       <MapBoundary fallback={<div className="map-full map-unavailable">Map unavailable — reload the page to retry, or switch back to the list.</div>}>
