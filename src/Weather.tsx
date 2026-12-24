@@ -158,7 +158,7 @@ export default function Weather({ location }: { location: LocationConfig }) {
           <ul className="swell-detail">
             {comps.map((c) => (
               <li key={c.kind}>
-                <DirArrow fromDeg={c.dir} strength={c.heightM} max={2} token={c.kind === 'wind' ? 'muted-2' : 'green'} thin />
+                <DirArrow fromDeg={c.dir} strength={c.heightM} max={2} token={c.kind === 'wind' ? 'muted-2' : 'green'} />
                 <span>{c.kind === 'wind' ? 'Wind wave' : c.kind === 'primary' ? 'Swell' : 'Swell 2'}</span>
                 <strong>{ft(c.heightM)} {compass(c.dir)}{periodText(c.periodS)}</strong>
               </li>

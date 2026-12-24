@@ -105,7 +105,7 @@ export const RunCard = memo(function RunCard({ board, groups, open, onToggle, sh
           )}
           {/* Conditions are the peak hour's, not now. */}
           <span className="meta-line">
-            At peak: <DirArrow fromDeg={peak.hour.windDir} strength={peak.hour.windKn} max={30} token="accent-2" thin /> {Math.round(peak.hour.windKn)} kn {compass(peak.hour.windDir)}{run.area === 'lake'
+            At peak: <DirArrow fromDeg={peak.hour.windDir} strength={peak.hour.windKn} max={30} token="accent-2" /> {Math.round(peak.hour.windKn)} kn {compass(peak.hour.windDir)}{run.area === 'lake'
               ? ''
               : run.area === 'coast'
               ? <> · swell {ft(peakSwellM)}</>

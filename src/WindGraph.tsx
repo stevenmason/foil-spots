@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Hour } from './weather';
-import { compass, ft, periodText } from './conditions';
+import { DirArrowGlyph, arrowScaleOpacity, compass, ft, periodText } from './conditions';
 import {
   areaPath, axisMaxFt, axisMaxKn, bandPath, combinedSwellFt, dominantSwell,
   groupWindDays, linePath, swellComponent,
@@ -105,17 +105,19 @@ function DayPanel({ config, day, axisMax, marks, isToday, now, geo, registerSvg 
       ))}
       <text className="wg-axis wg-unit" x={LEFT - 6} y={TOP - 22} textAnchor="end">{config.unit}</text>
       {config.series(day, ctx)}
-      {/* Direction arrows every 3h, pointing where it heads
-          (from + 180), sized/faded by strength like the KPI arrows. */}
+      {/* Direction arrows every 3h: the shared DirArrowGlyph,
+          pointing where it heads (from + 180), sized/faded by the
+          shared strength scale. 0.85 converts the glyph's 24-unit
+          box to graph units (phone viewBox ≈ CSS px). */}
       {day.hours.filter((h) => { const hr = Math.round(nzDayFraction(h.time)); return hr % 3 === 0 && hr > 0; }).map((h) => {
         const a = config.arrow(h, axisMax);
         if (!a) return null;
-        const scale = 0.7 + a.strength * 0.55;
+        const { scale, opacity } = arrowScaleOpacity(a.strength, 1);
         return (
           <g key={h.time.getTime()} className={`wg-dir ${a.className}`}
-            transform={`translate(${xFor(h.time, geo)},${TOP - 22}) rotate(${(a.fromDeg + 180) % 360}) scale(${scale})`}
-            opacity={0.55 + a.strength * 0.45}>
-            <path d="M0,-9 L4.5,4 L0,1.5 L-4.5,4 Z" />
+            transform={`translate(${xFor(h.time, geo)},${TOP - 22}) rotate(${(a.fromDeg + 180) % 360}) scale(${0.85 * scale})`}
+            opacity={opacity}>
+            <DirArrowGlyph />
           </g>
         );
       })}

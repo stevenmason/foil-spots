@@ -562,7 +562,7 @@ a.best-row:hover { border-color: var(--border-hover); }
 .wg-gust-band { fill: color-mix(in srgb, var(--accent-2) 12%, transparent); }
 .wg-gust-line { fill: none; stroke: color-mix(in srgb, var(--accent-2) 65%, var(--white));
   stroke-width: 1.5; stroke-dasharray: 5 4; stroke-linejoin: round; }
-.wg-dir path { fill: var(--accent-2); }
+.wg-dir { color: var(--accent-2); }
 .wg-now line { stroke: var(--white); stroke-width: 2; }
 .wg-now text { fill: var(--white); font-size: 12px; font-weight: 700; }
 .wg-tide { fill: var(--muted); font-size: 13px; }
