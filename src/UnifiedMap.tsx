@@ -359,7 +359,7 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
             mobile map keeps just cog + tabs (Steven, 24 Dec 2026). */}
         <Logo className="map-logo" />
         <div className="map-controls-row">
-          <Tabs items={tabItems} label="Views" logo={false} />
+          <Tabs items={tabItems} label="Views" />
           <button type="button" ref={optionsBtnRef} className="options-btn" aria-expanded={optionsOpen}
             aria-controls="map-options" aria-haspopup="true"
             aria-label={`Map options, showing ${MAP_SHOW_LABELS[show]}`}

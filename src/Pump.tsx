@@ -10,6 +10,7 @@ import { light } from './scoring';
 import { verdictWord } from './verdict';
 import { scoreSpot, spotSlug, type Spot } from './pump-scoring';
 import Tabs from './Tabs';
+import { TabHeading } from './Logo';
 import MapBoundary from './MapBoundary';
 import UnifiedMap from './UnifiedMap';
 import type { LocationConfig } from './locations';
@@ -198,8 +199,9 @@ export default function Pump({ location }: { location: LocationConfig }) {
         <div className="view-toggle-top">
           <Tabs label="Dock start views" items={tabItems} />
         </div>
-      <h1>{location.name} dock start</h1>
-      <p className="crumbs"><Link to={`/${location.slug}`}>{location.name}</Link> / Dock start / pump foil{forecast.dataUpdatedAt > 0 && <> · updated {dayKey(new Date(forecast.dataUpdatedAt)) === dayKey(new Date()) ? clockFmt.format(new Date(forecast.dataUpdatedAt)) : `${dayFmt.format(new Date(forecast.dataUpdatedAt))} ${clockFmt.format(new Date(forecast.dataUpdatedAt))}`}</>}</p>
+      <TabHeading title={`${location.name} dock start`}>
+        <Link to={`/${location.slug}`}>{location.name}</Link> / Dock start / pump foil{forecast.dataUpdatedAt > 0 && <> · updated {dayKey(new Date(forecast.dataUpdatedAt)) === dayKey(new Date()) ? clockFmt.format(new Date(forecast.dataUpdatedAt)) : `${dayFmt.format(new Date(forecast.dataUpdatedAt))} ${clockFmt.format(new Date(forecast.dataUpdatedAt))}`}</>}
+      </TabHeading>
       {view === 'spots' && current && bestNow && (() => {
         // Verdict-led like Runs; circles/graph live on the Weather tab.
         // Today while daylight remains, tomorrow after sunset —

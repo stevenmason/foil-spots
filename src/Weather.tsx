@@ -5,6 +5,7 @@ import { useForecast } from './useForecast';
 import { HOUR_MS, clockFmt, dayFmt, dayKey, fmtClock } from './nztime';
 import WindGraph, { SwellGraph } from './WindGraph';
 import Tabs from './Tabs';
+import { TabHeading } from './Logo';
 import LiveHarbourCard from './LiveHarbourCard';
 import type { LocationConfig } from './locations';
 import { DirArrow, TideCircle, compass, ft, periodText, tideKnown, tideSince } from './conditions';
@@ -97,8 +98,9 @@ export default function Weather({ location }: { location: LocationConfig }) {
             ]} />
           )}
         </div>
-        <h1>{location.name} weather</h1>
-        <p className="crumbs"><Link to={`/${location.slug}`}>{location.name}</Link> / Weather{fetchedAt && <> · updated {dayKey(fetchedAt) === dayKey(new Date()) ? clockFmt.format(fetchedAt) : `${dayFmt.format(fetchedAt)} ${clockFmt.format(fetchedAt)}`}</>}</p>
+        <TabHeading title={`${location.name} weather`}>
+          <Link to={`/${location.slug}`}>{location.name}</Link> / Weather{fetchedAt && <> · updated {dayKey(fetchedAt) === dayKey(new Date()) ? clockFmt.format(fetchedAt) : `${dayFmt.format(fetchedAt)} ${clockFmt.format(fetchedAt)}`}</>}
+        </TabHeading>
       </header>
 
       {error && (

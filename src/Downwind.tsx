@@ -18,6 +18,7 @@ import {
 } from './daylogic';
 import { pickVerdict, rankVerdictWindows, secondWindowLabel, secondWindowWhen, verdictWord } from './verdict';
 import Tabs from './Tabs';
+import { TabHeading } from './Logo';
 import { LiveHarbourLink, compass, ft, periodText, tideKnown, tideSince } from './conditions';
 import { cssVar, type TokenName } from './theme';
 import { RunCard } from './RunCard';
@@ -182,8 +183,9 @@ export default function Downwind({ location }: { location: LocationConfig }) {
         <div className="view-toggle-top">
           <Tabs items={tabItems} label="Downwind views" />
         </div>
-        <h1>{location.name} downwind</h1>
-        <p className="crumbs"><Link to={`/${location.slug}`}>{location.name}</Link> / Downwind{fetchedAt && <> · updated {dayKey(fetchedAt) === dayKey(new Date()) ? clockFmt.format(fetchedAt) : `${dayFmt.format(fetchedAt)} ${clockFmt.format(fetchedAt)}`}</>}</p>
+        <TabHeading title={`${location.name} downwind`}>
+          <Link to={`/${location.slug}`}>{location.name}</Link> / Downwind{fetchedAt && <> · updated {dayKey(fetchedAt) === dayKey(new Date()) ? clockFmt.format(fetchedAt) : `${dayFmt.format(fetchedAt)} ${clockFmt.format(fetchedAt)}`}</>}
+        </TabHeading>
         {current && top && view === 'list' && (() => {
           // Verdict-led Runs (layout A): answer "is it on, where, when"
           // in one sentence, with the window's own conditions. Current

@@ -61,9 +61,9 @@ footer a, footer a:visited { color: var(--muted);
   text-decoration-color: color-mix(in srgb, var(--muted) 45%, transparent); }
 footer a:hover { color: var(--text-2); }
 
-/* Logo/home link (Option B, Steven 24 Dec 2026): icon beside the
-   centred tab bar on mobile, icon + wordmark on desktop, none on
-   the mobile map. 44px tap target around a 36px tile. */
+/* Logo/home link (Steven 24 Dec 2026): icon beside the heading on
+   tab pages, lockup on home/location, desktop-only pill on the
+   map, none on the mobile map. 44px tap target, 36px tile. */
 .logo-link { display: inline-flex; align-items: center; gap: var(--space-2-5);
   min-width: 44px; min-height: 44px; color: var(--text);
   text-decoration: none; font-weight: 700; font-size: 1.05rem;
@@ -80,7 +80,7 @@ footer a:hover { color: var(--text-2); }
   stroke: color-mix(in srgb, var(--white) 18%, transparent); stroke-width: 2; }
 .logo-pin { fill: var(--green); }
 .logo-pin-hole { fill: var(--logo-tile); }
-.logo-wave { fill: none; stroke: var(--white); stroke-width: 4.2; stroke-linecap: round; }
+.logo-wave { fill: none; stroke: var(--white); stroke-width: 4.6; stroke-linecap: round; }
 .logo-wordmark { display: none; }
 .logo-wordmark span { color: var(--green); } /* pin green ties lockup together */
 @media (min-width: 641px) { .logo-wordmark { display: inline; } }
@@ -94,15 +94,19 @@ footer a:hover { color: var(--text-2); }
 .page-heading { display: flex; align-items: center; gap: var(--space-3);
   margin: var(--space-2) 0 var(--space-1); }
 .page-heading h1 { margin: 0; }
-/* Tab bar wrap: full width so the logo can sit at the left edge
-   while the bar stays centred at its exact old position/size. */
-.tab-bar-wrap { position: relative; width: 100%; display: flex; justify-content: center; }
-.tab-logo { position: absolute; left: 0; top: 50%; transform: translateY(-50%); }
-@media (max-width: 640px) {
-  /* Into the page padding, so the 44px target clears the centred
-     tabs even at 320px. */
-  .tab-logo { left: calc(-1 * var(--space-3)); }
-}
+/* Tab-page heading: icon beside title + crumbs (24 Dec 2026
+   placement review — beside-tabs left the icon floating at the
+   screen edge, centred-with-tabs shifted the bar between views).
+   Crumbs indent under the title, so the 44px target spans both
+   lines and the block costs no extra height. Icon only here:
+   the wordmark beside a page title would repeat the brand. */
+.tab-heading { display: flex; align-items: center; gap: var(--space-3);
+  margin-bottom: var(--space-3); }
+.tab-heading-text { min-width: 0; }
+.tab-heading h1 { margin: 0; }
+.tab-heading .crumbs { margin: 2px 0 0; }
+.heading-logo { flex: none; }
+.heading-logo .logo-wordmark { display: none; }
 /* Map logo: desktop only, top-left pill above the options card. */
 .map-logo { display: none; }
 .error { color: var(--error-text); }
@@ -140,7 +144,7 @@ nav { display: flex; flex-wrap: wrap; gap: var(--space-2-5); justify-content: sp
 .view-toggle-top { display: flex; justify-content: center; }
 /* Heading sits closer under the tab bar than the default h1 margin
    (Steven, 21 Dec 2026): 8px gap instead of 12px in tab views. */
-.view-toggle-top + h1 { margin-top: var(--space-2); }
+.view-toggle-top + .tab-heading { margin-top: var(--space-2); }
 
 /* Verdict-led Runs/Spots header (layout A) */
 .verdict { background: var(--surface); border: 1px solid var(--border-strong);
