@@ -24,12 +24,30 @@ export function useWideLayout(): boolean {
 // still well below the top (or above it) and the page can scroll
 // further that way — a card near the document end legitimately
 // can't reach the top, so that case is left alone. Skipped if the
-// card was closed meanwhile.
+// card was closed meanwhile, and cancelled by any user scroll
+// intent in the retry window (wheel, touch, pointer, key): the
+// retry exists for layout settling, not to override the reader —
+// without this, scrolling back up right after a verdict/map jump
+// landed was yanked back down to the card ~550ms later (QA,
+// 25 Dec 2026). The listeners are added after the tap that
+// started the scroll, so that tap can't cancel its own retry.
 export function scrollCardIntoView(el: HTMLElement | null): void {
   if (!el) return;
   const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
   el.scrollIntoView({ behavior, block: 'start' });
+  let userTookOver = false;
+  const cancel = () => { userTookOver = true; };
+  const opts = { passive: true, once: true } as const;
+  window.addEventListener('wheel', cancel, opts);
+  window.addEventListener('touchmove', cancel, opts);
+  window.addEventListener('pointerdown', cancel, opts);
+  window.addEventListener('keydown', cancel, opts);
   window.setTimeout(() => {
+    window.removeEventListener('wheel', cancel);
+    window.removeEventListener('touchmove', cancel);
+    window.removeEventListener('pointerdown', cancel);
+    window.removeEventListener('keydown', cancel);
+    if (userTookOver) return;
     if (!el.isConnected || !el.querySelector('[aria-expanded="true"]')) return;
     const top = el.getBoundingClientRect().top;
     const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
