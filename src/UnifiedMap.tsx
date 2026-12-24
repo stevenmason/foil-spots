@@ -415,13 +415,13 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
       <div className="map-legend" aria-label="Map legend">
         <span><span className="legend-swatch green" aria-hidden /> 70+ On</span>
         <span><span className="legend-swatch amber" aria-hidden /> 40–69</span>
-        <span><span className="legend-swatch red" aria-hidden /> under 40 Off</span>
+        <span><span className="legend-swatch red" aria-hidden /> &lt;40 Off</span>
         {(show === 'downwind' || show === 'all') && (
-          <span><span className="legend-line" aria-hidden /> Downwind run</span>)}
+          <span><span className="legend-line" aria-hidden /> Run</span>)}
         {(show === 'surf' || show === 'all') && location.surfSpots.length > 0 && (
-          <span><span className="legend-pin surf" aria-hidden /> Surf spot</span>)}
+          <span><span className="legend-pin surf" aria-hidden /> Surf</span>)}
         {(show === 'pump' || show === 'all') && location.pumpSpots.length > 0 && (
-          <span><span className="legend-pin pump" aria-hidden /> Pump spot</span>)}
+          <span><span className="legend-pin pump" aria-hidden /> Pump</span>)}
         <span className="map-legend-note">score at timeline hour</span>
       </div>
       <div className="timeline">
@@ -444,6 +444,16 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
             ))}
           </div>
         </div>
+      </div>
+      {/* Tiny credit line at the very bottom, in flow under the
+          timeline so it never floats over labels (Steven, 24 Dec
+          2026). Required OSM + Open-Meteo attribution. */}
+      <div className="map-attribution">
+        <a href="https://leafletjs.com" target="_blank" rel="noreferrer">Leaflet</a>
+        {' | © '}
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>
+        {' contributors · Weather by '}
+        <a href="https://open-meteo.com" target="_blank" rel="noreferrer">Open-Meteo</a>
       </div>
       </div>
     </div>

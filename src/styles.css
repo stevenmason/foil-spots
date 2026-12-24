@@ -585,10 +585,22 @@ main.map-open > *:not(.map-mode) { display: none; }
    or wrapped legend pushes the other up instead of covering it. */
 .map-bottom {
   position: absolute; left: var(--space-3); right: var(--space-3);
-  bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px)); z-index: 1000;
+  bottom: calc(var(--space-1) + env(safe-area-inset-bottom, 0px)); z-index: 1000;
   display: flex; flex-direction: column; align-items: flex-start;
-  gap: var(--space-2); pointer-events: none;
+  gap: var(--space-1-5); pointer-events: none;
 }
+/* Tiny attribution line under the timeline, right-aligned at the
+   very bottom edge — in flow, so it can never float up over run
+   labels the way Leaflet's control did once the legend joined
+   the stack (Steven, 24 Dec 2026). */
+.map-attribution {
+  align-self: flex-end; pointer-events: auto;
+  font-size: 0.58rem; line-height: 1.2; color: var(--muted-2);
+  background: color-mix(in srgb, var(--surface-inset) 72%, transparent);
+  border-radius: var(--radius-xs); padding: 1px var(--space-1);
+  white-space: nowrap;
+}
+.map-attribution a { color: var(--muted); }
 .map-bottom .timeline { align-self: stretch; pointer-events: auto; }
 /* Slimmer timeline card (Steven, 22 Dec 2026): tighter padding,
    label and day rows, 24px slider track area; the play button
@@ -615,8 +627,6 @@ main.map-open > *:not(.map-mode) { display: none; }
   text-align: center; border-left: 1px solid var(--border-strong);
   overflow: hidden; white-space: nowrap; min-width: 0;
 }
-/* Keep the OSM attribution clear of the timeline bar. */
-.map-mode .leaflet-control-attribution { margin-bottom: 92px; }
 /* Popup overrides carry .leaflet-container for specificity: Leaflet's
    stylesheet is lazy-loaded with the map chunk and lands AFTER this
    file, so equal-specificity rules here would lose the cascade and
@@ -795,16 +805,16 @@ main.map-open > *:not(.map-mode) { display: none; }
 /* Legend for the All view, in the bottom stack above the timeline
    (see .map-bottom: a fixed offset overlapped when either wrapped). */
 .map-legend {
-  display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3);
+  display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2-5);
   align-items: center; max-width: 100%;
   background: color-mix(in srgb, var(--surface-inset) 94%, transparent);
   border: 1px solid var(--border-strong); border-radius: var(--radius);
-  padding: var(--space-2) var(--space-3); color: var(--text);
-  font-size: 0.8rem; pointer-events: none;
+  padding: var(--space-1) var(--space-2-5); color: var(--text);
+  font-size: 0.72rem; line-height: 1.3; pointer-events: none;
 }
-.map-legend > span { display: inline-flex; align-items: center; gap: var(--space-1-5); }
-.legend-line { width: 22px; height: 5px; border-radius: var(--radius-pill); background: var(--green); }
-.legend-pin { width: 16px; height: 16px; border: 2px solid var(--white); background: var(--green); }
+.map-legend > span { display: inline-flex; align-items: center; gap: var(--space-1); white-space: nowrap; }
+.legend-line { width: 18px; height: 5px; border-radius: var(--radius-pill); background: var(--green); }
+.legend-pin { width: 13px; height: 13px; border: 2px solid var(--white); background: var(--green); }
 .legend-pin.pump { border-radius: 50%; }
 .legend-pin.surf { border-radius: 5px; }
 .map-legend-note { color: var(--muted); }
@@ -925,10 +935,4 @@ main.map-open > *:not(.map-mode) { display: none; }
 .timeline-days span { padding: 0 2px; }
 .timeline-days span.first { text-align: left; border-left: none; }
 .timeline-days span.last { text-align: right; }
-/* Legend now shows in every view, so the attribution must clear
-   legend + timeline, not just the timeline. */
-.map-mode .leaflet-container .leaflet-control-attribution {
-  margin: 0 var(--space-3) 172px 0; padding: 1px var(--space-1-5);
-  border-radius: var(--radius-xs); font-size: 0.65rem; text-align: right;
-  background: color-mix(in srgb, var(--white) 78%, transparent);
-}
+

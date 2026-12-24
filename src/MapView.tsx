@@ -162,14 +162,16 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
       }
     };
     if (!mapRef.current) {
-      mapRef.current = L.map(ref.current, { zoomControl: false,
+      // Attribution is rendered by UnifiedMap as a tiny line in the
+      // bottom stack (below the timeline); Leaflet's own control
+      // floated up over run labels once the legend joined the stack.
+      mapRef.current = L.map(ref.current, { zoomControl: false, attributionControl: false,
         // No CSS zoom animation: leaving for the list mid-animation
         // (Back button) let Leaflet's transition-end handler fire on
         // the removed map and throw. Particles pause on zoom anyway.
         zoomAnimation: false }).setView(centreRef.current, 11);
       L.control.zoom({ position: 'topright' }).addTo(mapRef.current);
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Weather data by <a href="https://open-meteo.com">Open-Meteo</a>',
         maxZoom: 17,
       }).addTo(mapRef.current);
       mapRef.current.on('zoomend', refreshOffsetLines);
