@@ -20,6 +20,7 @@ import { orderSpotBoards, windowText } from './spot-board';
 import { compass, ft, periodText, tideKnown, tideSince } from './conditions';
 import { cssVar, scoreToken, type TokenName } from './theme';
 import { tipNavHtml, useStripTooltip } from './strip-tip';
+import { makeStripCellTabbable, stripCellKeyDown } from './strip-keys';
 
 // Leaflet only for expanded-card mini-maps; the full map lazy-loads
 // inside UnifiedMap.
@@ -290,7 +291,7 @@ export default function Surf({ location }: { location: LocationConfig }) {
                   {best ? `${ft(best.effectiveSwellM)} swell${best.dominant ? ` ${compass(best.dominant.dir)}${periodText(best.dominant.periodS)}` : ''} · ${Math.round(best.hour.windKn)} kn ${compass(best.hour.windDir)} (${best.windClass}) at best (${best.score})` : ''}
                   {hasData ? ` · now ${nowScore}` : ''}
                 </p>
-                {days.map((day) => {
+                {days.map((day, dayIdx) => {
                   const dayCells = scored.filter((s) => dayKey(s.hour.time) === day.key);
                   const firstH = dayCells.length ? Math.min(...dayCells.map((s) => nzHour(s.hour.time))) : -1;
                   return (
@@ -302,24 +303,15 @@ export default function Surf({ location }: { location: LocationConfig }) {
                         {Array.from({ length: 24 }, (_, hr) => {
                           const cell = dayCells.find((s) => nzHour(s.hour.time) === hr);
                           return cell ? (
-                            <button key={hr} type="button" tabIndex={hr === firstH ? 0 : -1}
-                              aria-label={`${spot.name} ${day.label} ${fmtHour(cell.hour.time)} score ${cell.score}. Arrow keys move between hours.`}
+                            <button key={hr} type="button" data-hour={hr} tabIndex={dayIdx === 0 && hr === firstH ? 0 : -1}
+                              aria-label={`${spot.name} ${day.label} ${fmtHour(cell.hour.time)} score ${cell.score}. Arrow keys move between hours and days.`}
                               className={`cell ${light(cell.score)}${cell.hour.isDay ? '' : ' night'}`}
                               onMouseEnter={(e) => showTip(spot, cell, e.clientX, e.clientY)}
                               onMouseMove={(e) => moveTip(e.clientX, e.clientY)}
                               onMouseLeave={hideTipSoon}
-                              onFocus={(e) => { const r = e.currentTarget.getBoundingClientRect(); showTip(spot, cell, r.left + r.width / 2, r.top); }}
+                              onFocus={(e) => { makeStripCellTabbable(e.currentTarget); const r = e.currentTarget.getBoundingClientRect(); showTip(spot, cell, r.left + r.width / 2, r.top); }}
                               onBlur={hideTipOnBlur}
-                              onKeyDown={(e) => {
-                                if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
-                                const rowCells = [...(e.currentTarget.closest('.strip')?.querySelectorAll<HTMLButtonElement>('button.cell') ?? [])];
-                                const cardCells = [...(e.currentTarget.closest('.card')?.querySelectorAll<HTMLButtonElement>('button.cell') ?? rowCells)];
-                                const i = cardCells.indexOf(e.currentTarget);
-                                const next = e.key === 'Home' ? rowCells[0]
-                                  : e.key === 'End' ? rowCells[rowCells.length - 1]
-                                  : cardCells[i + (e.key === 'ArrowRight' ? 1 : -1)];
-                                if (next) { e.preventDefault(); next.focus(); }
-                              }}
+                              onKeyDown={stripCellKeyDown}
                               onClick={(e) => showTip(spot, cell, e.clientX, e.clientY)} />
                           ) : <span key={hr} className="cell empty" />;
                         })}

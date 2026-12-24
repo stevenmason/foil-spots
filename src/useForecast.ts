@@ -23,10 +23,15 @@ const revive = (d: ForecastData): ForecastData => ({
     : {}),
 });
 
-export function useForecast(loc: LocationConfig) {
+export function useForecast(loc: LocationConfig, enabled = true) {
   return useQuery({
     queryKey: ['forecast', loc.slug],
     queryFn: () => fetchForecast(loc),
+    // Home rows pass enabled=false for locations nobody asked to
+    // check: the query then only reads the shared/persisted cache
+    // (a fresh copy from a recent visit still pills the row) and
+    // never fetches. The interval below only runs while enabled.
+    enabled,
     // A tab left open all day otherwise keeps showing the morning's
     // conditions until manually refreshed (staleTime is also 30 min,
     // set in main.tsx query defaults).

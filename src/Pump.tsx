@@ -18,6 +18,7 @@ import { orderSpotBoards, windowText } from './spot-board';
 import { cssVar, scoreToken, type TokenName } from './theme';
 import { LiveHarbourLink, compass as compassShared, tideKnown as tideKnownShared, tideSince } from './conditions';
 import { tipNavHtml, useStripTooltip } from './strip-tip';
+import { makeStripCellTabbable, stripCellKeyDown } from './strip-keys';
 
 // Leaflet is ~150 kB and only the map view / an expanded card's
 // mini-map need it, so load both on demand (same split as Downwind /
@@ -309,10 +310,9 @@ export default function Pump({ location }: { location: LocationConfig }) {
               {best ? `${Math.round(best.hour.windKn)} kn ${compass(best.hour.windDir)} at best (${best.score})` : ''}
               {current ? ` · now ${nowScore}` : ''}
             </p>
-            {days.map((day) => {
-              // One tab stop per day row (roving tabindex + arrow
-              // keys), same as RunCard: 5 spots × ~96 cells would
-              // otherwise be ~480 stops.
+            {days.map((day, dayIdx) => {
+              // One tab stop per card (roving tabindex + arrow
+              // keys, strip-keys.ts), same as RunCard.
               const dayCells = scored.filter(({ hour }) => dayKey(hour.time) === day.key);
               const firstH = dayCells.length ? Math.min(...dayCells.map(({ hour }) => nzHour(hour.time))) : -1;
               return (
@@ -324,24 +324,15 @@ export default function Pump({ location }: { location: LocationConfig }) {
                   {Array.from({ length: 24 }, (_, hr) => {
                     const cell = scored.find(({ hour }) => dayKey(hour.time) === day.key && nzHour(hour.time) === hr);
                     return cell ? (
-                      <button key={hr} type="button" tabIndex={hr === firstH ? 0 : -1}
-                        aria-label={`${spot.name} ${day.label} ${fmtHour(cell.hour.time)} score ${cell.score}. Arrow keys move between hours.`}
+                      <button key={hr} type="button" data-hour={hr} tabIndex={dayIdx === 0 && hr === firstH ? 0 : -1}
+                        aria-label={`${spot.name} ${day.label} ${fmtHour(cell.hour.time)} score ${cell.score}. Arrow keys move between hours and days.`}
                         className={`cell ${light(cell.score)}${cell.hour.isDay ? '' : ' night'}`}
                         onMouseEnter={(e) => showTip(spot, cell.hour, cell.score, e.clientX, e.clientY)}
                         onMouseMove={(e) => moveTip(e.clientX, e.clientY)}
                         onMouseLeave={hideTipSoon}
-                        onFocus={(e) => { const r = e.currentTarget.getBoundingClientRect(); showTip(spot, cell.hour, cell.score, r.left + r.width / 2, r.top); }}
+                        onFocus={(e) => { makeStripCellTabbable(e.currentTarget); const r = e.currentTarget.getBoundingClientRect(); showTip(spot, cell.hour, cell.score, r.left + r.width / 2, r.top); }}
                         onBlur={hideTipOnBlur}
-                        onKeyDown={(e) => {
-                          if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
-                          const rowCells = [...(e.currentTarget.closest('.strip')?.querySelectorAll<HTMLButtonElement>('button.cell') ?? [])];
-                          const cardCells = [...(e.currentTarget.closest('.card')?.querySelectorAll<HTMLButtonElement>('button.cell') ?? rowCells)];
-                          const i = cardCells.indexOf(e.currentTarget);
-                          const next = e.key === 'Home' ? rowCells[0]
-                            : e.key === 'End' ? rowCells[rowCells.length - 1]
-                            : cardCells[i + (e.key === 'ArrowRight' ? 1 : -1)];
-                          if (next) { e.preventDefault(); next.focus(); }
-                        }}
+                        onKeyDown={stripCellKeyDown}
                         onClick={(e) => showTip(spot, cell.hour, cell.score, e.clientX, e.clientY)} />
                     ) : <span key={hr} className="cell empty" />;
                   })}

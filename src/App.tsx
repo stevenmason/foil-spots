@@ -1,10 +1,15 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { HashRouter, Routes, Route, Link, Navigate, useLocation, useNavigationType } from 'react-router-dom';
 import Downwind from './Downwind';
 import Pump from './Pump';
 import Surf from './Surf';
 import Weather from './Weather';
 import BestSummary from './BestSummary';
+import HowToRead from './HowToRead';
+import { useForecast } from './useForecast';
+import { bestSummary, homePick } from './best-summary';
+import { light } from './scoring';
+import { verdictWord } from './verdict';
 import { LOCATIONS, type LocationConfig } from './locations';
 
 // Structure:
@@ -16,20 +21,100 @@ import { LOCATIONS, type LocationConfig } from './locations';
 //   /<location>/weather    shared weather tab (circles, graph, tides)
 // HashRouter because GitHub Pages has no server-side rewrites for SPA routes.
 
+// Remembered location: the last one visited (any page under it,
+// set in RouteChrome). Home pills that location from a live fetch
+// and sorts it first; other rows pill only from a fresh (<30 min)
+// shared-cache copy, and "Check all locations" fetches the rest on
+// demand, staggered. Home used to make zero requests — fetching
+// all five forecasts on every home visit to pill rows most visits
+// never open would spend the request budget the efficiency pass
+// just saved, for a signal one remembered location mostly covers.
+const LAST_LOCATION_KEY = 'foil-spots:last-location';
+function rememberedSlug(): string | null {
+  try {
+    const slug = localStorage.getItem(LAST_LOCATION_KEY);
+    return LOCATIONS.some((l) => l.slug === slug) ? slug : null;
+  } catch { return null; }
+}
+
+function HomeRow({ loc, remembered, check }: {
+  loc: LocationConfig; remembered: boolean; check: boolean;
+}) {
+  const forecast = useForecast(loc, remembered || check);
+  const summary = useMemo(
+    () => (forecast.data ? bestSummary(forecast.data, Date.now(), loc) : null),
+    [forecast.data, loc],
+  );
+  const pick = summary ? homePick(summary) : null;
+  // A cache-only row older than the 30-min stale window would pill
+  // today's row with yesterday's forecast; hide it until checked.
+  // Remembered/checked rows refetch when stale, so their pick is
+  // either fresh or visibly on its way.
+  const fresh = forecast.dataUpdatedAt > 0
+    && Date.now() - forecast.dataUpdatedAt < 30 * 60_000;
+  const showPick = pick && (remembered || check || fresh);
+  return (
+    <Link to={`/${loc.slug}`} className="location-card"
+      aria-label={showPick
+        ? `${loc.name}${remembered ? ', last visited' : ''}. Best ${summary!.day}: ${pick.discipline}, ${pick.name}, score ${pick.score} (${verdictWord(pick.score)}), ${pick.when}.`
+        : undefined}>
+      <span className="name">
+        {loc.name}
+        {remembered && <span className="last-visited">Last visited</span>}
+        <span className="meta">{loc.region} · Downwind{loc.surfSpots.length ? ', Surf foil' : ''}{loc.pumpSpots.length ? ', Dock start / pump foil' : ''}</span>
+        {showPick && (
+          <span className="meta home-pick">
+            Best {summary!.day}: {pick.discipline} · {pick.name} · {pick.when}
+          </span>
+        )}
+        {!showPick && (remembered || check) && forecast.isFetching && (
+          <span className="meta home-pick">Checking forecast…</span>
+        )}
+      </span>
+      {showPick && (
+        <span className={`pill ${light(pick.score)}`} aria-hidden>
+          {pick.score}<small>{verdictWord(pick.score)}</small>
+          <small className="pill-context">{summary!.day}</small>
+        </span>
+      )}
+      <span className="chevron" aria-hidden>›</span>
+    </Link>
+  );
+}
+
 function Home() {
+  const [remembered] = useState(rememberedSlug);
+  // "Check all" enables the remaining rows one at a time (400 ms
+  // apart) rather than firing five location forecasts at once.
+  const [checkCount, setCheckCount] = useState(0);
+  const ordered = remembered
+    ? [...LOCATIONS].sort((a, b) =>
+        (b.slug === remembered ? 1 : 0) - (a.slug === remembered ? 1 : 0))
+    : LOCATIONS;
+  const unchecked = ordered.filter((l) => l.slug !== remembered);
+  useEffect(() => {
+    if (checkCount === 0 || checkCount > unchecked.length) return;
+    const t = setTimeout(() => setCheckCount((c) => c + 1), 400);
+    return () => clearTimeout(t);
+  }, [checkCount, unchecked.length]);
   return (
     <main>
       <h1>Foil Spots</h1>
       <p className="current">Which runs are working, based on forecast wind, swell and tide — wind only on the lake.</p>
-      {LOCATIONS.map((loc) => (
-        <Link key={loc.slug} to={`/${loc.slug}`} className="location-card">
-          <span className="name">
-            {loc.name}
-            <span className="meta">{loc.region} · Downwind{loc.surfSpots.length ? ', Surf foil' : ''}{loc.pumpSpots.length ? ', Dock start / pump foil' : ''}</span>
-          </span>
-          <span className="chevron" aria-hidden>›</span>
-        </Link>
+      <HowToRead />
+      {ordered.map((loc) => (
+        <HomeRow key={loc.slug} loc={loc} remembered={loc.slug === remembered}
+          check={unchecked.slice(0, checkCount).some((l) => l.slug === loc.slug)} />
       ))}
+      {checkCount === 0 && unchecked.length > 0 && (
+        <p className="home-check-all">
+          <button type="button" className="retry-btn" onClick={() => setCheckCount(1)}>
+            Check all locations
+          </button>
+          <span>Scores load for your last location; the rest check on tap, to save forecast requests.</span>
+        </p>
+      )}
+      <footer>Forecast data by <a href="https://open-meteo.com">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>); scores derived from it.</footer>
     </main>
   );
 }
@@ -41,6 +126,7 @@ function LocationPage({ location }: { location: LocationConfig }) {
     <main>
       <p className="crumbs"><Link to="/">Foil Spots</Link> / {location.name}</p>
       <h1>{location.name}</h1>
+      <HowToRead />
       <BestSummary location={location} />
       <Link to={`/${location.slug}/downwind`} className="location-card">
         <span className="name">
@@ -137,6 +223,9 @@ function RouteChrome() {
 
   useEffect(() => {
     const loc = LOCATIONS.find((l) => pathname === `/${l.slug}` || pathname.startsWith(`/${l.slug}/`));
+    if (loc) {
+      try { localStorage.setItem(LAST_LOCATION_KEY, loc.slug); } catch { /* private mode */ }
+    }
     const view = new URLSearchParams(search).get('view');
     document.title =
       !loc ? (pathname === '/' ? 'Foil Spots' : 'Not found — Foil Spots')

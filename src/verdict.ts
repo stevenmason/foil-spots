@@ -2,7 +2,7 @@
 // verdict line names, and which second window it offers. Extracted
 // from Downwind.tsx (rendering stays there) so the selection rules
 // can be unit-tested without rendering (verdict.test.ts).
-import { HOUR_MS, dayKey, fmtDayLabel, fmtHour, tomorrowKey } from './nztime';
+import { HOUR_MS, dayKey, fmtDayLabel, fmtWindowRange, tomorrowKey } from './nztime';
 import { bestDayWindow, rankScore, type DayWindow, type RunBoard } from './daylogic';
 import type { Run } from './runs';
 import type { Hour } from './weather';
@@ -51,7 +51,8 @@ export function secondWindowLabel(second: DayWindow): string {
 }
 
 export function secondWindowWhen(second: DayWindow): string {
-  return `${fmtHour(second.start.hour.time)}–${fmtHour(new Date(second.end.hour.time.getTime() + HOUR_MS))}`;
+  return fmtWindowRange(second.start.hour.time,
+    new Date(second.end.hour.time.getTime() + HOUR_MS), second.scored.hour.time);
 }
 
 export interface VerdictPick {
@@ -87,12 +88,12 @@ export function pickVerdict(
       || b.window.peak.score - a.window.peak.score)[0];
   const v: VerdictPick | null = best
     ? { label: `Best ${day}`, run: best.run, score: best.scored.score,
-        when: `${fmtHour(best.start.hour.time)}–${fmtHour(new Date(best.end.hour.time.getTime() + HOUR_MS))}`,
+        when: fmtWindowRange(best.start.hour.time, new Date(best.end.hour.time.getTime() + HOUR_MS), best.scored.hour.time),
         hour: best.scored.hour }
     : fallback
       ? { label: `Best ${dayWord(fallback.window.peak.hour.time)}`,
           run: fallback.run, score: fallback.window.peak.score,
-          when: `${fmtHour(fallback.window.start.hour.time)}–${fmtHour(new Date(fallback.window.end.hour.time.getTime() + HOUR_MS))}`,
+          when: fmtWindowRange(fallback.window.start.hour.time, new Date(fallback.window.end.hour.time.getTime() + HOUR_MS), fallback.window.peak.hour.time),
           hour: fallback.window.peak.hour }
       : null;
   // Second window (mockup A): the best other run's window on

@@ -74,6 +74,14 @@ export function daylightWindRange(hours: Hour[], peak: Hour): string | null {
   return lo === hi ? `wind ${lo} kn daylight` : `wind ${lo}–${hi} kn daylight`;
 }
 
+// The one pick a home-page location row pills: the highest-scoring
+// discipline entry (ties keep discipline order, downwind first).
+// Null when the summary has no daylight pick to show.
+export function homePick(summary: BestSummaryData): BestEntry | null {
+  return summary.entries.reduce<BestEntry | null>(
+    (best, e) => (!best || e.score > best.score ? e : best), null);
+}
+
 export function bestSummary(data: ForecastData, now: number, loc: LocationConfig): BestSummaryData {
   // Downwind board built the same way Downwind.tsx builds it (72 h
   // window from an hour ago), so sortDay / verdict windows agree.
@@ -116,7 +124,7 @@ export function bestSummary(data: ForecastData, now: number, loc: LocationConfig
           ? ` · swell ${ft(Math.sqrt(v.hour.swells.reduce((a, c) => a + c.heightM ** 2, 0)))}`
           : tideKnown(v.hour) ? ` · ${v.hour.tide} tide` : ''),
       daylightWind: daylightWindRange(runHours(data, v.run), v.hour),
-      note: [accessNote(v.run, true), v.run.unconfirmed ? UNCONFIRMED_LABEL : null]
+      note: [accessNote(v.run, true, v.score), v.run.unconfirmed ? UNCONFIRMED_LABEL : null]
         .filter(Boolean).join(' · ') || null,
       href: `/${loc.slug}/downwind?run=${v.run.id}`,
     });

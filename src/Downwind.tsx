@@ -204,14 +204,14 @@ export default function Downwind({ location }: { location: LocationConfig }) {
                       explains a second window outscoring the verdict,
                       and flags access when an inconvenient run wins
                       anyway. Scores shown stay actual. */}
-                  {accessNote(v.run, true) && <> · <span className="access-note">{accessNote(v.run, true)}</span></>}
+                  {accessNote(v.run, true, v.score) && <> · <span className="access-note">{accessNote(v.run, true, v.score)}</span></>}
                   {v.run.unconfirmed && <> · <span className="unconfirmed-note">{UNCONFIRMED_LABEL}</span></>}
                 </span>
                 {second && (
                   <span className="verdict-second">
                     {secondWindowLabel(second)}: {second.run.name}, {second.scored.score} ·{' '}
                     {secondWindowWhen(second)}
-                    {accessNote(second.run, true) && <> · <span className="access-note">{accessNote(second.run, true)}</span></>}
+                    {accessNote(second.run, true, second.scored.score) && <> · <span className="access-note">{accessNote(second.run, true, second.scored.score)}</span></>}
                     {second.run.unconfirmed && <> · <span className="unconfirmed-note">{UNCONFIRMED_LABEL}</span></>}
                   </span>
                 )}

@@ -807,3 +807,74 @@ main.map-open > *:not(.map-mode) { display: none; }
 @media (max-width: 640px) {
   .map-legend > .map-legend-note { display: none; }
 }
+
+/* First-visit how-to-read strip (home + location pages, dismiss
+   remembered): score scale in plain words before the shorthand. */
+.how-to-read {
+  display: flex; gap: var(--space-2); align-items: flex-start;
+  background: var(--surface); border: 1px solid var(--border-strong);
+  border-radius: var(--radius); padding: var(--space-3) var(--space-4);
+  margin: var(--space-3) 0 var(--space-4); color: var(--text-2);
+  font-size: 0.9rem; line-height: 1.45;
+}
+.how-to-read-body { flex: 1; min-width: 0; }
+.how-to-read p { margin: 0; }
+.how-to-read .how-green { color: var(--green); font-weight: 700; }
+.how-to-read .how-amber { color: var(--amber); font-weight: 700; }
+.how-to-read .how-red { color: var(--red); font-weight: 700; }
+.how-to-read details { margin-top: var(--space-2); }
+.how-to-read summary { cursor: pointer; color: var(--link); font-weight: 600; min-height: 32px; }
+.how-to-read ul { margin: var(--space-1) 0 0; padding-left: 18px; }
+.how-to-read li { margin-bottom: var(--space-1); }
+.how-to-read-dismiss {
+  flex: none; width: 36px; height: 36px; border-radius: 50%;
+  background: none; border: 1px solid var(--border-strong);
+  color: var(--muted); font-size: 1.1rem; line-height: 1; cursor: pointer;
+}
+.how-to-read-dismiss:hover { color: var(--text); border-color: var(--border-hover); }
+
+/* Home condition pills + remembered location. */
+.last-visited {
+  margin-left: var(--space-2); vertical-align: 2px;
+  color: var(--accent-2); border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill); padding: 1px var(--space-2);
+  font-size: 0.68rem; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.05em; white-space: nowrap;
+}
+.home-pick { color: var(--text-2); }
+.home-check-all {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3);
+  color: var(--muted-2); font-size: 0.82rem; margin: var(--space-3) 0;
+}
+
+/* Map: top-run name labels, cog hint, timeline day-label edges.
+   Labels carry .leaflet-container specificity like spot-labels
+   (lazy Leaflet CSS lands after this file). */
+.leaflet-container .run-label {
+  background: color-mix(in srgb, var(--surface-2) 92%, transparent);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-pill);
+  color: var(--text); font-size: 0.72rem; font-weight: 600;
+  padding: 1px var(--space-2); box-shadow: none; white-space: nowrap;
+}
+.leaflet-container .run-label::before { display: none; }
+.options-hint {
+  position: absolute; left: 0; top: calc(100% + var(--space-1-5));
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--surface-inset) 94%, transparent);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-pill);
+  color: var(--text-2); font-size: 0.78rem; font-weight: 600;
+  padding: 2px var(--space-2-5); pointer-events: none;
+}
+@media (min-width: 641px) { .options-hint { display: none; } }
+/* Edge day labels align inward instead of centring half off their
+   segment and clipping against the timeline card edge. */
+.timeline-days span { padding: 0 2px; }
+.timeline-days span.first { text-align: left; border-left: none; }
+.timeline-days span.last { text-align: right; }
+/* Legend now shows in every view, so the attribution must clear
+   legend + timeline, not just the timeline. */
+.map-mode .leaflet-container .leaflet-control-attribution {
+  margin: 0 var(--space-3) 172px 0; padding: 1px var(--space-1-5);
+  border-radius: var(--radius-xs); font-size: 0.65rem; text-align: right;
+  background: color-mix(in srgb, var(--white) 78%, transparent);
+}

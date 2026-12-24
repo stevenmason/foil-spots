@@ -149,6 +149,13 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
   const [hourIdx, setHourIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
+  // One-time cog hint: nothing said the cog holds Show/Area/
+  // Animation until tapped. The word rides beside it until the
+  // options have been opened once, then never again.
+  const [cogHint, setCogHint] = useState(() => {
+    try { return localStorage.getItem('foil-spots:map-options-seen') !== '1'; }
+    catch { return false; }
+  });
   const optionsBtnRef = useRef<HTMLButtonElement>(null);
   // Mobile options: non-modal popover anchored to the cog, outside
   // tap / Esc dismisses, focus returns to the cog. Desktop shows
@@ -353,7 +360,14 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
             aria-controls="map-options" aria-haspopup="true"
             aria-label={`Map options, showing ${MAP_SHOW_LABELS[show]}`}
             title={`Map options — showing ${MAP_SHOW_LABELS[show]}`}
-            onClick={() => setOptionsOpen(!optionsOpen)}>
+            onClick={() => {
+              setOptionsOpen(!optionsOpen);
+              if (cogHint) {
+                setCogHint(false);
+                try { localStorage.setItem('foil-spots:map-options-seen', '1'); } catch { /* private mode */ }
+              }
+            }}>
+            {cogHint && <span className="options-hint" aria-hidden>Options</span>}
             {show !== discipline && <span className="options-badge" aria-hidden />}
             <svg className="cog-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden
               fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -395,14 +409,21 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
           and the timeline covered the legend's second row. In flow,
           they cannot overlap at any width or label length. */}
       <div className="map-bottom">
-      {show === 'all' && (
-        <div className="map-legend" aria-label="Map legend">
-          <span><span className="legend-line" aria-hidden /> Downwind run</span>
-          {location.surfSpots.length > 0 && <span><span className="legend-pin surf" aria-hidden /> Surf spot</span>}
-          {location.pumpSpots.length > 0 && <span><span className="legend-pin pump" aria-hidden /> Pump spot</span>}
-          <span className="map-legend-note">number = score at timeline hour</span>
-        </div>
-      )}
+      {/* Score legend in every view, not just All: line/pin colours
+          meant nothing to a newcomer without it. Shape keys only
+          where that shape is actually shown. */}
+      <div className="map-legend" aria-label="Map legend">
+        <span><span className="legend-swatch green" aria-hidden /> 70+ On</span>
+        <span><span className="legend-swatch amber" aria-hidden /> 40–69</span>
+        <span><span className="legend-swatch red" aria-hidden /> under 40 Off</span>
+        {(show === 'downwind' || show === 'all') && (
+          <span><span className="legend-line" aria-hidden /> Downwind run</span>)}
+        {(show === 'surf' || show === 'all') && location.surfSpots.length > 0 && (
+          <span><span className="legend-pin surf" aria-hidden /> Surf spot</span>)}
+        {(show === 'pump' || show === 'all') && location.pumpSpots.length > 0 && (
+          <span><span className="legend-pin pump" aria-hidden /> Pump spot</span>)}
+        <span className="map-legend-note">score at timeline hour</span>
+      </div>
       <div className="timeline">
         <button type="button" className="play-btn" aria-label={playing ? 'Pause' : 'Play'}
           onClick={() => setPlaying(!playing)}>{playing ? '❚❚' : '▶'}</button>
@@ -415,8 +436,11 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
             aria-valuetext={`${fmtDayLabel(sel.time)} ${fmtHour(sel.time)}`}
             onChange={(e) => { setHourIdx(Number(e.target.value)); setPlaying(false); }} />
           <div className="timeline-days" aria-hidden>
-            {timelineDays.map((d) => (
-              <span key={d.label} style={{ flex: d.count }}>{d.count >= 6 ? d.label : ''}</span>
+            {timelineDays.map((d, i) => (
+              <span key={d.label} style={{ flex: d.count }}
+                className={i === 0 ? 'first' : i === timelineDays.length - 1 ? 'last' : undefined}>
+                {d.count >= 4 ? d.label : ''}
+              </span>
             ))}
           </div>
         </div>

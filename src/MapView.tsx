@@ -59,6 +59,8 @@ interface RunLayers {
   hit: L.Polyline;
   start: L.CircleMarker;
   html: string;
+  labelled: boolean;
+  labelScore: number;
 }
 
 interface PinLayers {
@@ -235,7 +237,7 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
         // the true endpoint and on the drawn line.
         const start = L.circleMarker(run.path[0], { radius: 5, fillOpacity: 1, interactive: false });
         start.addTo(map);
-        entry = { run, line, hit, start, html: popupHtml };
+        entry = { run, line, hit, start, html: popupHtml, labelled: false, labelScore: -1 };
         linesRef.current.set(run.id, entry);
       }
       entry.run = run;
@@ -244,6 +246,47 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
       entry.start.setStyle({ color, fillColor: color });
       if (entry.line.isPopupOpen()) entry.line.setPopupContent(popupHtml);
       if (entry.hit.isPopupOpen()) entry.hit.setPopupContent(popupHtml);
+    }
+    // Name labels for the top few runs (plus the selected one):
+    // anonymous coloured lines forced a tap per line to learn what
+    // anything was (fresh-eyes review). All 14 Tauranga labels
+    // would pile up in the harbour cluster, so only the best three
+    // at the timeline hour are named, at their path midpoint, with
+    // the score so the label also ranks them. Hidden in All view
+    // (showLabels false), where pin labels are already off.
+    const labelledIds = new Set<string>();
+    if (showLabels) {
+      [...runs].sort((a, b) => b.score - a.score).slice(0, 3)
+        .forEach((r) => labelledIds.add(r.run.id));
+      if (selectedRef.current?.startsWith('downwind:')) {
+        labelledIds.add(selectedRef.current.slice('downwind:'.length));
+      }
+    }
+    for (const { run, score } of runs) {
+      const entry = linesRef.current.get(run.id);
+      if (!entry) continue;
+      if (labelledIds.has(run.id)) {
+        const text = `${run.name} · ${score}`;
+        if (!entry.labelled) {
+          const mid = run.path[Math.floor(run.path.length / 2)];
+          entry.line.bindTooltip(text, {
+            permanent: true, direction: 'top', offset: L.point(0, -6),
+            className: 'run-label', interactive: false,
+          });
+          // bindTooltip anchors at the layer's centre by default
+          // for polylines in some versions; pin it to the midpoint.
+          entry.line.getTooltip()?.setLatLng(mid);
+          entry.labelled = true;
+          entry.labelScore = score;
+        } else if (entry.labelScore !== score) {
+          entry.line.setTooltipContent(text);
+          entry.labelScore = score;
+        }
+      } else if (entry.labelled) {
+        entry.line.unbindTooltip();
+        entry.labelled = false;
+        entry.labelScore = -1;
+      }
     }
     // Best-scoring line on top: Wellington's Petone ↔ Eastbourne
     // pair shares identical geometry in reverse, so draw order
@@ -370,7 +413,7 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
         requestAnimationFrame(() => reopenPopup(reopenId));
       }
     }
-  }, [runs, pins, showLabels]);
+  }, [runs, pins, showLabels, selectedId]);
 
   // Deep link / Back-forward: open the selected item's popup when
   // the URL names one that isn't open. Clicks already open theirs

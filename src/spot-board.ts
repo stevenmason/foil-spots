@@ -4,7 +4,7 @@
 // the verdict and the summary row can never name different spots or
 // quote different scores for the same question (the tie case is the
 // common one on calm pump days: every spot scores the same today).
-import { HOUR_MS, dayKey, fmtHour, tomorrowKey } from './nztime';
+import { HOUR_MS, dayKey, fmtWindowRange, tomorrowKey } from './nztime';
 import type { Hour } from './weather';
 
 export interface SpotScored { hour: Hour; score: number }
@@ -34,7 +34,7 @@ export function windowText<T extends SpotScored>(hours: T[], peak: T, now: numbe
   let i = hours.indexOf(peak), j = i;
   while (i > 0 && inWindow(hours[i - 1])) i--;
   while (j < hours.length - 1 && inWindow(hours[j + 1])) j++;
-  return `${fmtHour(hours[i].hour.time)}–${fmtHour(new Date(hours[j].hour.time.getTime() + HOUR_MS))}`;
+  return fmtWindowRange(hours[i].hour.time, new Date(hours[j].hour.time.getTime() + HOUR_MS), peak.hour.time);
 }
 
 // Earliest best daylight hour not yet ended, optionally on one NZ

@@ -1,12 +1,13 @@
 import { Suspense, lazy, memo } from 'react';
 import { UNCONFIRMED_LABEL, UNCONFIRMED_NOTE, type Run } from './runs';
-import { HOUR_MS, compactDayFmt, fmtDayLabel, fmtHour, nzHour, nzMinutes } from './nztime';
+import { HOUR_MS, compactDayFmt, fmtDayLabel, fmtHour, fmtWindowRange, nzHour, nzMinutes } from './nztime';
 import { light, type ScoredHour } from './scoring';
 import { INCONVENIENT_PENALTY, accessNote, distanceKmValue, type RunBoard } from './daylogic';
 import { verdictWord } from './verdict';
 import { DirArrow, compass, ft, tideKnown } from './conditions';
 import { scoreToken } from './theme';
 import MapBoundary from './MapBoundary';
+import { makeStripCellTabbable, stripCellKeyDown } from './strip-keys';
 
 // Leaflet is ~150 kB of the bundle and only an expanded card (or the
 // map view, lazy in Downwind.tsx) needs it, so load the mini-map on
@@ -69,7 +70,7 @@ export const RunCard = memo(function RunCard({ board, groups, open, onToggle, sh
 }) {
   const { run, window: w, now } = board;
   const peak = w.peak;
-  const access = accessNote(run, ranked);
+  const access = accessNote(run, ranked, pillScore);
   // Combined swell (by energy), matching the Right-now overview.
   const peakSwellM = Math.sqrt(peak.hour.swells.reduce((a, c) => a + c.heightM ** 2, 0));
   return (
@@ -81,8 +82,8 @@ export const RunCard = memo(function RunCard({ board, groups, open, onToggle, sh
               overall, while the pill may be today's/next-2h score —
               unlabelled, the two read as the same moment. */}
           <span className={`window-line ${light(peak.score)}`}>
-            Best window {fmtDayLabel(peak.hour.time)} {fmtHour(w.start.hour.time)}–
-            {fmtHour(new Date(w.end.hour.time.getTime() + HOUR_MS))}
+            Best window {fmtDayLabel(peak.hour.time)}{' '}
+            {fmtWindowRange(w.start.hour.time, new Date(w.end.hour.time.getTime() + HOUR_MS), peak.hour.time)}
           </span>
           <span className="meta">
             {showArea && <>{run.area === 'coast' ? 'Coast' : run.area === 'lake' ? 'Lake' : 'Harbour'} · </>}
@@ -100,16 +101,17 @@ export const RunCard = memo(function RunCard({ board, groups, open, onToggle, sh
           </span>
         </span>
         <span className={`pill ${light(pillScore)}`} title={access
-          ? `${pillLabel}: ${pillScore} actual · hard access, ranked −${INCONVENIENT_PENALTY}${ranked ? '' : ' in Best sorts'}`
+          ? `${pillLabel}: ${pillScore} actual · hard access, ranked ${pillScore - INCONVENIENT_PENALTY}${ranked ? '' : ' in Best sorts'}`
           : `${pillLabel}: ${pillScore}`}>
           {pillScore}<small>{verdictWord(pillScore)}</small><small className="pill-context">{pillLabel}</small>
         </span>
         <span className="chevron" aria-hidden>{open ? '▾' : '▸'}</span>
       </button>
       <div className="day-strips">
-        {(groups ?? []).map(([label, dayHours]) => {
-          // One tab stop per day row (roving tabindex + arrow keys):
-          // 14 runs × ~72 hour cells would otherwise be ~1,000 stops.
+        {(groups ?? []).map(([label, dayHours], dayIdx) => {
+          // One tab stop per card (roving tabindex + arrow keys,
+          // strip-keys.ts): every hour cell focusable would be
+          // ~1,000 stops on this page.
           const firstH = dayHours.length ? Math.min(...dayHours.map((x) => nzHour(x.hour.time))) : -1;
           return (
           <div className="day-row" key={label}>
@@ -118,26 +120,15 @@ export const RunCard = memo(function RunCard({ board, groups, open, onToggle, sh
               {Array.from({ length: 24 }, (_, h) => {
                 const s = dayHours[h]?.hour && nzHour(dayHours[h].hour.time) === h ? dayHours[h] : dayHours.find((x) => nzHour(x.hour.time) === h);
                 return s ? (
-                  <button key={h} type="button" tabIndex={h === firstH ? 0 : -1}
-                    aria-label={`${run.name} ${label} ${fmtHour(s.hour.time)} score ${s.score}. Arrow keys move between hours.`}
+                  <button key={h} type="button" data-hour={h} tabIndex={dayIdx === 0 && h === firstH ? 0 : -1}
+                    aria-label={`${run.name} ${label} ${fmtHour(s.hour.time)} score ${s.score}. Arrow keys move between hours and days.`}
                     className={`cell ${light(s.score)}${s.hour.isDay ? '' : ' night'}`}
                     onMouseEnter={(e) => showTip(run, s, e.clientX, e.clientY)}
                     onMouseMove={(e) => moveTip(e.clientX, e.clientY)}
                     onMouseLeave={hideTipSoon}
-                    onFocus={(e) => { const r = e.currentTarget.getBoundingClientRect(); showTip(run, s, r.left + r.width / 2, r.top); }}
+                    onFocus={(e) => { makeStripCellTabbable(e.currentTarget); const r = e.currentTarget.getBoundingClientRect(); showTip(run, s, r.left + r.width / 2, r.top); }}
                     onBlur={hideTipOnBlur}
-                    onKeyDown={(e) => {
-                      if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
-                      // Arrows cross midnight into the adjacent day row;
-                      // Home/End stay within the row.
-                      const rowCells = [...(e.currentTarget.closest('.strip')?.querySelectorAll<HTMLButtonElement>('button.cell') ?? [])];
-                      const cardCells = [...(e.currentTarget.closest('.card')?.querySelectorAll<HTMLButtonElement>('button.cell') ?? rowCells)];
-                      const i = cardCells.indexOf(e.currentTarget);
-                      const next = e.key === 'Home' ? rowCells[0]
-                        : e.key === 'End' ? rowCells[rowCells.length - 1]
-                        : cardCells[i + (e.key === 'ArrowRight' ? 1 : -1)];
-                      if (next) { e.preventDefault(); next.focus(); }
-                    }}
+                    onKeyDown={stripCellKeyDown}
                     onClick={(e) => showTip(run, s, e.clientX, e.clientY)} />
                 ) : (
                   <span key={h} className="cell empty" />

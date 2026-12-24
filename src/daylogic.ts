@@ -56,9 +56,15 @@ export const isScoreSort = (sort: SortMode) =>
 // the verdict/second window (always rankScore-ordered). Elsewhere
 // just "hard access" — true in every sort, claims nothing about
 // this list's order.
-export function accessNote(run: Run, ranked: boolean): string | null {
+export function accessNote(run: Run, ranked: boolean, score?: number): string | null {
   if (!run.inconvenient) return null;
-  return ranked ? `hard access · ranked −${INCONVENIENT_PENALTY}` : 'hard access';
+  if (!ranked) return 'hard access';
+  // Show the ranked value itself ("80 · hard access · ranked 60"),
+  // not just the −20: a pill sequence 60, 80 otherwise still reads
+  // as broken sorting to anyone who doesn't do the arithmetic.
+  return score === undefined
+    ? `hard access · ranked −${INCONVENIENT_PENALTY}`
+    : `hard access · ranked ${rankScore(run, score)}`;
 }
 
 // Best-window-peak ranking with the access penalty. Exact rank ties

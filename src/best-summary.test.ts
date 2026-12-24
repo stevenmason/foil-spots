@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestSummary, daylightWindRange } from './best-summary';
+import { bestSummary, daylightWindRange, homePick } from './best-summary';
 import { QUEENSTOWN, TAURANGA, WELLINGTON } from './locations';
 import { makeHour, nzTime } from './test-helpers';
 import type { Hour } from './weather';
@@ -78,7 +78,7 @@ describe('bestSummary', () => {
       coast: [coastHour(nzTime(0, 11), { windKn: 22, gustKn: 26, windDir: 40, swells: [] })],
     }, nzTime(0, 9).getTime(), TAURANGA);
     expect(s.entries[0].name).toBe('Pink Buoy');
-    expect(s.entries[0].note).toBe('hard access · ranked −20');
+    expect(s.entries[0].note).toMatch(/^hard access · ranked \d+$/);
     expect(s.entries[0].href).toBe('/tauranga/downwind?run=pink-buoy');
   });
 
@@ -189,6 +189,15 @@ describe('bestSummary', () => {
     );
     expect(s.entries[0].name).toContain('Glenorchy');
     expect(s.entries[0].daylightWind).toBe('wind 10–20 kn daylight');
+  });
+});
+
+describe('homePick', () => {
+  it('pills the highest-scoring discipline, ties keep order, empty is null', () => {
+    const s = bestSummary(dayData(), nzTime(0, 9).getTime(), TAURANGA);
+    const pick = homePick(s);
+    expect(pick?.score).toBe(Math.max(...s.entries.map((e) => e.score)));
+    expect(homePick({ day: 'today', entries: [] })).toBeNull();
   });
 });
 

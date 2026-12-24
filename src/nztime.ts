@@ -73,6 +73,16 @@ export const fmtHour = (d: Date): string =>
 export const fmtClock = (d: Date): string =>
   clockFmt.format(d).replace(' ', '').toLowerCase();
 
+// "11am–1pm", peak-anchored when the near-peak window runs long
+// ("10am–9pm · peak 4pm"): a whole-day plateau window otherwise
+// reads as placeholder data and gives no timing help. Short
+// windows need no anchor — the peak is most of the window.
+export function fmtWindowRange(start: Date, endExclusive: Date, peak: Date): string {
+  const range = `${fmtHour(start)}–${fmtHour(endExclusive)}`;
+  return endExclusive.getTime() - start.getTime() > 3 * HOUR_MS
+    ? `${range} · peak ${fmtHour(peak)}` : range;
+}
+
 export const nzHour = (d: Date): number => Number(nzHourFmt.format(d)) % 24;
 export const nzMinutes = (d: Date): number => Number(nzMinuteFmt.format(d));
 

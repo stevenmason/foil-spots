@@ -215,6 +215,10 @@ describe('inconvenient-access ranking penalty', () => {
     }
     // Verdict/second window are always rankScore-ordered.
     expect(accessNote(jetty, true)).toBe('hard access · ranked −20');
+    // With the score known, the ranked value itself is shown so a
+    // pill sequence like 60, 80 explains itself (80 ranked 60).
+    expect(accessNote(jetty, true, 80)).toBe('hard access · ranked 60');
+    expect(accessNote(jetty, false, 80)).toBe('hard access');
     expect(accessNote(RUNS[0], true)).toBeNull();
     expect(accessNote(RUNS[0], false)).toBeNull();
   });

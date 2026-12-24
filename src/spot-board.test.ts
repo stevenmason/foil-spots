@@ -87,6 +87,10 @@ describe('windowText', () => {
       scored(1, 11, 79),
     ];
     expect(windowText(hours, hours[1], nzTime(0, 9).getTime())).toBe('11am–1pm');
+    // A long plateau window is peak-anchored so it still times a
+    // session; short windows stay bare.
+    const plateau = [10, 11, 12, 13, 14, 15, 16].map((h) => scored(0, h, h === 14 ? 97 : 93));
+    expect(windowText(plateau, plateau[4], nzTime(0, 9).getTime())).toBe('10am–5pm · peak 2pm');
     // A lone peak still reads as its hour range.
     expect(windowText(hours, hours[4], nzTime(0, 9).getTime())).toBe('11am–12pm');
   });
