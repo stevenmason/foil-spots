@@ -16,8 +16,8 @@ import UnifiedMap from './UnifiedMap';
 import type { LocationConfig } from './locations';
 import { esc, pumpIdealText, pumpTideTiming, pumpWhy } from './map-content';
 import { orderSpotBoards, windowText } from './spot-board';
-import { cssVar, scoreToken, type TokenName } from './theme';
-import { LiveHarbourLink, compass as compassShared, tideKnown as tideKnownShared, tideSince } from './conditions';
+import { scoreToken } from './theme';
+import { LiveHarbourLink, compass as compassShared, dirArrowSvg, tideKnown as tideKnownShared, tideSince } from './conditions';
 import { tipNavHtml, useStripTooltip } from './strip-tip';
 import { makeStripCellTabbable, stripCellKeyDown } from './strip-keys';
 
@@ -135,11 +135,7 @@ export default function Pump({ location }: { location: LocationConfig }) {
   const showTip = useCallback((spot: Spot, h: Hour, score: number, x: number, y: number) => {
     const el = tipRef.current;
     if (!el) return;
-    const arrow = (from: number, strength: number, max: number, token: TokenName) => {
-      const scale = 0.6 + Math.min(1, strength / max) * 0.7;
-      const op = 0.45 + Math.min(1, strength / max) * 0.55;
-      return `<svg class="dir-arrow" width="22" height="22" viewBox="0 0 24 24" style="transform:rotate(${(from + 180) % 360}deg) scale(${scale});opacity:${op};color:${cssVar(token)}"><path d="M12 2 L17 14 L12 11 L7 14 Z" fill="currentColor"/><rect x="11" y="11" width="2" height="9" fill="currentColor"/></svg>`;
-    };
+    const arrow = dirArrowSvg;
     const tidePct = Math.max(4, Math.min(96, (h.seaLevelM / location.tideHatM) * 100));
     el.innerHTML = `
       <div class="tip-head"><strong>${esc(spot.name)}</strong>

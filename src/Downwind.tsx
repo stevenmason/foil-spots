@@ -19,8 +19,7 @@ import {
 import { pickVerdict, rankVerdictWindows, secondWindowLabel, secondWindowWhen, verdictWord } from './verdict';
 import Tabs from './Tabs';
 import { TabHeading } from './Logo';
-import { LiveHarbourLink, compass, ft, periodText, tideKnown, tideSince } from './conditions';
-import { cssVar, type TokenName } from './theme';
+import { LiveHarbourLink, compass, dirArrowSvg, ft, periodText, tideKnown, tideSince } from './conditions';
 import { RunCard } from './RunCard';
 import { tipNavHtml, useStripTooltip } from './strip-tip';
 
@@ -85,11 +84,7 @@ export default function Downwind({ location }: { location: LocationConfig }) {
     const el = tipRef.current;
     if (!el) return;
     const h = s.hour;
-    const arrow = (from: number, strength: number, max: number, token: TokenName) => {
-      const scale = 0.6 + Math.min(1, strength / max) * 0.7;
-      const op = 0.45 + Math.min(1, strength / max) * 0.55;
-      return `<svg class="dir-arrow" width="22" height="22" viewBox="0 0 24 24" style="transform:rotate(${(from + 180) % 360}deg) scale(${scale});opacity:${op};color:${cssVar(token)}"><path d="M12 2 L17 14 L12 11 L7 14 Z" fill="currentColor"/><rect x="11" y="11" width="2" height="9" fill="currentColor"/></svg>`;
-    };
+    const arrow = dirArrowSvg;
     const tidePct = Math.max(4, Math.min(96, (h.seaLevelM / location.tideHatM) * 100)); // m above chart datum
     const bar = (name: string, v: number) =>
       `<div class="tip-bar"><span>${name}</span><span class="bar"><span class="${light(v)}" style="width:${Math.round(v)}%"></span></span><span>${Math.round(v)}</span></div>`;
