@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { bestSummary } from './best-summary';
-import { TAURANGA, WELLINGTON } from './locations';
+import { bestSummary, daylightWindRange } from './best-summary';
+import { QUEENSTOWN, TAURANGA, WELLINGTON } from './locations';
 import { makeHour, nzTime } from './test-helpers';
 import type { Hour } from './weather';
 
@@ -48,6 +48,12 @@ describe('bestSummary', () => {
     // Pump picks the calm 2pm hour, not the 22 kn downwind window.
     expect(pump.when).toContain('2pm');
     expect(pump.conditions).toContain('3 kn');
+    // Daylight wind range per row, from each pick's own series:
+    // harbour 22 kn morning dropping to 3 kn (downwind + pump),
+    // coast a steady 8 kn (surf).
+    expect(downwind.daylightWind).toBe('wind 3–22 kn daylight');
+    expect(surf.daylightWind).toBe('wind 8 kn daylight');
+    expect(pump.daylightWind).toBe('wind 3–22 kn daylight');
     for (const e of s.entries) expect(e.when).not.toContain('Tomorrow');
   });
 
@@ -57,6 +63,10 @@ describe('bestSummary', () => {
     expect(s.entries).toHaveLength(3);
     // Picks are tomorrow's windows, so no per-row day prefix needed.
     for (const e of s.entries) expect(e.when).toContain('11am');
+    // The daylight range follows the pick day: tomorrow's single
+    // harbour hour is 22 kn, not today's 3–22 kn spread.
+    expect(s.entries[0].daylightWind).toBe('wind 22 kn daylight');
+    expect(s.entries[2].daylightWind).toBe('wind 22 kn daylight');
   });
 
   it('keeps the hard-access marker when an inconvenient run wins anyway', () => {
@@ -154,5 +164,49 @@ describe('bestSummary', () => {
     expect(surf?.score).toBeGreaterThanOrEqual(80);
     expect(surf?.href).toBe('/wellington/surf-foil?spot=titahi-bay');
     expect(surf?.conditions).toContain('NW');
+    // Range from Titahi's own 8 kn series, not the 18 kn south coast.
+    expect(surf?.daylightWind).toBe('wind 8 kn daylight');
+  });
+
+  it('Queenstown downwind range reads the pick arm series, not the central series', () => {
+    // Central (harbour/coast) calm 5 kn all day; north arm builds
+    // 10 → 20 kn NNW, so Glenorchy wins and its range is the north
+    // arm's 10–20, never the central 5.
+    const central = [11, 14].map((h) => makeHour({
+      time: nzTime(0, h), windKn: 5, gustKn: 8, windDir: 245,
+      tide: 'incoming', hoursSinceLow: 99, hoursSinceHigh: 99,
+    }));
+    const north = [
+      makeHour({ time: nzTime(0, 8), windKn: 10, gustKn: 14, windDir: 345, hoursSinceLow: 99, hoursSinceHigh: 99 }),
+      makeHour({ time: nzTime(0, 14), windKn: 20, gustKn: 26, windDir: 345, hoursSinceLow: 99, hoursSinceHigh: 99 }),
+    ];
+    const runHours = Object.fromEntries(
+      QUEENSTOWN.runs.map((r) => [r.id, r.id.startsWith('glenorchy') || r.id.startsWith('pigeon') ? north : central]),
+    );
+    const s = bestSummary(
+      { harbour: central, coast: central, runHours },
+      nzTime(0, 9).getTime(), QUEENSTOWN,
+    );
+    expect(s.entries[0].name).toContain('Glenorchy');
+    expect(s.entries[0].daylightWind).toBe('wind 10–20 kn daylight');
+  });
+});
+
+describe('daylightWindRange', () => {
+  it('counts only daylight hours on the peak day, rounding outwards', () => {
+    const peak = makeHour({ time: nzTime(0, 14), windKn: 15.4 });
+    const hours = [
+      makeHour({ time: nzTime(0, 6), windKn: 8.6 }),
+      peak,
+      // Night and next-day extremes must not widen today's range.
+      makeHour({ time: nzTime(0, 23), windKn: 40, isDay: false }),
+      makeHour({ time: nzTime(1, 11), windKn: 2 }),
+    ];
+    expect(daylightWindRange(hours, peak)).toBe('wind 8–16 kn daylight');
+  });
+
+  it('returns null when the series has no daylight hour that day', () => {
+    const peak = makeHour({ time: nzTime(0, 23), isDay: false });
+    expect(daylightWindRange([peak], peak)).toBeNull();
   });
 });

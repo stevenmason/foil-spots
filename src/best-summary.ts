@@ -16,7 +16,7 @@ import { scoreSurfSpot } from './surf-scoring';
 import { compass, ft, periodText, tideKnown } from './conditions';
 import { orderSpotBoards, windowText } from './spot-board';
 import { HOUR_MS, dayFmt, dayKey, tomorrowKey } from './nztime';
-import { runHours, surfSpotHours, type ForecastData } from './weather';
+import { runHours, surfSpotHours, type ForecastData, type Hour } from './weather';
 
 export type { ForecastData };
 
@@ -29,6 +29,12 @@ export interface BestEntry {
   // so it never reads as today's under a "Best today" heading.
   when: string;
   conditions: string;
+  // Sustained-wind range across the pick day's daylight hours, from
+  // the same series that scored the pick ("wind 8–16 kn daylight"),
+  // so a per-arm/per-spot pick doesn't quote another area's wind.
+  // Null only if that series has no daylight hour that day (the
+  // pick itself is daylight, so this is a data-gap guard).
+  daylightWind: string | null;
   // Hard-access and/or unconfirmed marker when the downwind pick
   // carries either, matching the verdict line's wording.
   note: string | null;
@@ -48,6 +54,24 @@ function dayLabel(time: Date, now: number): string {
   if (key === dayKey(new Date(now))) return 'Today';
   if (key === tomorrowKey(now)) return 'Tomorrow';
   return dayFmt.format(time);
+}
+
+// Daylight sustained-wind range for the pick's own day: every
+// isDay hour that NZ calendar day in the pick's series, past hours
+// included (the forecast carries past_days=1, and "daylight" means
+// the whole day — after sunset the pick is tomorrow's, so the range
+// is tomorrow's too; a fallback pick from another day ranges that
+// day, matching its `when` label). Floor/ceil so the quoted range
+// always contains the actual hours rather than rounding inwards.
+export function daylightWindRange(hours: Hour[], peak: Hour): string | null {
+  const key = dayKey(peak.time);
+  const winds = hours
+    .filter((h) => h.isDay && dayKey(h.time) === key)
+    .map((h) => h.windKn);
+  if (!winds.length) return null;
+  const lo = Math.floor(Math.min(...winds));
+  const hi = Math.ceil(Math.max(...winds));
+  return lo === hi ? `wind ${lo} kn daylight` : `wind ${lo}–${hi} kn daylight`;
 }
 
 export function bestSummary(data: ForecastData, now: number, loc: LocationConfig): BestSummaryData {
@@ -91,6 +115,7 @@ export function bestSummary(data: ForecastData, now: number, loc: LocationConfig
           : v.run.area === 'coast'
           ? ` · swell ${ft(Math.sqrt(v.hour.swells.reduce((a, c) => a + c.heightM ** 2, 0)))}`
           : tideKnown(v.hour) ? ` · ${v.hour.tide} tide` : ''),
+      daylightWind: daylightWindRange(runHours(data, v.run), v.hour),
       note: [accessNote(v.run, true), v.run.unconfirmed ? UNCONFIRMED_LABEL : null]
         .filter(Boolean).join(' · ') || null,
       href: `/${loc.slug}/downwind?run=${v.run.id}`,
@@ -121,6 +146,7 @@ export function bestSummary(data: ForecastData, now: number, loc: LocationConfig
         + (s.dominant ? ` ${compass(s.dominant.dir)}${periodText(s.dominant.periodS)}` : '')
         + ` · ${Math.round(s.hour.windKn)} kn ${compass(s.hour.windDir)} (${s.windClass})`
         + (tideKnown(s.hour) ? ` · tide ${s.hour.tide}` : ''),
+      daylightWind: daylightWindRange(surfSpotHours(data, spot), s.hour),
       note: null,
       href: `/${loc.slug}/surf-foil?spot=${spot.id}`,
     });
@@ -149,6 +175,7 @@ export function bestSummary(data: ForecastData, now: number, loc: LocationConfig
         // tideWeight 0 = tide not scored (Lake Pupuke, a lake) —
         // naming the harbour tide there would mislead.
         + (spot.tideWeight > 0 && tideKnown(p.hour) ? ` · tide ${p.hour.tide}` : ''),
+      daylightWind: daylightWindRange(data.harbour, p.hour),
       note: null,
       href: `/${loc.slug}/dock-start?spot=${spotSlug(spot.name)}`,
     });

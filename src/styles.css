@@ -349,7 +349,9 @@ a.best-row:hover { border-color: var(--border-hover); }
 .best-status { color: var(--muted); font-size: 0.9rem; margin: 0 0 var(--space-2-5); }
 .best-status:last-child { margin-bottom: 0; }
 .best-summary .best-status + .best-grid { margin-top: 0; }
-.best-row-skeleton { min-height: 92px; }
+/* Sized to a loaded row with its two-line meta (conditions +
+   daylight wind range) so the list below doesn't jump on load. */
+.best-row-skeleton { min-height: 124px; }
 .best-skeleton-line { display: block; height: 12px; border-radius: var(--radius-xs);
   background: var(--surface-3); margin-top: var(--space-2); }
 .best-skeleton-line.short { width: 60%; }

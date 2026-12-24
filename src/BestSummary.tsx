@@ -44,6 +44,7 @@ export default function BestSummary({ location }: { location: LocationConfig }) 
               <div key={label} className="best-row best-row-skeleton">
                 <span className="best-discipline">{label}</span>
                 <span className="best-skeleton-line" />
+                <span className="best-skeleton-line" />
                 <span className="best-skeleton-line short" />
               </div>
             ))}
@@ -55,7 +56,7 @@ export default function BestSummary({ location }: { location: LocationConfig }) 
         <div className="best-grid">
           {summary.entries.map((e) => (
             <Link key={e.discipline} to={e.href} className="best-row"
-              aria-label={`${e.discipline}: ${e.name}, score ${e.score} (${verdictWord(e.score)}), ${e.when}, ${e.conditions}${e.note ? `, ${e.note}` : ''}. View card.`}>
+              aria-label={`${e.discipline}: ${e.name}, score ${e.score} (${verdictWord(e.score)}), ${e.when}, ${e.conditions}${e.daylightWind ? `, ${e.daylightWind}` : ''}${e.note ? `, ${e.note}` : ''}. View card.`}>
               <span className="best-row-top">
                 <span className="best-discipline">{e.discipline}</span>
                 <span className={`pill ${light(e.score)}`} aria-hidden>
@@ -66,6 +67,7 @@ export default function BestSummary({ location }: { location: LocationConfig }) 
               <span className="meta">
                 <span className={`best-when ${light(e.score)}`}>{e.when}</span>
                 {' · '}{e.conditions}
+                {e.daylightWind && <> · {e.daylightWind}</>}
                 {e.note && <> · <span className="access-note">{e.note}</span></>}
               </span>
               <span className="chevron best-chevron" aria-hidden>›</span>
