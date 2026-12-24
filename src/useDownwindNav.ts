@@ -1,7 +1,7 @@
 import { useSearchParams } from 'react-router-dom';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Run } from './runs';
-import { useStoredState } from './hooks';
+import { scrollCardIntoView, useStoredState } from './hooks';
 import type { SortMode } from './daylogic';
 
 // Downwind navigation state: view/filter/sort/layer/open-card live in
@@ -203,6 +203,22 @@ export function useDownwindNav(dataReady: boolean, runs: Run[], hasSwell = true)
       deepLinkRef.current = null;
     }
   }, [dataReady, view]);
+  // Map -> list with a run open: the popup's "Open run card" is a
+  // plain hash anchor, so this component never remounts and the
+  // mount-only deep-link scroll above never fires — the card
+  // expanded below the fold and the list stayed at the top
+  // (Steven, 24 Dec 2026). Any map-to-list transition carrying an
+  // open run (popup link, Runs tab, Back) lands scrolled to that
+  // card, matching the tab hrefs' intent. Manual expansion in the
+  // list doesn't change view, so it still never yanks scroll.
+  const prevViewRef = useRef(view);
+  useEffect(() => {
+    const prev = prevViewRef.current;
+    prevViewRef.current = view;
+    if (prev === 'map' && view === 'list' && openId) {
+      setPendingJump({ id: openId, from: openId });
+    }
+  }, [view, openId]);
   useEffect(() => {
     if (!pendingJump || view !== 'list' || !dataReady) return;
     // Scroll only once the jump's own expansion has rendered.
@@ -221,11 +237,7 @@ export function useDownwindNav(dataReady: boolean, runs: Run[], hasSwell = true)
       if (openId !== pendingJump.from) setPendingJump(null);
       return;
     }
-    document.getElementById(`run-${pendingJump.id}`)?.scrollIntoView({
-      // CSS reduced-motion rules can't override an explicit JS smooth scroll.
-      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-      block: 'start',
-    });
+    scrollCardIntoView(document.getElementById(`run-${pendingJump.id}`));
     setPendingJump(null);
   }, [pendingJump, view, dataReady, openId]);
   return {

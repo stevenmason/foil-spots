@@ -2,7 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom';
 import type { Hour } from './weather';
 import { useForecast } from './useForecast';
-import { useWideLayout } from './hooks';
+import { scrollCardIntoView, useWideLayout } from './hooks';
 import {
   HOUR_MS, clockFmt, compactDayFmt, dayFmt, dayKey, fmtDayLabel, fmtHour, nzHour, nzMinutes, tomorrowKey,
 } from './nztime';
@@ -169,17 +169,14 @@ export default function Pump({ location }: { location: LocationConfig }) {
   // cancels the jump instead of letting it fire later by surprise.
   const [pendingJump, setPendingJump] = useState<{ name: string; from: string | null } | null>(null);
   useEffect(() => {
-    if (!pendingJump || view !== 'spots') return;
+    if (!pendingJump || view !== 'spots' || !forecast.data) return;
     if (open !== pendingJump.name) {
       if (open !== pendingJump.from) setPendingJump(null);
       return;
     }
-    document.getElementById(`spot-${slug(pendingJump.name)}`)?.scrollIntoView({
-      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-      block: 'start',
-    });
+    scrollCardIntoView(document.getElementById(`spot-${slug(pendingJump.name)}`));
     setPendingJump(null);
-  }, [pendingJump, open, view]);
+  }, [pendingJump, open, view, forecast.data]);
   const jumpTo = (name: string) => { setOpen(name); setPendingJump({ name, from: open }); };
   const deepLinkRef = useRef(open);
   useEffect(() => {
@@ -190,6 +187,20 @@ export default function Pump({ location }: { location: LocationConfig }) {
       deepLinkRef.current = null;
     }
   }, [forecast.data, view]);
+  // Map -> spots with a spot open: the popup's "Open spot card" is
+  // a plain hash anchor, so this component never remounts and the
+  // mount-only deep-link scroll above never fires — the card
+  // expanded below the fold (Steven, 24 Dec 2026, downwind; same
+  // shape here). Any map-to-spots transition carrying an open spot
+  // (popup link, Spots tab, Back) lands scrolled to that card.
+  const prevViewRef = useRef(view);
+  useEffect(() => {
+    const prev = prevViewRef.current;
+    prevViewRef.current = view;
+    if (prev === 'map' && view === 'spots' && open) {
+      setPendingJump({ name: open, from: open });
+    }
+  }, [view, open]);
   return (
     <main className={view === 'map' && forecast.data ? 'map-open' : undefined}>
       <header>

@@ -772,6 +772,18 @@ main.map-open > *:not(.map-mode) { display: none; }
   :root { --day-label-w: 52px; }
   header .tab-bar { flex-wrap: nowrap; }
   .segmented button, .segmented a { padding: var(--space-2) var(--space-3); }
+  /* Smaller tab bar trial (Steven, 24 Dec 2026): visual height
+     matches the 40px map cog (32px links + track padding/border),
+     tops aligned in every view, 8px of screen height back. The
+     links' hit area stays 44px via a transparent extension 6px
+     above/below each link (2px past the track) — visual size and
+     tap target don't have to be the same number, and primary nav
+     shouldn't drop below the 44px guideline just to look slimmer.
+     Horizontal padding is unchanged so adjacent tabs keep their
+     separation; only height and a step of type size shrink. */
+  .tab-bar a { position: relative; min-height: 32px;
+    padding: var(--space-1-5) var(--space-3); font-size: 0.9rem; }
+  .tab-bar a::after { content: ''; position: absolute; inset: -6px 0; }
   .name { font-size: 0.98rem; }
   .meta { font-size: 0.8rem; }
   .day-label, .strip-day { font-size: 0.7rem; }
@@ -828,13 +840,13 @@ main.map-open > *:not(.map-mode) { display: none; }
   .map-controls .segmented { border-radius: var(--radius-sm); justify-content: center; }
   .map-controls .segmented button { flex: none; padding: var(--space-2) var(--space-3);
     font-size: 0.8rem; min-height: 40px; border-radius: 6px; }
-  .options-btn { position: absolute; left: var(--space-3); top: var(--space-1);
+  .options-btn { position: absolute; left: var(--space-3); top: 0;
     border-radius: var(--radius-sm); }
   .map-options { display: none; }
   .map-options.open {
     display: flex; flex-direction: column; align-items: stretch;
     position: absolute; left: var(--space-3);
-    top: calc(var(--control-h) + var(--space-4));
+    top: calc(var(--control-h) + var(--space-2));
     gap: var(--space-2); pointer-events: auto; z-index: 1001;
     background: color-mix(in srgb, var(--surface-2) 96%, transparent);
     border: 1px solid var(--border-strong); border-radius: var(--radius);

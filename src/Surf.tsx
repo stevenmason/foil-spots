@@ -2,7 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Link, useSearchParams } from 'react-router-dom';
 import { surfSpotHours, type Hour } from './weather';
 import { useForecast } from './useForecast';
-import { useWideLayout } from './hooks';
+import { scrollCardIntoView, useWideLayout } from './hooks';
 import {
   HOUR_MS, clockFmt, compactDayFmt, dayFmt, dayKey, fmtDayLabel, fmtHour,
   nzHour, nzMinutes, tomorrowKey,
@@ -149,17 +149,14 @@ export default function Surf({ location }: { location: LocationConfig }) {
   // the pre-expansion position).
   const [pendingJump, setPendingJump] = useState<{ id: string; from: string | null } | null>(null);
   useEffect(() => {
-    if (!pendingJump || view !== 'spots') return;
+    if (!pendingJump || view !== 'spots' || !forecast.data) return;
     if (open !== pendingJump.id) {
       if (open !== pendingJump.from) setPendingJump(null);
       return;
     }
-    document.getElementById(`surf-spot-${pendingJump.id}`)?.scrollIntoView({
-      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-      block: 'start',
-    });
+    scrollCardIntoView(document.getElementById(`surf-spot-${pendingJump.id}`));
     setPendingJump(null);
-  }, [pendingJump, open, view]);
+  }, [pendingJump, open, view, forecast.data]);
   const jumpTo = (id: string) => { setOpen(id); setPendingJump({ id, from: open }); };
   const deepLinkRef = useRef(open);
   useEffect(() => {
@@ -168,6 +165,20 @@ export default function Surf({ location }: { location: LocationConfig }) {
       deepLinkRef.current = null;
     }
   }, [forecast.data, view]);
+  // Map -> spots with a spot open: the popup's "Open spot card" is
+  // a plain hash anchor, so this component never remounts and the
+  // mount-only deep-link scroll above never fires — the card
+  // expanded below the fold (Steven, 24 Dec 2026, downwind; same
+  // shape here). Any map-to-spots transition carrying an open spot
+  // (popup link, Spots tab, Back) lands scrolled to that card.
+  const prevViewRef = useRef(view);
+  useEffect(() => {
+    const prev = prevViewRef.current;
+    prevViewRef.current = view;
+    if (prev === 'map' && view === 'spots' && open) {
+      setPendingJump({ id: open, from: open });
+    }
+  }, [view, open]);
 
   // Strip tooltip: one imperative node like Downwind's, so hovering
   // across hour cells never re-renders the board.

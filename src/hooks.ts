@@ -15,6 +15,29 @@ export function useWideLayout(): boolean {
   return wide;
 }
 
+// Scroll an expanded card into view, with one settle-retry. The
+// smooth scroll can be interrupted by the layout settling around it
+// (map unmounting, mini-map lazy-loading, column reflow): on desktop
+// the map -> list jump stopped at scrollY 80 with the card top at
+// 553px, while a second identical scroll landed correctly. Retry
+// once after the animation should have finished if the card is
+// still well below the top (or above it) and the page can scroll
+// further that way — a card near the document end legitimately
+// can't reach the top, so that case is left alone. Skipped if the
+// card was closed meanwhile.
+export function scrollCardIntoView(el: HTMLElement | null): void {
+  if (!el) return;
+  const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+  el.scrollIntoView({ behavior, block: 'start' });
+  window.setTimeout(() => {
+    if (!el.isConnected || !el.querySelector('[aria-expanded="true"]')) return;
+    const top = el.getBoundingClientRect().top;
+    const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+    const tooLow = top > Math.min(180, window.innerHeight * 0.3) && window.scrollY < maxScroll - 2;
+    if (tooLow || top < -2) el.scrollIntoView({ behavior, block: 'start' });
+  }, 550);
+}
+
 // Persisted preference (localStorage) used as the fallback when the
 // URL doesn't specify a value. The URL is the shareable source of
 // truth for view/filter/sort/layer/open-card: a copied link must
