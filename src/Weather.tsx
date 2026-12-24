@@ -119,8 +119,8 @@ export default function Weather({ location }: { location: LocationConfig }) {
         <section className="overview" aria-label="Forecast now overview">
           <div className="ov-head"><span>Forecast now{location.weatherPointLabel && <> <small className="updated">{location.weatherPointLabel}</small></>}</span></div>
           <div className={`ov-grid${location.tideStation ? '' : ' two'}`}>
-            <div className="kpi"><span className="kpi-icon"><DirArrow fromDeg={current.windDir} strength={current.windKn} max={30} token="accent-2" size={34} /></span><span className="ov-label">Wind</span><strong>{Math.round(current.windKn)} kn {compass(current.windDir)}</strong><small>gusts {Math.round(current.gustKn)} kn</small></div>
-            {location.tideStation && <div className="kpi"><span className="kpi-icon">{dom ? <DirArrow fromDeg={dom.dir} strength={swellTotalFt} max={6} token="green" size={34} /> : '—'}</span><span className="ov-label">Swell</span>
+            <div className="kpi"><span className="kpi-icon"><DirArrow fromDeg={current.windDir} strength={current.windKn} max={30} token="accent-2" size={26} /></span><span className="ov-label">Wind</span><strong>{Math.round(current.windKn)} kn {compass(current.windDir)}</strong><small>gusts {Math.round(current.gustKn)} kn</small></div>
+            {location.tideStation && <div className="kpi"><span className="kpi-icon">{dom ? <DirArrow fromDeg={dom.dir} strength={swellTotalFt} max={6} token="green" size={26} /> : '—'}</span><span className="ov-label">Swell</span>
               {dom ? (
                 <>
                   <strong>{swellTotalFt.toFixed(1)} ft {compass(dom.dir)}</strong>
