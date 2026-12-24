@@ -33,6 +33,7 @@
   --radius-lg: 14px; --radius-pill: 999px; --radius-xs: 4px;
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
   --space-1-5: 6px; --space-2-5: 10px; --space-5: 20px; --space-6: 24px; --space-7: 28px;
+  --logo-mark-size: 40px; /* one mark size on every page (Steven, 24 Dec 2026: home was 40px, other pages 36px) */
   --day-label-w: 68px; /* strip day-label column; axis labels offset by this + gap */
   --toggle-top: 12px; --control-h: 40px; --control-h-sm: 34px; /* List/Map toggle offset — identical in both views */
 }
@@ -63,7 +64,9 @@ footer a:hover { color: var(--text-2); }
 
 /* Logo/home link (Steven 24 Dec 2026): icon beside the heading on
    tab pages, lockup on home/location, desktop-only pill on the
-   map, none on the mobile map. 44px tap target, 36px tile. */
+   map, none on the mobile map. 44px tap target; the mark is
+   --logo-mark-size and sits with the home page's margins/gap on
+   every page, so it never changes size or inset between pages. */
 .logo-link { display: inline-flex; align-items: center; gap: var(--space-2-5);
   min-width: 44px; min-height: 44px; color: var(--text);
   text-decoration: none; font-weight: 700; font-size: 1.05rem;
@@ -71,7 +74,8 @@ footer a:hover { color: var(--text-2); }
 .logo-link:visited { color: var(--text); }
 .logo-link:hover { color: var(--text); }
 .logo-link:hover .logo-mark { filter: brightness(1.14); }
-.logo-mark { width: 36px; height: 36px; flex: none; display: block;
+.logo-mark { width: var(--logo-mark-size); height: var(--logo-mark-size);
+  flex: none; display: block;
   border-radius: var(--radius-sm); transition: filter 0.15s ease;
   box-shadow: 0 2px 8px color-mix(in srgb, var(--shadow) 35%, transparent); }
 /* Tile edge stroke holds the mark's shape on the dark chrome
@@ -85,14 +89,14 @@ footer a:hover { color: var(--text-2); }
 .logo-wordmark span { color: var(--green); } /* pin green ties lockup together */
 @media (min-width: 641px) { .logo-wordmark { display: inline; } }
 /* Home heading is the lockup itself, wordmark at heading size on
-   every width (it is the page title, not a header extra). */
-.home-heading { margin: var(--space-2) 0 var(--space-1); }
+   every width (it is the page title, not a header extra). Every
+   logo heading shares the home page's top margin and the lockup's
+   mark-to-text gap (Steven, 24 Dec 2026). */
+.home-heading, .page-heading { margin: var(--space-2) 0 var(--space-1); }
 .home-logo { font-size: inherit; }
 .home-logo .logo-wordmark { display: inline; }
-.home-logo .logo-mark { width: 40px; height: 40px; }
 /* Location / not-found: logo inline with the heading, no extra row. */
-.page-heading { display: flex; align-items: center; gap: var(--space-3);
-  margin: var(--space-2) 0 var(--space-1); }
+.page-heading { display: flex; align-items: center; gap: var(--space-2-5); }
 .page-heading h1 { margin: 0; }
 /* Tab-page heading: icon beside title + crumbs (24 Dec 2026
    placement review — beside-tabs left the icon floating at the
@@ -100,8 +104,8 @@ footer a:hover { color: var(--text-2); }
    Crumbs indent under the title, so the 44px target spans both
    lines and the block costs no extra height. Icon only here:
    the wordmark beside a page title would repeat the brand. */
-.tab-heading { display: flex; align-items: center; gap: var(--space-3);
-  margin-bottom: var(--space-3); }
+.tab-heading { display: flex; align-items: center; gap: var(--space-2-5);
+  margin: var(--space-2) 0 var(--space-3); }
 .tab-heading-text { min-width: 0; }
 .tab-heading h1 { margin: 0; }
 .tab-heading .crumbs { margin: 2px 0 0; }
@@ -142,9 +146,8 @@ nav { display: flex; flex-wrap: wrap; gap: var(--space-2-5); justify-content: sp
   box-shadow: 0 1px 4px color-mix(in srgb, var(--shadow) 40%, transparent);
 }
 .view-toggle-top { display: flex; justify-content: center; }
-/* Heading sits closer under the tab bar than the default h1 margin
-   (Steven, 21 Dec 2026): 8px gap instead of 12px in tab views. */
-.view-toggle-top + .tab-heading { margin-top: var(--space-2); }
+/* The tab heading's 8px top margin (home page's, above) also keeps
+   it close under the tab bar (Steven, 21 Dec 2026). */
 
 /* Verdict-led Runs/Spots header (layout A) */
 .verdict { background: var(--surface); border: 1px solid var(--border-strong);
