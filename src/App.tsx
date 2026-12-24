@@ -5,7 +5,7 @@ import Pump from './Pump';
 import Surf from './Surf';
 import Weather from './Weather';
 import BestSummary from './BestSummary';
-import HowToRead from './HowToRead';
+import HowToRead, { HowScoresWorkLink } from './HowToRead';
 import Logo from './Logo';
 import { useForecast } from './useForecast';
 import { bestSummary, homePick } from './best-summary';
@@ -102,7 +102,10 @@ function Home() {
     <main>
       <h1 className="home-heading"><Logo className="home-logo" /></h1>
       <p className="current">Which runs are working, based on forecast wind, swell and tide — wind only on the lake.</p>
-      <HowToRead />
+      {/* No how-to-read strip here: home has no scores to explain
+          (fresh visit fetches nothing), and it repeated on the
+          location page. It shows once on the first scored screen
+          instead — see HowToRead.tsx. */}
       {ordered.map((loc) => (
         <HomeRow key={loc.slug} loc={loc} remembered={loc.slug === remembered}
           check={unchecked.slice(0, checkCount).some((l) => l.slug === loc.slug)} />
@@ -167,7 +170,7 @@ function LocationPage({ location }: { location: LocationConfig }) {
           </span>
         </div>
       )}
-      <footer>Forecast data by <a href="https://open-meteo.com">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>); scores derived from it.</footer>
+      <footer>Forecast data by <a href="https://open-meteo.com">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>); scores derived from it. <HowScoresWorkLink /></footer>
     </main>
   );
 }

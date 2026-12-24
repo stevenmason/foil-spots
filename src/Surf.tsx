@@ -22,6 +22,7 @@ import { compass, dirArrowSvg, ft, periodText, tideKnown, tideSince } from './co
 import { scoreToken } from './theme';
 import { tipNavHtml, useStripTooltip } from './strip-tip';
 import { makeStripCellTabbable, stripCellKeyDown } from './strip-keys';
+import HowToRead, { HowScoresWorkLink } from './HowToRead';
 
 // Leaflet only for expanded-card mini-maps; the full map lazy-loads
 // inside UnifiedMap.
@@ -254,6 +255,9 @@ export default function Surf({ location }: { location: LocationConfig }) {
           onSelect={onSelectSpot}
         />
       )}
+      {/* First-scored-screen strip, as Downwind: below the verdict,
+          above the cards; gated on scored data. */}
+      {view === 'spots' && hasData && <HowToRead />}
       {view === 'spots' && hasData && (
         <p className="strip-legend">
           Hourly: <span className="legend-swatch green" /> go
@@ -381,6 +385,7 @@ export default function Surf({ location }: { location: LocationConfig }) {
         Forecast data by <a href="https://open-meteo.com">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; free tier is non-commercial).
         Tide from LINZ harmonic constituents (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), computed locally; not for navigation.
         Scores are estimates — check banks, rips, crowds and other water users before paddling out.
+        {view === 'spots' && hasData && <> <HowScoresWorkLink /></>}
       </footer>
     </main>
   );

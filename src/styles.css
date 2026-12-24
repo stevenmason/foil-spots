@@ -914,17 +914,21 @@ main.map-open > *:not(.map-mode) { display: none; }
   .map-legend > .map-legend-note { display: none; }
 }
 
-/* First-visit how-to-read strip (home + location pages, dismiss
-   remembered): score scale in plain words before the shorthand.
-   Quieter than the content cards it sits above (Steven, 24 Dec
-   2026) — inset surface, plain border, muted body; the scale
-   chips carry the only colour. */
+/* First-scored-screen how-to-read strip (location above Best
+   today, or Runs/Spots below the verdict — whichever first, seen
+   marked on display; footer link reopens): score scale in plain
+   words before the shorthand. Quieter than the content cards it
+   sits above (Steven, 24 Dec 2026) — inset surface, plain border,
+   muted body; the scale chips carry the only colour. */
 .how-to-read {
   display: flex; gap: var(--space-2); align-items: flex-start;
   background: var(--surface-2); border: 1px solid var(--border);
   border-radius: var(--radius); padding: var(--space-3) var(--space-4);
   margin: var(--space-3) 0 var(--space-4); color: var(--muted);
   font-size: 0.88rem; line-height: 1.45;
+  /* Reopened from the footer link, scrollIntoView lands the strip
+     with a margin of breathing room, not flush/clipped at the top. */
+  scroll-margin-top: var(--space-3);
 }
 .how-to-read-body { flex: 1; min-width: 0; }
 .how-to-read p { margin: 0; }
@@ -979,6 +983,19 @@ main.map-open > *:not(.map-mode) { display: none; }
   color: var(--muted-2); font-size: 1rem; line-height: 1; cursor: pointer;
 }
 .how-to-read-dismiss:hover { color: var(--text); border-color: var(--border-hover); }
+/* Programmatic focus target when reopened from the footer link;
+   like h1, no outline for a focus the user didn't tab to. */
+.how-to-read:focus { outline: none; }
+/* Quiet footer reopen link: a button (it acts on this page, no
+   navigation) dressed as the muted footer credit links. */
+.how-scores-link {
+  background: none; border: none; padding: 0; cursor: pointer;
+  font: inherit; color: var(--muted);
+  text-decoration: underline; text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, var(--muted) 45%, transparent);
+}
+.how-scores-link:hover { color: var(--text-2); }
 @media (min-width: 1024px) {
   /* Wide screens have room for title, lede and scale on one line;
      stacking them made the strip half again as tall as before. */

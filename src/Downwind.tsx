@@ -21,6 +21,7 @@ import Tabs from './Tabs';
 import { TabHeading } from './Logo';
 import { LiveHarbourLink, compass, dirArrowSvg, ft, periodText, tideKnown, tideSince } from './conditions';
 import { RunCard } from './RunCard';
+import HowToRead, { HowScoresWorkLink } from './HowToRead';
 import { tipNavHtml, useStripTooltip } from './strip-tip';
 
 function groupByDay(hours: ScoredHour[]): [string, ScoredHour[]][] {
@@ -315,6 +316,12 @@ export default function Downwind({ location }: { location: LocationConfig }) {
         />
       )}
 
+      {/* First-scored-screen strip for deep-link arrivals who never
+          saw it on the location page: below the verdict (answer
+          first), above the cards where the shorthand repeats.
+          Gated on scored data so a loading/error/map visit doesn't
+          consume the one showing. */}
+      {view === 'list' && data && shown.length > 0 && <HowToRead />}
       {view === 'list' && data && shown.length > 0 && (
         <p className="strip-legend">
           Hourly: <span className="legend-swatch green" /> go
@@ -356,7 +363,7 @@ export default function Downwind({ location }: { location: LocationConfig }) {
         Best windows use daylight hours only (sunrise–sunset); night hours are dimmed in the strip.
         Forecast data by <a href="https://open-meteo.com">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; free tier is
         non-commercial).{location.tideStation && <> Tide from LINZ harmonic constituents (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), computed locally; not for navigation.</>}{' '}
-        {location.downwindNote}
+        {location.downwindNote}{view === 'list' && data && shown.length > 0 && <> <HowScoresWorkLink /></>}
       </footer>
     </main>
   );

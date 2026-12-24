@@ -20,6 +20,7 @@ import { scoreToken } from './theme';
 import { LiveHarbourLink, compass as compassShared, dirArrowSvg, tideKnown as tideKnownShared, tideSince } from './conditions';
 import { tipNavHtml, useStripTooltip } from './strip-tip';
 import { makeStripCellTabbable, stripCellKeyDown } from './strip-keys';
+import HowToRead, { HowScoresWorkLink } from './HowToRead';
 
 // Leaflet is ~150 kB and only the map view / an expanded card's
 // mini-map need it, so load both on demand (same split as Downwind /
@@ -272,6 +273,9 @@ export default function Pump({ location }: { location: LocationConfig }) {
           top row while an expanded card only pushes its own column
           down. Plain grid rows left a card-height empty gap under the
           neighbour of an expanded card. Mobile keeps one column. */}
+      {/* First-scored-screen strip, as Downwind: below the verdict,
+          above the cards; gated on scored data. */}
+      {view === 'spots' && forecast.data && board.length > 0 && <HowToRead />}
       {view === 'spots' && forecast.data && board.length > 0 && (
         <p className="strip-legend">
           Hourly: <span className="legend-swatch green" /> go
@@ -380,7 +384,7 @@ export default function Pump({ location }: { location: LocationConfig }) {
       <div className="tooltip" role="dialog" aria-label="Hour detail" ref={tipRef} style={{ display: 'none' }} />
       {/* No LINZ tide credit when every spot is a lake (Auckland's
           Lake Pupuke): the page names no tide anywhere else. */}
-      <footer>Best in no or little wind; mid wind from a good direction can still work, very high wind rates low everywhere. Forecast data by <a href="https://open-meteo.com">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; free tier is non-commercial).{spots.some((s) => s.tideWeight > 0) && <> Tide from LINZ harmonic constituents (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), computed locally; not for navigation.</>} Scores are estimates — check depth and other water users before starting.</footer>
+      <footer>Best in no or little wind; mid wind from a good direction can still work, very high wind rates low everywhere. Forecast data by <a href="https://open-meteo.com">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; free tier is non-commercial).{spots.some((s) => s.tideWeight > 0) && <> Tide from LINZ harmonic constituents (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), computed locally; not for navigation.</>} Scores are estimates — check depth and other water users before starting.{view === 'spots' && forecast.data && board.length > 0 && <> <HowScoresWorkLink /></>}</footer>
     </main>
   );
 }
