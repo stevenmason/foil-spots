@@ -76,12 +76,10 @@ export const RunCard = memo(function RunCard({ board, groups, open, onToggle, sh
   return (
     <article id={`run-${run.id}`} className={`card ${light(peak.score)}`}>
       <button className="card-head" aria-expanded={open} aria-controls={`run-detail-${run.id}`} onClick={() => onToggle(run.id)}>
-        <span className="name">{run.name}</span>
-        {/* Subheading spans the full card width under the
-            title/score row (Steven, 24 Dec 2026): in the old
-            left column beside the pill, the window/meta text
-            bunched and wrapped narrow. */}
-        <span className="card-sub">
+        {/* Title + green best-window line stacked beside the pill
+            (Steven, 24 Dec 2026), meta full width below both. */}
+        <span className="card-title-block">
+          <span className="name">{run.name}</span>
           {/* Labelled "Best window": this is the best daylight window
               overall, while the pill may be today's/next-2h score —
               unlabelled, the two read as the same moment. */}
@@ -89,20 +87,20 @@ export const RunCard = memo(function RunCard({ board, groups, open, onToggle, sh
             Best window {fmtDayLabel(peak.hour.time)}{' '}
             {fmtWindowRange(w.start.hour.time, new Date(w.end.hour.time.getTime() + HOUR_MS), peak.hour.time)}
           </span>
-          <span className="meta">
-            {showArea && <>{run.area === 'coast' ? 'Coast' : run.area === 'lake' ? 'Lake' : 'Harbour'} · </>}
-            {run.distanceKm && <>{run.distanceKm} km · {fmtDuration((distanceKmValue(run) ?? 0) / speedKmh * 60)} · </>}
-            <DirArrow fromDeg={peak.hour.windDir} strength={peak.hour.windKn} max={30} token="accent-2" /> {Math.round(peak.hour.windKn)} kn {compass(peak.hour.windDir)}{run.area === 'lake'
-              ? ''
-              : run.area === 'coast'
-              ? <> · swell {ft(peakSwellM)}</>
-              : tideKnown(peak.hour)
-                ? <> · tide {peak.hour.tide} {peak.hour.tide === 'incoming' ? '▲' : '▼'}</>
-                : <> · tide unknown</>}
-            {peak.variantLabel && <> · {peak.variantLabel}</>}
-            {access && <> · <span className="access-note">{access}</span></>}
-            {run.unconfirmed && <> · <span className="unconfirmed-note">{UNCONFIRMED_LABEL}</span></>}
-          </span>
+        </span>
+        <span className="meta">
+          {showArea && <>{run.area === 'coast' ? 'Coast' : run.area === 'lake' ? 'Lake' : 'Harbour'} · </>}
+          {run.distanceKm && <>{run.distanceKm} km · {fmtDuration((distanceKmValue(run) ?? 0) / speedKmh * 60)} · </>}
+          <DirArrow fromDeg={peak.hour.windDir} strength={peak.hour.windKn} max={30} token="accent-2" /> {Math.round(peak.hour.windKn)} kn {compass(peak.hour.windDir)}{run.area === 'lake'
+            ? ''
+            : run.area === 'coast'
+            ? <> · swell {ft(peakSwellM)}</>
+            : tideKnown(peak.hour)
+              ? <> · tide {peak.hour.tide} {peak.hour.tide === 'incoming' ? '▲' : '▼'}</>
+              : <> · tide unknown</>}
+          {peak.variantLabel && <> · {peak.variantLabel}</>}
+          {access && <> · <span className="access-note">{access}</span></>}
+          {run.unconfirmed && <> · <span className="unconfirmed-note">{UNCONFIRMED_LABEL}</span></>}
         </span>
         <span className={`pill ${light(pillScore)}`} title={access
           ? `${pillLabel}: ${pillScore} actual · hard access, ranked ${pillScore - INCONVENIENT_PENALTY}${ranked ? '' : ' in Best sorts'}`

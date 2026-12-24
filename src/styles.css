@@ -229,18 +229,22 @@ nav { display: flex; flex-wrap: wrap; gap: var(--space-2-5); justify-content: sp
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
   padding: var(--space-3); margin-bottom: var(--space-3);
   content-visibility: auto; contain-intrinsic-size: auto 220px; }
-/* Title and score share the first row; the subheading (best
-   window + meta) spans the full card width below them, under
-   the pill too (Steven, 24 Dec 2026 — in a left column beside
-   the pill it bunched and wrapped narrow on phones). */
+/* Title on top with the green best-window line under it, both
+   beside the score pill — the pill centres against the pair, so
+   the subtitle reads inline with the score (Steven, 24 Dec 2026).
+   Meta/conditions span the full card width below the pill, where
+   they don't bunch into a narrow column. Long window lines wrap
+   inside the title block; the pill keeps its natural width. */
 .card-head { display: grid; align-items: center; column-gap: var(--space-2-5);
   grid-template-columns: minmax(0, 1fr) auto auto;
-  grid-template-areas: 'title pill chevron' 'sub sub sub';
+  grid-template-areas: 'title pill chevron' 'meta meta meta';
   width: 100%; background: none;
   border: none; color: inherit; cursor: pointer; text-align: left; padding: 0;
   font-size: 1rem; min-height: 44px; }
-.card-head .name { grid-area: title; }
-.card-sub { grid-area: sub; min-width: 0; margin-top: var(--space-1); }
+.card-title-block { grid-area: title; min-width: 0; }
+.card-title-block .name { display: block; }
+.card-title-block .window-line { margin-top: var(--space-1); }
+.card-head .meta { grid-area: meta; margin-top: var(--space-2); }
 .card-head .pill { grid-area: pill; }
 .card-head .chevron { grid-area: chevron; }
 .name { font-weight: 600; flex: 1; min-width: 0; }

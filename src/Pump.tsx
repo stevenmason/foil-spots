@@ -298,14 +298,14 @@ export default function Pump({ location }: { location: LocationConfig }) {
               {/* span.name like Downwind: an <h2> here kept UA heading
                   size/margins and no flex, so the pill sat beside the
                   name instead of at the card's right edge. */}
-              <span className="name">{spot.name}</span>
-              {/* Full-width subheading under title/score, as RunCard. */}
-              <span className="card-sub">
+              {/* Title + green best-window beside pill, meta below, as RunCard. */}
+              <span className="card-title-block">
+                <span className="name">{spot.name}</span>
                 {best && <span className={`window-line ${light(best.score)}`}>Best window {fmtDayLabel(best.hour.time)} {windowText(scored, best, now)}</span>}
-                <span className="meta">
-                  {best ? `${Math.round(best.hour.windKn)} kn ${compass(best.hour.windDir)} at best (${best.score})` : ''}
-                  {current ? ` · now ${nowScore}` : ''}
-                </span>
+              </span>
+              <span className="meta">
+                {best ? `${Math.round(best.hour.windKn)} kn ${compass(best.hour.windDir)} at best (${best.score})` : ''}
+                {current ? ` · now ${nowScore}` : ''}
               </span>
               {/* Pill is the verdict day's score (today/tomorrow),
                   matching the list order and verdict; "best" only
