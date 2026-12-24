@@ -147,7 +147,12 @@ export const WELLINGTON_RUNS: Run[] = [
   { id: 'kau-bay-seatoun', mapHitPx: 14, path: [[-41.295, 174.838], [-41.305, 174.840], [-41.315, 174.838], [-41.322, 174.836]], name: 'Kau Bay → Seatoun', area: 'harbour', distanceKm: '4.5', notes: 'Most popular Wellington harbour run in a northerly. Road alongside the whole way with bailout options; does not cross the ferry channel.',
     variants: [{ windMin: 300, windMax: 390, windOptMin: 330, windOptMax: 370, minWindKn: 12, tide: 'incoming', tideOffsetH: 1, tideWeight: 0.2 }] },
   { id: 'petone-eastbourne', mapHitPx: 14, path: [[-41.224, 174.875], [-41.240, 174.885], [-41.260, 174.895], [-41.280, 174.898], [-41.290, 174.897]], name: 'Petone → Eastbourne', area: 'harbour', distanceKm: '8.3', notes: 'The classic northerly harbour run, heavily logged on DWLeaderboard in 25 kn+. Crosses ferry routes — watch vessel movements.',
-    variants: [{ windMin: 280, windMax: 360, windOptMin: 300, windOptMax: 340, minWindKn: 15, tide: 'incoming', tideOffsetH: 1, tideWeight: 0.2 }] },
+    // Ideal 320–0° (stored 320–360), wider 290–380: Steven-set
+    // 25 Dec 2026. The old 300–340 ideal excluded the run's own
+    // ~346° tailwind bearing (overall travel SSE) and punished a
+    // due-northerly the logs call ideal; the wider window keeps a
+    // 30° shoulder each side before the outside-window decay.
+    variants: [{ windMin: 290, windMax: 380, windOptMin: 320, windOptMax: 360, minWindKn: 15, tide: 'incoming', tideOffsetH: 1, tideWeight: 0.2 }] },
   // mapOffsetPx: this reverse shares its geometry with Petone →
   // Eastbourne, so without an offset one line hides the other
   // entirely. Left of travel here is west, out in the harbour.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RUNS, type Run, type RunVariant } from './runs';
+import { RUNS, WELLINGTON_RUNS, type Run, type RunVariant } from './runs';
 import {
   directionScore, directionVsIdeal, directionWord, light, scoreRun,
   strengthScore, strengthWord, swellComponentPenalty, swellScore, tideWord,
@@ -117,6 +117,26 @@ describe('direction sweep', () => {
     expect(directionScore(280, v)).toBe(100);
     expect(directionScore(290, v)).toBe(100);
     expect(directionScore(300, v)).toBeCloseTo(80); // 10° north, in window
+  });
+
+  it('Petone → Eastbourne ideal is 320–0° (Steven-set 25 Dec 2026)', () => {
+    // Old 300–340 ideal excluded the ~346° tailwind bearing and
+    // scored a due-northerly (live Seaview 6°) at 48. Wider window
+    // 290–380 keeps a 30° shoulder each side of ideal.
+    const v = WELLINGTON_RUNS.find((r) => r.id === 'petone-eastbourne')!.variants[0];
+    expect([v.windMin, v.windMax, v.windOptMin, v.windOptMax]).toEqual([290, 380, 320, 360]);
+    const table: [number, number][] = [
+      [300, 60], // 20° west of ideal, inside wider window
+      [320, 100], [346, 100], [0, 100], // ideal incl. tailwind + north
+      [6, 88], // live Seaview reading: 6° east of ideal
+      [20, 60], // 20° east, at wider-window edge
+    ];
+    for (const [dir, expected] of table) {
+      expect(directionScore(dir, v), `${dir}°`).toBeCloseTo(expected);
+    }
+    // No cliff just outside either wider-window edge.
+    expect(Math.abs(directionScore(290, v) - directionScore(289.5, v))).toBeLessThanOrEqual(1.5);
+    expect(Math.abs(directionScore(20, v) - directionScore(20.5, v))).toBeLessThanOrEqual(1.5);
   });
 
   it('word labels match geometry, not the part score', () => {
