@@ -6,7 +6,6 @@
   --border: #1e3a50; --border-strong: #27465e; --border-hover: #2c5878;
   --text: #e8f0f5; --text-2: #cfe3ef; --muted: #9fc3d8; --muted-2: #7fa3b8;
   --accent: #1f6f8b; --accent-2: #4db6d6;
-  --logo-tile: #0a4a5a; /* logo tile deep teal (Steven's pick); index.html favicon inlines this + --green — change together */
   --green: #2ecc71; --amber: #f5b041; --red: #e74c3c; --white: #fff;
   /* Text links: score green desaturated toward the body text so
      links sit quietly in the page (Steven, 24 Dec 2026: subtler,
@@ -64,26 +63,27 @@ footer a:hover { color: var(--text-2); }
 
 /* Logo/home link (Steven 24 Dec 2026): icon beside the heading on
    tab pages, lockup on home/location, desktop-only pill on the
-   map, none on the mobile map. 44px tap target; the mark is
-   --logo-mark-size and sits with the home page's margins/gap on
-   every page, so it never changes size or inset between pages. */
+   map, none on the mobile map. No tile (option E): pin + wave
+   straight on the dark page, so hover/focus carry the tap
+   affordance the tile used to — a soft surface wash behind the
+   link plus a brighter mark; keyboard focus gets the global
+   accent outline. 44px tap target; the mark is --logo-mark-size
+   and sits with the home page's margins/gap on every page, so it
+   never changes size or inset between pages. */
 .logo-link { display: inline-flex; align-items: center; gap: var(--space-2-5);
   min-width: 44px; min-height: 44px; color: var(--text);
   text-decoration: none; font-weight: 700; font-size: 1.05rem;
-  letter-spacing: -0.01em; white-space: nowrap; }
+  letter-spacing: -0.01em; white-space: nowrap;
+  border-radius: var(--radius-control);
+  transition: background-color 0.15s ease; }
 .logo-link:visited { color: var(--text); }
-.logo-link:hover { color: var(--text); }
+.logo-link:hover { color: var(--text);
+  background: color-mix(in srgb, var(--surface) 75%, transparent); }
+.logo-link:active { background: var(--surface-3); }
 .logo-link:hover .logo-mark { filter: brightness(1.14); }
 .logo-mark { width: var(--logo-mark-size); height: var(--logo-mark-size);
-  flex: none; display: block;
-  border-radius: var(--radius-sm); transition: filter 0.15s ease;
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--shadow) 35%, transparent); }
-/* Tile edge stroke holds the mark's shape on the dark chrome
-   (tile-on-background alone is only ~1.9:1). */
-.logo-tile { fill: var(--logo-tile);
-  stroke: color-mix(in srgb, var(--white) 18%, transparent); stroke-width: 2; }
+  flex: none; display: block; transition: filter 0.15s ease; }
 .logo-pin { fill: var(--green); }
-.logo-pin-hole { fill: var(--logo-tile); }
 .logo-wave { fill: none; stroke: var(--white); stroke-width: 4.6; stroke-linecap: round; }
 .logo-wordmark { display: none; }
 .logo-wordmark span { color: var(--green); } /* pin green ties lockup together */
@@ -709,6 +709,9 @@ main.map-open > *:not(.map-mode) { display: none; }
     pointer-events: auto; padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
     background: color-mix(in srgb, var(--surface-inset) 92%, transparent);
     border: 1px solid var(--border-strong); border-radius: var(--radius-control); }
+  /* Pill already has a container over the tiles; hover lifts it
+     instead of the bare-link wash. */
+  .map-logo:hover { background: var(--surface-3); border-color: var(--border-hover); }
   .map-options { position: fixed; top: calc(var(--toggle-top) + 52px); left: var(--space-3);
     flex-direction: column; align-items: stretch; gap: var(--space-2);
     pointer-events: auto;
