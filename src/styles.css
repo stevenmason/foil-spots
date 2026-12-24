@@ -368,7 +368,18 @@ button.cell.tip-current { outline: 2px solid var(--white); outline-offset: 0; op
 .map-popup .tip-notes { color: var(--muted); margin: var(--space-2) 0 0; }
 
 /* Direction / tide visuals (also in tooltip/popup HTML strings) */
-.dir-arrow { vertical-align: -5px; flex: none; }
+.dir-arrow { display: inline-block; vertical-align: -0.2em; flex: none; }
+/* Inline in text (card meta, tooltip/popup condition lines) the
+   arrow is sized to the text, not its 22px attribute: at 22px in
+   12.8px meta it inflated the "At peak:" line box to 22.5px against
+   the facts line's 18.5px, opening a visible gap between the meta
+   lines (Steven, 24 Dec 2026). 1.2em with a -0.18em drop sits on
+   the text baseline inside the 1.45 line-height; the strength
+   scale transform still grows it visually without touching layout.
+   Flex contexts (KPI circles, live rows, swell detail) keep their
+   explicit sizes. */
+.meta .dir-arrow, .tooltip li .dir-arrow, .map-popup li .dir-arrow {
+  width: 1.2em; height: 1.2em; vertical-align: -0.18em; }
 .tide-gauge {
   position: relative; display: inline-block; width: 14px; height: 22px; vertical-align: -5px;
   border: 1px solid var(--border-hover); border-radius: 3px; overflow: hidden; background: var(--surface-inset);
