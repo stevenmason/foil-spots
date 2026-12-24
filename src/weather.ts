@@ -161,7 +161,7 @@ export async function fetchForecast(loc: LocationConfig): Promise<ForecastData> 
 // Open-Meteo weights by location either way, so this saves round
 // trips and connection churn, not weighted calls — the weighted
 // saving is skipping marine where swell is never read (above)
-// and the coarser wind-particle grid (locations.ts).
+// and the trimmed wind-particle grid (locations.ts).
 async function fetchPoints(
   points: ForecastPoint[],
   marineKeys: Set<string>,

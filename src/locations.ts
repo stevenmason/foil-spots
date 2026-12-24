@@ -45,12 +45,17 @@ export interface LocationConfig {
   liveHarbour: boolean;
   downwindNote: string; // footer provenance for the run scores
   mapCentre: [number, number];
-  // Wind-particle grid, deliberately coarse (~15-20 km spacing,
-  // 9-16 points): Open-Meteo weights every grid point as an API
-  // call, and the old ~10 km grids (25-42 points) cost ~10x the
-  // scored forecast per map open for a decorative layer the
-  // model (~11 km cells) could not resolve anyway. Particles
-  // bilinearly interpolate, so the field stays smooth.
+  // Wind-particle grid: the original ~0.08-0.1 degree spacing
+  // (~9-11 km) retained over the runs/spots bounding box, with
+  // outer rows/columns that only covered empty map margin
+  // dropped (12-30 points vs 25-42 originally). A coarser
+  // 15-20 km grid was tried 24 Dec 2026 and rejected: the map
+  // was working nicely and local detail around runs/spots is
+  // the point of the layer. Open-Meteo weights every grid
+  // point as an API call, so trimming the margin is the saving
+  // that does not cost detail where anyone foils; outside the
+  // grid particles clamp to the edge wind. A locations test
+  // pins coverage + spacing so this cannot silently coarsen.
   windGridLats: number[];
   windGridLons: number[];
   // Approximate water polygon clipping the swell wavefronts.
@@ -71,8 +76,8 @@ export const TAURANGA: LocationConfig = {
   liveHarbour: true,
   downwindNote: 'Scores are estimates from the Tauranga DW Spot Guide — tune them against your sessions.',
   mapCentre: [-37.68, 176.25],
-  windGridLats: [-37.45, -37.583, -37.717, -37.85],
-  windGridLons: [176.0, 176.2, 176.4, 176.6],
+  windGridLats: [-37.53, -37.61, -37.69, -37.77, -37.85],
+  windGridLons: [176.0, 176.1, 176.2, 176.3, 176.4, 176.5],
   swellMask: [
     [-37.30, 175.80], [-37.30, 176.95], [-37.95, 176.95], [-37.85, 176.60], [-37.80, 176.50],
     [-37.76, 176.45], [-37.73, 176.36], [-37.70, 176.29], [-37.665, 176.24],
@@ -100,8 +105,8 @@ export const WELLINGTON: LocationConfig = {
   liveHarbour: false,
   downwindNote: 'Scores are beta estimates from public Wellington run guides — tune them against your sessions.',
   mapCentre: [-41.29, 174.85],
-  windGridLats: [-41.05, -41.25, -41.45],
-  windGridLons: [174.65, 174.85, 175.05],
+  windGridLats: [-41.05, -41.15, -41.25, -41.35],
+  windGridLons: [174.75, 174.85, 174.95],
   // Rough water outline: Cook Strait + harbour + south coast.
   swellMask: [
     [-41.00, 174.50], [-41.00, 175.30], [-41.85, 175.30], [-41.85, 174.40],
@@ -131,8 +136,8 @@ export const AUCKLAND: LocationConfig = {
   liveHarbour: false,
   downwindNote: 'Scores are beta estimates from public Auckland run guides — tune them against your sessions.',
   mapCentre: [-36.72, 174.76],
-  windGridLats: [-36.50, -36.667, -36.833, -37.00],
-  windGridLons: [174.55, 174.717, 174.883, 175.05],
+  windGridLats: [-36.50, -36.60, -36.70, -36.80, -36.90],
+  windGridLons: [174.55, 174.65, 174.75, 174.85],
   // Rough water outline: Hauraki Gulf + Waitematā, clipped at the
   // North Shore / Hibiscus Coast shoreline (approximate).
   swellMask: [
@@ -168,8 +173,8 @@ export const TAUPO: LocationConfig = {
   liveHarbour: false,
   downwindNote: 'Scores are beta estimates — runs labelled unconfirmed are inferred from public spot guides and lake geography, not logged local runs; tune them against your sessions. Wind is modelled per area (north / east shore / south-east; the crossing mid-lake), and lake-breeze wind can differ from shore to shore — check live wind before you go.',
   mapCentre: [-38.79, 175.99],
-  windGridLats: [-38.55, -38.717, -38.883, -39.05],
-  windGridLons: [175.65, 175.85, 176.05, 176.25],
+  windGridLats: [-38.65, -38.75, -38.85, -38.95],
+  windGridLons: [175.65, 175.75, 175.85, 175.95, 176.05, 176.15],
   swellMask: [], // no ocean swell layer on a lake
 };
 
@@ -194,8 +199,8 @@ export const QUEENSTOWN: LocationConfig = {
   liveHarbour: false,
   downwindNote: 'Scores are beta estimates from logged runs and public guides. Wind is modelled per arm (north/central/south) with the ICON model, which picks up some afternoon thermal build — but lake thermals are local and can be stronger than forecast on hot afternoons, especially up the north arm and at Kingston. Check live wind before you go.',
   mapCentre: [-45.0, 168.55],
-  windGridLats: [-44.8, -44.967, -45.133, -45.3],
-  windGridLons: [168.3, 168.467, 168.633, 168.8],
+  windGridLats: [-44.8, -44.9, -45.0, -45.1, -45.2],
+  windGridLons: [168.3, 168.4, 168.5, 168.6, 168.7, 168.8],
   swellMask: [],
 };
 

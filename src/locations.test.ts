@@ -113,6 +113,46 @@ describe('locations', () => {
   });
 });
 
+describe('wind-particle grids', () => {
+  it('keep original spacing over every run/spot, trimmed only at the margin', () => {
+    // 24 Dec 2026: a coarser 15-20 km particle grid saved weighted
+    // API calls but Steven rejected losing local detail around
+    // runs/spots — the map was working nicely. The saving kept is
+    // dropping outer rows/columns beyond the runs/spots bounding
+    // box (181 -> 116 grid points across all locations), while
+    // spacing over the box stays at the original ~0.08-0.1 degrees
+    // and every run path point / spot stays inside the grid, so
+    // particles there interpolate between real grid points rather
+    // than clamping to an edge.
+    let total = 0;
+    for (const loc of LOCATIONS) {
+      total += loc.windGridLats.length * loc.windGridLons.length;
+      for (const axis of [loc.windGridLats, loc.windGridLons]) {
+        for (let i = 1; i < axis.length; i++) {
+          expect(Math.abs(axis[i] - axis[i - 1]), loc.slug).toBeLessThanOrEqual(0.101);
+          expect(Math.abs(axis[i] - axis[i - 1]), loc.slug).toBeGreaterThan(0.05);
+        }
+      }
+      const latMin = Math.min(...loc.windGridLats);
+      const latMax = Math.max(...loc.windGridLats);
+      const lonMin = Math.min(...loc.windGridLons);
+      const lonMax = Math.max(...loc.windGridLons);
+      const points: [number, number][] = [
+        ...loc.runs.flatMap((r) => r.path),
+        ...loc.surfSpots.map((s): [number, number] => [s.lat, s.lng]),
+        ...loc.pumpSpots.map((s): [number, number] => [s.lat, s.lng]),
+      ];
+      for (const [lat, lng] of points) {
+        expect(lat, loc.slug).toBeGreaterThanOrEqual(latMin);
+        expect(lat, loc.slug).toBeLessThanOrEqual(latMax);
+        expect(lng, loc.slug).toBeGreaterThanOrEqual(lonMin);
+        expect(lng, loc.slug).toBeLessThanOrEqual(lonMax);
+      }
+    }
+    expect(total).toBe(116);
+  });
+});
+
 describe('Auckland (beta)', () => {
   it('runs/spots have unique ids and Auckland coords', () => {
     const ids = [...AUCKLAND.runs.map((r) => r.id), ...AUCKLAND.surfSpots.map((s) => s.id)];
