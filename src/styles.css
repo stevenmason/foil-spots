@@ -6,7 +6,7 @@
   --border: #1e3a50; --border-strong: #27465e; --border-hover: #2c5878;
   --text: #e8f0f5; --text-2: #cfe3ef; --muted: #9fc3d8; --muted-2: #7fa3b8;
   --accent: #1f6f8b; --accent-2: #4db6d6;
-  --logo-tile: #0a4a5a; /* logo tile deep teal (Steven's pick) */
+  --logo-tile: #0a4a5a; /* logo tile deep teal (Steven's pick); index.html favicon inlines this + --green — change together */
   --green: #2ecc71; --amber: #f5b041; --red: #e74c3c; --white: #fff;
   /* Text links: score green desaturated toward the body text so
      links sit quietly in the page (Steven, 24 Dec 2026: subtler,
@@ -68,15 +68,21 @@ footer a:hover { color: var(--text-2); }
   min-width: 44px; min-height: 44px; color: var(--text);
   text-decoration: none; font-weight: 700; font-size: 1.05rem;
   letter-spacing: -0.01em; white-space: nowrap; }
-.logo-link:visited, .logo-link:hover { color: var(--text); }
+.logo-link:visited { color: var(--text); }
+.logo-link:hover { color: var(--text); }
+.logo-link:hover .logo-mark { filter: brightness(1.14); }
 .logo-mark { width: 36px; height: 36px; flex: none; display: block;
-  border-radius: 8px; box-shadow: 0 2px 8px color-mix(in srgb, var(--shadow) 35%, transparent); }
-.logo-tile { fill: var(--logo-tile); }
+  border-radius: var(--radius-sm); transition: filter 0.15s ease;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--shadow) 35%, transparent); }
+/* Tile edge stroke holds the mark's shape on the dark chrome
+   (tile-on-background alone is only ~1.9:1). */
+.logo-tile { fill: var(--logo-tile);
+  stroke: color-mix(in srgb, var(--white) 18%, transparent); stroke-width: 2; }
 .logo-pin { fill: var(--green); }
 .logo-pin-hole { fill: var(--logo-tile); }
-.logo-wave { fill: none; stroke: var(--white); stroke-width: 4; stroke-linecap: round; }
+.logo-wave { fill: none; stroke: var(--white); stroke-width: 4.2; stroke-linecap: round; }
 .logo-wordmark { display: none; }
-.logo-wordmark span { color: var(--accent-2); }
+.logo-wordmark span { color: var(--green); } /* pin green ties lockup together */
 @media (min-width: 641px) { .logo-wordmark { display: inline; } }
 /* Home heading is the lockup itself, wordmark at heading size on
    every width (it is the page title, not a header extra). */
