@@ -120,7 +120,12 @@ export default function Weather({ location }: { location: LocationConfig }) {
           <div className="ov-head"><span>Forecast now{location.weatherPointLabel && <> <small className="updated">{location.weatherPointLabel}</small></>}</span></div>
           <div className={`ov-grid${location.tideStation ? '' : ' two'}`}>
             <div className="kpi"><span className="kpi-icon"><DirArrow fromDeg={current.windDir} strength={current.windKn} max={30} token="accent-2" size={26} /></span><span className="ov-label">Wind</span><strong>{Math.round(current.windKn)} kn {compass(current.windDir)}</strong><small>gusts {Math.round(current.gustKn)} kn</small></div>
-            {location.tideStation && <div className="kpi"><span className="kpi-icon">{dom ? <DirArrow fromDeg={dom.dir} strength={swellTotalFt} max={6} token="green" size={26} /> : '—'}</span><span className="ov-label">Swell</span>
+            {/* "Waves", not "Swell": the height is the combined total
+                incl. wind wave, and the dominant component can be
+                offshore wind sea. Blue like wind — green is the
+                score "go" colour and would read as a verdict here.
+                Swell by hour / Swell detail keep component naming. */}
+            {location.tideStation && <div className="kpi"><span className="kpi-icon">{dom ? <DirArrow fromDeg={dom.dir} strength={swellTotalFt} max={6} token="accent-2" size={26} /> : '—'}</span><span className="ov-label">Waves</span>
               {dom ? (
                 <>
                   <strong>{swellTotalFt.toFixed(1)} ft {compass(dom.dir)}</strong>
@@ -184,7 +189,7 @@ export default function Weather({ location }: { location: LocationConfig }) {
       <footer>
         Forecast data by <a href="https://open-meteo.com">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; free tier is
         non-commercial). {location.tideStation && <>Tide computed locally from LINZ harmonic constituents (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>); astronomical prediction only, not for navigation.</>}
-        {location.tideStation ? 'Arrows point where wind and swell are heading.' : 'Arrows point where the wind is heading.'}
+        {location.tideStation ? 'Arrows point where wind and waves are heading.' : 'Arrows point where the wind is heading.'}
         {location.weatherSeriesNote && <> {location.weatherSeriesNote}</>}
       </footer>
     </main>
