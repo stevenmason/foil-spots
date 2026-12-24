@@ -96,15 +96,17 @@ export const tideSince = (h: Hour): string | null => {
 // it as fact.
 export const tideKnown = (h: Hour): boolean => h.hoursSinceLow < 99 || h.hoursSinceHigh < 99;
 
-// Live harbour image: the Port regenerates it every few minutes at a
-// fixed URL, so stamp the click time on it — otherwise the browser
-// can serve a cached copy and "live" quietly goes stale.
-export function LiveHarbourLink({ className = 'jump-link', label = 'Live harbour data ↗' }: {
-  className?: string; label?: string;
+// Live harbour link-out, target from the location config. With
+// cacheBust, stamp the click time on the href: the source
+// regenerates that image every few minutes at a fixed URL, and
+// without the stamp the browser can serve a cached copy and
+// "live" quietly goes stale.
+export function LiveHarbourLink({ href, cacheBust, className = 'jump-link', label = 'Live harbour data ↗' }: {
+  href: string; cacheBust?: boolean; className?: string; label?: string;
 }) {
   return (
-    <a className={className} href="https://www.port-tauranga.co.nz/cameras/potsum.jpg" target="_blank" rel="noreferrer"
-      onClick={(e) => { e.currentTarget.href = `https://www.port-tauranga.co.nz/cameras/potsum.jpg?t=${Date.now()}`; }}>
+    <a className={className} href={href} target="_blank" rel="noreferrer"
+      onClick={cacheBust ? (e) => { e.currentTarget.href = `${href}?t=${Date.now()}`; } : undefined}>
       {label}
     </a>
   );

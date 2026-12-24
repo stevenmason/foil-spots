@@ -2,11 +2,16 @@ import { useId, useRef, useState, type ReactNode } from 'react';
 import { fetchActuals, type Actuals } from './actuals';
 import { DirArrow, LiveHarbourLink, compass } from './conditions';
 import { fmtClock } from './nztime';
+import type { LiveHarbour } from './locations';
 
-// Live harbour readings (Windicator / Port of Tauranga Potsum).
-// Auto-closed every visit and the JSON is fetched only when the
-// user first opens the card, so it costs nothing on page load.
-// Display only — readings never feed scores.
+// Live harbour card, two kinds from the location config:
+// 'readings' fetches and shows station readings (Windicator /
+// Port of Tauranga Potsum); 'link' shows which external station
+// to trust per run and links out, fetching nothing (Wellington —
+// CentrePort's dashboard cannot be read cross-origin and its
+// terms require approval to reproduce). Either way the card is
+// auto-closed every visit and costs nothing on page load, and
+// nothing here feeds scores.
 
 type IconKind = 'wind' | 'wave' | 'tide' | 'current' | 'temp' | 'clock';
 
@@ -48,7 +53,50 @@ function ageText(ageMin: number): string {
   return `${Math.floor(ageMin / 60)}h ${Math.round(ageMin % 60)}m ago`;
 }
 
-export default function LiveHarbourCard() {
+export default function LiveHarbourCard({ liveHarbour }: { liveHarbour: LiveHarbour }) {
+  return liveHarbour.kind === 'link'
+    ? <LiveHarbourLinkCard liveHarbour={liveHarbour} />
+    : <LiveHarbourReadingsCard liveHarbour={liveHarbour} />;
+}
+
+// Link-out card: same shell and rows as the readings card, but the
+// readings live on the source's site — the subline says so while
+// closed, and opening fetches nothing.
+function LiveHarbourLinkCard({ liveHarbour }: {
+  liveHarbour: Extract<LiveHarbour, { kind: 'link' }>;
+}) {
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  return (
+    <section className="overview collapsible-card" aria-label="Live harbour readings">
+      <button type="button" className="wg-toggle" aria-expanded={open} aria-controls={panelId}
+        onClick={() => setOpen((prev) => !prev)}>
+        <span>Live harbour readings<small className="live-subline">{liveHarbour.subline}</small></span>
+        <span className="chevron" aria-hidden>{open ? '▾' : '▸'}</span>
+      </button>
+      {open && (
+        <div id={panelId} className="live-panel">
+          <ul className="live-list">
+            {liveHarbour.guidance.map((g) => (
+              <li key={g.run} className="live-row">
+                <span className="live-row-label">{g.run}{g.note && <small>{g.note}</small>}</span>
+                <strong>{g.station}</strong>
+              </li>
+            ))}
+          </ul>
+          <p className="live-attrib">{liveHarbour.caution}</p>
+          <p className="live-source">
+            <LiveHarbourLink href={liveHarbour.href} label={liveHarbour.label} />
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function LiveHarbourReadingsCard({ liveHarbour }: {
+  liveHarbour: Extract<LiveHarbour, { kind: 'readings' }>;
+}) {
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<
     | { kind: 'idle' } | { kind: 'loading' }
@@ -164,7 +212,8 @@ export default function LiveHarbourCard() {
             </div>
           )}
           <p className="live-source">
-            <LiveHarbourLink label="Tauranga harbour data ↗" />
+            <LiveHarbourLink href={liveHarbour.href} cacheBust={liveHarbour.cacheBust}
+              label={liveHarbour.cardLinkLabel} />
           </p>
         </div>
       )}

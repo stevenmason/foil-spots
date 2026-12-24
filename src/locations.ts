@@ -8,6 +8,29 @@ import { SURF_SPOTS, WELLINGTON_SURF_SPOTS, AUCKLAND_SURF_SPOTS, type SurfSpot }
 import { SPOTS, AUCKLAND_PUMP_SPOTS, type Spot } from './pump-scoring';
 import type { TideStation } from './tide';
 
+// Live harbour data, as data: 'readings' locations fetch and show
+// station readings in the Weather card (Tauranga, via Windicator);
+// 'link' locations cannot — Wellington's CentrePort stations sit
+// behind a Grafana dashboard with no CORS headers and terms that
+// require approval to reproduce (checked 25 Dec 2026) — so the
+// card instead says which station to trust per run and links out.
+// href is the verdict-row "Live harbour data ↗" target either way;
+// cacheBust stamps the click time on an image the source
+// regenerates at a fixed URL, so "live" cannot serve a cached copy.
+// Absent = no live card and no verdict link.
+export interface LiveHarbourGuidance {
+  run: string;
+  station: string;
+  note?: string;
+}
+export type LiveHarbour =
+  | { kind: 'readings'; href: string; cacheBust?: boolean; cardLinkLabel: string }
+  | {
+      kind: 'link'; href: string; cacheBust?: boolean;
+      label: string; subline: string;
+      guidance: LiveHarbourGuidance[]; caution: string;
+    };
+
 export interface LocationConfig {
   slug: string;
   name: string;
@@ -41,8 +64,7 @@ export interface LocationConfig {
   // discipline shows as coming later and the map Show control
   // omits Pump.
   pumpSpots: Spot[];
-  // Port of Tauranga live harbour readings card (Windicator).
-  liveHarbour: boolean;
+  liveHarbour?: LiveHarbour;
   downwindNote: string; // footer provenance for the run scores
   mapCentre: [number, number];
   // Wind-particle grid: the original ~0.08-0.1 degree spacing
@@ -73,7 +95,12 @@ export const TAURANGA: LocationConfig = {
   runs: RUNS,
   surfSpots: SURF_SPOTS,
   pumpSpots: SPOTS,
-  liveHarbour: true,
+  liveHarbour: {
+    kind: 'readings',
+    href: 'https://www.port-tauranga.co.nz/cameras/potsum.jpg',
+    cacheBust: true,
+    cardLinkLabel: 'Tauranga harbour data ↗',
+  },
   downwindNote: 'Scores are estimates from the Tauranga DW Spot Guide — tune them against your sessions.',
   mapCentre: [-37.68, 176.25],
   windGridLats: [-37.53, -37.61, -37.69, -37.77, -37.85],
@@ -102,7 +129,21 @@ export const WELLINGTON: LocationConfig = {
   runs: WELLINGTON_RUNS,
   surfSpots: WELLINGTON_SURF_SPOTS,
   pumpSpots: [],
-  liveHarbour: false,
+  // CentrePort readings cannot be fetched in-app (see LiveHarbour
+  // above), so: per-run station guidance + link out, no fetch.
+  liveHarbour: {
+    kind: 'link',
+    href: 'https://www.centreport.co.nz/home/weather',
+    label: 'CentrePort Wellington Harbour weather ↗',
+    subline: 'CentrePort live stations — which one to trust per run',
+    guidance: [
+      { run: 'Kau Bay → Seatoun', station: 'Front Lead' },
+      { run: 'Petone → Eastbourne', station: 'Seaview', note: 'Check Front Lead / Burnham Wharf for build down the run' },
+      { run: 'Eastbourne → Petone (southerly)', station: 'Seaview', note: 'Front Lead for the exposed start' },
+      { run: 'Petone → Seatoun', station: 'Seaview → Front Lead', note: 'One station only: Front Lead' },
+    ],
+    caution: 'Crane B (~86 m crane) and Baring Head (~80 m) read high — treat as an upper bound, not water-level wind.',
+  },
   downwindNote: 'Scores are beta estimates from public Wellington run guides — tune them against your sessions.',
   mapCentre: [-41.29, 174.85],
   windGridLats: [-41.05, -41.15, -41.25, -41.35],
@@ -133,7 +174,6 @@ export const AUCKLAND: LocationConfig = {
   runs: AUCKLAND_RUNS,
   surfSpots: AUCKLAND_SURF_SPOTS,
   pumpSpots: AUCKLAND_PUMP_SPOTS,
-  liveHarbour: false,
   downwindNote: 'Scores are beta estimates from public Auckland run guides — tune them against your sessions.',
   mapCentre: [-36.72, 174.76],
   windGridLats: [-36.50, -36.60, -36.70, -36.80, -36.90],
@@ -170,7 +210,6 @@ export const TAUPO: LocationConfig = {
   // disciplines show as coming later, with no routes (App.tsx).
   surfSpots: [],
   pumpSpots: [],
-  liveHarbour: false,
   downwindNote: 'Scores are beta estimates — runs labelled unconfirmed are inferred from public spot guides and lake geography, not logged local runs; tune them against your sessions. Wind is modelled per area (north / east shore / south-east; the crossing mid-lake), and lake-breeze wind can differ from shore to shore — check live wind before you go.',
   mapCentre: [-38.79, 175.99],
   windGridLats: [-38.65, -38.75, -38.85, -38.95],
@@ -196,7 +235,6 @@ export const QUEENSTOWN: LocationConfig = {
   runs: QUEENSTOWN_RUNS,
   surfSpots: [],
   pumpSpots: [],
-  liveHarbour: false,
   downwindNote: 'Scores are beta estimates from logged runs and public guides. Wind is modelled per arm (north/central/south) with the ICON model, which picks up some afternoon thermal build — but lake thermals are local and can be stronger than forecast on hot afternoons, especially up the north arm and at Kingston. Check live wind before you go.',
   mapCentre: [-45.0, 168.55],
   windGridLats: [-44.8, -44.9, -45.0, -45.1, -45.2],

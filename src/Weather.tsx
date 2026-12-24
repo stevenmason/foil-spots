@@ -141,7 +141,7 @@ export default function Weather({ location }: { location: LocationConfig }) {
         </section>
       )}
 
-      {location.liveHarbour && <LiveHarbourCard />}
+      {location.liveHarbour && <LiveHarbourCard liveHarbour={location.liveHarbour} />}
 
       {current && data && (
         <section className="overview graph-card" aria-label="Wind by hour">

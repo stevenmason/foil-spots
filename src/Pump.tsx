@@ -237,7 +237,7 @@ export default function Pump({ location }: { location: LocationConfig }) {
               <Link to={`/${location.slug}/weather?from=dock-start`}>Forecast now →</Link>
               {location.liveHarbour && <>
                 <span aria-hidden>·</span>
-                <LiveHarbourLink className="verdict-live" />
+                <LiveHarbourLink className="verdict-live" href={location.liveHarbour.href} cacheBust={location.liveHarbour.cacheBust} />
               </>}
             </p>
           </section>

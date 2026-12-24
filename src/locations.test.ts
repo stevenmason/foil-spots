@@ -9,10 +9,22 @@ describe('locations', () => {
   it('has Tauranga, Wellington, Auckland and Taupō with distinct forecast/tide setup', () => {
     expect(LOCATIONS.map((l) => l.slug)).toEqual(['tauranga', 'wellington', 'auckland', 'taupo', 'queenstown']);
     expect(AUCKLAND.tideStation).toBe('auckland');
-    expect(AUCKLAND.liveHarbour).toBe(false);
+    expect(AUCKLAND.liveHarbour).toBeUndefined();
     expect(AUCKLAND.pumpSpots).toHaveLength(1); // Lake Pupuke only
     expect(WELLINGTON.tideStation).toBe('wellington');
-    expect(WELLINGTON.liveHarbour).toBe(false);
+    // Link-out only: CentrePort readings cannot be fetched in-app
+    // (no CORS, terms require approval), so guidance + href, and
+    // every guidance row names a run and a station to trust.
+    expect(WELLINGTON.liveHarbour?.kind).toBe('link');
+    if (WELLINGTON.liveHarbour?.kind === 'link') {
+      expect(WELLINGTON.liveHarbour.href).toBe('https://www.centreport.co.nz/home/weather');
+      expect(WELLINGTON.liveHarbour.guidance.length).toBeGreaterThan(0);
+      for (const g of WELLINGTON.liveHarbour.guidance) {
+        expect(g.run.length).toBeGreaterThan(0);
+        expect(g.station.length).toBeGreaterThan(0);
+      }
+    }
+    expect(TAURANGA.liveHarbour?.kind).toBe('readings');
     expect(WELLINGTON.pumpSpots).toEqual([]);
     expect(TAURANGA.pumpSpots.length).toBeGreaterThan(0);
   });
@@ -227,7 +239,7 @@ describe('Taupō (beta, lake)', () => {
     expect(TAUPO.tideStation).toBeNull();
     expect(TAUPO.surfSpots).toEqual([]);
     expect(TAUPO.pumpSpots).toEqual([]);
-    expect(TAUPO.liveHarbour).toBe(false);
+    expect(TAUPO.liveHarbour).toBeUndefined();
     expect(TAUPO.runs.length).toBeGreaterThanOrEqual(5);
     expect(TAUPO.runs.every((r) => r.area === 'lake')).toBe(true);
     const ids = TAUPO.runs.map((r) => r.id);
@@ -363,7 +375,7 @@ describe('Queenstown (beta, lake)', () => {
     expect(QUEENSTOWN.tideStation).toBeNull();
     expect(QUEENSTOWN.surfSpots).toEqual([]);
     expect(QUEENSTOWN.pumpSpots).toEqual([]);
-    expect(QUEENSTOWN.liveHarbour).toBe(false);
+    expect(QUEENSTOWN.liveHarbour).toBeUndefined();
     expect(QUEENSTOWN.runs.length).toBeGreaterThanOrEqual(5);
     // Every run is logged, guide-named or a race course — none
     // inferred by joining shores, so none is unconfirmed.

@@ -487,6 +487,10 @@ a.best-row:hover { border-color: var(--border-hover); }
 
 /* Live harbour readings card (auto-closed; fetched on first open) */
 .live-panel { padding-bottom: var(--space-1); }
+/* Link-out card subline under the title, visible while closed so
+   the card never implies the readings are in-app. */
+.live-subline { display: block; color: var(--muted-2); font-size: 0.8rem;
+  font-weight: 400; margin-top: var(--space-1); }
 .live-status { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2);
   color: var(--muted); font-size: 0.88rem; margin: var(--space-1) 0 var(--space-2); }
 .live-status .live-icon { color: var(--accent-2); }
