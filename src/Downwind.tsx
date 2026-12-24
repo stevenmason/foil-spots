@@ -201,7 +201,7 @@ export default function Downwind({ location }: { location: LocationConfig }) {
                 <span className="verdict-chevron" aria-hidden>›</span>
                 <span className="verdict-line">{v.label}: <strong className={light(v.score)}>{v.run.name}, {v.score}</strong> · {v.when}</span>
                 <span className="verdict-sub">
-                  {Math.round(v.hour.windKn)} kn {compass(v.hour.windDir)}
+                  at peak: {Math.round(v.hour.windKn)} kn {compass(v.hour.windDir)}
                   {v.run.area === 'lake' ? ''
                     : v.run.area === 'coast'
                     ? ` · swell ${ft(Math.sqrt(v.hour.swells.reduce((a, c) => a + c.heightM ** 2, 0)))}`

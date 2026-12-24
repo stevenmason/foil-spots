@@ -91,7 +91,9 @@ export const RunCard = memo(function RunCard({ board, groups, open, onToggle, sh
         <span className="meta">
           {showArea && <>{run.area === 'coast' ? 'Coast' : run.area === 'lake' ? 'Lake' : 'Harbour'} · </>}
           {run.distanceKm && <>{run.distanceKm} km · {fmtDuration((distanceKmValue(run) ?? 0) / speedKmh * 60)} · </>}
-          <DirArrow fromDeg={peak.hour.windDir} strength={peak.hour.windKn} max={30} token="accent-2" /> {Math.round(peak.hour.windKn)} kn {compass(peak.hour.windDir)}{run.area === 'lake'
+          {/* Conditions are the peak hour's, not now (Steven asked
+              24 Dec 2026) — label scopes wind/tide/swell after it. */}
+          at peak: <DirArrow fromDeg={peak.hour.windDir} strength={peak.hour.windKn} max={30} token="accent-2" /> {Math.round(peak.hour.windKn)} kn {compass(peak.hour.windDir)}{run.area === 'lake'
             ? ''
             : run.area === 'coast'
             ? <> · swell {ft(peakSwellM)}</>

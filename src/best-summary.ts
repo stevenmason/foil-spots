@@ -115,7 +115,7 @@ export function bestSummary(data: ForecastData, now: number, loc: LocationConfig
       name: v.run.name,
       score: v.score,
       when: windows.length ? v.when : `${dayLabel(v.hour.time, now)} ${v.when}`,
-      conditions: `${Math.round(v.hour.windKn)} kn ${compass(v.hour.windDir)}`
+      conditions: `at peak: ${Math.round(v.hour.windKn)} kn ${compass(v.hour.windDir)}`
         + (v.hour.gustKn - v.hour.windKn >= 8 ? ` · gusts ${Math.round(v.hour.gustKn)} kn` : '')
         // Coast runs ignore tide in scoring (swell is their second
         // input); naming the tide there implies it earned the score.
@@ -150,7 +150,7 @@ export function bestSummary(data: ForecastData, now: number, loc: LocationConfig
       name: spot.name,
       score: s.score,
       when: (surfEntry.dayPeak ? '' : `${dayLabel(s.hour.time, now)} `) + windowText(hours, s, now),
-      conditions: `${ft(s.effectiveSwellM)} swell`
+      conditions: `at peak: ${ft(s.effectiveSwellM)} swell`
         + (s.dominant ? ` ${compass(s.dominant.dir)}${periodText(s.dominant.periodS)}` : '')
         + ` · ${Math.round(s.hour.windKn)} kn ${compass(s.hour.windDir)} (${s.windClass})`
         + (tideKnown(s.hour) ? ` · tide ${s.hour.tide}` : ''),
@@ -179,7 +179,7 @@ export function bestSummary(data: ForecastData, now: number, loc: LocationConfig
       name: spot.name,
       score: p.score,
       when: (pumpEntry.dayPeak ? '' : `${dayLabel(p.hour.time, now)} `) + windowText(hours, p, now),
-      conditions: `${Math.round(p.hour.windKn)} kn ${compass(p.hour.windDir)}`
+      conditions: `at peak: ${Math.round(p.hour.windKn)} kn ${compass(p.hour.windDir)}`
         // tideWeight 0 = tide not scored (Lake Pupuke, a lake) —
         // naming the harbour tide there would mislead.
         + (spot.tideWeight > 0 && tideKnown(p.hour) ? ` · tide ${p.hour.tide}` : ''),
