@@ -74,7 +74,7 @@ interface PinLayers {
 // run lines and/or surf/pump score pins, chosen by the Show control
 // in UnifiedMap. Wind/swell animation layers ride along whichever
 // spots are shown.
-export default function MapView({ runs, pins = [], showLabels = true, selectedId = null, onSelect, grid, gridHour, layer, swells, centre = [-37.68, 176.25], swellMask }: {
+export default function MapView({ runs, pins = [], showLabels = true, selectedId = null, onSelect, onPopupOpenChange, grid, gridHour, layer, swells, centre = [-37.68, 176.25], swellMask }: {
   centre?: [number, number];
   swellMask?: [number, number][];
   runs: MapRun[];
@@ -90,6 +90,15 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
   // (closedId says whose popup closed, so the page only clears a
   // selection it owns).
   onSelect?: (id: string | null, closedId?: string) => void;
+  // Any popup open/closed, whoever it belongs to (a foreign
+  // discipline's popup in All view is never the selection, so
+  // selectedId can't answer this). UnifiedMap hides the legend
+  // while a popup is open: the legend lives in the z-1000 bottom
+  // stack above Leaflet's popup pane, so on a phone it sat on top
+  // of the popup text whenever the popup reached that far down
+  // (Steven, 24 Dec 2026). The timeline stays — scrubbing with a
+  // popup open is the point of the popup updating per hour.
+  onPopupOpenChange?: (open: boolean) => void;
   grid?: WindGrid | null;
   gridHour: number;
   layer: 'wind' | 'swell' | 'off';
@@ -101,6 +110,8 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
   const pinsRef = useRef<Map<string, PinLayers>>(new Map());
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
+  const onPopupOpenChangeRef = useRef(onPopupOpenChange);
+  onPopupOpenChangeRef.current = onPopupOpenChange;
   const selectedRef = useRef(selectedId);
   selectedRef.current = selectedId;
   // Set during teardown: map.remove() closes any open popup, and
@@ -175,6 +186,17 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
         maxZoom: 17,
       }).addTo(mapRef.current);
       mapRef.current.on('zoomend', refreshOffsetLines);
+      // Legend visibility follows the popup (see onPopupOpenChange).
+      // A close we suppress (refit/resize close-then-reopen) must
+      // not flash the legend back for a frame; the main effect
+      // reconciles the true state after every render pass, which
+      // also covers a popup whose layer left the shown set.
+      mapRef.current.on('popupopen', () => onPopupOpenChangeRef.current?.(true));
+      mapRef.current.on('popupclose', () => {
+        if (!tearingDownRef.current && !suppressCloseRef.current) {
+          onPopupOpenChangeRef.current?.(false);
+        }
+      });
       // Container is fixed full-screen; Leaflet's own resize listener
       // handles orientation/window changes after this first settle.
       setTimeout(() => mapRef.current?.invalidateSize(), 50);
@@ -271,13 +293,24 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
         const text = `${run.name} · ${score}`;
         if (!entry.labelled) {
           const mid = run.path[Math.floor(run.path.length / 2)];
+          // Interactive: a name+score pill reads as a button, so it
+          // must behave as one (Steven, 24 Dec 2026 — tapping the
+          // label did nothing; only the line under it opened the
+          // popup). The click fires on the tooltip, not the map, so
+          // Leaflet's close-on-map-click doesn't fight it.
           entry.line.bindTooltip(text, {
             permanent: true, direction: 'top', offset: L.point(0, -6),
-            className: 'run-label', interactive: false,
+            className: 'run-label', interactive: true,
           });
+          const label = entry.line.getTooltip();
           // bindTooltip anchors at the layer's centre by default
           // for polylines in some versions; pin it to the midpoint.
-          entry.line.getTooltip()?.setLatLng(mid);
+          label?.setLatLng(mid);
+          label?.on('click', () => {
+            const id = `downwind:${run.id}`;
+            if (selectedRef.current !== id) onSelectRef.current?.(id);
+            entry.line.openPopup(mid);
+          });
           entry.labelled = true;
           entry.labelScore = score;
         } else if (entry.labelScore !== score) {
@@ -358,8 +391,16 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
       // kilometre apart help nobody, and hover-only labels don't
       // exist on touch. Hidden in the All view (see showLabels).
       if (showLabels && !entry.labelled) {
+        // Interactive like the run labels: the name pill beside a
+        // pin reads as tappable, so tapping it opens the same
+        // popup the pin does.
         entry.marker.bindTooltip(pin.shortName, {
-          permanent: true, direction: 'right', offset: L.point(14, 0), className: 'spot-label',
+          permanent: true, direction: 'right', offset: L.point(14, 0),
+          className: 'spot-label', interactive: true,
+        });
+        entry.marker.getTooltip()?.on('click', () => {
+          if (selectedRef.current !== pin.id) onSelectRef.current?.(pin.id);
+          entry.marker.openPopup();
         });
         entry.labelled = true;
       } else if (!showLabels && entry.labelled) {
@@ -374,6 +415,7 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
       }
     }
     suppressCloseRef.current = false;
+    let reopenPending = false;
     const key = [...runs.map((r) => `downwind:${r.run.id}`), ...pins.map((p) => p.id)].sort().join(',');
     if ((runs.length || pins.length) && key !== fittedFor.current) {
       fittedFor.current = key;
@@ -412,9 +454,19 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
       // at the fitted zoom already has the right separation.
       refreshOffsetLines();
       if (wasOpen && reopenId) {
+        reopenPending = true;
         requestAnimationFrame(() => reopenPopup(reopenId));
       }
     }
+    // Reconcile legend visibility with the popup actually open:
+    // a suppressed close whose popup never reopens (its layer left
+    // the shown set on a Show/area switch) would otherwise leave
+    // the legend hidden until the next popup cycle. Runs on every
+    // scrub too; the parent's state setter bails out when the
+    // value is unchanged. Skipped while a refit reopen is pending:
+    // the popup is momentarily closed but coming straight back,
+    // and reporting that would flash the legend for a frame.
+    if (!reopenPending) onPopupOpenChangeRef.current?.(openPopupId() !== null);
   }, [runs, pins, showLabels, selectedId]);
 
   // Deep link / Back-forward: open the selected item's popup when

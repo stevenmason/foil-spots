@@ -1013,6 +1013,22 @@ main.map-open > *:not(.map-mode) { display: none; }
   padding: 1px var(--space-2); box-shadow: none; white-space: nowrap;
 }
 .leaflet-container .run-label::before { display: none; }
+/* Name labels are buttons (tap opens the popup — Steven, 24 Dec
+   2026: the run name+score pill looked clickable but wasn't).
+   Padding grows the tap target to ~31px tall without a chunkier
+   pill; pointer + hover/active surface carry the affordance.
+   .leaflet-interactive (added by Leaflet for interactive
+   tooltips) restores pointer-events the tooltip base removes.
+   Lives after both label rules: equal specificity, so an earlier
+   shared rule lost the padding to .run-label's own. */
+.leaflet-container .spot-label, .leaflet-container .run-label {
+  padding: var(--space-1-5) var(--space-2-5); cursor: pointer;
+}
+.leaflet-container .spot-label:hover, .leaflet-container .run-label:hover,
+.leaflet-container .spot-label:active, .leaflet-container .run-label:active {
+  background: color-mix(in srgb, var(--surface-3) 94%, transparent);
+  border-color: var(--border-hover);
+}
 .options-hint {
   position: absolute; left: 0; top: calc(100% + var(--space-1-5));
   white-space: nowrap;

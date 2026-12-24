@@ -1,4 +1,4 @@
-import { Suspense, lazy, startTransition, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { scoreRun } from './scoring';
@@ -149,6 +149,14 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
 
   const [hourIdx, setHourIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
+  // Legend hides while a popup is open (see MapView's
+  // onPopupOpenChange): the bottom stack renders above Leaflet's
+  // popup pane, so the legend sat over popup text on phones.
+  // Removing it from the stack doesn't move the timeline — the
+  // stack is bottom-anchored and the timeline/attribution below
+  // the legend keep their place.
+  const [popupOpen, setPopupOpen] = useState(false);
+  const onPopupOpenChange = useCallback((open: boolean) => setPopupOpen(open), []);
   const [optionsOpen, setOptionsOpen] = useState(false);
   // One-time cog hint: nothing said the cog holds Show/Area/
   // Animation until tapped. The word rides beside it until the
@@ -343,6 +351,7 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
             showLabels={show !== 'all'}
             selectedId={selectedId}
             onSelect={onSelect}
+            onPopupOpenChange={onPopupOpenChange}
             grid={windGrid.data ?? null}
             gridHour={(() => {
               if (!windGrid.data) return 0;
@@ -415,7 +424,11 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
       <div className="map-bottom">
       {/* Score legend in every view, not just All: line/pin colours
           meant nothing to a newcomer without it. Shape keys only
-          where that shape is actually shown. */}
+          where that shape is actually shown. Hidden while a popup
+          is open — it would overlay the popup (bottom stack is
+          above Leaflet's popup pane) and the popup already carries
+          the score and its word. */}
+      {!popupOpen && (
       <div className="map-legend" aria-label="Map legend">
         <span><span className="legend-swatch green" aria-hidden /> 70+ On</span>
         <span><span className="legend-swatch amber" aria-hidden /> 40–69</span>
@@ -428,6 +441,7 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
           <span><span className="legend-pin pump" aria-hidden /> Pump</span>)}
         <span className="map-legend-note">score at timeline hour</span>
       </div>
+      )}
       <div className="timeline">
         <button type="button" className="play-btn" aria-label={playing ? 'Pause' : 'Play'}
           onClick={() => setPlaying(!playing)}>{playing ? '❚❚' : '▶'}</button>
