@@ -277,8 +277,14 @@ export default function Surf({ location }: { location: LocationConfig }) {
                 <button type="button" className="card-head" aria-expanded={open === spot.id}
                   aria-controls={`surf-spot-detail-${spot.id}`}
                   onClick={() => setOpen(open === spot.id ? null : spot.id)}>
-                  <span className="name">{spot.name}
+                  <span className="name">{spot.name}</span>
+                  {/* Full-width subheading under title/score, as RunCard. */}
+                  <span className="card-sub">
                     {best && <span className={`window-line ${light(best.score)}`}>Best window {fmtDayLabel(best.hour.time)} {windowText(scored, best, now)}</span>}
+                    <span className="meta">
+                      {best ? `${ft(best.effectiveSwellM)} swell${best.dominant ? ` ${compass(best.dominant.dir)}${periodText(best.dominant.periodS)}` : ''} · ${Math.round(best.hour.windKn)} kn ${compass(best.hour.windDir)} (${best.windClass}) at best (${best.score})` : ''}
+                      {hasData ? ` · now ${nowScore}` : ''}
+                    </span>
                   </span>
                   {/* Pill is the verdict day's score (today/tomorrow),
                       matching list order and verdict; "best" only as
@@ -289,10 +295,6 @@ export default function Surf({ location }: { location: LocationConfig }) {
                   </span>
                   <span className="chevron" aria-hidden>{open === spot.id ? '▾' : '▸'}</span>
                 </button>
-                <p className="meta">
-                  {best ? `${ft(best.effectiveSwellM)} swell${best.dominant ? ` ${compass(best.dominant.dir)}${periodText(best.dominant.periodS)}` : ''} · ${Math.round(best.hour.windKn)} kn ${compass(best.hour.windDir)} (${best.windClass}) at best (${best.score})` : ''}
-                  {hasData ? ` · now ${nowScore}` : ''}
-                </p>
                 {days.map((day, dayIdx) => {
                   const dayCells = scored.filter((s) => dayKey(s.hour.time) === day.key);
                   const firstH = dayCells.length ? Math.min(...dayCells.map((s) => nzHour(s.hour.time))) : -1;

@@ -69,8 +69,10 @@ footer a:hover { color: var(--text-2); }
    link plus a brighter mark; keyboard focus gets the global
    accent outline. 44px tap target; the mark is --logo-mark-size
    and sits with the home page's margins/gap on every page, so it
-   never changes size or inset between pages. */
-.logo-link { display: inline-flex; align-items: center; gap: var(--space-2-5);
+   never changes size or inset between pages. Mark-to-heading gap
+   is --space-1-5 (6px) everywhere — home lockup, location and
+   tab headings alike (Steven, 24 Dec 2026: 10px felt loose). */
+.logo-link { display: inline-flex; align-items: center; gap: var(--space-1-5);
   min-width: 44px; min-height: 44px; color: var(--text);
   text-decoration: none; font-weight: 700; font-size: 1.05rem;
   letter-spacing: -0.01em; white-space: nowrap;
@@ -96,7 +98,7 @@ footer a:hover { color: var(--text-2); }
 .home-logo { font-size: inherit; }
 .home-logo .logo-wordmark { display: inline; }
 /* Location / not-found: logo inline with the heading, no extra row. */
-.page-heading { display: flex; align-items: center; gap: var(--space-2-5); }
+.page-heading { display: flex; align-items: center; gap: var(--space-1-5); }
 .page-heading h1 { margin: 0; }
 /* Tab-page heading: icon beside title + crumbs (24 Dec 2026
    placement review — beside-tabs left the icon floating at the
@@ -104,7 +106,7 @@ footer a:hover { color: var(--text-2); }
    Crumbs indent under the title, so the 44px target spans both
    lines and the block costs no extra height. Icon only here:
    the wordmark beside a page title would repeat the brand. */
-.tab-heading { display: flex; align-items: center; gap: var(--space-2-5);
+.tab-heading { display: flex; align-items: center; gap: var(--space-1-5);
   margin: var(--space-2) 0 var(--space-3); }
 .tab-heading-text { min-width: 0; }
 .tab-heading h1 { margin: 0; }
@@ -227,9 +229,20 @@ nav { display: flex; flex-wrap: wrap; gap: var(--space-2-5); justify-content: sp
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
   padding: var(--space-3); margin-bottom: var(--space-3);
   content-visibility: auto; contain-intrinsic-size: auto 220px; }
-.card-head { display: flex; align-items: center; gap: var(--space-2-5); width: 100%; background: none;
+/* Title and score share the first row; the subheading (best
+   window + meta) spans the full card width below them, under
+   the pill too (Steven, 24 Dec 2026 — in a left column beside
+   the pill it bunched and wrapped narrow on phones). */
+.card-head { display: grid; align-items: center; column-gap: var(--space-2-5);
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: 'title pill chevron' 'sub sub sub';
+  width: 100%; background: none;
   border: none; color: inherit; cursor: pointer; text-align: left; padding: 0;
   font-size: 1rem; min-height: 44px; }
+.card-head .name { grid-area: title; }
+.card-sub { grid-area: sub; min-width: 0; margin-top: var(--space-1); }
+.card-head .pill { grid-area: pill; }
+.card-head .chevron { grid-area: chevron; }
 .name { font-weight: 600; flex: 1; min-width: 0; }
 .name small { color: var(--muted); font-weight: 400; }
 .meta { display: block; font-weight: 400; color: var(--muted); font-size: 0.85rem;
@@ -244,10 +257,7 @@ nav { display: flex; flex-wrap: wrap; gap: var(--space-2-5); justify-content: sp
    line without shouting over the score. */
 .unconfirmed-note { color: var(--amber-text); font-weight: 600; white-space: nowrap; }
 .unconfirmed-detail strong { color: var(--amber-text); }
-/* Dock-start meta is a <p> outside the card head: kill the UA bottom
-   margin so its gap to the strips matches downwind's day-strips. */
-.card > .meta { margin-bottom: 0; }
-.window-line { display: block; color: var(--green); font-weight: 600; font-size: 0.9rem; margin-top: 2px; }
+.window-line { display: block; color: var(--green); font-weight: 600; font-size: 0.9rem; }
 .window-line.green { color: var(--green); }
 .window-line.amber { color: var(--amber); }
 .window-line.red { color: var(--red); }
@@ -266,7 +276,9 @@ nav { display: flex; flex-wrap: wrap; gap: var(--space-2-5); justify-content: sp
 .day-strips { margin-top: var(--space-3); }
 .day-row { display: flex; align-items: center; gap: var(--space-2); margin-bottom: 3px; }
 .strip-row { display: flex; align-items: center; gap: var(--space-2); margin-top: 3px; }
-.card > .meta + .strip-row { margin-top: var(--space-3); }
+/* Pump/surf strips follow the card head directly (downwind wraps
+   them in .day-strips): same gap below the head either way. */
+.card-head + .strip-row { margin-top: var(--space-3); }
 /* One shared day-label column so the strip axis labels (offset by
    --day-label-w + gap) line up with the cells on both pages. */
 .day-label, .strip-day { flex: none; width: var(--day-label-w); color: var(--muted);

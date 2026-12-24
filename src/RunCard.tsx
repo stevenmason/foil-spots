@@ -76,8 +76,12 @@ export const RunCard = memo(function RunCard({ board, groups, open, onToggle, sh
   return (
     <article id={`run-${run.id}`} className={`card ${light(peak.score)}`}>
       <button className="card-head" aria-expanded={open} aria-controls={`run-detail-${run.id}`} onClick={() => onToggle(run.id)}>
-        <span className="name">
-          {run.name}
+        <span className="name">{run.name}</span>
+        {/* Subheading spans the full card width under the
+            title/score row (Steven, 24 Dec 2026): in the old
+            left column beside the pill, the window/meta text
+            bunched and wrapped narrow. */}
+        <span className="card-sub">
           {/* Labelled "Best window": this is the best daylight window
               overall, while the pill may be today's/next-2h score —
               unlabelled, the two read as the same moment. */}

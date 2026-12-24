@@ -298,8 +298,14 @@ export default function Pump({ location }: { location: LocationConfig }) {
               {/* span.name like Downwind: an <h2> here kept UA heading
                   size/margins and no flex, so the pill sat beside the
                   name instead of at the card's right edge. */}
-              <span className="name">{spot.name}
+              <span className="name">{spot.name}</span>
+              {/* Full-width subheading under title/score, as RunCard. */}
+              <span className="card-sub">
                 {best && <span className={`window-line ${light(best.score)}`}>Best window {fmtDayLabel(best.hour.time)} {windowText(scored, best, now)}</span>}
+                <span className="meta">
+                  {best ? `${Math.round(best.hour.windKn)} kn ${compass(best.hour.windDir)} at best (${best.score})` : ''}
+                  {current ? ` · now ${nowScore}` : ''}
+                </span>
               </span>
               {/* Pill is the verdict day's score (today/tomorrow),
                   matching the list order and verdict; "best" only
@@ -308,10 +314,6 @@ export default function Pump({ location }: { location: LocationConfig }) {
               <span className={`pill ${light(pillScore ?? 0)}`} title={pillScore !== null ? `${pillLabel}: ${pillScore}` : undefined}>{pillScore ?? '—'}<small>{pillScore !== null ? verdict(pillScore) : '—'}</small>{pillScore !== null && <small className="pill-context">{pillLabel}</small>}</span>
               <span className="chevron" aria-hidden>{open === spot.name ? '▾' : '▸'}</span>
             </button>
-            <p className="meta">
-              {best ? `${Math.round(best.hour.windKn)} kn ${compass(best.hour.windDir)} at best (${best.score})` : ''}
-              {current ? ` · now ${nowScore}` : ''}
-            </p>
             {days.map((day, dayIdx) => {
               // One tab stop per card (roving tabindex + arrow
               // keys, strip-keys.ts), same as RunCard.
