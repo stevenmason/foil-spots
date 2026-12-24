@@ -207,7 +207,7 @@ export default function Surf({ location }: { location: LocationConfig }) {
           <Tabs label="Surf foil views" items={tabItems} />
         </div>
         <h1>{location.name} surf foil (beta)</h1>
-        <p className="crumbs"><Link to="/">Foil Spots</Link> / <Link to={`/${location.slug}`}>{location.name}</Link> / Surf foil{forecast.dataUpdatedAt > 0 && <> · updated {dayKey(new Date(forecast.dataUpdatedAt)) === dayKey(new Date()) ? clockFmt.format(new Date(forecast.dataUpdatedAt)) : `${dayFmt.format(new Date(forecast.dataUpdatedAt))} ${clockFmt.format(new Date(forecast.dataUpdatedAt))}`}</>}</p>
+        <p className="crumbs"><Link to={`/${location.slug}`}>{location.name}</Link> / Surf foil{forecast.dataUpdatedAt > 0 && <> · updated {dayKey(new Date(forecast.dataUpdatedAt)) === dayKey(new Date()) ? clockFmt.format(new Date(forecast.dataUpdatedAt)) : `${dayFmt.format(new Date(forecast.dataUpdatedAt))} ${clockFmt.format(new Date(forecast.dataUpdatedAt))}`}</>}</p>
         {view === 'spots' && hasData && verdict && (
           <section className="verdict" aria-label="Best spot verdict">
             <button type="button" className="verdict-main" onClick={() => jumpTo(verdict.board.spot.id)}>

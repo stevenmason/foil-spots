@@ -199,7 +199,7 @@ export default function Pump({ location }: { location: LocationConfig }) {
           <Tabs label="Dock start views" items={tabItems} />
         </div>
       <h1>{location.name} dock start</h1>
-      <p className="crumbs"><Link to="/">Foil Spots</Link> / <Link to={`/${location.slug}`}>{location.name}</Link> / Dock start / pump foil{forecast.dataUpdatedAt > 0 && <> · updated {dayKey(new Date(forecast.dataUpdatedAt)) === dayKey(new Date()) ? clockFmt.format(new Date(forecast.dataUpdatedAt)) : `${dayFmt.format(new Date(forecast.dataUpdatedAt))} ${clockFmt.format(new Date(forecast.dataUpdatedAt))}`}</>}</p>
+      <p className="crumbs"><Link to={`/${location.slug}`}>{location.name}</Link> / Dock start / pump foil{forecast.dataUpdatedAt > 0 && <> · updated {dayKey(new Date(forecast.dataUpdatedAt)) === dayKey(new Date()) ? clockFmt.format(new Date(forecast.dataUpdatedAt)) : `${dayFmt.format(new Date(forecast.dataUpdatedAt))} ${clockFmt.format(new Date(forecast.dataUpdatedAt))}`}</>}</p>
       {view === 'spots' && current && bestNow && (() => {
         // Verdict-led like Runs; circles/graph live on the Weather tab.
         // Today while daylight remains, tomorrow after sunset —

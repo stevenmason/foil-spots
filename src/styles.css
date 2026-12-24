@@ -6,6 +6,7 @@
   --border: #1e3a50; --border-strong: #27465e; --border-hover: #2c5878;
   --text: #e8f0f5; --text-2: #cfe3ef; --muted: #9fc3d8; --muted-2: #7fa3b8;
   --accent: #1f6f8b; --accent-2: #4db6d6;
+  --logo-tile: #0a4a5a; /* logo tile deep teal (Steven's pick) */
   --green: #2ecc71; --amber: #f5b041; --red: #e74c3c; --white: #fff;
   /* Text links: score green desaturated toward the body text so
      links sit quietly in the page (Steven, 24 Dec 2026: subtler,
@@ -59,6 +60,45 @@ footer { color: var(--muted-2); font-size: 0.8rem; margin: var(--space-2) 0; }
 footer a, footer a:visited { color: var(--muted);
   text-decoration-color: color-mix(in srgb, var(--muted) 45%, transparent); }
 footer a:hover { color: var(--text-2); }
+
+/* Logo/home link (Option B, Steven 24 Dec 2026): icon beside the
+   centred tab bar on mobile, icon + wordmark on desktop, none on
+   the mobile map. 44px tap target around a 36px tile. */
+.logo-link { display: inline-flex; align-items: center; gap: var(--space-2-5);
+  min-width: 44px; min-height: 44px; color: var(--text);
+  text-decoration: none; font-weight: 700; font-size: 1.05rem;
+  letter-spacing: -0.01em; white-space: nowrap; }
+.logo-link:visited, .logo-link:hover { color: var(--text); }
+.logo-mark { width: 36px; height: 36px; flex: none; display: block;
+  border-radius: 8px; box-shadow: 0 2px 8px color-mix(in srgb, var(--shadow) 35%, transparent); }
+.logo-tile { fill: var(--logo-tile); }
+.logo-pin { fill: var(--green); }
+.logo-pin-hole { fill: var(--logo-tile); }
+.logo-wave { fill: none; stroke: var(--white); stroke-width: 4; stroke-linecap: round; }
+.logo-wordmark { display: none; }
+.logo-wordmark span { color: var(--accent-2); }
+@media (min-width: 641px) { .logo-wordmark { display: inline; } }
+/* Home heading is the lockup itself, wordmark at heading size on
+   every width (it is the page title, not a header extra). */
+.home-heading { margin: var(--space-2) 0 var(--space-1); }
+.home-logo { font-size: inherit; }
+.home-logo .logo-wordmark { display: inline; }
+.home-logo .logo-mark { width: 40px; height: 40px; }
+/* Location / not-found: logo inline with the heading, no extra row. */
+.page-heading { display: flex; align-items: center; gap: var(--space-3);
+  margin: var(--space-2) 0 var(--space-1); }
+.page-heading h1 { margin: 0; }
+/* Tab bar wrap: full width so the logo can sit at the left edge
+   while the bar stays centred at its exact old position/size. */
+.tab-bar-wrap { position: relative; width: 100%; display: flex; justify-content: center; }
+.tab-logo { position: absolute; left: 0; top: 50%; transform: translateY(-50%); }
+@media (max-width: 640px) {
+  /* Into the page padding, so the 44px target clears the centred
+     tabs even at 320px. */
+  .tab-logo { left: calc(-1 * var(--space-3)); }
+}
+/* Map logo: desktop only, top-left pill above the options card. */
+.map-logo { display: none; }
 .error { color: var(--error-text); }
 .retry-btn {
   background: var(--accent); color: var(--white); border: none; border-radius: var(--radius-sm);
@@ -652,7 +692,11 @@ main.map-open > *:not(.map-mode) { display: none; }
 @media (min-width: 641px) {
   .map-controls { left: 0; right: 0; transform: none; }
   .options-btn { display: none; }
-  .map-options { position: fixed; top: var(--space-3); left: var(--space-3);
+  .map-logo { display: inline-flex; position: absolute; left: var(--space-3); top: 0;
+    pointer-events: auto; padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
+    background: color-mix(in srgb, var(--surface-inset) 92%, transparent);
+    border: 1px solid var(--border-strong); border-radius: var(--radius-control); }
+  .map-options { position: fixed; top: calc(var(--toggle-top) + 52px); left: var(--space-3);
     flex-direction: column; align-items: stretch; gap: var(--space-2);
     pointer-events: auto;
     background: color-mix(in srgb, var(--surface-2) 94%, transparent);

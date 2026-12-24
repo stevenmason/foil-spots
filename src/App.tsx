@@ -6,6 +6,7 @@ import Surf from './Surf';
 import Weather from './Weather';
 import BestSummary from './BestSummary';
 import HowToRead from './HowToRead';
+import Logo from './Logo';
 import { useForecast } from './useForecast';
 import { bestSummary, homePick } from './best-summary';
 import { light } from './scoring';
@@ -99,7 +100,7 @@ function Home() {
   }, [checkCount, unchecked.length]);
   return (
     <main>
-      <h1>Foil Spots</h1>
+      <h1 className="home-heading"><Logo className="home-logo" /></h1>
       <p className="current">Which runs are working, based on forecast wind, swell and tide — wind only on the lake.</p>
       <HowToRead />
       {ordered.map((loc) => (
@@ -124,8 +125,7 @@ function LocationPage({ location }: { location: LocationConfig }) {
   const lakeRuns = location.runs.filter((r) => r.area === 'lake').length;
   return (
     <main>
-      <p className="crumbs"><Link to="/">Foil Spots</Link> / {location.name}</p>
-      <h1>{location.name}</h1>
+      <div className="page-heading"><Logo /><h1>{location.name}</h1></div>
       <HowToRead />
       <BestSummary location={location} />
       <Link to={`/${location.slug}/downwind`} className="location-card">
@@ -272,8 +272,7 @@ function RouteChrome() {
 function NotFound() {
   return (
     <main>
-      <p className="crumbs"><Link to="/">Foil Spots</Link> / Not found</p>
-      <h1>Page not found</h1>
+      <div className="page-heading"><Logo /><h1>Page not found</h1></div>
       <p className="current">That link doesn't match a page here — it may be mistyped or from an older version.</p>
       {LOCATIONS.flatMap((loc) => [
         <Link key={`${loc.slug}-dw`} to={`/${loc.slug}/downwind`} className="location-card">

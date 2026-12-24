@@ -11,6 +11,7 @@ import { compass, tideKnown } from './conditions';
 import { fetchWindGrid } from './windgrid';
 import { useStoredState } from './hooks';
 import Tabs, { type TabItem } from './Tabs';
+import Logo from './Logo';
 import MapBoundary from './MapBoundary';
 import {
   MAP_SHOW_LABELS, downwindPopup, pumpPopup, surfPopup,
@@ -354,8 +355,11 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
         </Suspense>
       </MapBoundary>
       <div className="map-controls">
+        {/* Desktop-only logo, top-left above the options card; the
+            mobile map keeps just cog + tabs (Steven, 24 Dec 2026). */}
+        <Logo className="map-logo" />
         <div className="map-controls-row">
-          <Tabs items={tabItems} label="Views" />
+          <Tabs items={tabItems} label="Views" logo={false} />
           <button type="button" ref={optionsBtnRef} className="options-btn" aria-expanded={optionsOpen}
             aria-controls="map-options" aria-haspopup="true"
             aria-label={`Map options, showing ${MAP_SHOW_LABELS[show]}`}

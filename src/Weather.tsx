@@ -98,7 +98,7 @@ export default function Weather({ location }: { location: LocationConfig }) {
           )}
         </div>
         <h1>{location.name} weather</h1>
-        <p className="crumbs"><Link to="/">Foil Spots</Link> / <Link to={`/${location.slug}`}>{location.name}</Link> / Weather{fetchedAt && <> · updated {dayKey(fetchedAt) === dayKey(new Date()) ? clockFmt.format(fetchedAt) : `${dayFmt.format(fetchedAt)} ${clockFmt.format(fetchedAt)}`}</>}</p>
+        <p className="crumbs"><Link to={`/${location.slug}`}>{location.name}</Link> / Weather{fetchedAt && <> · updated {dayKey(fetchedAt) === dayKey(new Date()) ? clockFmt.format(fetchedAt) : `${dayFmt.format(fetchedAt)} ${clockFmt.format(fetchedAt)}`}</>}</p>
       </header>
 
       {error && (

@@ -183,7 +183,7 @@ export default function Downwind({ location }: { location: LocationConfig }) {
           <Tabs items={tabItems} label="Downwind views" />
         </div>
         <h1>{location.name} downwind</h1>
-        <p className="crumbs"><Link to="/">Foil Spots</Link> / <Link to={`/${location.slug}`}>{location.name}</Link> / Downwind{fetchedAt && <> · updated {dayKey(fetchedAt) === dayKey(new Date()) ? clockFmt.format(fetchedAt) : `${dayFmt.format(fetchedAt)} ${clockFmt.format(fetchedAt)}`}</>}</p>
+        <p className="crumbs"><Link to={`/${location.slug}`}>{location.name}</Link> / Downwind{fetchedAt && <> · updated {dayKey(fetchedAt) === dayKey(new Date()) ? clockFmt.format(fetchedAt) : `${dayFmt.format(fetchedAt)} ${clockFmt.format(fetchedAt)}`}</>}</p>
         {current && top && view === 'list' && (() => {
           // Verdict-led Runs (layout A): answer "is it on, where, when"
           // in one sentence, with the window's own conditions. Current
