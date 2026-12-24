@@ -702,10 +702,18 @@ main.map-open > *:not(.map-mode) { display: none; }
   background: var(--accent); color: var(--white); font-size: 0.95rem; cursor: pointer;
 }
 .timeline-main { flex: 1; min-width: 0; }
-.timeline-label { display: flex; flex-wrap: wrap; justify-content: space-between;
-  gap: var(--space-2-5); font-size: 0.88rem; line-height: 1.25; }
-.timeline-label strong { white-space: nowrap; }
-.timeline-label span { color: var(--muted); white-space: normal; min-width: 0; }
+/* One line, never wraps (Steven, 25 Dec 2026): wrapping jumped
+   the card ~26px taller mid-scrub. The readout is segmented so
+   only the place label ellipsizes on narrow phones; wind, tide
+   and night stay whole. */
+.timeline-label { display: flex; flex-wrap: nowrap; justify-content: space-between;
+  gap: var(--space-2); font-size: 0.88rem; line-height: 1.15; }
+.timeline-label strong { white-space: nowrap; flex: none; }
+.timeline-readout { display: flex; flex-wrap: nowrap; justify-content: flex-end;
+  color: var(--muted); min-width: 0; white-space: nowrap; }
+.timeline-readout > span { flex: none; }
+.timeline-readout .timeline-readout-label { flex: 0 1 auto; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; }
 .timeline input[type='range'] { width: 100%; accent-color: var(--green); height: 24px; margin: 0; cursor: pointer; }
 .timeline-days { display: flex; color: var(--muted-2); font-size: 0.72rem; line-height: 1.15; }
 .timeline-days span {
@@ -856,7 +864,14 @@ main.map-open > *:not(.map-mode) { display: none; }
   .map-options .segmented { display: flex; }
   .map-options .segmented button { flex: 1; }
   .timeline-label { font-size: 0.82rem; }
-  .timeline-label span { overflow: hidden; text-overflow: ellipsis; }
+  /* Reclaim a few px for the one-line readout: slimmer card
+     padding and play-button gap on phones. */
+  .timeline { gap: var(--space-2); padding: var(--space-1-5) var(--space-2-5); }
+  /* 320px: a step smaller so wind + tide + night fit whole beside
+     the compact day; only the place label ellipsizes. */
+  @media (max-width: 360px) {
+    .timeline-label { font-size: 0.78rem; gap: var(--space-1-5); }
+  }
 }
 
 /* Bigger strip tap targets on touch screens. */
