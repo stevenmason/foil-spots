@@ -60,7 +60,7 @@ export const RunCard = memo(function RunCard({ board, groups, open, onToggle, sh
   pillLabel: string;
   speedKmh: number;
   // True in the score sorts, where list order is the penalised
-  // score; false in Soonest/distance, whose order the penalty
+  // score; false in the distance sorts, whose order the penalty
   // doesn't decide (daylogic isScoreSort/accessNote).
   ranked: boolean;
   // False when the Harbour/Coast filter is active: the active filter
@@ -174,6 +174,7 @@ export const RunCard = memo(function RunCard({ board, groups, open, onToggle, sh
             At peak ({fmtDayLabel(peak.hour.time)} {fmtHour(peak.hour.time)}): direction{' '}
             {Math.round(peak.parts.direction)}, strength {Math.round(peak.parts.strength)}
             {run.area === 'lake' ? '' : run.area === 'coast' ? `, swell ${Math.round(peak.parts.swell)}` : `, tide ${Math.round(peak.parts.tide)}`} · gusts {Math.round(peak.hour.gustKn)} kn
+            {peak.hour.gustKn - peak.hour.windKn >= 8 ? ' (score uses sustained wind)' : ''}
             {run.area === 'coast' && <> · swell {ft(peakSwellM)} combined</>}
           </p>
         </div>

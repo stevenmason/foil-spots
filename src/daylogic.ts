@@ -29,7 +29,12 @@ export function bestWindow(hours: ScoredHour[], nowMs: number): Window {
 
 export interface RunBoard { run: Run; hours: ScoredHour[]; window: Window; now: ScoredHour }
 
-export type SortMode = 'overall' | 'today' | 'next2h' | 'distance-asc' | 'distance-desc' | 'soonest';
+// 'today' is the dynamic default (Best today, flipping to Best
+// tomorrow after sunset); 'tomorrow' is the explicit Best tomorrow
+// offered alongside it while today still has daylight (Steven,
+// 24 Dec 2026, replacing Soonest best window). After sunset the
+// two are the same question, so the UI shows only one option.
+export type SortMode = 'overall' | 'today' | 'tomorrow' | 'next2h' | 'distance-asc' | 'distance-desc';
 
 // Inconvenient-access runs (Matakana Island Jetty, Pink Buoy,
 // Te Puna → Pilot Bay, Entrance DW — Steven, 21 Dec 2026) rank as
@@ -42,12 +47,12 @@ export const INCONVENIENT_PENALTY = 20;
 export const rankScore = (run: Run, score: number) =>
   score - (run.inconvenient ? INCONVENIENT_PENALTY : 0);
 
-// Sorts whose list order is the penalised score. Soonest and the
-// distance sorts keep their chronological/distance primary key (the
+// Sorts whose list order is the penalised score. The distance
+// sorts keep their distance primary key (the
 // penalty is only their tie-break), so UI wording must not claim
 // "ranked −20" for the list order there.
 export const isScoreSort = (sort: SortMode) =>
-  sort === 'today' || sort === 'overall' || sort === 'next2h';
+  sort === 'today' || sort === 'tomorrow' || sort === 'overall' || sort === 'next2h';
 
 // The legible marker for the demotion, so a 99 pill sitting below a
 // 96 (or a verdict naming the 96) explains itself instead of reading
@@ -82,10 +87,10 @@ export function distanceKmValue(run: Run): number | null {
 }
 
 // The Runs list order for a sort mode. Every score-based sort
-// (Best today/tomorrow, Best overall, Best next 2 hours) ranks by
-// rankScore so the access penalty is consistent wherever the list
-// is answering "where should I go?"; Soonest stays chronological
-// and distance sorts stay by distance, with the penalised peak
+// (Best today, Best tomorrow, Best overall, Best next 2 hours)
+// ranks by rankScore so the access penalty is consistent wherever
+// the list is answering "where should I go?"; distance sorts stay
+// by distance, with the penalised peak
 // only as their tie-break. `day` is sortDay's board-wide decision.
 export function sortBoards(boards: RunBoard[], sort: SortMode, now: number, day: 'today' | 'tomorrow'): RunBoard[] {
   const byContext = (a: RunBoard, b: RunBoard) => {
@@ -100,6 +105,7 @@ export function sortBoards(boards: RunBoard[], sort: SortMode, now: number, day:
   const sorted = [...boards];
   switch (sort) {
     case 'today':
+    case 'tomorrow':
     case 'next2h': sorted.sort(byContext); break;
     case 'distance-asc':
     case 'distance-desc': sorted.sort((a, b) => {
@@ -110,8 +116,6 @@ export function sortBoards(boards: RunBoard[], sort: SortMode, now: number, day:
       if (da === null || db === null) return da === db ? byRankPeak(a, b) : da === null ? 1 : -1;
       return (sort === 'distance-asc' ? da - db : db - da) || byRankPeak(a, b);
     }); break;
-    case 'soonest': sorted.sort((a, b) =>
-      a.window.peak.hour.time.getTime() - b.window.peak.hour.time.getTime() || byRankPeak(a, b)); break;
     default: sorted.sort(byRankPeak);
   }
   return sorted;
@@ -137,12 +141,16 @@ export function sortDay(board: RunBoard[], now: number): 'today' | 'tomorrow' {
 // and pill so the two can never drift apart. Callers fall back to
 // the best-window peak, labelled "best".
 export function contextScore(b: RunBoard, sort: SortMode, now: number, day: 'today' | 'tomorrow' = 'today'): number | null {
-  if (sort !== 'today' && sort !== 'next2h') return null;
+  if (sort !== 'today' && sort !== 'tomorrow' && sort !== 'next2h') return null;
   const daylight = b.hours.filter((h) => h.hour.isDay && h.hour.time.getTime() + HOUR_MS > now);
   // The day is decided once for the whole board (sortDay) and passed
   // in, so every card ranks by the same day even if one source point
-  // has a data gap at the daylight boundary.
-  const key = day === 'today' ? dayKey(new Date(now)) : tomorrowKey(now);
+  // has a data gap at the daylight boundary. Explicit Best tomorrow
+  // always means tomorrow, whatever the board day is; after sunset
+  // it coincides with the dynamic 'today' sort, which is why the
+  // dropdown then offers only one of them.
+  const key = sort === 'tomorrow' || day === 'tomorrow'
+    ? tomorrowKey(now) : dayKey(new Date(now));
   const scores = (sort === 'next2h'
     ? daylight.filter((h) => h.hour.time.getTime() < now + 2 * HOUR_MS)
     : daylight.filter((h) => dayKey(h.hour.time) === key)

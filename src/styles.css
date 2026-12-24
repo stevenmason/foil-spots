@@ -7,13 +7,16 @@
   --text: #e8f0f5; --text-2: #cfe3ef; --muted: #9fc3d8; --muted-2: #7fa3b8;
   --accent: #1f6f8b; --accent-2: #4db6d6;
   --green: #2ecc71; --amber: #f5b041; --red: #e74c3c; --white: #fff;
-  /* Text links: the score green lightened for contrast on the dark
-     surfaces. One link language everywhere actionable (card detail,
-     verdict row, map popups, external); minor credit links in
-     footers/attribution stay muted (Steven, 22 Dec 2026). */
-  --link: color-mix(in srgb, var(--green) 82%, var(--white));
-  --link-hover: color-mix(in srgb, var(--green) 62%, var(--white));
-  --link-visited: color-mix(in srgb, var(--green) 68%, var(--muted));
+  /* Text links: score green desaturated toward the body text so
+     links sit quietly in the page (Steven, 24 Dec 2026: subtler,
+     no bold) — regular weight + a faint underline carries the
+     affordance, colour alone doesn't have to shout. Still ~9:1 on
+     the card surface. One link language everywhere actionable
+     (card detail, verdict row, map popups, external); minor credit
+     links in footers/attribution stay muted. */
+  --link: color-mix(in srgb, var(--green) 55%, var(--text-2));
+  --link-hover: color-mix(in srgb, var(--green) 72%, var(--white));
+  --link-visited: color-mix(in srgb, var(--green) 45%, var(--muted));
   /* Hourly strip cells sit a step back from the pill/verdict focal
      colours (same hues, mixed toward the card surface) so 14 strips
      don't shout over the ranking; legend swatches share these. */
@@ -36,8 +39,8 @@
 /* Base layout */
 * { box-sizing: border-box; }
 body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
-a { color: var(--link); text-underline-offset: 3px;
-  text-decoration-color: color-mix(in srgb, var(--link) 55%, transparent); }
+a { color: var(--link); text-underline-offset: 3px; text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, var(--link) 38%, transparent); }
 a:not(.location-card, .best-row):hover { color: var(--link-hover);
   text-decoration-color: currentColor; }
 a:not(.location-card, .best-row):visited { color: var(--link-visited); }
@@ -50,9 +53,11 @@ h1:focus { outline: none; }
 .crumbs { color: var(--muted-2); font-size: 0.8rem; margin: 0 0 var(--space-3); }
 .crumbs a { color: var(--muted); text-decoration: none; }
 .crumbs a:visited { color: var(--muted); }
-.crumbs a:hover { color: var(--link-hover); text-decoration: underline; }
+.crumbs a:hover { color: var(--link-hover); text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--link-hover) 55%, transparent); }
 footer { color: var(--muted-2); font-size: 0.8rem; margin: var(--space-2) 0; }
-footer a, footer a:visited { color: var(--muted); }
+footer a, footer a:visited { color: var(--muted);
+  text-decoration-color: color-mix(in srgb, var(--muted) 45%, transparent); }
 footer a:hover { color: var(--text-2); }
 .error { color: var(--error-text); }
 .retry-btn {
@@ -118,10 +123,7 @@ nav { display: flex; flex-wrap: wrap; gap: var(--space-2-5); justify-content: sp
   margin: var(--space-3) 0 0; padding-top: var(--space-2-5);
   border-top: 1px solid var(--border);
   font-size: 0.82rem; color: var(--muted-2); }
-.verdict-links a { color: var(--link); font-weight: 600; text-decoration: underline;
-  text-underline-offset: 3px; padding: var(--space-1) 0; }
-.verdict-links a:visited { color: var(--link-visited); }
-.verdict-links a:hover { color: var(--link-hover); }
+.verdict-links a { padding: var(--space-1) 0; }
 
 /* List options row: area filter + sort + ability, one desktop row.
    Filter group and sort select share one height at every width: the
@@ -248,7 +250,6 @@ button.cell.tip-current { outline: 2px solid var(--white); outline-offset: 0; op
    than downwind. */
 .detail p { margin: 0 0 var(--space-2); }
 .detail p:last-child { margin-bottom: 0; }
-.detail a { font-weight: 600; }
 .mini-map-wrap { position: relative; margin-bottom: var(--space-3); }
 .mini-map { height: 180px; border-radius: var(--radius-control); overflow: hidden;
   border: 1px solid var(--border); z-index: 0; }
@@ -385,8 +386,11 @@ a.best-row:hover { border-color: var(--border-hover); }
 .tide-circle svg { position: absolute; inset: 0; width: 48px; height: 48px; }
 .tide-wave { fill: color-mix(in srgb, var(--accent-2) 38%, transparent); }
 .tide-circle-arrow { position: relative; color: var(--text); font-size: 0.95rem; }
-.jump-link { background: none; border: none; padding: 0; font: inherit; font-weight: 700;
-  color: var(--link); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.jump-link { background: none; border: none; padding: 0; font: inherit;
+  color: var(--link); cursor: pointer; text-decoration: underline; text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, var(--link) 38%, transparent); }
+.jump-link:hover { color: var(--link-hover); text-decoration-color: currentColor; }
 /* Port harbour-conditions link centred at the foot of the live card. */
 .live-source { text-align: center; margin: var(--space-3) 0 var(--space-1); }
 .tide-times, .swell-detail { list-style: none; margin: 0; padding: 0; }
@@ -422,11 +426,9 @@ a.best-row:hover { border-color: var(--border-hover); }
 .live-row-muted strong { color: var(--muted-2); font-weight: 600; }
 .live-row-muted .live-row-icon { color: var(--muted-2); }
 .live-attrib { color: var(--muted-2); font-size: 0.8rem; margin: var(--space-3) 0 0; }
-.live-attrib a, .live-attrib a:visited { color: var(--muted); }
+.live-attrib a, .live-attrib a:visited { color: var(--muted);
+  text-decoration-color: color-mix(in srgb, var(--muted) 45%, transparent); }
 .live-attrib a:hover { color: var(--text-2); }
-.live-actions a { color: var(--link); font-weight: 600; }
-.live-actions a:visited { color: var(--link-visited); }
-.live-actions a:hover { color: var(--link-hover); }
 .live-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
 .live-skeleton { display: flex; flex-direction: column; gap: var(--space-2); }
 .live-skeleton span { display: block; height: 36px; border-radius: var(--radius-sm);
@@ -780,10 +782,12 @@ main.map-open > *:not(.map-mode) { display: none; }
    language as the verdict links. */
 .map-popup .tip-links { display: flex; align-items: center; gap: var(--space-2);
   margin: var(--space-2) 0 0; font-size: 0.85rem; color: var(--muted-2); }
-.leaflet-container .map-popup .tip-links a { color: var(--link); font-weight: 600;
-  text-decoration: underline; text-underline-offset: 3px; padding: var(--space-1) 0; }
+/* Colour/weight/underline come from the base link rule; Leaflet's
+   own popup link colour is beaten by this specificity. */
+.leaflet-container .map-popup .tip-links a { color: var(--link); padding: var(--space-1) 0; }
 .leaflet-container .map-popup .tip-links a:visited { color: var(--link-visited); }
-.leaflet-container .map-popup .tip-links a:hover { color: var(--link-hover); }
+.leaflet-container .map-popup .tip-links a:hover { color: var(--link-hover);
+  text-decoration-color: currentColor; }
 
 /* Surf pins are rounded squares, pump pins circles, so the two are
    tellable apart in the All view before any label is read. */
@@ -809,29 +813,79 @@ main.map-open > *:not(.map-mode) { display: none; }
 }
 
 /* First-visit how-to-read strip (home + location pages, dismiss
-   remembered): score scale in plain words before the shorthand. */
+   remembered): score scale in plain words before the shorthand.
+   Quieter than the content cards it sits above (Steven, 24 Dec
+   2026) — inset surface, plain border, muted body; the scale
+   chips carry the only colour. */
 .how-to-read {
   display: flex; gap: var(--space-2); align-items: flex-start;
-  background: var(--surface); border: 1px solid var(--border-strong);
+  background: var(--surface-2); border: 1px solid var(--border);
   border-radius: var(--radius); padding: var(--space-3) var(--space-4);
-  margin: var(--space-3) 0 var(--space-4); color: var(--text-2);
-  font-size: 0.9rem; line-height: 1.45;
+  margin: var(--space-3) 0 var(--space-4); color: var(--muted);
+  font-size: 0.88rem; line-height: 1.45;
 }
 .how-to-read-body { flex: 1; min-width: 0; }
 .how-to-read p { margin: 0; }
-.how-to-read .how-green { color: var(--green); font-weight: 700; }
-.how-to-read .how-amber { color: var(--amber); font-weight: 700; }
-.how-to-read .how-red { color: var(--red); font-weight: 700; }
-.how-to-read details { margin-top: var(--space-2); }
-.how-to-read summary { cursor: pointer; color: var(--link); font-weight: 600; min-height: 32px; }
-.how-to-read ul { margin: var(--space-1) 0 0; padding-left: 18px; }
-.how-to-read li { margin-bottom: var(--space-1); }
+.how-title {
+  color: var(--muted-2); font-size: 0.72rem; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.06em;
+}
+.how-lede { color: var(--text-2); margin-top: var(--space-1); }
+.how-scale {
+  display: flex; flex-wrap: wrap; gap: var(--space-1);
+  list-style: none; margin: var(--space-2) 0 0; padding: 0;
+}
+.how-scale li {
+  display: inline-flex; align-items: center; gap: var(--space-1-5);
+  background: var(--surface-inset); border: 1px solid var(--border);
+  border-radius: var(--radius-pill); padding: 2px var(--space-1-5);
+  color: var(--text-2); font-size: 0.78rem; white-space: nowrap;
+}
+.how-scale strong { font-weight: 600; }
+.how-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.how-dot.green { background: var(--green); }
+.how-dot.amber { background: var(--amber); }
+.how-dot.red { background: var(--red); }
+.how-units { color: var(--muted-2); }
+.how-to-read details {
+  margin-top: var(--space-1-5); border-top: 1px solid var(--border);
+  padding-top: var(--space-1);
+}
+.how-to-read summary {
+  display: flex; align-items: center; gap: var(--space-1-5);
+  cursor: pointer; color: var(--muted); font-size: 0.85rem;
+  min-height: 32px; list-style: none;
+  text-decoration: underline; text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, var(--muted) 40%, transparent);
+}
+.how-to-read summary::-webkit-details-marker { display: none; }
+.how-to-read summary::before {
+  content: '▸'; color: var(--muted-2); font-size: 0.75rem;
+  text-decoration: none;
+}
+.how-to-read details[open] summary::before { content: '▾'; }
+.how-to-read summary:hover { color: var(--text-2);
+  text-decoration-color: color-mix(in srgb, var(--text-2) 55%, transparent); }
+.how-defs { list-style: none; margin: var(--space-1) 0 var(--space-1-5); padding: 0; }
+.how-defs li { margin-bottom: var(--space-1-5); }
+.how-defs li:last-child { margin-bottom: 0; }
+.how-term { color: var(--text-2); font-weight: 600; }
 .how-to-read-dismiss {
-  flex: none; width: 36px; height: 36px; border-radius: 50%;
-  background: none; border: 1px solid var(--border-strong);
-  color: var(--muted); font-size: 1.1rem; line-height: 1; cursor: pointer;
+  flex: none; width: 32px; height: 32px; border-radius: 50%;
+  background: none; border: 1px solid var(--border);
+  color: var(--muted-2); font-size: 1rem; line-height: 1; cursor: pointer;
 }
 .how-to-read-dismiss:hover { color: var(--text); border-color: var(--border-hover); }
+@media (min-width: 1024px) {
+  /* Wide screens have room for title, lede and scale on one line;
+     stacking them made the strip half again as tall as before. */
+  .how-to-read-body { display: flex; flex-wrap: wrap; align-items: center;
+    column-gap: var(--space-4); }
+  .how-lede { margin-top: 0; }
+  .how-scale { margin-top: 0; }
+  .how-to-read details { flex-basis: 100%; }
+}
 
 /* Home condition pills + remembered location. */
 .last-visited {

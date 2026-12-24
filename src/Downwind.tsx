@@ -164,6 +164,12 @@ export default function Downwind({ location }: { location: LocationConfig }) {
   // Label for the default sort + its pills: Best today while daylight
   // remains, Best tomorrow after (same helper the ranking uses).
   const sortDayLabel = verdictDay;
+  // After sunset Best today has flipped to Best tomorrow, so the
+  // explicit Best tomorrow option would duplicate it: show only
+  // one. A stored/shared 'tomorrow' then selects that single
+  // option (identical ranking) and reappears as its own option
+  // next morning.
+  const selectSort = sortDayLabel === 'tomorrow' && sort === 'tomorrow' ? 'today' : sort;
   const tabItems = [
     { id: 'runs', label: 'Runs', to: tabHref('list'), active: view === 'list', onClick: () => setStoredView('list') },
     { id: 'weather', label: 'Weather', to: `/${location.slug}/weather`, active: false },
@@ -198,7 +204,13 @@ export default function Downwind({ location }: { location: LocationConfig }) {
                     : v.run.area === 'coast'
                     ? ` · swell ${ft(Math.sqrt(v.hour.swells.reduce((a, c) => a + c.heightM ** 2, 0)))}`
                     : tideKnown(v.hour) ? ` on the ${v.hour.tide} tide` : ''}
-                  {v.hour.gustKn - v.hour.windKn >= 8 ? ` · gusts ${Math.round(v.hour.gustKn)} kn (score uses sustained wind)` : ''}
+                  {/* Gust number stays (safety-relevant when it's
+                      gusty); the "score uses sustained wind" caveat
+                      lives in the expanded card's peak breakdown —
+                      in the verdict it was parenthetical clutter in
+                      the highest-value line on the page, and surf/
+                      pump verdicts never carried it. */}
+                  {v.hour.gustKn - v.hour.windKn >= 8 ? ` · gusts ${Math.round(v.hour.gustKn)} kn` : ''}
                   {/* Verdict/second are always rankScore-ordered, so
                       the marker always claims the −20 here: it
                       explains a second window outscoring the verdict,
@@ -237,12 +249,12 @@ export default function Downwind({ location }: { location: LocationConfig }) {
             ...(location.runs.some((r) => r.area === 'lake') ? ['lake'] : []),
           ] as readonly ('all' | 'harbour' | 'coast' | 'lake')[])} value={filter} onChange={(v) => startTransition(() => setFilter(v))} label="Area filter" />
           <label className="sort-label"><span className="sort-word">Sort</span>
-            <select className="sort-select" value={sort} aria-label="Sort runs"
+            <select className="sort-select" value={selectSort} aria-label="Sort runs"
               onChange={(e) => startTransition(() => setSort(e.target.value as typeof sort))}>
               <option value="today">Best {sortDayLabel}</option>
+              {sortDayLabel === 'today' && <option value="tomorrow">Best tomorrow</option>}
               <option value="overall">Best overall</option>
               <option value="next2h">Best next 2 hours</option>
-              <option value="soonest">Soonest best window</option>
               <option value="distance-asc">Distance: shortest first</option>
               <option value="distance-desc">Distance: longest first</option>
             </select>
@@ -332,7 +344,7 @@ export default function Downwind({ location }: { location: LocationConfig }) {
                     open={openId === b.run.id} onToggle={toggleCard}
                     showTip={showTip} moveTip={moveTip} hideTipSoon={hideTipSoon} hideTipOnBlur={hideTipOnBlur}
                     pillScore={cs ?? b.window.peak.score}
-                    pillLabel={cs === null ? 'best' : sort === 'today' ? sortDayLabel : 'next 2h'} speedKmh={speedKmh}
+                    pillLabel={cs === null ? 'best' : sort === 'today' ? sortDayLabel : sort === 'tomorrow' ? 'tomorrow' : 'next 2h'} speedKmh={speedKmh}
                     ranked={isScoreSort(sort)} showArea={filter === 'all'} />
                 );
               })}

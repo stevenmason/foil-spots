@@ -37,6 +37,14 @@ export function useDownwindNav(dataReady: boolean, runs: Run[], hasSwell = true)
     if (localStorage.getItem('foil-spots:sort') === 'distance') {
       localStorage.setItem('foil-spots:sort', 'distance-asc');
     }
+    // Soonest best window was retired for Best tomorrow (Steven,
+    // 24 Dec 2026): a stored 'soonest' migrates to the default
+    // rather than silently keeping a sort that no longer exists.
+    // A shared ?sort=soonest link likewise falls back to the
+    // default below and canonicalises out of the URL.
+    if (localStorage.getItem('foil-spots:sort') === 'soonest') {
+      localStorage.setItem('foil-spots:sort', DEFAULT_SORT);
+    }
     // One-time migration to the today/tomorrow default (Steven,
     // 20 Dec 2026): a stored 'overall' was the old default, written
     // whenever the dropdown was touched, so it can't be told apart
@@ -53,7 +61,7 @@ export function useDownwindNav(dataReady: boolean, runs: Run[], hasSwell = true)
   // Initial value is only for new users (no stored pref); an existing
   // stored choice is respected (post-migration above).
   const [storedSort, setStoredSort] = useStoredState<SortMode>(
-    'foil-spots:sort', DEFAULT_SORT, ['overall', 'today', 'next2h', 'distance-asc', 'distance-desc', 'soonest']);
+    'foil-spots:sort', DEFAULT_SORT, ['overall', 'today', 'tomorrow', 'next2h', 'distance-asc', 'distance-desc']);
   const [storedView, setStoredView] = useStoredState<'list' | 'map'>('foil-spots:view', 'list', ['list', 'map']);
   const [storedLayer, setStoredLayer] = useStoredState<'wind' | 'swell' | 'off'>('foil-spots:layer', 'wind', ['wind', 'swell', 'off']);
 
@@ -72,7 +80,7 @@ export function useDownwindNav(dataReady: boolean, runs: Run[], hasSwell = true)
   const seed = !booted && searchParams.toString() === '';
   const view = param('view', ['list', 'map'] as const) ?? (seed ? storedView : 'list');
   const rawFilter = param('filter', ['all', 'harbour', 'coast', 'lake'] as const) ?? (seed ? storedFilter : 'all');
-  const sort = param('sort', ['overall', 'today', 'next2h', 'distance-asc', 'distance-desc', 'soonest'] as const) ?? (seed ? storedSort : DEFAULT_SORT);
+  const sort = param('sort', ['overall', 'today', 'tomorrow', 'next2h', 'distance-asc', 'distance-desc'] as const) ?? (seed ? storedSort : DEFAULT_SORT);
   // Animation layer is the exception to seed-only-on-clean-URL: it
   // is a personal map preference shared by the unified map's three
   // disciplines, and surf/pump already apply the remembered choice

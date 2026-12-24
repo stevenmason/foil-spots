@@ -62,6 +62,14 @@ describe('contextScore', () => {
     expect(contextScore(b, 'today', now, 'tomorrow')).toBe(92);
   });
 
+  it('explicit tomorrow ranks by tomorrow even while today remains', () => {
+    expect(contextScore(b, 'tomorrow', now, 'today')).toBe(92);
+    // After sunset it coincides with the dynamic today sort — the
+    // dropdown then shows a single Best tomorrow option.
+    expect(contextScore(b, 'tomorrow', now, 'tomorrow'))
+      .toBe(contextScore(b, 'today', now, 'tomorrow'));
+  });
+
   it('next2h only looks two hours ahead', () => {
     expect(contextScore(b, 'next2h', now)).toBe(75); // 1pm + 2pm hours, not 4pm
   });
@@ -181,7 +189,7 @@ describe('inconvenient-access ranking penalty', () => {
   });
 
   it('inconvenient 90 ranks below convenient 75, above convenient 69', () => {
-    for (const sort of ['overall', 'today', 'next2h'] as const) {
+    for (const sort of ['overall', 'today', 'tomorrow', 'next2h'] as const) {
       expect(order([boardFor(jetty, 90), boardFor(RUNS[0], 75)], sort))
         .toEqual([RUNS[0].id, jetty.id]);
       expect(order([boardFor(RUNS[0], 69), boardFor(jetty, 90)], sort))
@@ -192,7 +200,18 @@ describe('inconvenient-access ranking penalty', () => {
       .toEqual([jetty.id, RUNS[0].id]);
   });
 
-  it('distance sorts stay by distance; soonest stays chronological', () => {
+  it('tomorrow sort orders by tomorrow, not today', () => {
+    const mk = (run: typeof RUNS[number], today: number, tomorrow: number): RunBoard => {
+      const hours = [makeScored(nzTime(0, 14), today), makeScored(nzTime(1, 11), tomorrow)];
+      return { run, hours, window: { start: hours[0], end: hours[0], peak: hours[0] }, now: hours[0] };
+    };
+    const a = mk(RUNS[0], 95, 50); // best today, poor tomorrow
+    const b = mk(RUNS[1], 50, 95); // poor today, best tomorrow
+    expect(order([a, b], 'today')).toEqual([a.run.id, b.run.id]);
+    expect(order([a, b], 'tomorrow')).toEqual([b.run.id, a.run.id]);
+  });
+
+  it('distance sorts stay by distance', () => {
     // Te Puna (10 km, inconvenient) vs Sulphur Point (1.2 km):
     // shortest-first is unchanged by the penalty even at 99 vs 50.
     const tePuna = RUNS.find((r) => r.id === 'te-puna')!;
@@ -203,13 +222,13 @@ describe('inconvenient-access ranking penalty', () => {
   });
 
   it('accessNote only claims ranked −20 where the penalty orders the list', () => {
-    // Score sorts are rankScore-ordered; Soonest/distance keep their
+    // Score sorts are rankScore-ordered; distance keeps its
     // primary key, so the marker there must not claim the −20.
-    for (const sort of ['today', 'overall', 'next2h'] as const) {
+    for (const sort of ['today', 'tomorrow', 'overall', 'next2h'] as const) {
       expect(isScoreSort(sort)).toBe(true);
       expect(accessNote(jetty, isScoreSort(sort))).toBe('hard access · ranked −20');
     }
-    for (const sort of ['soonest', 'distance-asc', 'distance-desc'] as const) {
+    for (const sort of ['distance-asc', 'distance-desc'] as const) {
       expect(isScoreSort(sort)).toBe(false);
       expect(accessNote(jetty, isScoreSort(sort))).toBe('hard access');
     }

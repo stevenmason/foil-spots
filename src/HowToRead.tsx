@@ -20,19 +20,22 @@ export default function HowToRead() {
   return (
     <section className="how-to-read" aria-label="How to read the scores">
       <div className="how-to-read-body">
-        <p>
-          <strong>How to read this:</strong> each score is 0–100 for the best
-          daylight window — <span className="how-green">70+ On</span>,{' '}
-          <span className="how-amber">40–69 Marginal</span>,{' '}
-          <span className="how-red">under 40 Off</span>. Wind is in knots
-          (kn); swell height in feet (ft).
+        <p className="how-title">How to read this</p>
+        <p className="how-lede">
+          Score = best daylight window, 0–100.{' '}
+          <span className="how-units">Wind in knots (kn) · swell in feet (ft).</span>
         </p>
+        <ul className="how-scale">
+          <li><span className="how-dot green" aria-hidden="true" /><strong>70+</strong> On</li>
+          <li><span className="how-dot amber" aria-hidden="true" /><strong>40–69</strong> Marginal</li>
+          <li><span className="how-dot red" aria-hidden="true" /><strong>&lt;40</strong> Off</li>
+        </ul>
         <details>
-          <summary>What do beta, unconfirmed and hard access mean?</summary>
-          <ul>
-            <li><strong>Beta</strong> — early estimates, still being tuned against real sessions.</li>
-            <li><strong>Unconfirmed run</strong> — inferred from launch guides and geography, not a logged local run. Check the launch, line and landing locally first.</li>
-            <li><strong>Hard access · ranked 60</strong> — awkward to reach, so it ranks as if 20 points lower; the score shown is still its actual score.</li>
+          <summary>Beta, unconfirmed &amp; hard access?</summary>
+          <ul className="how-defs">
+            <li><span className="how-term">Beta</span> — early estimates, still being tuned against real sessions.</li>
+            <li><span className="how-term">Unconfirmed run</span> — inferred from launch guides and geography, not a logged local run. Check the launch, line and landing locally first.</li>
+            <li><span className="how-term">Hard access · ranked 60</span> — awkward to reach, so it ranks as if 20 points lower; the score shown is still its actual score.</li>
           </ul>
         </details>
       </div>
