@@ -14,7 +14,7 @@ import Tabs, { type TabItem } from './Tabs';
 import Logo from './Logo';
 import MapBoundary from './MapBoundary';
 import {
-  MAP_SHOW_LABELS, downwindPopup, pumpPopup, surfPopup,
+  MAP_SHOW_LABELS, downwindPopup, mapReadoutTide, pumpPopup, surfPopup,
   type MapDiscipline, type MapShow,
 } from './map-content';
 
@@ -90,8 +90,13 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
   // No pump/surf spots at this location (Wellington pump, Taupō
   // both): a shared ?show=pump/surf link falls back to the arrival
   // discipline, canonicalised below.
+  // 'all' with neither surf nor pump spots (Coromandel, Taupō,
+  // Queenstown) shows the identical runs minus their labels, so
+  // it falls back too and the Show control is hidden below.
   const show = (rawShow === 'pump' && location.pumpSpots.length === 0)
-    || (rawShow === 'surf' && location.surfSpots.length === 0) ? discipline : rawShow;
+    || (rawShow === 'surf' && location.surfSpots.length === 0)
+    || (rawShow === 'all' && location.surfSpots.length === 0 && location.pumpSpots.length === 0)
+    ? discipline : rawShow;
   const setShow = (v: MapShow) => writeParams({ show: v === discipline ? null : v });
 
   const [storedLayer, setStoredLayer] = useStoredState<Layer>(
@@ -116,7 +121,9 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
     ...(location.runs.some((r) => r.area === 'lake') ? ['lake'] : []),
   ] as readonly Area[]);
   const rawArea = areaProp ?? param('filter', ['all', 'harbour', 'coast', 'lake'] as const) ?? 'all';
-  const area = areaOptions.includes(rawArea) ? rawArea : 'all';
+  // Single-area location: nothing to filter (see useDownwindNav),
+  // so a stored/URL area reads as all and canonicalises out below.
+  const area = areaOptions.length > 2 && areaOptions.includes(rawArea) ? rawArea : 'all';
   const setArea = (v: Area) => {
     if (onArea) { onArea(v); return; }
     writeParams({ filter: v === 'all' ? null : v });
@@ -129,7 +136,8 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
     if (searchParams.has('show') && (param('show', ['downwind', 'surf', 'pump', 'all'] as const) === null
       || searchParams.get('show') === discipline
       || (searchParams.get('show') === 'pump' && location.pumpSpots.length === 0)
-      || (searchParams.get('show') === 'surf' && location.surfSpots.length === 0))) updates.show = null;
+      || (searchParams.get('show') === 'surf' && location.surfSpots.length === 0)
+      || (searchParams.get('show') === 'all' && location.surfSpots.length === 0 && location.pumpSpots.length === 0))) updates.show = null;
     if (searchParams.has('layer')
       && (param('layer', ['wind', 'swell', 'off'] as const) === null
         || (!location.tideStation && searchParams.get('layer') === 'swell'))) updates.layer = null;
@@ -141,6 +149,7 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
     if (!areaProp && searchParams.has('filter')
       && (param('filter', ['all', 'harbour', 'coast', 'lake'] as const) === null
         || searchParams.get('filter') === 'all'
+        || areaOptions.length <= 2
         || !areaOptions.includes(searchParams.get('filter') as Area))) updates.filter = null;
     if (Object.keys(updates).length) writeParams(updates);
     // writeParams/param are recreated per render; the params are the input.
@@ -336,9 +345,7 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
   // A lake has no tide to read out: Auckland's only pump spot is
   // Lake Pupuke (tideWeight 0), and "20 kn W · tide outgoing" above
   // its pin contradicted the popup's "No tide or current (lake)".
-  const readoutTide = !!location.tideStation && !(show === 'pump'
-    && location.pumpSpots.length > 0
-    && location.pumpSpots.every((s) => s.tideWeight === 0));
+  const readoutTide = mapReadoutTide(location, show, area);
   // Compact timeline readout (Steven, 25 Dec 2026): the full
   // "Tomorrow 10pm / 18 kn NNW · tide outgoing · night" wrapped
   // under the day on phones, and the 10px row gap made the card
@@ -408,6 +415,7 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
           </button>
         </div>
         <div id="map-options" className={`map-options${optionsOpen ? ' open' : ''}`} aria-label="Map options">
+          {(location.surfSpots.length > 0 || location.pumpSpots.length > 0) && (<>
           <span className="map-options-label">Show</span>
           <Segmented options={(['downwind',
               ...(location.surfSpots.length ? ['surf'] : []),
@@ -415,6 +423,7 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
               'all']) as readonly MapShow[]} value={show}
             onChange={(v) => startTransition(() => setShow(v))}
             label="Spots to show" labels={MAP_SHOW_LABELS} />
+          </>)}
           {(show === 'downwind' || show === 'all') && areaOptions.length > 2 && (
             <>
               <span className="map-options-label">Downwind area</span>

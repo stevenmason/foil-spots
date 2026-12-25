@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { downwindPopup, downwindWhy, pumpIdealText, pumpPopup, pumpTideTiming, surfPopup } from './map-content';
+import { downwindPopup, downwindWhy, mapReadoutTide, pumpIdealText, pumpPopup, pumpTideTiming, surfPopup } from './map-content';
+import { LOCATIONS } from './locations';
 import { RUNS, TAUPO_RUNS } from './runs';
 import { scoreRun } from './scoring';
 import { SPOTS, AUCKLAND_PUMP_SPOTS } from './pump-scoring';
@@ -197,5 +198,27 @@ describe('lake run popup (Taupō)', () => {
     const loggedHtml = downwindPopup(logged, scoreRun(logged, hour), 'taupo');
     expect(loggedHtml).toContain('Logged run on race.downwind.app');
     expect(loggedHtml).not.toContain('unconfirmed');
+  });
+});
+
+describe('map timeline tide readout', () => {
+  const loc = (slug: string) => LOCATIONS.find((l) => l.slug === slug)!;
+  it('never names tide over coast-only runs (Coromandel, coast filter)', () => {
+    expect(mapReadoutTide(loc('coromandel'), 'downwind', 'all')).toBe(false);
+    expect(mapReadoutTide(loc('coromandel'), 'all', 'all')).toBe(false);
+    expect(mapReadoutTide(loc('tauranga'), 'downwind', 'coast')).toBe(false);
+  });
+  it('names tide where something shown is tide-scored', () => {
+    expect(mapReadoutTide(loc('tauranga'), 'downwind', 'all')).toBe(true);
+    expect(mapReadoutTide(loc('tauranga'), 'downwind', 'harbour')).toBe(true);
+    expect(mapReadoutTide(loc('wellington'), 'downwind', 'all')).toBe(true);
+    expect(mapReadoutTide(loc('tauranga'), 'surf', 'all')).toBe(true);
+    expect(mapReadoutTide(loc('tauranga'), 'pump', 'all')).toBe(true);
+    expect(mapReadoutTide(loc('tauranga'), 'all', 'coast')).toBe(true); // surf/pump still shown
+  });
+  it('no tide at lakes or the lake pump spot', () => {
+    expect(mapReadoutTide(loc('taupo'), 'downwind', 'all')).toBe(false);
+    expect(mapReadoutTide(loc('queenstown'), 'downwind', 'all')).toBe(false);
+    expect(mapReadoutTide(loc('auckland'), 'pump', 'all')).toBe(false);
   });
 });

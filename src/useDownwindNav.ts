@@ -104,7 +104,14 @@ export function useDownwindNav(dataReady: boolean, runs: Run[], hasSwell = true)
   // in Wellington, all harbour) falls back to all rather than an
   // empty list.
   const areaExists = rawFilter === 'all' || runs.some((r) => r.area === rawFilter);
-  const filter = !areaExists || (openRun && rawFilter !== 'all' && openRun.area !== rawFilter)
+  // A single-area location (Coromandel all coast, Wellington all
+  // harbour, the lakes) has nothing to filter: effective filter is
+  // always all, so a stored/URL area pref canonicalises out instead
+  // of silently changing card meta with no control to change it
+  // back (the list hides the segmented control there). The stored
+  // pref itself is untouched for locations it belongs to.
+  const singleArea = new Set(runs.map((r) => r.area)).size <= 1;
+  const filter = singleArea || !areaExists || (openRun && rawFilter !== 'all' && openRun.area !== rawFilter)
     ? 'all' : rawFilter;
 
   // Write state changes to the URL; null removes the param (defaults

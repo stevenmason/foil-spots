@@ -11,7 +11,7 @@ import { useForecast } from './useForecast';
 import { bestSummary, homePick } from './best-summary';
 import { light } from './scoring';
 import { verdictWord } from './verdict';
-import { LOCATIONS, type LocationConfig } from './locations';
+import { LOCATIONS, runAreaLabel, type LocationConfig } from './locations';
 
 // Structure:
 //   /                      locations list
@@ -57,7 +57,7 @@ function HomeRow({ loc, remembered, check }: {
   return (
     <Link to={`/${loc.slug}`} className="location-card"
       aria-label={showPick
-        ? `${loc.name}${remembered ? ', last visited' : ''}. Best ${summary!.day}: ${pick.discipline}, ${pick.name}, score ${pick.score} (${verdictWord(pick.score)}), ${pick.when}.`
+        ? `${loc.name}${remembered ? ', last visited' : ''}. Best ${summary!.day}: ${pick.discipline}, ${pick.name}, score ${pick.score} (${verdictWord(pick.score)}), ${pick.when}${pick.note ? `, ${pick.note}` : ''}.`
         : undefined}>
       <span className="name">
         {loc.name}
@@ -66,6 +66,11 @@ function HomeRow({ loc, remembered, check }: {
         {showPick && (
           <span className="meta home-pick">
             Best {summary!.day}: {pick.discipline} · {pick.name} · {pick.when}
+            {/* Unconfirmed / hard-access marker, as the verdict and
+                Best today carry it: the home pill is where a
+                remembered Coromandel pick first appears, and it
+                dropped the label (25 Dec 2026 QA). */}
+            {pick.note && <> · <span className="unconfirmed-note">{pick.note}</span></>}
           </span>
         )}
         {!showPick && (remembered || check) && forecast.isFetching && (
@@ -127,12 +132,10 @@ function LocationPage({ location }: { location: LocationConfig }) {
   const coastRuns = location.runs.filter((r) => r.area === 'coast').length;
   const harbourRuns = location.runs.filter((r) => r.area === 'harbour').length;
   const lakeRuns = location.runs.filter((r) => r.area === 'lake').length;
-  // Label from the areas actually present: Coromandel is all
-  // coast (no harbour runs, tide ignored in scoring), which the
-  // old coastRuns-implies-harbour-and-tide wording misnamed.
-  const areaLabel = lakeRuns ? 'lake'
-    : harbourRuns && coastRuns ? 'harbour & coast'
-    : coastRuns ? 'coast' : 'harbour';
+  // Label from the areas actually present (runAreaLabel, shared
+  // with NotFound): Coromandel is all coast, no harbour runs and
+  // tide ignored in scoring.
+  const areaLabel = runAreaLabel(location.runs);
   const scoringLabel = lakeRuns ? 'wind scoring — no tide or ocean swell'
     : harbourRuns && coastRuns ? 'wind, swell and tide scoring'
     : coastRuns ? 'wind and swell scoring' : 'wind and tide scoring';
@@ -236,7 +239,15 @@ function RouteChrome() {
 
   useEffect(() => {
     const loc = LOCATIONS.find((l) => pathname === `/${l.slug}` || pathname.startsWith(`/${l.slug}/`));
-    if (loc) {
+    // Only a route that exists remembers the location: a bogus
+    // subpath (#/coromandel/surf-foil, NotFound) must not promote
+    // that location to home's first, live-fetched row.
+    const knownRoute = loc && (pathname === `/${loc.slug}`
+      || pathname === `/${loc.slug}/downwind`
+      || pathname === `/${loc.slug}/weather`
+      || (pathname === `/${loc.slug}/surf-foil` && loc.surfSpots.length > 0)
+      || (pathname === `/${loc.slug}/dock-start` && loc.pumpSpots.length > 0));
+    if (knownRoute) {
       try { localStorage.setItem(LAST_LOCATION_KEY, loc.slug); } catch { /* private mode */ }
     }
     const view = new URLSearchParams(search).get('view');
@@ -289,7 +300,7 @@ function NotFound() {
       <p className="current">That link doesn't match a page here — it may be mistyped or from an older version.</p>
       {LOCATIONS.flatMap((loc) => [
         <Link key={`${loc.slug}-dw`} to={`/${loc.slug}/downwind`} className="location-card">
-          <span className="name">{loc.name} Downwind<span className="meta">{loc.runs.some((r) => r.area === 'lake') ? 'Lake runs' : loc.runs.some((r) => r.area === 'coast') ? 'Harbour & coast runs' : 'Harbour runs'}</span></span>
+          <span className="name">{loc.name} Downwind<span className="meta">{runAreaLabel(loc.runs).replace(/^./, (c) => c.toUpperCase())} runs</span></span>
           <span className="chevron" aria-hidden>›</span>
         </Link>,
         ...(loc.surfSpots.length > 0 ? [

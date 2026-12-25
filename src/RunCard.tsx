@@ -182,7 +182,7 @@ export const RunCard = memo(function RunCard({ board, groups, open, onToggle, sh
               // Windows may run past 360 (350–380 = 350–20), but an
               // exact 360 should stay 360, not collapse to 0.
               const deg = (d: number) => (d === 360 ? 360 : d % 360);
-              return `${v.label ? v.label + ': ' : ''}wind ${deg(v.windMin)}–${deg(v.windMax)}° (best ${deg(v.windOptMin)}–${deg(v.windOptMax)}°), ${v.minWindKn}+ kn${run.area === 'lake' ? '' : `, tide ${v.tide}${v.tideOffsetH ? ` ~${v.tideOffsetH}h after ${v.tide === 'incoming' ? 'low' : 'high'}` : ''}`}`;
+              return `${v.label ? v.label + ': ' : ''}wind ${deg(v.windMin)}–${deg(v.windMax)}° (best ${deg(v.windOptMin)}–${deg(v.windOptMax)}°), ${v.minWindKn}+ kn${run.area !== 'harbour' ? '' : `, tide ${v.tide}${v.tideOffsetH ? ` ~${v.tideOffsetH}h after ${v.tide === 'incoming' ? 'low' : 'high'}` : ''}`}`;
             }).join(' · ')}
           </p>
           <p>

@@ -80,8 +80,28 @@ export interface LocationConfig {
   // pins coverage + spacing so this cannot silently coarsen.
   windGridLats: number[];
   windGridLons: number[];
+  // Open-Meteo cell_selection for the particle grid. Default
+  // ('land') drags near-coast grid points onto inland cells;
+  // Coromandel's grid columns at 175.85/175.95 mostly snapped to
+  // the same land cells (up to 250 m), so particles over the runs
+  // showed land-sheltered wind ~20% slower than the ocean column
+  // (25 Dec 2026 QA, one batched check). 'sea' snaps them to the
+  // nearest ocean cell instead. Never set at a lake — the nearest
+  // sea cell is the actual ocean.
+  windGridCellSelection?: 'sea';
   // Approximate water polygon clipping the swell wavefronts.
   swellMask: [number, number][];
+}
+
+// Area wording from the areas actually present, shared by the
+// location page and the NotFound list so the two cannot drift:
+// Coromandel is all coast, which a coast-implies-harbour shortcut
+// misnamed "harbour & coast" on one of them (25 Dec 2026 QA).
+export function runAreaLabel(runs: Run[]): string {
+  const has = (a: Run['area']) => runs.some((r) => r.area === a);
+  return has('lake') ? 'lake'
+    : has('harbour') && has('coast') ? 'harbour & coast'
+    : has('coast') ? 'coast' : 'harbour';
 }
 
 export const TAURANGA: LocationConfig = {
@@ -254,10 +274,11 @@ export const COROMANDEL: LocationConfig = {
   harbourPoint: { lat: -37.15, lon: 176.05 },
   coastPoint: { lat: -37.15, lon: 176.05 },
   // Tairua/Pāuanui/Whangamatā are LINZ secondary ports worked
-  // from Tauranga (standard port); their high waters sit within
-  // about 10 minutes of Tauranga's (checked 25 Dec 2026), and
-  // coast-run scoring ignores tide, so the Tauranga harmonic
-  // series is shown with that caveat in the Weather footer.
+  // from Tauranga (standard port); high waters sit within about
+  // 10 minutes of Tauranga's, low waters up to ~18 minutes later
+  // at the Tairua end (checked 25 Dec 2026), and coast-run
+  // scoring ignores tide, so the Tauranga harmonic series is
+  // shown with that caveat in the Weather footer.
   tideStation: 'tauranga',
   tideHatM: 2.2,
   runs: COROMANDEL_RUNS,
@@ -266,10 +287,11 @@ export const COROMANDEL: LocationConfig = {
   surfSpots: [],
   pumpSpots: [],
   downwindNote: 'Scores are beta estimates — the long Tairua lines and Onemana → Whangamatā are logged runs, runs labelled unconfirmed are inferred segments between the beaches; tune them against your sessions.',
-  weatherSeriesNote: 'Tide is the Tauranga standard-port series; Tairua, Pāuanui and Whangamatā are LINZ secondary ports whose tide times sit within about 10 minutes of it.',
+  weatherSeriesNote: 'Tide is the Tauranga standard-port series; Tairua, Pāuanui and Whangamatā are LINZ secondary ports — high water within about 10 minutes of Tauranga\'s, low water up to about 18 minutes later at the Tairua end — and the heights shown are Tauranga\'s, so treat them as approximate here.',
   mapCentre: [-37.14, 175.92],
   windGridLats: [-36.95, -37.05, -37.15, -37.25, -37.35],
   windGridLons: [175.85, 175.95, 176.05],
+  windGridCellSelection: 'sea',
   // Rough water outline: Pacific east of the Tairua–Whiritoa coast.
   swellMask: [
     [-36.85, 175.95], [-36.85, 176.40], [-37.50, 176.40], [-37.50, 176.00],

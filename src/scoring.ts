@@ -12,10 +12,11 @@ export interface ScoredHour {
   parts: { direction: number; strength: number; tide: number; swell: number };
 }
 
-// Angular distance handling windows that wrap past 360 (windMax may exceed 360).
+// Angular distance handling windows that wrap past 360 (windMax may
+// exceed 360, and a reverse window can sit wholly past it).
 function inWindow(dir: number, min: number, max: number): number {
   // returns degrees outside window (0 = inside)
-  const candidates = [dir, dir + 360, dir - 360];
+  const candidates = [dir, dir + 360, dir - 360, dir + 720, dir - 720];
   let best = Infinity;
   for (const d of candidates) {
     if (d >= min && d <= max) return 0;

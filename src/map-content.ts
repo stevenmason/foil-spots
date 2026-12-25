@@ -34,6 +34,26 @@ export const MAP_SHOW_LABELS: Record<MapShow, string> = {
   downwind: 'Downwind', surf: 'Surf', pump: 'Pump', all: 'All',
 };
 
+// Whether the map timeline readout names the tide: only when
+// something on screen is tide-scored. Coast runs ignore tide (the
+// verdict/popup rule), so an all-coast location (Coromandel) or a
+// coast-only area filter must not read "tide falling" over runs
+// whose popups deliberately omit it; a lake pump spot
+// (tideWeight 0) likewise. Surf spots are tide-scored.
+export function mapReadoutTide(
+  loc: { tideStation: unknown; runs: { area: string }[];
+    surfSpots: unknown[]; pumpSpots: { tideWeight: number }[] },
+  show: MapShow, area: string,
+): boolean {
+  if (!loc.tideStation) return false;
+  const runsShown = (show === 'downwind' || show === 'all')
+    && loc.runs.some((r) => r.area === 'harbour' && (area === 'all' || area === 'harbour'));
+  const surfShown = (show === 'surf' || show === 'all') && loc.surfSpots.length > 0;
+  const pumpShown = (show === 'pump' || show === 'all')
+    && loc.pumpSpots.some((s) => s.tideWeight > 0);
+  return runsShown || surfShown || pumpShown;
+}
+
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 

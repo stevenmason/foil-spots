@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LOCATIONS, TAURANGA, WELLINGTON, AUCKLAND, TAUPO, COROMANDEL } from './locations';
+import { LOCATIONS, TAURANGA, WELLINGTON, AUCKLAND, TAUPO, COROMANDEL, runAreaLabel } from './locations';
 import { scoreSpot } from './pump-scoring';
 import { scoreRun } from './scoring';
 import { scoreSurfSpot } from './surf-scoring';
@@ -525,6 +525,33 @@ describe('Coromandel (beta, coast)', () => {
       const centre = ((v.windOptMin + v.windOptMax) / 2) % 360;
       const off = Math.abs(((centre - tail + 540) % 360) - 180);
       expect(off, r.id).toBeLessThan(6);
+    }
+  });
+});
+
+describe('runAreaLabel', () => {
+  it('names the areas actually present at every location', () => {
+    // Shared by the location page and NotFound: the NotFound copy
+    // called all-coast Coromandel "Harbour & coast runs".
+    expect(LOCATIONS.map((l) => [l.slug, runAreaLabel(l.runs)])).toEqual([
+      ['tauranga', 'harbour & coast'],
+      ['wellington', 'harbour'],
+      ['auckland', 'harbour & coast'],
+      ['taupo', 'lake'],
+      ['queenstown', 'lake'],
+      ['coromandel', 'coast'],
+    ]);
+  });
+});
+
+describe('wind grid cell selection', () => {
+  it('sea only at Coromandel, never at a lake', () => {
+    // Default land selection dragged Coromandel's near-coast grid
+    // columns onto inland cells; 'sea' at a lake would snap the
+    // grid to the actual ocean.
+    for (const loc of LOCATIONS) {
+      expect(loc.windGridCellSelection, loc.slug)
+        .toBe(loc.slug === 'coromandel' ? 'sea' : undefined);
     }
   });
 });

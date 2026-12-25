@@ -239,11 +239,18 @@ export default function Downwind({ location }: { location: LocationConfig }) {
           );
         })()}
         <nav className="list-nav">
+          {/* No area filter where every run is one area (Coromandel
+              coast, Wellington harbour, lakes): All | Coast showed
+              identical lists, and tapping it silently rewrote the
+              stored filter other locations seed from. The map
+              already guards its area control the same way. */}
+          {new Set(location.runs.map((r) => r.area)).size > 1 && (
           <Segmented options={(['all',
             ...(location.runs.some((r) => r.area === 'harbour') ? ['harbour'] : []),
             ...(location.runs.some((r) => r.area === 'coast') ? ['coast'] : []),
             ...(location.runs.some((r) => r.area === 'lake') ? ['lake'] : []),
           ] as readonly ('all' | 'harbour' | 'coast' | 'lake')[])} value={filter} onChange={(v) => startTransition(() => setFilter(v))} label="Area filter" />
+          )}
           <label className="sort-label"><span className="sort-word">Sort</span>
             <select className="sort-select" value={selectSort} aria-label="Sort runs"
               onChange={(e) => startTransition(() => setSort(e.target.value as typeof sort))}>
@@ -360,7 +367,7 @@ export default function Downwind({ location }: { location: LocationConfig }) {
       <footer>
         Best windows use daylight hours only (sunrise–sunset); night hours are dimmed in the strip.
         Forecast data by <a href="https://open-meteo.com">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; free tier is
-        non-commercial).{location.tideStation && <> Tide from LINZ harmonic constituents (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), computed locally; not for navigation.</>}{' '}
+        non-commercial).{location.tideStation && location.runs.some((r) => r.area === 'harbour') && <> Tide from LINZ harmonic constituents (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), computed locally; not for navigation.</>}{' '}
         {location.downwindNote}{view === 'list' && data && shown.length > 0 && <> <HowScoresWorkLink /></>}
       </footer>
     </main>

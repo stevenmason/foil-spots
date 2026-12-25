@@ -631,3 +631,13 @@ describe('scoreRun variants and bounds', () => {
     expect(light(0)).toBe('red');
   });
 });
+
+describe('directionVsIdeal windows wholly past 360', () => {
+  it('measures outside-degrees across the wrap, not the long way', () => {
+    // A reverse window stored at 522-562 (162-202 normalised):
+    // north (0) is 158 degrees outside it, not 162.
+    const v = { windMin: 492, windMax: 592, windOptMin: 522, windOptMax: 562, minWindKn: 12, tide: 'any' as const };
+    expect(directionVsIdeal(0, v).outsideDeg).toBe(158);
+    expect(directionVsIdeal(182, v).outsideDeg).toBe(0);
+  });
+});

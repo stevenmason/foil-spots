@@ -38,7 +38,11 @@ export async function fetchWindGrid(loc: LocationConfig): Promise<WindGrid> {
     `&timezone=Pacific%2FAuckland&forecast_days=4&past_days=1&timeformat=unixtime` +
     // Same per-location model as the scored forecast (Queenstown
     // ICON), so particles and scores describe the same wind.
-    (loc.forecastModel ? `&models=${encodeURIComponent(loc.forecastModel)}` : '');
+    (loc.forecastModel ? `&models=${encodeURIComponent(loc.forecastModel)}` : '') +
+    // Per-location cell selection (Coromandel 'sea'): the default
+    // land selection drags its near-coast columns onto inland
+    // cells, sheltering the particles over the runs.
+    (loc.windGridCellSelection ? `&cell_selection=${loc.windGridCellSelection}` : '');
   const res = await fetch(url, { signal: timeoutSignal() });
   if (!res.ok) throw new HttpError(res.status, `Wind grid request failed (${res.status})`);
   // Cast at the trust boundary; every point is shape-guarded below.
