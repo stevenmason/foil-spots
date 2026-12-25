@@ -36,6 +36,27 @@ describe('unified map popups', () => {
     expect(html).toContain('Surf foil spot ·');
     expect(html).toContain('#/tauranga/surf-foil?view=spots&amp;spot=tay-street');
   });
+
+  // Steven, 25 Dec 2026: subtitle inline with the score below the
+  // heading, not its own row under the pill — title + subtitle in
+  // one block inside .tip-head, pill after it, for every discipline.
+  it('subtitle sits in the head block beside the pill, all disciplines', () => {
+    const run = RUNS[0];
+    const spot = SURF_SPOTS[2];
+    for (const html of [
+      downwindPopup(run, scoreRun(run, hour), 'tauranga'),
+      pumpPopup(SPOTS[0], hour, 42, 'tauranga'),
+      surfPopup(spot, scoreSurfSpot(spot, hour, 2.2), 'tauranga', 2.2),
+    ]) {
+      const headEnd = html.indexOf('</div>', html.indexOf('class="pill'));
+      const subtitle = html.indexOf('class="tip-time"');
+      const pill = html.indexOf('class="pill');
+      expect(html).toContain('<div class="tip-head"><div class="tip-head-text"><strong>');
+      expect(subtitle).toBeGreaterThan(-1);
+      expect(subtitle).toBeLessThan(pill);
+      expect(pill).toBeLessThan(headEnd);
+    }
+  });
 });
 
 // Steven's KMZ (22 Dec 2026): names/pins are his, exactly.

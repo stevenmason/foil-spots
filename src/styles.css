@@ -340,8 +340,14 @@ button.cell.tip-current { outline: 2px solid var(--white); outline-offset: 0; op
   box-shadow: 0 10px 30px color-mix(in srgb, var(--shadow) 55%, transparent);
   pointer-events: none; font-size: 0.88rem;
 }
-.tip-head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); }
-.tip-time { color: var(--muted); margin: var(--space-1) 0 var(--space-2); }
+/* Title + subtitle block beside the score pill, pill centred
+   against the pair (same as .card-head): subtitle inline with the
+   score, no separate row under the pill. */
+.tip-head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2);
+  margin-bottom: var(--space-2); }
+.tip-head-text { flex: 1; min-width: 0; }
+.tip-head-text strong { display: block; line-height: 1.3; }
+.tip-time { color: var(--muted); margin: var(--space-1) 0 0; line-height: 1.35; }
 .tooltip ul { margin: 0 0 var(--space-2); padding-left: 18px; }
 .tooltip li { list-style: none; margin-left: -18px; margin-bottom: 3px; }
 .tip-bars { margin-bottom: var(--space-2); }
@@ -364,6 +370,10 @@ button.cell.tip-current { outline: 2px solid var(--white); outline-offset: 0; op
 .tip-nav button:active { background: var(--border-strong); }
 .tip-nav button:disabled { opacity: 0.35; cursor: default; }
 .map-popup { font-size: 0.88rem; color: var(--text); }
+/* Leaflet's .leaflet-popup-content p margin (18px) outranks the
+   single-class .tip-time rule and inflated the head by ~36px —
+   restate the subtitle margin at popup specificity. */
+.map-popup .tip-time { margin: var(--space-1) 0 0; }
 .map-popup ul { margin: 0 0 var(--space-2); padding-left: 18px; }
 .map-popup .tip-notes { color: var(--muted); margin: var(--space-2) 0 0; }
 

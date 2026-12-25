@@ -10,13 +10,13 @@ import {
   HOUR_MS, clockFmt, dayFmt, dayKey, fmtDayLabel, fmtHour,
 } from './nztime';
 import { scoreRun, light, type ScoredHour } from './scoring';
-import { downwindWhy } from './map-content';
+import { downwindWhy, esc, tipHead } from './map-content';
 import UnifiedMap from './UnifiedMap';
 import {
   accessNote, bestWindow, byRankPeak, contextScore, isScoreSort, sortBoards, sortDay,
   type RunBoard,
 } from './daylogic';
-import { pickVerdict, rankVerdictWindows, secondWindowLabel, secondWindowWhen, verdictWord } from './verdict';
+import { pickVerdict, rankVerdictWindows, secondWindowLabel, secondWindowWhen } from './verdict';
 import Tabs from './Tabs';
 import { TabHeading } from './Logo';
 import { LiveHarbourLink, compass, dirArrowSvg, ft, periodText, tideKnown, tideSince } from './conditions';
@@ -90,9 +90,7 @@ export default function Downwind({ location }: { location: LocationConfig }) {
     const bar = (name: string, v: number) =>
       `<div class="tip-bar"><span>${name}</span><span class="bar"><span class="${light(v)}" style="width:${Math.round(v)}%"></span></span><span>${Math.round(v)}</span></div>`;
     el.innerHTML = `
-      <div class="tip-head"><strong>${run.name}</strong>
-        <span class="pill ${light(s.score)}">${s.score}<small>${verdictWord(s.score)}</small></span></div>
-      <p class="tip-time">${fmtDayLabel(h.time)} ${fmtHour(h.time)}${s.variantLabel ? ` · ${s.variantLabel}` : ''}${run.unconfirmed ? ` · <span class="unconfirmed-note">${UNCONFIRMED_LABEL}</span>` : ''}</p>
+      ${tipHead(run.name, s.score, `${fmtDayLabel(h.time)} ${fmtHour(h.time)}${s.variantLabel ? ` · ${esc(s.variantLabel)}` : ''}${run.unconfirmed ? ` · <span class="unconfirmed-note">${UNCONFIRMED_LABEL}</span>` : ''}`)}
       <ul>
         <li>${arrow(h.windDir, h.windKn, 30, 'accent-2')} Wind ${Math.round(h.windKn)} kn ${compass(h.windDir)} (${Math.round(h.windDir)}°), gusting ${Math.round(h.gustKn)} kn</li>
         ${run.area === 'lake' ? ''

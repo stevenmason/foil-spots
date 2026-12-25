@@ -16,7 +16,7 @@ import Tabs from './Tabs';
 import { TabHeading } from './Logo';
 import MapBoundary from './MapBoundary';
 import UnifiedMap from './UnifiedMap';
-import { esc, surfWhy, swellWindowText } from './map-content';
+import { esc, surfWhy, swellWindowText, tipHead } from './map-content';
 import { orderSpotBoards, windowText } from './spot-board';
 import { compass, dirArrowSvg, ft, periodText, tideKnown, tideSince } from './conditions';
 import { scoreToken } from './theme';
@@ -193,9 +193,7 @@ export default function Surf({ location }: { location: LocationConfig }) {
       `<div class="tip-bar"><span>${name}</span><span class="bar"><span class="${light(v)}" style="width:${Math.round(v)}%"></span></span><span>${Math.round(v)}</span></div>`;
     const tideCounts = spot.tidePreference !== 'any' && spot.tideStrength > 0;
     el.innerHTML = `
-      <div class="tip-head"><strong>${esc(spot.name)}</strong>
-        <span class="pill ${light(s.score)}">${s.score}<small>${verdictWord(s.score)}</small></span></div>
-      <p class="tip-time">${fmtDayLabel(h.time)} ${fmtHour(h.time)}</p>
+      ${tipHead(spot.name, s.score, `${fmtDayLabel(h.time)} ${fmtHour(h.time)}`)}
       <ul>
         ${h.swells.map((c) => `<li>${arrow(c.dir, c.heightM, 2, c.kind === 'wind' ? 'muted-2' : 'green')} ${c.kind === 'wind' ? 'Wind wave' : c.kind === 'primary' ? 'Swell' : 'Swell 2'} ${ft(c.heightM)} ${compass(c.dir)}${periodText(c.periodS)}</li>`).join('')}
         <li>${arrow(h.windDir, h.windKn, 30, 'accent-2')} Wind ${Math.round(h.windKn)} kn ${compass(h.windDir)} (${s.windClass}), gusting ${Math.round(h.gustKn)} kn</li>

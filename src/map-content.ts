@@ -40,10 +40,22 @@ export const esc = (s: string) => s.replace(/[&<>"']/g, (c) =>
 const bar = (name: string, v: number) =>
   `<div class="tip-bar"><span>${name}</span><span class="bar"><span class="${light(v)}" style="width:${Math.round(v)}%"></span></span><span>${Math.round(v)}</span></div>`;
 
+// Popup/tooltip head, same layout as the cards (Steven, 25 Dec
+// 2026): title with the subtitle under it in one block, score pill
+// beside the pair — the subtitle reads inline with the score
+// instead of taking its own full-width row under the pill, which
+// wasted the space beside the pill and made popups taller. Long
+// titles/subtitles wrap inside the block; the pill keeps its
+// natural width. Shared by map popups and strip tooltips so the
+// two surfaces cannot drift. subtitleHtml is caller-built markup
+// (callers escape their own interpolations).
+export const tipHead = (name: string, score: number, subtitleHtml: string) =>
+  `<div class="tip-head"><div class="tip-head-text"><strong>${esc(name)}</strong>
+      <p class="tip-time">${subtitleHtml}</p></div>
+      <span class="pill ${light(score)}">${score}<small>${verdictWord(score)}</small></span></div>`;
+
 const head = (name: string, score: number, kind: string, time: Date, extra = '') =>
-  `<div class="tip-head"><strong>${esc(name)}</strong>
-      <span class="pill ${light(score)}">${score}<small>${verdictWord(score)}</small></span></div>
-    <p class="tip-time">${kind} · ${fmtDayLabel(time)} ${fmtHour(time)}${extra}</p>`;
+  tipHead(name, score, `${kind} · ${fmtDayLabel(time)} ${fmtHour(time)}${extra}`);
 
 // --- Downwind runs -------------------------------------------------
 

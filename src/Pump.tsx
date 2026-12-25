@@ -14,7 +14,7 @@ import { TabHeading } from './Logo';
 import MapBoundary from './MapBoundary';
 import UnifiedMap from './UnifiedMap';
 import type { LocationConfig } from './locations';
-import { esc, pumpIdealText, pumpTideTiming, pumpWhy } from './map-content';
+import { esc, pumpIdealText, pumpTideTiming, pumpWhy, tipHead } from './map-content';
 import { orderSpotBoards, windowText } from './spot-board';
 import { scoreToken } from './theme';
 import { LiveHarbourLink, compass as compassShared, dirArrowSvg, tideKnown as tideKnownShared, tideSince } from './conditions';
@@ -139,9 +139,7 @@ export default function Pump({ location }: { location: LocationConfig }) {
     const arrow = dirArrowSvg;
     const tidePct = Math.max(4, Math.min(96, (h.seaLevelM / location.tideHatM) * 100));
     el.innerHTML = `
-      <div class="tip-head"><strong>${esc(spot.name)}</strong>
-        <span class="pill ${light(score)}">${score}<small>${verdict(score)}</small></span></div>
-      <p class="tip-time">${fmtDayLabel(h.time)} ${fmtHour(h.time)}</p>
+      ${tipHead(spot.name, score, `${fmtDayLabel(h.time)} ${fmtHour(h.time)}`)}
       <ul>
         <li>${arrow(h.windDir, h.windKn, 30, 'accent-2')} Wind ${Math.round(h.windKn)} kn ${compass(h.windDir)} (${Math.round(h.windDir)}°), gusting ${Math.round(h.gustKn)} kn</li>
         <li>${spot.tideWeight === 0
