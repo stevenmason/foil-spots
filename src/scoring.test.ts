@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RUNS, WELLINGTON_RUNS, type Run, type RunVariant } from './runs';
+import { AUCKLAND_RUNS, RUNS, WELLINGTON_RUNS, type Run, type RunVariant } from './runs';
 import {
   directionScore, directionVsIdeal, directionWord, light, scoreRun,
   strengthScore, strengthWord, swellComponentPenalty, swellScore, tideWord,
@@ -160,6 +160,25 @@ describe('direction sweep', () => {
     // No cliff just outside either wider-window edge.
     expect(Math.abs(directionScore(330, v) - directionScore(329.5, v))).toBeLessThanOrEqual(1.5);
     expect(Math.abs(directionScore(55, v) - directionScore(55.5, v))).toBeLessThanOrEqual(1.5);
+  });
+
+  it('Hobsonville → Okahu Bay ideal is 270–310° (Steven-approved 25 Dec 2026)', () => {
+    // Geometry audit: overall travel ~110°, tailwind ~290°, main
+    // segment tailwinds 283–300°. Old shared 250–295 ideal centred
+    // ~18° west of that; wider window 240–340 keeps 30° shoulders.
+    const v = AUCKLAND_RUNS.find((r) => r.id === 'hobsonville-okahu')!.variants[0];
+    expect([v.windMin, v.windMax, v.windOptMin, v.windOptMax]).toEqual([240, 340, 270, 310]);
+    const table: [number, number][] = [
+      [240, 45], [250, 60], [260, 80], // WSW shoulder
+      [270, 100], [290, 100], [300, 100], [310, 100], // ideal incl. tailwind/WNW
+      [320, 80], [330, 60], [340, 45], // NW shoulder
+    ];
+    for (const [dir, expected] of table) {
+      expect(directionScore(dir, v), `${dir}°`).toBeCloseTo(expected);
+    }
+    // No cliff just outside either wider-window edge.
+    expect(Math.abs(directionScore(240, v) - directionScore(239.5, v))).toBeLessThanOrEqual(1.5);
+    expect(Math.abs(directionScore(340, v) - directionScore(340.5, v))).toBeLessThanOrEqual(1.5);
   });
 
   it('word labels match geometry, not the part score', () => {

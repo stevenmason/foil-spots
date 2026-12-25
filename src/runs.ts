@@ -198,7 +198,13 @@ export const AUCKLAND_RUNS: Run[] = [
   { id: 'army-bay-orewa', mapOffsetPx: 9, mapHitPx: 14, path: [[-36.597, 174.799], [-36.585, 174.765], [-36.580, 174.730], [-36.585, 174.695]], name: 'Army Bay → Orewa', area: 'coast', distanceKm: '10–15', notes: 'Easterly reverse along the peninsula. Surfski guides log ~15 km with offshore tacking; bumps build further down the track.',
     variants: [{ windMin: 50, windMax: 140, windOptMin: 70, windOptMax: 115, minWindKn: 12, tide: 'any' }] },
   { id: 'hobsonville-okahu', path: [[-36.795, 174.645], [-36.820, 174.700], [-36.835, 174.760], [-36.845, 174.815]], name: 'Hobsonville → Okahu Bay', area: 'harbour', distanceKm: '16', notes: 'Waitematā harbour run in a westerly, past the city waterfront. Busy harbour — ferries, shipping and the harbour bridge area; experienced riders.',
-    variants: [{ windMin: 230, windMax: 320, windOptMin: 250, windOptMax: 295, minWindKn: 15, tide: 'incoming', tideOffsetH: 2, tideWeight: 0.3 }] },
+    // Ideal 270–310°, wider 240–340°: Steven-approved 25 Dec 2026
+    // geometry audit. It previously shared Orewa's 250–295 ideal,
+    // but travels further south-east (overall ~110°, tailwind
+    // ~290°, main segment tailwinds 283–300°), so the old window
+    // centred ~18° west of the geometry and under-rated WNW.
+    // Sources only say "westerly" — geometry-led beta, to tune.
+    variants: [{ windMin: 240, windMax: 340, windOptMin: 270, windOptMax: 310, minWindKn: 15, tide: 'incoming', tideOffsetH: 2, tideWeight: 0.3 }] },
 ];
 
 // Taupō downwind runs (beta, Dec 2026): two are logged runs on
