@@ -120,6 +120,13 @@ describe('fetchForecast per-run points', () => {
         expect(loc.weatherPointLabel).toBe('Mid-lake');
         expect(loc.weatherSeriesNote).toContain('scored per area');
         expect(loc.downwindNote).toContain('modelled per area');
+      } else if (loc.slug === 'coromandel') {
+        // One offshore point; the note is the secondary-port tide
+        // caveat, not a per-area series label.
+        expect(loc.forecastModel).toBeUndefined();
+        expect(loc.runs.every((r) => !r.forecastPoint)).toBe(true);
+        expect(loc.weatherPointLabel).toBeUndefined();
+        expect(loc.weatherSeriesNote).toContain('secondary ports');
       } else {
         expect(loc.forecastModel).toBeUndefined();
         expect(loc.runs.every((r) => !r.forecastPoint)).toBe(true);

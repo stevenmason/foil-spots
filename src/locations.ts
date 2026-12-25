@@ -3,7 +3,7 @@
 // spots, map framing. Pages/components take a LocationConfig and
 // stay location-agnostic; adding a location is a new entry here
 // (routes, cards and map options all derive from LOCATIONS).
-import { RUNS, WELLINGTON_RUNS, AUCKLAND_RUNS, TAUPO_RUNS, QUEENSTOWN_RUNS, type Run } from './runs';
+import { RUNS, WELLINGTON_RUNS, AUCKLAND_RUNS, TAUPO_RUNS, QUEENSTOWN_RUNS, COROMANDEL_RUNS, type Run } from './runs';
 import { SURF_SPOTS, WELLINGTON_SURF_SPOTS, AUCKLAND_SURF_SPOTS, type SurfSpot } from './surf-spots';
 import { SPOTS, AUCKLAND_PUMP_SPOTS, type Spot } from './pump-scoring';
 import type { TideStation } from './tide';
@@ -242,4 +242,42 @@ export const QUEENSTOWN: LocationConfig = {
   swellMask: [],
 };
 
-export const LOCATIONS: LocationConfig[] = [TAURANGA, WELLINGTON, AUCKLAND, TAUPO, QUEENSTOWN];
+export const COROMANDEL: LocationConfig = {
+  slug: 'coromandel',
+  name: 'Coromandel',
+  region: 'Coromandel Peninsula, Waikato, NZ',
+  // One offshore coast point for the whole Tairua–Whiritoa coast:
+  // requested -37.15, 176.05 snaps to a 0 m ocean cell (checked
+  // 25 Dec 2026; a point at 175.95 snapped west onto a 66 m land
+  // cell). Harbour and coast are the same point — every run is a
+  // coast run — so the fetch dedupes to one series.
+  harbourPoint: { lat: -37.15, lon: 176.05 },
+  coastPoint: { lat: -37.15, lon: 176.05 },
+  // Tairua/Pāuanui/Whangamatā are LINZ secondary ports worked
+  // from Tauranga (standard port); their high waters sit within
+  // about 10 minutes of Tauranga's (checked 25 Dec 2026), and
+  // coast-run scoring ignores tide, so the Tauranga harmonic
+  // series is shown with that caveat in the Weather footer.
+  tideStation: 'tauranga',
+  tideHatM: 2.2,
+  runs: COROMANDEL_RUNS,
+  // No surf-foil or dock-start spots documented yet: both show
+  // as coming later, with no routes (App.tsx).
+  surfSpots: [],
+  pumpSpots: [],
+  downwindNote: 'Scores are beta estimates — the long Tairua lines and Onemana → Whangamatā are logged runs, runs labelled unconfirmed are inferred segments between the beaches; tune them against your sessions.',
+  weatherSeriesNote: 'Tide is the Tauranga standard-port series; Tairua, Pāuanui and Whangamatā are LINZ secondary ports whose tide times sit within about 10 minutes of it.',
+  mapCentre: [-37.14, 175.92],
+  windGridLats: [-36.95, -37.05, -37.15, -37.25, -37.35],
+  windGridLons: [175.85, 175.95, 176.05],
+  // Rough water outline: Pacific east of the Tairua–Whiritoa coast.
+  swellMask: [
+    [-36.85, 175.95], [-36.85, 176.40], [-37.50, 176.40], [-37.50, 176.00],
+    [-37.38, 175.95], [-37.30, 175.925], [-37.24, 175.90], [-37.20, 175.885],
+    [-37.15, 175.885], [-37.10, 175.895], [-37.04, 175.89], [-36.99, 175.87],
+    [-36.92, 175.85], [-36.85, 175.95],
+  ],
+};
+
+export const LOCATIONS: LocationConfig[] = [TAURANGA, WELLINGTON, AUCKLAND, TAUPO, QUEENSTOWN, COROMANDEL];
+

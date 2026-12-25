@@ -27,7 +27,7 @@ import { LOCATIONS, type LocationConfig } from './locations';
 // and sorts it first; other rows pill only from a fresh (<30 min)
 // shared-cache copy, and "Check all locations" fetches the rest on
 // demand, staggered. Home used to make zero requests — fetching
-// all five forecasts on every home visit to pill rows most visits
+// every location forecast on every home visit to pill rows most visits
 // never open would spend the request budget the efficiency pass
 // just saved, for a signal one remembered location mostly covers.
 const LAST_LOCATION_KEY = 'foil-spots:last-location';
@@ -86,7 +86,7 @@ function HomeRow({ loc, remembered, check }: {
 function Home() {
   const [remembered] = useState(rememberedSlug);
   // "Check all" enables the remaining rows one at a time (400 ms
-  // apart) rather than firing five location forecasts at once.
+  // apart) rather than firing every location forecast at once.
   const [checkCount, setCheckCount] = useState(0);
   const ordered = remembered
     ? [...LOCATIONS].sort((a, b) =>
@@ -125,7 +125,17 @@ function Home() {
 
 function LocationPage({ location }: { location: LocationConfig }) {
   const coastRuns = location.runs.filter((r) => r.area === 'coast').length;
+  const harbourRuns = location.runs.filter((r) => r.area === 'harbour').length;
   const lakeRuns = location.runs.filter((r) => r.area === 'lake').length;
+  // Label from the areas actually present: Coromandel is all
+  // coast (no harbour runs, tide ignored in scoring), which the
+  // old coastRuns-implies-harbour-and-tide wording misnamed.
+  const areaLabel = lakeRuns ? 'lake'
+    : harbourRuns && coastRuns ? 'harbour & coast'
+    : coastRuns ? 'coast' : 'harbour';
+  const scoringLabel = lakeRuns ? 'wind scoring — no tide or ocean swell'
+    : harbourRuns && coastRuns ? 'wind, swell and tide scoring'
+    : coastRuns ? 'wind and swell scoring' : 'wind and tide scoring';
   return (
     <main>
       <div className="page-heading"><Logo /><h1>{location.name}</h1></div>
@@ -134,7 +144,7 @@ function LocationPage({ location }: { location: LocationConfig }) {
       <Link to={`/${location.slug}/downwind`} className="location-card">
         <span className="name">
           Downwind
-          <span className="meta">{location.runs.length} {lakeRuns ? 'lake' : coastRuns ? 'harbour & coast' : 'harbour'} runs · {lakeRuns ? 'wind scoring — no tide or ocean swell' : `wind${coastRuns ? ', swell' : ''} and tide scoring`}</span>
+          <span className="meta">{location.runs.length} {areaLabel} runs · {scoringLabel}</span>
         </span>
         <span className="chevron" aria-hidden>›</span>
       </Link>

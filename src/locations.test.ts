@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LOCATIONS, TAURANGA, WELLINGTON, AUCKLAND, TAUPO } from './locations';
+import { LOCATIONS, TAURANGA, WELLINGTON, AUCKLAND, TAUPO, COROMANDEL } from './locations';
 import { scoreSpot } from './pump-scoring';
 import { scoreRun } from './scoring';
 import { scoreSurfSpot } from './surf-scoring';
@@ -7,7 +7,7 @@ import { makeHour } from './test-helpers';
 
 describe('locations', () => {
   it('has Tauranga, Wellington, Auckland and Taupō with distinct forecast/tide setup', () => {
-    expect(LOCATIONS.map((l) => l.slug)).toEqual(['tauranga', 'wellington', 'auckland', 'taupo', 'queenstown']);
+    expect(LOCATIONS.map((l) => l.slug)).toEqual(['tauranga', 'wellington', 'auckland', 'taupo', 'queenstown', 'coromandel']);
     expect(AUCKLAND.tideStation).toBe('auckland');
     expect(AUCKLAND.liveHarbour).toBeUndefined();
     expect(AUCKLAND.pumpSpots).toHaveLength(1); // Lake Pupuke only
@@ -161,7 +161,7 @@ describe('wind-particle grids', () => {
         expect(lng, loc.slug).toBeLessThanOrEqual(lonMax);
       }
     }
-    expect(total).toBe(116);
+    expect(total).toBe(131); // +15 Coromandel grid points (25 Dec 2026)
   });
 });
 
@@ -460,5 +460,71 @@ describe('Queenstown (beta, lake)', () => {
     // that duplicated it there and ran into the lake text
     // ("Scores areScores are…" / "Scores arebeta…").
     for (const loc of LOCATIONS) expect(loc.downwindNote).toMatch(/^Scores are /);
+  });
+});
+
+describe('Coromandel (beta, coast)', () => {
+  it('all-coast runs, no surf/pump yet, secondary-port tide caveat', () => {
+    expect(COROMANDEL.surfSpots).toEqual([]);
+    expect(COROMANDEL.pumpSpots).toEqual([]);
+    expect(COROMANDEL.liveHarbour).toBeUndefined();
+    expect(COROMANDEL.runs).toHaveLength(6);
+    expect(COROMANDEL.runs.every((r) => r.area === 'coast')).toBe(true);
+    for (const r of COROMANDEL.runs) for (const v of r.variants) expect(v.tide).toBe('any');
+    // One offshore point, harbour = coast so the fetch dedupes.
+    expect(COROMANDEL.harbourPoint).toEqual(COROMANDEL.coastPoint);
+    expect(COROMANDEL.weatherSeriesNote).toMatch(/secondary ports/);
+    const ids = COROMANDEL.runs.map((r) => r.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const r of COROMANDEL.runs) {
+      for (const [lat, lng] of r.path) {
+        expect(lat).toBeLessThan(-36.9);
+        expect(lat).toBeGreaterThan(-37.35);
+        expect(lng).toBeGreaterThan(175.8);
+        expect(lng).toBeLessThan(176.0);
+      }
+    }
+  });
+
+  it('only inferred segment runs are unconfirmed; logged lines are not', () => {
+    // race.downwind.app "Coro" (25 Dec 2026): Tairua → Whiritoa
+    // (3 uploads), Onemana → Whangamatā (2), Tairua → Whangamatā
+    // (1) are logged; the beach-to-beach segments are inferred.
+    expect(COROMANDEL.runs.filter((r) => r.unconfirmed).map((r) => r.id)).toEqual([
+      'tairua-pauanui', 'pauanui-onemana', 'whangamata-whiritoa',
+    ]);
+  });
+
+  it('northerly scores the coast runs green, southerly scores the reverse', () => {
+    const onemana = COROMANDEL.runs.find((r) => r.id === 'onemana-whangamata')!;
+    const north = makeHour({ windKn: 20, gustKn: 26, windDir: 355 });
+    const south = makeHour({ windKn: 20, gustKn: 26, windDir: 175 });
+    const west = makeHour({ windKn: 20, gustKn: 26, windDir: 270 });
+    expect(scoreRun(onemana, north).score).toBeGreaterThanOrEqual(70);
+    expect(scoreRun(onemana, south).score).toBeGreaterThanOrEqual(70);
+    expect(scoreRun(onemana, west).score).toBeLessThan(55);
+    // Coast scoring ignores tide: same score either tide state.
+    const messed = scoreRun(onemana, makeHour({
+      windKn: 20, gustKn: 26, windDir: 355,
+      tide: 'outgoing', hoursSinceHigh: 3, hoursSinceLow: 9,
+    }));
+    expect(messed.score).toBe(scoreRun(onemana, north).score);
+  });
+
+  it('ideal windows are centred on each run tailwind bearing', () => {
+    const bearing = (a: [number, number], b: [number, number]) => {
+      const y = Math.sin(((b[1] - a[1]) * Math.PI) / 180) * Math.cos((b[0] * Math.PI) / 180);
+      const x = Math.cos((a[0] * Math.PI) / 180) * Math.sin((b[0] * Math.PI) / 180)
+        - Math.sin((a[0] * Math.PI) / 180) * Math.cos((b[0] * Math.PI) / 180)
+        * Math.cos(((b[1] - a[1]) * Math.PI) / 180);
+      return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+    };
+    for (const r of COROMANDEL.runs) {
+      const tail = (bearing(r.path[0], r.path[r.path.length - 1]) + 180) % 360;
+      const v = r.variants[0];
+      const centre = ((v.windOptMin + v.windOptMax) / 2) % 360;
+      const off = Math.abs(((centre - tail + 540) % 360) - 180);
+      expect(off, r.id).toBeLessThan(6);
+    }
   });
 });

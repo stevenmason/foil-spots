@@ -375,3 +375,35 @@ export const QUEENSTOWN_RUNS: Run[] = [
   { id: 'wye-creek-kelvin-heights', forecastPoint: QT_SOUTH, mapHitPx: 14, path: [[-45.128, 168.735], [-45.112, 168.722], [-45.09, 168.715], [-45.07, 168.712], [-45.056, 168.708]], name: 'Wye Creek → Kelvin Heights', area: 'lake', distanceKm: '8.4', notes: 'South Arm southerly run extended past Jardines to Kelvin Heights (Water Nomads). Long cold-water exposure — experienced riders, buddy or boat support, file a plan.',
     variants: [{ windMin: 115, windMax: 215, windOptMin: 145, windOptMax: 185, minWindKn: 12, tide: 'any' }] },
 ];
+
+// Coromandel downwind runs (beta, Dec 2026, Steven-requested).
+// Logged on race.downwind.app ("Coro" section, checked 25 Dec
+// 2026): Tairua → Whiritoa 28.5 km gate (3 uploads),
+// Onemana → Whangamatā 6.0 km gate (2), Tairua → Whangamatā
+// 19.7 km gate (1) — gate-to-gate figures, shorter than the
+// beach-to-beach lines drawn here, so notes say so. The segment
+// runs joining the beaches Steven named (Tairua Beach, Pāuanui
+// Beach, Onemana, Whangamatā, Whiritoa) are inferred from those
+// documented beaches and the logged lines passing them, so they
+// carry the unconfirmed label. Paths are approximate offshore
+// lanes between beach endpoints, not GPS tracks, sampled against
+// the OSM coastline 25 Dec 2026: 0 land samples; longer runs sit
+// in lanes further offshore so overlapping lines stay separate.
+// Windows are centred on each run's tailwind bearing ±20°
+// (southbound coast, so a NNW–N; reverse variant a S), minimums
+// 12 kn (15 for the long logged lines) — geometry-led beta, no
+// guide gives degrees. Coast scoring: tide ignored, misaligned
+// swell penalises, as Tauranga coast.
+const coro = (tail: number, minWindKn = 12): RunVariant[] => [
+  { label: 'N run', windMin: tail - 50, windMax: tail + 50, windOptMin: tail - 20, windOptMax: tail + 20, minWindKn, tide: 'any' },
+  { label: 'Reverse (S)', windMin: tail + 130, windMax: tail + 230, windOptMin: tail + 160, windOptMax: tail + 200, minWindKn, tide: 'any' },
+];
+
+export const COROMANDEL_RUNS: Run[] = [
+  { id: 'tairua-pauanui', unconfirmed: true, mapHitPx: 14, path: [[-36.992, 175.868], [-37.002, 175.885], [-37.02, 175.89], [-37.035, 175.89]], name: 'Tairua Beach → Pāuanui Beach', area: 'coast', distanceKm: '5.6', notes: 'Short hop south past the Tairua Harbour entrance to Pāuanui Beach in a NNW. Harbour-entrance bar and boat traffic at the start; surf breaks and swim areas at both beaches.', variants: coro(338) },
+  { id: 'pauanui-onemana', unconfirmed: true, mapHitPx: 14, path: [[-37.035, 175.89], [-37.055, 175.905], [-37.06, 175.90], [-37.09, 175.902], [-37.12, 175.90], [-37.15, 175.885]], name: 'Pāuanui Beach → Onemana', area: 'coast', distanceKm: '13.6', notes: 'South past Ōpoutere Beach to Onemana in a northerly. Long beach with few exits between Ōpoutere and Onemana — check the landing and shuttle before committing.', variants: coro(362) },
+  { id: 'onemana-whangamata', mapHitPx: 14, path: [[-37.15, 175.885], [-37.17, 175.90], [-37.192, 175.902], [-37.205, 175.89]], name: 'Onemana → Whangamatā', area: 'coast', distanceKm: '6.8', notes: 'Logged run on race.downwind.app (2 uploads; its 6.0 km is gate-to-gate). South to Whangamatā Beach in a northerly, finishing clear of the harbour bar and surf club patrol area.', variants: coro(356) },
+  { id: 'whangamata-whiritoa', unconfirmed: true, mapHitPx: 14, path: [[-37.205, 175.89], [-37.22, 175.905], [-37.23, 175.905], [-37.255, 175.915], [-37.284, 175.91]], name: 'Whangamatā → Whiritoa', area: 'coast', distanceKm: '9.4', notes: 'South past the Whangamatā harbour entrance to Whiritoa Beach in a NNW. Bar, boat traffic and surf breaks near the start; rocky coast before Whiritoa.', variants: coro(349) },
+  { id: 'tairua-whangamata', mapHitPx: 14, path: [[-36.992, 175.868], [-37.01, 175.90], [-37.06, 175.915], [-37.10, 175.915], [-37.14, 175.91], [-37.175, 175.905], [-37.205, 175.89]], name: 'Tairua → Whangamatā', area: 'coast', distanceKm: '25.6', notes: 'Logged run on race.downwind.app (1 upload; its 19.7 km is gate-to-gate, beach-to-beach is longer). The full coast south past Pāuanui, Ōpoutere and Onemana in a northerly — long open-coast exposure, experienced riders, buddy or boat support, file a plan.', variants: coro(355, 15) },
+  { id: 'tairua-whiritoa', mapHitPx: 14, path: [[-36.992, 175.868], [-37.01, 175.905], [-37.02, 175.91], [-37.07, 175.93], [-37.12, 175.92], [-37.17, 175.915], [-37.21, 175.91], [-37.25, 175.925], [-37.284, 175.91]], name: 'Tairua → Whiritoa', area: 'coast', distanceKm: '35.2', notes: 'Logged run on race.downwind.app (3 uploads; its 28.5 km is gate-to-gate, beach-to-beach is longer). The big Coromandel coast run south past Whangamatā to Whiritoa in a northerly — expert open-coast run, no easy bailouts for long stretches, carry comms and file a plan.', variants: coro(353, 15) },
+];
