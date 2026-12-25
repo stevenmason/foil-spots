@@ -385,7 +385,14 @@ export const QUEENSTOWN_RUNS: Run[] = [
 // runs joining the beaches Steven named (Tairua Beach, Pāuanui
 // Beach, Onemana, Whangamatā, Whiritoa) are inferred from those
 // documented beaches and the logged lines passing them, so they
-// carry the unconfirmed label. Paths are approximate offshore
+// carry the unconfirmed label — as do the two beach-length runs
+// Steven asked for the same day (Tairua Beach north → south,
+// 1.2 km pocket beach; Pāuanui Beach north → south, ~2.7 km
+// Royal Billy Point to South End; endpoints from the OSM beach
+// polygons/coastline). The Pāuanui endpoint is the south side of
+// the beach at South End, on the water edge — the first cut put
+// it ~1.7 km offshore past the beach, which Steven flagged.
+// Paths are approximate offshore
 // lanes between beach endpoints, not GPS tracks, sampled against
 // the OSM coastline 25 Dec 2026: 0 land samples; longer runs sit
 // in lanes further offshore so overlapping lines stay separate
@@ -410,8 +417,10 @@ const coro = (tailDeg: number, minWindKn = 12): RunVariant[] => {
 };
 
 export const COROMANDEL_RUNS: Run[] = [
-  { id: 'tairua-pauanui', unconfirmed: true, mapHitPx: 14, path: [[-36.992, 175.868], [-37.002, 175.885], [-37.02, 175.89], [-37.035, 175.89]], name: 'Tairua Beach → Pāuanui Beach', area: 'coast', distanceKm: '5.6', notes: 'Short hop south past the Tairua Harbour entrance to Pāuanui Beach in a NNW. Harbour-entrance bar and boat traffic at the start; surf breaks and swim areas at both beaches.', variants: coro(338) },
-  { id: 'pauanui-onemana', unconfirmed: true, mapHitPx: 14, path: [[-37.035, 175.89], [-37.055, 175.905], [-37.06, 175.90], [-37.09, 175.902], [-37.12, 175.90], [-37.15, 175.885]], name: 'Pāuanui Beach → Onemana', area: 'coast', distanceKm: '13.6', notes: 'South past Ōpoutere Beach to Onemana in a northerly. Long beach with few exits between Ōpoutere and Onemana — check the landing and shuttle before committing.', variants: coro(362) },
+  { id: 'tairua-beach', unconfirmed: true, mapHitPx: 14, path: [[-36.988, 175.858], [-36.992, 175.8615], [-36.9965, 175.8655]], name: 'Tairua Beach north → south', area: 'coast', distanceKm: '1.2', notes: 'Beach-length run down Tairua Ocean Beach in a NW, Pumpkin Hill end to the Paku Hill end. Short pocket beach — surf break and swim area along the way, harbour entrance just past the finish; walk back along the beach.', variants: coro(325) },
+  { id: 'pauanui-beach', unconfirmed: true, mapHitPx: 14, path: [[-37.006, 175.865], [-37.011, 175.8675], [-37.016, 175.87], [-37.021, 175.873], [-37.0278, 175.8785]], name: 'Pāuanui Beach north → south', area: 'coast', distanceKm: '2.7', notes: 'Beach-length run down Pāuanui Beach in a NW–NNW, Royal Billy Point to the south end. Harbour entrance and bar at the start, surf breaks and the patrolled swim area along the way; walk or shuttle back.', variants: coro(334) },
+  { id: 'tairua-pauanui', unconfirmed: true, mapHitPx: 14, path: [[-36.992, 175.868], [-37.004, 175.878], [-37.016, 175.882], [-37.0278, 175.8785]], name: 'Tairua Beach → Pāuanui Beach', area: 'coast', distanceKm: '4.3', notes: 'Short hop south past the Tairua Harbour entrance to the south end of Pāuanui Beach in a NNW. Harbour-entrance bar and boat traffic at the start; surf breaks and swim areas at both beaches.', variants: coro(347) },
+  { id: 'pauanui-onemana', unconfirmed: true, mapHitPx: 14, path: [[-37.0278, 175.8785], [-37.0295, 175.888], [-37.04, 175.894], [-37.06, 175.90], [-37.09, 175.902], [-37.12, 175.90], [-37.15, 175.885]], name: 'Pāuanui Beach → Onemana', area: 'coast', distanceKm: '14.7', notes: 'From the south end of Pāuanui Beach south past Ōpoutere Beach to Onemana in a northerly. Long beach with few exits between Ōpoutere and Onemana — check the landing and shuttle before committing.', variants: coro(358) },
   { id: 'onemana-whangamata', mapHitPx: 14, path: [[-37.15, 175.885], [-37.17, 175.90], [-37.192, 175.902], [-37.205, 175.89]], name: 'Onemana → Whangamatā', area: 'coast', distanceKm: '6.8', notes: 'Logged run on race.downwind.app (2 uploads; its 6.0 km is gate-to-gate). South to Whangamatā Beach in a northerly, finishing clear of the harbour bar and surf club patrol area.', variants: coro(356) },
   { id: 'whangamata-whiritoa', unconfirmed: true, mapHitPx: 14, path: [[-37.205, 175.89], [-37.22, 175.905], [-37.23, 175.905], [-37.255, 175.915], [-37.284, 175.91]], name: 'Whangamatā → Whiritoa', area: 'coast', distanceKm: '9.4', notes: 'South past the Whangamatā harbour entrance to Whiritoa Beach in a NNW. Bar, boat traffic and surf breaks near the start; rocky coast before Whiritoa.', variants: coro(349) },
   { id: 'tairua-whangamata', mapHitPx: 14, path: [[-36.992, 175.868], [-37.01, 175.902], [-37.06, 175.915], [-37.10, 175.915], [-37.14, 175.91], [-37.175, 175.908], [-37.194, 175.9035], [-37.205, 175.89]], name: 'Tairua → Whangamatā', area: 'coast', distanceKm: '26.0', notes: 'Logged run on race.downwind.app (1 upload; its 19.7 km is gate-to-gate, beach-to-beach is longer). The full coast south past Pāuanui, Ōpoutere and Onemana in a northerly — long open-coast exposure, experienced riders, buddy or boat support, file a plan.', variants: coro(355, 15) },

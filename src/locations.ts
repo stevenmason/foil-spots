@@ -286,7 +286,7 @@ export const COROMANDEL: LocationConfig = {
   // as coming later, with no routes (App.tsx).
   surfSpots: [],
   pumpSpots: [],
-  downwindNote: 'Scores are beta estimates — the long Tairua lines and Onemana → Whangamatā are logged runs, runs labelled unconfirmed are inferred segments between the beaches; tune them against your sessions.',
+  downwindNote: 'Scores are beta estimates — the long Tairua lines and Onemana → Whangamatā are logged runs, runs labelled unconfirmed are inferred beach-length and beach-to-beach segments; tune them against your sessions.',
   weatherSeriesNote: 'Tide is the Tauranga standard-port series; Tairua, Pāuanui and Whangamatā are LINZ secondary ports — high water within about 10 minutes of Tauranga\'s, low water up to about 18 minutes later at the Tairua end — and the heights shown are Tauranga\'s, so treat them as approximate here.',
   mapCentre: [-37.14, 175.92],
   windGridLats: [-36.95, -37.05, -37.15, -37.25, -37.35],

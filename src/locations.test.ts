@@ -468,7 +468,7 @@ describe('Coromandel (beta, coast)', () => {
     expect(COROMANDEL.surfSpots).toEqual([]);
     expect(COROMANDEL.pumpSpots).toEqual([]);
     expect(COROMANDEL.liveHarbour).toBeUndefined();
-    expect(COROMANDEL.runs).toHaveLength(6);
+    expect(COROMANDEL.runs).toHaveLength(8);
     expect(COROMANDEL.runs.every((r) => r.area === 'coast')).toBe(true);
     for (const r of COROMANDEL.runs) for (const v of r.variants) expect(v.tide).toBe('any');
     // One offshore point, harbour = coast so the fetch dedupes.
@@ -489,10 +489,20 @@ describe('Coromandel (beta, coast)', () => {
   it('only inferred segment runs are unconfirmed; logged lines are not', () => {
     // race.downwind.app "Coro" (25 Dec 2026): Tairua → Whiritoa
     // (3 uploads), Onemana → Whangamatā (2), Tairua → Whangamatā
-    // (1) are logged; the beach-to-beach segments are inferred.
+    // (1) are logged; the beach-length runs Steven asked for and
+    // the beach-to-beach segments are inferred.
     expect(COROMANDEL.runs.filter((r) => r.unconfirmed).map((r) => r.id)).toEqual([
+      'tairua-beach', 'pauanui-beach',
       'tairua-pauanui', 'pauanui-onemana', 'whangamata-whiritoa',
     ]);
+    // Pāuanui endpoint is the south side of the beach (South End
+    // water edge), shared by the beach run finish and both
+    // segment runs — not offshore past the beach.
+    const southEnd = [-37.0278, 175.8785];
+    const byId = (id: string) => COROMANDEL.runs.find((r) => r.id === id)!;
+    expect(byId('pauanui-beach').path.at(-1)).toEqual(southEnd);
+    expect(byId('tairua-pauanui').path.at(-1)).toEqual(southEnd);
+    expect(byId('pauanui-onemana').path[0]).toEqual(southEnd);
   });
 
   it('northerly scores the coast runs green, southerly scores the reverse', () => {
