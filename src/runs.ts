@@ -410,9 +410,14 @@ const coro = (tailDeg: number, minWindKn = 12): RunVariant[] => {
   // reverse window at 492-592, wholly past 360, where inWindow's
   // dir/dir+360 candidates overstated outside-degrees near north.
   const tail = ((tailDeg % 360) + 360) % 360;
+  // Label by the actual tailwind compass point: Tairua Beach is
+  // a NW run (325°), calling it an "N run" contradicted its own
+  // ideal window in the popup/card subtitle.
+  const compass = (d: number): string =>
+    ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'][Math.round((((d % 360) + 360) % 360) / 22.5) % 16];
   return [
-    { label: 'N run', windMin: tail - 50, windMax: tail + 50, windOptMin: tail - 20, windOptMax: tail + 20, minWindKn, tide: 'any' },
-    { label: 'Reverse (S)', windMin: tail + 130, windMax: tail + 230, windOptMin: tail + 160, windOptMax: tail + 200, minWindKn, tide: 'any' },
+    { label: `${compass(tail)} run`, windMin: tail - 50, windMax: tail + 50, windOptMin: tail - 20, windOptMax: tail + 20, minWindKn, tide: 'any' },
+    { label: `Reverse (${compass(tail + 180)})`, windMin: tail + 130, windMax: tail + 230, windOptMin: tail + 160, windOptMax: tail + 200, minWindKn, tide: 'any' },
   ];
 };
 

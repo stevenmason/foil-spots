@@ -278,7 +278,7 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
               ?? (run.area === 'coast' ? coastHour : harbourHour);
             if (!h) return [];
             const s = scoreRun(run, h);
-            return [{ run, score: s.score, popupHtml: downwindPopup(run, s, location.slug) }];
+            return [{ run, score: s.score, reversed: /reverse/i.test(s.variantLabel ?? ''), popupHtml: downwindPopup(run, s, location.slug) }];
           })
         : [],
       pins: [

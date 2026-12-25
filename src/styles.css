@@ -1085,6 +1085,18 @@ main.map-open > *:not(.map-mode) { display: none; }
 .leaflet-container .spot-label, .leaflet-container .run-label {
   padding: var(--space-1-5) var(--space-2-5); cursor: pointer;
 }
+.leaflet-container .map-label-icon, .leaflet-container .run-finish-icon {
+  background: transparent; border: none;
+}
+.leaflet-container .map-name-label {
+  display: flex; align-items: center; justify-content: center;
+  height: 31px; box-sizing: border-box;
+}
+.run-finish-arrow {
+  display: flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; font-size: 15px; line-height: 1;
+  text-shadow: 0 0 3px var(--white), 0 0 3px var(--white);
+}
 .leaflet-container .spot-label:hover, .leaflet-container .run-label:hover,
 .leaflet-container .spot-label:active, .leaflet-container .run-label:active {
   background: color-mix(in srgb, var(--surface-3) 94%, transparent);

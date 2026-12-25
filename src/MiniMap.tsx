@@ -38,6 +38,18 @@ export default function MiniMap({ run, token }: { run: Run; token: TokenName }) 
     L.circleMarker(run.path[run.path.length - 1], {
       radius: 5, color: resolveToken('bg'), fillColor: resolveToken('white'), fillOpacity: 1, weight: 2,
     }).addTo(map);
+    // Finish arrowhead, same language as the main map: dot =
+    // start, arrow = finish in the direction of travel.
+    const [a, b] = [run.path[run.path.length - 2], run.path[run.path.length - 1]];
+    const bearing = (Math.atan2((b[1] - a[1]) * Math.cos((a[0] * Math.PI) / 180), b[0] - a[0]) * 180) / Math.PI;
+    L.marker(b, {
+      icon: L.divIcon({
+        className: 'run-finish-icon',
+        html: `<span class="run-finish-arrow" style="color:${color};transform:rotate(${bearing}deg)">▲</span>`,
+        iconSize: [18, 18], iconAnchor: [9, 9],
+      }),
+      interactive: false, keyboard: false,
+    }).addTo(map);
     map.fitBounds(line.getBounds(), { padding: [18, 18] });
     return () => { map.remove(); };
   }, [run, token]);

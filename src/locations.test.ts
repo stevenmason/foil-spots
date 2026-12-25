@@ -503,6 +503,10 @@ describe('Coromandel (beta, coast)', () => {
     expect(byId('pauanui-beach').path.at(-1)).toEqual(southEnd);
     expect(byId('tairua-pauanui').path.at(-1)).toEqual(southEnd);
     expect(byId('pauanui-onemana').path[0]).toEqual(southEnd);
+    // Variant labels name the actual tailwind compass point:
+    // Tairua Beach (325°) is a NW run, not an "N run".
+    expect(byId('tairua-beach').variants.map((v) => v.label)).toEqual(['NW run', 'Reverse (SE)']);
+    expect(byId('onemana-whangamata').variants.map((v) => v.label)).toEqual(['N run', 'Reverse (S)']);
   });
 
   it('northerly scores the coast runs green, southerly scores the reverse', () => {

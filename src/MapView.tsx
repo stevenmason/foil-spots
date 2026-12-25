@@ -6,11 +6,16 @@ import { displayPath, metersPerPixel } from './run-path';
 import { light } from './scoring';
 import { meanWindSpeed, sampleWind, windParticleDensity, type WindGrid } from './windgrid';
 import { resolveToken, scoreToken, tokenAlpha, type TokenName } from './theme';
+import { placeLabels, type LabelCandidate } from './map-labels';
 
 export interface MapRun {
   run: Run;
   score: number; // score at the selected timeline hour
   popupHtml: string;
+  // The scoring variant runs the line backwards (reverse wind):
+  // start dot / finish arrow swap ends so direction on the map
+  // matches the direction being scored at this hour.
+  reversed?: boolean;
 }
 
 // A point spot on the unified map (surf / pump). `id` is
@@ -58,17 +63,81 @@ interface RunLayers {
   line: L.Polyline;
   hit: L.Polyline;
   start: L.CircleMarker;
+  finish: L.Marker;
   html: string;
-  labelled: boolean;
-  labelScore: number;
+  label?: L.Marker;
+  labelKey: string;
 }
 
 interface PinLayers {
   marker: L.Marker;
   html: string;
   score: number;
-  labelled: boolean;
+  label?: L.Marker;
+  labelKey: string;
 }
+
+// A permanent name label the layout pass may place. Anchors are
+// points the label can attach to (along a run line, or a pin);
+// map-labels.ts picks anchor+offset per label so pills never
+// cover each other (see its UX rules).
+interface DesiredLabel {
+  id: string;
+  text: string;
+  className: string;
+  priority: number;
+  anchors: [number, number][];
+  kind: 'run' | 'pin';
+  onClick: () => void;
+}
+
+const escHtml = (t: string): string =>
+  t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+// Pill width for placement maths, measured the way it renders
+// (0.72rem/600 + horizontal padding + border) rather than guessed
+// per character: long Coromandel names are exactly where a guess
+// under-measures and pills collide.
+let measureCtx: CanvasRenderingContext2D | null = null;
+const labelWidth = (text: string): number => {
+  measureCtx ??= document.createElement('canvas').getContext('2d');
+  if (!measureCtx) return text.length * 7 + 24;
+  measureCtx.font = '600 11.5px system-ui, sans-serif';
+  return Math.ceil(measureCtx.measureText(text).width) + 24;
+};
+const LABEL_H = 31;
+
+// Point at an arc-length fraction of a display path, so label
+// anchors spread evenly along the drawn line whatever the
+// waypoint spacing.
+const pointAtFraction = (path: [number, number][], f: number): [number, number] => {
+  const seg: number[] = [];
+  let total = 0;
+  for (let i = 1; i < path.length; i++) {
+    const d = Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]);
+    seg.push(d); total += d;
+  }
+  let want = total * f;
+  for (let i = 0; i < seg.length; i++) {
+    if (want <= seg[i] || i === seg.length - 1) {
+      const t = seg[i] ? Math.min(1, want / seg[i]) : 0;
+      return [path[i][0] + (path[i + 1][0] - path[i][0]) * t,
+        path[i][1] + (path[i + 1][1] - path[i][1]) * t];
+    }
+    want -= seg[i];
+  }
+  return path[path.length - 1];
+};
+
+// Travel bearing (degrees clockwise from north) of a path end
+// segment, for the finish arrowhead.
+const endBearing = (path: [number, number][], reversed: boolean): number => {
+  const [a, b] = reversed
+    ? [path[1], path[0]] : [path[path.length - 2], path[path.length - 1]];
+  const dy = b[0] - a[0];
+  const dx = (b[1] - a[1]) * Math.cos((a[0] * Math.PI) / 180);
+  return (Math.atan2(dx, dy) * 180) / Math.PI;
+};
 
 // The one map for every discipline (Steven, 22 Dec 2026): downwind
 // run lines and/or surf/pump score pins, chosen by the Show control
@@ -125,6 +194,98 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
   // item is shown again.
   const suppressCloseRef = useRef(false);
   const fittedFor = useRef<string>('');
+  const desiredLabelsRef = useRef<DesiredLabel[]>([]);
+  // Collision-aware label layout (map-labels.ts): runs after every
+  // render pass (timeline scrub changes scores/priorities), after
+  // pan/zoom settles (anchors move in container pixels), and on
+  // resize. During a pan labels ride the map together, so their
+  // relative separation cannot change — no per-frame work.
+  const layoutLabels = () => {
+    const map = mapRef.current;
+    if (!map) return;
+    const size = map.getSize();
+    const desired = desiredLabelsRef.current;
+    const items = desired.map((d) => {
+      const width = labelWidth(d.text);
+      const offsets: [number, number][] = d.kind === 'run'
+        ? [[0, -24], [0, 24], [0, -46], [0, 46],
+          [-(width / 2 + 18), -24], [width / 2 + 18, -24],
+          [-(width / 2 + 18), 24], [width / 2 + 18, 24]]
+        : [[width / 2 + 26, 0], [-(width / 2 + 26), 0], [0, -34], [0, 34],
+          [width / 2 + 22, -26], [-(width / 2 + 22), -26],
+          [width / 2 + 22, 26], [-(width / 2 + 22), 26],
+          [0, -60], [0, 60],
+          [width / 2 + 22, -52], [-(width / 2 + 22), -52],
+          [width / 2 + 22, 52], [-(width / 2 + 22), 52]];
+      const fractions = d.kind === 'run'
+        ? [0.5, 0.38, 0.62, 0.26, 0.74, 0.14, 0.86] : [0];
+      const candidates: LabelCandidate[] = [];
+      d.anchors.forEach((anchor, ai) => {
+        const pt = map.latLngToContainerPoint(anchor);
+        offsets.forEach(([offsetX, offsetY], oi) => {
+          candidates.push({
+            anchorX: pt.x, anchorY: pt.y, offsetX, offsetY,
+            cost: Math.abs((fractions[ai] ?? 0.5) - 0.5) * 160 + oi * 6,
+          });
+        });
+      });
+      return { id: d.id, width, height: LABEL_H, priority: d.priority, candidates };
+    });
+    const bottomInset = size.x < 640 ? 150 : 112;
+    const placed = placeLabels(items,
+      { x: 8, y: 64, w: Math.max(0, size.x - 16), h: Math.max(0, size.y - 64 - bottomInset) },
+      [...pinsRef.current.values()].map((e) => {
+        const pt = map.latLngToContainerPoint(e.marker.getLatLng());
+        return { x: pt.x - 17, y: pt.y - 17, w: 34, h: 34 };
+      }));
+    for (const d of desired) {
+      const entry = d.id.startsWith('downwind:')
+        ? linesRef.current.get(d.id.slice('downwind:'.length))
+        : pinsRef.current.get(d.id);
+      if (!entry) continue;
+      const choice = placed.get(d.id);
+      if (!choice) {
+        entry.label?.remove();
+        entry.label = undefined;
+        entry.labelKey = '';
+        continue;
+      }
+      const width = labelWidth(d.text);
+      const anchorLatLng = map.containerPointToLatLng([choice.anchorX, choice.anchorY]);
+      const key = `${d.text}|${anchorLatLng.lat.toFixed(5)},${anchorLatLng.lng.toFixed(5)}|${Math.round(choice.offsetX)},${choice.offsetY}`;
+      if (entry.label && entry.labelKey === key) continue;
+      entry.labelKey = key;
+      const icon = L.divIcon({
+        className: 'map-label-icon',
+        html: `<span class="${d.className} map-name-label">${escHtml(d.text)}</span>`,
+        iconSize: [width, LABEL_H],
+        iconAnchor: [width / 2 - choice.offsetX, LABEL_H / 2 - choice.offsetY],
+      });
+      if (!entry.label) {
+        entry.label = L.marker(anchorLatLng, { icon, keyboard: false, zIndexOffset: 1000 })
+          .addTo(map);
+        entry.label.on('click', d.onClick);
+      } else {
+        entry.label.setLatLng(anchorLatLng);
+        entry.label.setIcon(icon);
+      }
+    }
+    // Labels no longer desired (score dropped out of top 3, Show
+    // switched to All, item left the shown set): remove markers.
+    const desiredIds = new Set(desired.map((d) => d.id));
+    for (const [id, e] of linesRef.current) {
+      if (!desiredIds.has(`downwind:${id}`) && e.label) {
+        e.label.remove(); e.label = undefined; e.labelKey = '';
+      }
+    }
+    for (const [id, e] of pinsRef.current) {
+      if (!desiredIds.has(id) && e.label) {
+        e.label.remove(); e.label = undefined; e.labelKey = '';
+      }
+    }
+  };
+  const layoutLabelsRef = useRef(layoutLabels);
+  layoutLabelsRef.current = layoutLabels;
   // The popup currently open, whoever it belongs to. In the All view
   // a pin/line from another discipline opens its popup without
   // becoming the page's selection (selectedId only names the arrival
@@ -186,6 +347,7 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
         maxZoom: 17,
       }).addTo(mapRef.current);
       mapRef.current.on('zoomend', refreshOffsetLines);
+      mapRef.current.on('moveend zoomend resize', () => layoutLabelsRef.current());
       // Legend visibility follows the popup (see onPopupOpenChange).
       // A close we suppress (refit/resize close-then-reopen) must
       // not flash the legend back for a frame; the main effect
@@ -209,7 +371,7 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
       pane.appendChild(canvasRef.current);
     }
     const seen = new Set<string>();
-    for (const { run, score, popupHtml } of runs) {
+    for (const { run, score, popupHtml, reversed } of runs) {
       seen.add(run.id);
       const color = resolveToken(scoreToken(light(score)));
       let entry = linesRef.current.get(run.id);
@@ -261,13 +423,28 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
         // the true endpoint and on the drawn line.
         const start = L.circleMarker(run.path[0], { radius: 5, fillOpacity: 1, interactive: false });
         start.addTo(map);
-        entry = { run, line, hit, start, html: popupHtml, labelled: false, labelScore: -1 };
+        // Finish arrowhead: start dot alone left direction to be
+        // guessed from the name (Steven's Coromandel review, 25 Dec
+        // 2026). Non-interactive like the dot; updated per hour
+        // below because a reverse variant travels the other way.
+        const finish = L.marker(run.path[run.path.length - 1], {
+          icon: L.divIcon({ className: 'run-finish-icon', html: '', iconSize: [18, 18], iconAnchor: [9, 9] }),
+          interactive: false, keyboard: false,
+        }).addTo(map);
+        entry = { run, line, hit, start, finish, html: popupHtml, labelKey: '' };
         linesRef.current.set(run.id, entry);
       }
       entry.run = run;
       entry.html = popupHtml;
       entry.line.setStyle({ color });
       entry.start.setStyle({ color, fillColor: color });
+      entry.start.setLatLng(reversed ? run.path[run.path.length - 1] : run.path[0]);
+      entry.finish.setLatLng(reversed ? run.path[0] : run.path[run.path.length - 1]);
+      entry.finish.setIcon(L.divIcon({
+        className: 'run-finish-icon',
+        html: `<span class="run-finish-arrow" style="color:${color};transform:rotate(${endBearing(run.path, !!reversed)}deg)">▲</span>`,
+        iconSize: [18, 18], iconAnchor: [9, 9],
+      }));
       if (entry.line.isPopupOpen()) entry.line.setPopupContent(popupHtml);
       if (entry.hit.isPopupOpen()) entry.hit.setPopupContent(popupHtml);
     }
@@ -275,52 +452,41 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
     // anonymous coloured lines forced a tap per line to learn what
     // anything was (fresh-eyes review). All 14 Tauranga labels
     // would pile up in the harbour cluster, so only the best three
-    // at the timeline hour are named, at their path midpoint, with
-    // the score so the label also ranks them. Hidden in All view
-    // (showLabels false), where pin labels are already off.
-    const labelledIds = new Set<string>();
+    // at the timeline hour are named, with the score so the label
+    // also ranks them. Hidden in All view (showLabels false),
+    // where pin labels are already off. Placement is
+    // collision-aware (layoutLabels/map-labels.ts): labels move
+    // along their line before they may cover another pill.
+    const desired: DesiredLabel[] = [];
     if (showLabels) {
+      const labelledIds = new Set<string>();
       [...runs].sort((a, b) => b.score - a.score).slice(0, 3)
         .forEach((r) => labelledIds.add(r.run.id));
       if (selectedRef.current?.startsWith('downwind:')) {
         labelledIds.add(selectedRef.current.slice('downwind:'.length));
       }
-    }
-    for (const { run, score } of runs) {
-      const entry = linesRef.current.get(run.id);
-      if (!entry) continue;
-      if (labelledIds.has(run.id)) {
-        const text = `${run.name} · ${score}`;
-        if (!entry.labelled) {
-          const mid = run.path[Math.floor(run.path.length / 2)];
+      for (const { run, score } of runs) {
+        if (!labelledIds.has(run.id)) continue;
+        const entry = linesRef.current.get(run.id);
+        if (!entry) continue;
+        const drawn = displayPath(run, metersPerPixel(run.path[0][0], map.getZoom()));
+        const anchors = [0.5, 0.38, 0.62, 0.26, 0.74, 0.14, 0.86]
+          .map((f) => pointAtFraction(drawn, f));
+        desired.push({
+          id: `downwind:${run.id}`,
+          text: `${run.name} · ${score}`,
+          className: 'run-label',
+          // Selected keeps the natural spot; then score order.
+          priority: (selectedRef.current === `downwind:${run.id}` ? 10000 : 1000) + score,
+          anchors, kind: 'run',
           // Interactive: a name+score pill reads as a button, so it
-          // must behave as one (Steven, 24 Dec 2026 — tapping the
-          // label did nothing; only the line under it opened the
-          // popup). The click fires on the tooltip, not the map, so
-          // Leaflet's close-on-map-click doesn't fight it.
-          entry.line.bindTooltip(text, {
-            permanent: true, direction: 'top', offset: L.point(0, -6),
-            className: 'run-label', interactive: true,
-          });
-          const label = entry.line.getTooltip();
-          // bindTooltip anchors at the layer's centre by default
-          // for polylines in some versions; pin it to the midpoint.
-          label?.setLatLng(mid);
-          label?.on('click', () => {
+          // must behave as one (Steven, 24 Dec 2026).
+          onClick: () => {
             const id = `downwind:${run.id}`;
             if (selectedRef.current !== id) onSelectRef.current?.(id);
-            entry.line.openPopup(mid);
-          });
-          entry.labelled = true;
-          entry.labelScore = score;
-        } else if (entry.labelScore !== score) {
-          entry.line.setTooltipContent(text);
-          entry.labelScore = score;
-        }
-      } else if (entry.labelled) {
-        entry.line.unbindTooltip();
-        entry.labelled = false;
-        entry.labelScore = -1;
+            entry.line.openPopup(anchors[0]);
+          },
+        });
       }
     }
     // Best-scoring line on top: Wellington's Petone ↔ Eastbourne
@@ -332,6 +498,7 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
       entry?.line.bringToFront();
       entry?.hit.bringToFront();
       entry?.start.bringToFront();
+      entry?.finish.setZIndexOffset(600);
     }
     suppressCloseRef.current = true;
     for (const [id, entry] of linesRef.current) {
@@ -339,6 +506,8 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
         entry.line.remove();
         entry.hit.remove();
         entry.start.remove();
+        entry.finish.remove();
+        entry.label?.remove();
         linesRef.current.delete(id);
       }
     }
@@ -372,7 +541,7 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
         marker.on('click', () => {
           if (selectedRef.current !== pin.id) onSelectRef.current?.(pin.id);
         });
-        entry = { marker, html: pin.popupHtml, score: pin.score, labelled: false };
+        entry = { marker, html: pin.popupHtml, score: pin.score, labelKey: '' };
         pinsRef.current.set(pin.id, entry);
       }
       entry.html = pin.popupHtml;
@@ -390,27 +559,25 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
       // Permanent short-name label beside the pin: anonymous dots a
       // kilometre apart help nobody, and hover-only labels don't
       // exist on touch. Hidden in the All view (see showLabels).
-      if (showLabels && !entry.labelled) {
-        // Interactive like the run labels: the name pill beside a
-        // pin reads as tappable, so tapping it opens the same
-        // popup the pin does.
-        entry.marker.bindTooltip(pin.shortName, {
-          permanent: true, direction: 'right', offset: L.point(14, 0),
-          className: 'spot-label', interactive: true,
+      // Placement is collision-aware like run labels: clustered
+      // pins (Playgrounds/Main Beach) move their pills around the
+      // pin instead of stacking them.
+      if (showLabels) {
+        desired.push({
+          id: pin.id, text: pin.shortName, className: 'spot-label',
+          priority: (selectedRef.current === pin.id ? 10000 : 1000) + pin.score,
+          anchors: [[pin.lat, pin.lng]], kind: 'pin',
+          onClick: () => {
+            if (selectedRef.current !== pin.id) onSelectRef.current?.(pin.id);
+            entry.marker.openPopup();
+          },
         });
-        entry.marker.getTooltip()?.on('click', () => {
-          if (selectedRef.current !== pin.id) onSelectRef.current?.(pin.id);
-          entry.marker.openPopup();
-        });
-        entry.labelled = true;
-      } else if (!showLabels && entry.labelled) {
-        entry.marker.unbindTooltip();
-        entry.labelled = false;
       }
     }
     for (const [id, entry] of pinsRef.current) {
       if (!seenPins.has(id)) {
         entry.marker.remove();
+        entry.label?.remove();
         pinsRef.current.delete(id);
       }
     }
@@ -466,6 +633,11 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
     // value is unchanged. Skipped while a refit reopen is pending:
     // the popup is momentarily closed but coming straight back,
     // and reporting that would flash the legend for a frame.
+    desiredLabelsRef.current = desired;
+    layoutLabels();
+    // fitBounds/invalidateSize can settle after this pass; one
+    // frame later the container points are final.
+    requestAnimationFrame(() => layoutLabelsRef.current());
     if (!reopenPending) onPopupOpenChangeRef.current?.(openPopupId() !== null);
   }, [runs, pins, showLabels, selectedId]);
 
@@ -682,6 +854,7 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
     mapRef.current?.stop();
     mapRef.current?.remove();
     mapRef.current = null;
+    desiredLabelsRef.current = [];
     linesRef.current.clear();
     pinsRef.current.clear();
     fittedFor.current = '';
