@@ -72,7 +72,12 @@ export const AUCKLAND_PUMP_SPOTS: Spot[] = [
   { name: 'Ōkahu Bay Pontoon', lat: -36.850, lng: 174.811, tide: 'any', badWind: [[45, 135]],
     tideWeight: 0.2, currentDrop: 20, currentGateDrop: 15, lowDrop: 10, awayFromHighDrop: 0,
     notes: 'Boat-ramp floating pontoons by Akarana. Local reports good all tides, chest deep at dead low; public ramp guides say shallow at low and difficult in easterlies. Boat traffic at the pontoon.' },
-  { name: 'Hobsonville Point', lat: -36.793, lng: 174.657, tide: 'slack-best', forecastPoint: UPPER_HARBOUR_POINT,
+  // high-only, not slack-best: the notes say high tide ±1h only,
+  // but slack-best scored calm low slack 74 (green) with a "near
+  // slack — best here" why-line (QA 26 Dec 2026). The high-only
+  // depth cap is the model's only way to close the low-slack
+  // window; wording stays neutral about why (flow, not depth).
+  { name: 'Hobsonville Point', lat: -36.793, lng: 174.657, tide: 'high-only', forecastPoint: UPPER_HARBOUR_POINT,
     tideWeight: 0.4, currentDrop: 55, currentGateDrop: 35, lowDrop: 35, awayFromHighDrop: 30,
     notes: 'Catalina Bay pontoon area. High tide ±1h only, small window, not beginner: tidal flow, corner bits, rope/cleat hazards, poor parking. New swim pontoon may change access — check locally.' },
   { name: 'Te Atatū — Taipari Strand', lat: -36.8368, lng: 174.6391, tide: 'high-only', forecastPoint: UPPER_HARBOUR_POINT,
@@ -84,7 +89,13 @@ export const AUCKLAND_PUMP_SPOTS: Spot[] = [
   { name: 'Westhaven', lat: -36.8388, lng: 174.7472, tide: 'any',
     tideWeight: 0.2, currentDrop: 15, currentGateDrop: 10, lowDrop: 0, awayFromHighDrop: 0,
     notes: 'Old west-end dock reported sheltered in all wind directions and fine all tides, short run-up with lower sections. Exact start/access to confirm locally.' },
-  { name: 'Manly Pontoon', lat: -36.628, lng: 174.759, tide: 'high-best', badWind: [[315, 405], [45, 90]],
+  // forecastPoint = Auckland's coast point exactly, so it dedupes
+  // to that series at no extra request: without it Manly scored
+  // off the Waitematā harbour point 24 km south (QA 26 Dec 2026).
+  // badWind is one NW-through-N-to-E span (315–450); split as
+  // [[315,405],[45,90]] it read "avoid NW–NE or NE–E wind".
+  { name: 'Manly Pontoon', lat: -36.628, lng: 174.759, tide: 'high-best', badWind: [[315, 450]],
+    forecastPoint: { lat: -36.60, lon: 174.78 },
     tideWeight: 0.3, currentDrop: 15, currentGateDrop: 10, lowDrop: 20, awayFromHighDrop: 0,
     notes: 'Big Manly Beach summer swimming pontoon (seasonal — may not be moored year-round). Calm is nicer; busy with kids in summer.' },
 ];
@@ -218,14 +229,35 @@ export function scoreSpot(spot: Spot, h: Hour): number {
 
 // URL slug for ?spot= deep links (shared by the list's expanded card
 // and the map's open popup, so one link names the same spot in both).
+// Macrons fold to plain letters and edge dashes trim: the raw
+// replace turned Ōkahu into "-kahu-bay-pontoon", Te Atatū into
+// "te-atat-taipari-strand" and the Pupuke pair into trailing-dash
+// slugs nobody would type or share (QA 26 Dec 2026).
 export const spotSlug = (name: string): string =>
-  name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  name.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+
+// Resolve a ?spot= slug to its spot, honouring the pre-split
+// "lake-pupuke" link (the single Auckland spot until 26 Dec 2026)
+// by landing on the preferred west dock instead of stripping the
+// param and opening nothing.
+export const spotBySlug = (spots: Spot[], slug: string | null): Spot | undefined =>
+  spots.find((sp) => spotSlug(sp.name) === slug)
+  ?? (slug === 'lake-pupuke'
+    ? spots.find((sp) => sp.name.startsWith('Lake Pupuke'))
+    : undefined);
 
 // Short label for map pins, where the full name collides with its
 // neighbours at the fitted zoom: "Tauranga Marina" → "Marina",
-// "Leisure Island Rock Start" → "Leisure Island".
+// "Leisure Island Rock Start" → "Leisure Island". Auckland's eight
+// spots fit one 25 km frame (Manly to Ōrākei), so full names
+// (214 px Pupuke pills) overlapped four-deep at 390 px; the short
+// forms keep the distinguishing word only (QA 26 Dec 2026).
 export const spotShortName = (name: string): string =>
-  name.replace(/^Tauranga /, '').replace(/ (Rock Start|Boat Ramp)$/, '');
+  name.replace(/^Tauranga /, '').replace(/ (Rock Start|Boat Ramp)$/, '')
+    .replace(/^Lake Pupuke — .* \((west|east)\)$/, 'Pupuke $1')
+    .replace(/^Te Atatū — .*$/, 'Te Atatū')
+    .replace(/ Pontoon$/, '').replace(/^Hobsonville Point$/, 'Hobsonville');
 
 // Whether a wind direction is one the spot's notes call good or bad,
 // for popup/tooltip wording. Uses the same tapered range weight as

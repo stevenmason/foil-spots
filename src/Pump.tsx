@@ -8,7 +8,7 @@ import {
 } from './nztime';
 import { light } from './scoring';
 import { verdictWord } from './verdict';
-import { scoreSpot, spotSlug, type Spot } from './pump-scoring';
+import { scoreSpot, spotBySlug, spotSlug, type Spot } from './pump-scoring';
 import Tabs from './Tabs';
 import { TabHeading } from './Logo';
 import MapBoundary from './MapBoundary';
@@ -45,7 +45,7 @@ export default function Pump({ location }: { location: LocationConfig }) {
   // expanding cards or tapping pins doesn't bury the previous page.
   const [searchParams, setSearchParams] = useSearchParams();
   const view = searchParams.get('view') === 'map' ? 'map' : 'spots';
-  const open = spots.find((sp) => slug(sp.name) === searchParams.get('spot'))?.name ?? null;
+  const open = spotBySlug(spots, searchParams.get('spot'))?.name ?? null;
   const setOpen = useCallback((name: string | null) => {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);

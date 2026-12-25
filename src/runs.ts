@@ -224,16 +224,23 @@ export const AUCKLAND_RUNS: Run[] = [
   // Reverse lane baked ~350 m east (offshore) of the southbound
   // line so the pair stays separate/tappable; endpoints shared.
   // Ideal 175–190°: local evidence is 180° perfect, any west in
-  // it a hard cut — the wider window's west edge sits only 15°
-  // below ideal (extra decay starts sooner on the west side)
-  // while the east shoulder runs 40°, preserving that asymmetry
-  // with the standard direction rule.
+  // it a hard cut. West is the high-degree side (200° = SSW), so
+  // the wider window's west edge sits only 15° past ideal
+  // (windMax 205, extra decay starts sooner there) while the
+  // east shoulder runs 40° (windMin 135), preserving that
+  // asymmetry with the standard direction rule. (QA 26 Dec
+  // 2026: the shoulders shipped swapped — 160–230 penalised the
+  // east side harder, the opposite of the evidence.) The
+  // geometric tailwind is ~192°, just past ideal's west edge:
+  // evidence (180° perfect) outranks geometry here, so a pure
+  // tailwind scores direction 96, not 100.
   { id: 'takapuna-shakespear', mapHitPx: 14, path: [[-36.789, 174.78], [-36.76, 174.79], [-36.72, 174.801], [-36.68, 174.812], [-36.645, 174.822], [-36.617, 174.826]], name: 'Takapuna → Shakespear', area: 'coast', distanceKm: '19.5', notes: 'Southerly reverse to Te Haruhi Bay. Local call: 180° is perfect and any west in it makes a hard cut to lay Shakespear — a narrow, unforgiving angle. Long open-Gulf exposure; experienced riders, carry comms.',
-    variants: [{ windMin: 160, windMax: 230, windOptMin: 175, windOptMax: 190, minWindKn: 12, tide: 'any' }] },
+    variants: [{ windMin: 135, windMax: 205, windOptMin: 175, windOptMax: 190, minWindKn: 12, tide: 'any' }] },
   // South-side easterly: overall travel ~248°, tailwind ~68°;
   // local evidence puts the smoother south-side choice at
-  // 70–100°, so ideal follows the evidence (tailwind inside it)
-  // rather than centring on geometry alone. Path runs offshore
+  // 70–100°, so ideal follows the evidence rather than centring
+  // on geometry alone (the 68° tailwind sits 2° below ideal and
+  // scores direction 96). Path runs offshore
   // south of the peninsula shore (first shore-hugging cut crossed
   // land at Matakatia/Tindalls); 0 land samples 26 Dec 2026.
   { id: 'shakespear-arkles', mapHitPx: 14, path: [[-36.617, 174.826], [-36.633, 174.802], [-36.64, 174.778], [-36.643, 174.758], [-36.641, 174.752]], name: 'Shakespear → Arkles Bay', area: 'coast', distanceKm: '7.5', notes: 'South-side easterly along the Whangaparāoa Peninsula to Arkles Bay — smoother and more manageable than the north-side Army Bay → Orewa line, which is faster and bigger. Riders parawing out a couple of kilometres to get the angle; weed can cause stops on this side.',

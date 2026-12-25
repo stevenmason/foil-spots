@@ -189,13 +189,24 @@ describe('direction sweep', () => {
     expect(directionScore(12, v('shakespear-takapuna'))).toBe(100);
     expect(directionScore(30, v('shakespear-takapuna'))).toBeCloseTo(70);
     expect(directionScore(330, v('shakespear-takapuna'))).toBeCloseTo(52.5);
-    // Takapuna → Shakespear: 180° perfect, west penalised harder
-    // than east at the same angular distance (160 vs 200).
+    // Takapuna → Shakespear: 180° perfect, any west a hard cut.
+    // West is the high-degree side, so at the same distance
+    // outside ideal the west direction must score lower: 155°
+    // and 210° are both 20° outside ideal 175–190°, but 210° is
+    // past the tight west window edge (205°) and takes the extra
+    // decay, while 155° is still inside the wide east shoulder.
+    // (Shipped 160–230 had this backwards; QA 26 Dec 2026.)
     expect(directionScore(180, v('takapuna-shakespear'))).toBe(100);
-    expect(directionScore(160, v('takapuna-shakespear'))).toBeCloseTo(70);
+    expect(directionScore(165, v('takapuna-shakespear'))).toBeCloseTo(80);
+    expect(directionScore(175, v('takapuna-shakespear'))).toBe(100);
+    expect(directionScore(190, v('takapuna-shakespear'))).toBe(100);
     expect(directionScore(200, v('takapuna-shakespear'))).toBeCloseTo(80);
-    expect(directionScore(160, v('takapuna-shakespear')))
-      .toBeLessThan(directionScore(200, v('takapuna-shakespear')));
+    expect(directionScore(155, v('takapuna-shakespear'))).toBeCloseTo(60);
+    expect(directionScore(210, v('takapuna-shakespear'))).toBeCloseTo(57.5);
+    expect(directionScore(210, v('takapuna-shakespear')))
+      .toBeLessThan(directionScore(155, v('takapuna-shakespear')));
+    expect(directionScore(220, v('takapuna-shakespear')))
+      .toBeLessThan(directionScore(145, v('takapuna-shakespear')));
     // South side easterly ideal follows local 70–100° evidence.
     expect(directionScore(70, v('shakespear-arkles'))).toBe(100);
     expect(directionScore(100, v('shakespear-arkles'))).toBe(100);

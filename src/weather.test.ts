@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchForecast, runHours } from './weather';
-import { LOCATIONS, QUEENSTOWN, TAUPO, TAURANGA } from './locations';
+import { fetchForecast, pumpSpotHours, runHours } from './weather';
+import { AUCKLAND, LOCATIONS, QUEENSTOWN, TAUPO, TAURANGA } from './locations';
 
 // Mock Open-Meteo: wind speed encodes the point's latitude so each
 // series is identifiable, and every requested URL is recorded.
@@ -103,6 +103,42 @@ describe('fetchForecast per-run points', () => {
     expect(data.coast[0].swells.length).toBeGreaterThan(0);
     expect(data.runHours).toBeUndefined();
     expect(data.harbour).not.toBe(data.coast);
+  });
+
+  it('Auckland: 5 deduped weather points, marine coast+reef, pump spots on their own series', async () => {
+    const urls = mockFetch();
+    const data = await fetchForecast(AUCKLAND);
+    // Harbour, coast, Takapuna Reef surf point, Lake Pupuke and
+    // upper-harbour pump points. Manly reuses the coast point
+    // exactly, so 8 pump spots add only 2 weighted calls.
+    expect(urls).toHaveLength(2);
+    const weather = urls.find((u) => !u.includes('marine-api'))!;
+    const p = new URL(weather).searchParams;
+    const points = p.get('latitude')!.split(',')
+      .map((lat, i) => `${lat},${p.get('longitude')!.split(',')[i]}`).sort();
+    expect(points).toEqual([
+      '-36.6,174.78', '-36.78,174.766', '-36.79,174.82',
+      '-36.82,174.66', '-36.84,174.78',
+    ]);
+    const marine = urls.find((u) => u.includes('marine-api'))!;
+    expect(new URL(marine).searchParams.get('latitude')!.split(',').sort())
+      .toEqual(['-36.6', '-36.79']);
+    const get = (name: string) => AUCKLAND.pumpSpots.find((s) => s.name === name)!;
+    expect(Object.keys(data.pumpHours!).sort()).toEqual([
+      'hobsonville-point', 'lake-pupuke-canoe-club-west',
+      'lake-pupuke-sylvan-park-east', 'manly-pontoon',
+      'te-atatu-taipari-strand',
+    ]);
+    // Shared points share the series object; Manly is the coast
+    // series itself, not the harbour point 24 km south.
+    expect(pumpSpotHours(data, get('Lake Pupuke — Canoe Club (west)')))
+      .toBe(pumpSpotHours(data, get('Lake Pupuke — Sylvan Park (east)')));
+    expect(pumpSpotHours(data, get('Hobsonville Point')))
+      .toBe(pumpSpotHours(data, get('Te Atatū — Taipari Strand')));
+    expect(pumpSpotHours(data, get('Manly Pontoon'))).toBe(data.coast);
+    expect(pumpSpotHours(data, get('Ōkahu Bay Pontoon'))).toBe(data.harbour);
+    expect(pumpSpotHours(data, get('Lake Pupuke — Canoe Club (west)')))
+      .not.toBe(data.harbour);
   });
 
   it('only Queenstown carries a model override; run points only at the lakes', () => {

@@ -82,9 +82,16 @@ describe('pump ideal + tide timing', () => {
     expect(pumpIdealText(marina)).toContain('avoid SW–NW wind');
     expect(pumpIdealText(marina)).toContain('near high best, any tide works');
     const salisbury = SPOTS.find((sp) => sp.name === 'Salisbury Wharf')!;
-    expect(pumpIdealText(salisbury)).toContain('high tide (too shallow at low)');
+    expect(pumpIdealText(salisbury)).toContain('high tide ±1h');
     const leisure = SPOTS.find((sp) => sp.name === 'Leisure Island Rock Start')!;
     expect(pumpIdealText(leisure)).toContain('any tide');
+    // Auckland (QA 26 Dec 2026): Manly's NW–N–E span reads as one
+    // range, Hobsonville's window is high ±1h, not slack.
+    const manly = AUCKLAND_PUMP_SPOTS.find((sp) => sp.name === 'Manly Pontoon')!;
+    expect(pumpIdealText(manly)).toContain('avoid NW–E wind');
+    const hobsonville = AUCKLAND_PUMP_SPOTS.find((sp) => sp.name === 'Hobsonville Point')!;
+    expect(pumpIdealText(hobsonville)).toContain('high tide ±1h');
+    expect(pumpIdealText(hobsonville)).not.toContain('slack');
   });
 
   it('names slack and time to slack', () => {

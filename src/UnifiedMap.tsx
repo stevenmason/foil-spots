@@ -334,24 +334,33 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
   // A selected surf spot with its own point (Titahi Bay) reads that
   // series, so the readout matches its pin/popup.
   const selectedSurfId = selectedId?.startsWith('surf:') ? selectedId.slice('surf:'.length) : null;
+  const selectedPumpId = selectedId?.startsWith('pump:') ? selectedId.slice('pump:'.length) : null;
   const selectedRunId = selectedId?.startsWith('downwind:') ? selectedId.slice('downwind:'.length) : null;
   const selectedRun = selectedRunId
     ? location.runs.find((r) => r.id === selectedRunId) : undefined;
-  // A selected run with its own point (Queenstown arm) reads that
-  // series, so the readout matches its line/popup; unselected, the
-  // readout is the harbour/Weather series and is labelled as such
-  // where that point does not speak for the whole location.
+  // A selected run/spot with its own point (Queenstown arm, Lake
+  // Pupuke, upper-harbour pump spots) reads that series, so the
+  // readout matches its line/pin/popup — Auckland pump pins score
+  // off three different points, and a harbour-wind readout above
+  // a Pupuke popup contradicted it (QA 26 Dec 2026). Unselected,
+  // the readout is the harbour/Weather series and is labelled as
+  // such where that point does not speak for the whole location.
   const readout = show === 'surf'
     ? (selectedSurfId ? spotByTime.get(selectedSurfId)?.get(sel.time.getTime()) : undefined)
       ?? coastByTime.get(sel.time.getTime()) ?? sel
     : (selectedRunId ? runByTime.get(selectedRunId)?.get(sel.time.getTime()) : undefined)
+      ?? (selectedPumpId ? pumpByTime.get(selectedPumpId)?.get(sel.time.getTime()) : undefined)
       ?? sel;
   const readoutLabel = selectedRun?.forecastPoint?.label
     ?? (show === 'surf' ? undefined : location.weatherPointLabel);
-  // A lake has no tide to read out: Auckland's only pump spot is
-  // Lake Pupuke (tideWeight 0), and "20 kn W · tide outgoing" above
-  // its pin contradicted the popup's "No tide or current (lake)".
-  const readoutTide = mapReadoutTide(location, show, area);
+  // …but a selected lake pump spot (Pupuke, tideWeight 0) must not
+  // get a tide readout over its "No tide or current" popup, even
+  // though Auckland's harbour pump spots make the pump view
+  // tide-scored overall.
+  const selectedPumpSpot = selectedPumpId
+    ? location.pumpSpots.find((s) => spotSlug(s.name) === selectedPumpId) : undefined;
+  const readoutTide = mapReadoutTide(location, show, area)
+    && selectedPumpSpot?.tideWeight !== 0;
   // Compact timeline readout (Steven, 25 Dec 2026): the full
   // "Tomorrow 10pm / 18 kn NNW · tide outgoing · night" wrapped
   // under the day on phones, and the 10px row gap made the card

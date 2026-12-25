@@ -183,9 +183,10 @@ export const AUCKLAND: LocationConfig = {
   name: 'Auckland',
   region: 'Auckland, NZ',
   // Harbour point in the Waitematā (inner-harbour run, weather,
-  // Lake Pupuke pump wind); coast point off the Hibiscus Coast
-  // (Whangaparāoa runs, Orewa/Hatfields/Long Bay swell). Takapuna
-  // Reef carries its own Gulf point in surf-spots.ts — Auckland
+  // Ōkahu/Ōrākei/Westhaven pump wind); coast point off the
+  // Hibiscus Coast (Whangaparāoa runs, Orewa/Hatfields/Long Bay
+  // swell, Manly pump wind). Takapuna Reef, Lake Pupuke and the
+  // upper-harbour pump spots carry their own points — Auckland
   // spans ~35 km of coast, so one point would mislead somewhere.
   harbourPoint: { lat: -36.84, lon: 174.78 },
   coastPoint: { lat: -36.60, lon: 174.78 },

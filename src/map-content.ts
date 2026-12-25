@@ -173,10 +173,13 @@ export function pumpWhy(spot: Spot, h: Hour): string[] {
     const distLow = h.tide === 'incoming' ? since : Math.max(0, 6.2 - since);
     const distHigh = h.tide === 'incoming' ? Math.max(0, 6.2 - since) : since;
     const distSlack = Math.min(distLow, distHigh);
+    // high-only wording stays neutral about why: Salisbury/Te Atatū
+    // are depth, Hobsonville is tidal flow in a ±1h window — the
+    // notes carry the reason, this line only judges the timing.
     out.push(spot.tide === 'high-only'
-      ? distHigh <= 1 ? 'Near high tide — best depth here'
-        : distLow <= 1 ? 'Near low tide — too shallow here'
-        : 'Away from high tide — depth limited here'
+      ? distHigh <= 1 ? 'Near high tide — best here'
+        : distLow <= 1 ? 'Near low tide — not usable here'
+        : 'Away from high tide — outside the best window here'
       : spot.tide === 'slack-best'
         ? distSlack <= 1 ? 'Near slack tide — best here'
           : distSlack >= 2 ? 'Running tide — hurts here, slack is best'
@@ -200,7 +203,7 @@ export function pumpIdealText(spot: Spot): string {
       ? `avoid ${spot.badWind.map(span).join(' or ')} wind`
       : 'any wind direction';
   const tide = spot.tideWeight === 0 ? 'no tide (lake)'
-    : spot.tide === 'high-only' ? 'high tide (too shallow at low)'
+    : spot.tide === 'high-only' ? 'high tide ±1h'
     : spot.tide === 'slack-best' ? 'slack tide'
     : spot.tide === 'high-best' ? 'near high best, any tide works'
     : 'any tide';

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { SPOTS, scoreSpot, spotShortName, spotSlug, windDirectionNote, type Spot } from './pump-scoring';
+import {
+  AUCKLAND_PUMP_SPOTS, SPOTS, scoreSpot, spotBySlug, spotShortName, spotSlug,
+  windDirectionNote, type Spot,
+} from './pump-scoring';
 import { makeHour } from './test-helpers';
 import type { Hour } from './weather';
 
@@ -192,16 +195,89 @@ describe('unknown tide (99 sentinel)', () => {
 
 describe('spot slugs and short names (map pins / deep links)', () => {
   it('slugs are unique and URL-safe for every spot', () => {
-    const slugs = SPOTS.map((sp) => spotSlug(sp.name));
-    expect(new Set(slugs).size).toBe(SPOTS.length);
-    for (const s of slugs) expect(s).toMatch(/^[a-z0-9-]+$/);
+    const all = [...SPOTS, ...AUCKLAND_PUMP_SPOTS];
+    const slugs = all.map((sp) => spotSlug(sp.name));
+    expect(new Set(slugs).size).toBe(all.length);
+    for (const s of slugs) expect(s).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
     expect(spotSlug('Sulphur Point Boat Ramp')).toBe('sulphur-point-boat-ramp');
+  });
+
+  it('Auckland slugs fold macrons, no edge dashes (QA 26 Dec 2026)', () => {
+    expect(AUCKLAND_PUMP_SPOTS.map((sp) => spotSlug(sp.name))).toEqual([
+      'lake-pupuke-canoe-club-west', 'lake-pupuke-sylvan-park-east',
+      'okahu-bay-pontoon', 'hobsonville-point', 'te-atatu-taipari-strand',
+      'orakei-basin', 'westhaven', 'manly-pontoon',
+    ]);
+    // Pre-split shared link still lands, on the preferred west dock.
+    expect(spotBySlug(AUCKLAND_PUMP_SPOTS, 'lake-pupuke')?.name)
+      .toBe('Lake Pupuke — Canoe Club (west)');
+    expect(spotBySlug(AUCKLAND_PUMP_SPOTS, 'nope')).toBeUndefined();
   });
 
   it('short names drop the shared prefix/suffix only', () => {
     expect(SPOTS.map((sp) => spotShortName(sp.name))).toEqual([
       'Marina', 'Strand', 'Salisbury Wharf', 'Leisure Island', 'Sulphur Point',
     ]);
+    // Auckland's eight share one fitted frame; full names
+    // overlapped four-deep at 390 px (QA 26 Dec 2026).
+    expect(AUCKLAND_PUMP_SPOTS.map((sp) => spotShortName(sp.name))).toEqual([
+      'Pupuke west', 'Pupuke east', 'Ōkahu Bay', 'Hobsonville',
+      'Te Atatū', 'Ōrākei Basin', 'Westhaven', 'Manly',
+    ]);
+  });
+});
+
+describe('Auckland pump spots (26 Dec 2026)', () => {
+  const ak = (name: string) => AUCKLAND_PUMP_SPOTS.find((sp) => sp.name === name)!;
+  const calmAt = (spot: Spot, tide: Partial<Hour>) =>
+    scoreSpot(spot, makeHour({ windKn: 0, windDir: 270, ...tide }));
+  const high = (h: number): Partial<Hour> => h >= 0
+    ? { tide: 'outgoing', hoursSinceHigh: h, hoursSinceLow: 6.2 + h }
+    : { tide: 'incoming', hoursSinceLow: 6.2 + h, hoursSinceHigh: 12.4 + h };
+  const low = (h: number): Partial<Hour> => h >= 0
+    ? { tide: 'incoming', hoursSinceLow: h, hoursSinceHigh: 6.2 + h }
+    : { tide: 'outgoing', hoursSinceHigh: 6.2 + h, hoursSinceLow: 12.4 + h };
+
+  it('Hobsonville/Te Atatū: high ±1h window, low slack closed, no cliff', () => {
+    for (const name of ['Hobsonville Point', 'Te Atatū — Taipari Strand']) {
+      const spot = ak(name);
+      expect(calmAt(spot, high(0))).toBe(100);
+      expect(calmAt(spot, high(1))).toBeGreaterThanOrEqual(70);
+      expect(calmAt(spot, high(-1))).toBeGreaterThanOrEqual(70);
+      expect(calmAt(spot, high(2))).toBeLessThan(60);
+      // The shipped Hobsonville (slack-best) scored 74 here.
+      expect(calmAt(spot, low(0))).toBe(15);
+      expect(calmAt(spot, low(1))).toBe(15);
+      expect(calmAt(spot, low(-1))).toBe(15);
+      // Continuous, no discontinuity; Te Atatū's slope is steep
+      // (17 pts per half-hour near high) because its window is
+      // genuinely narrow — a tuning call for Steven, not a cliff.
+      const sweep = [-3, -2, -1.5, -1, -0.5, 0, 0.5, 1, 1.5, 2, 3]
+        .map((h) => calmAt(spot, high(h)));
+      expect(maxStep(sweep)).toBeLessThanOrEqual(17);
+    }
+  });
+
+  it('bad-wind directions: Ōkahu easterly, Manly NW–N–E', () => {
+    const at = (spot: Spot, dir: number) =>
+      scoreSpot(spot, makeHour({ windKn: 10, windDir: dir, ...high(0) }));
+    const okahu = ak('Ōkahu Bay Pontoon');
+    expect(at(okahu, 90)).toBeLessThan(at(okahu, 270) - 15);
+    expect(windDirectionNote(okahu, makeHour({ windKn: 10, windDir: 90 }))).toBe('bad');
+    const manly = ak('Manly Pontoon');
+    for (const dir of [315, 0, 45, 90]) {
+      expect(windDirectionNote(manly, makeHour({ windKn: 10, windDir: dir }))).toBe('bad');
+      expect(at(manly, dir)).toBeLessThan(at(manly, 225) - 15);
+    }
+    expect(windDirectionNote(manly, makeHour({ windKn: 10, windDir: 225 }))).toBe('good');
+  });
+
+  it('Pupuke pair ignores tide; calm ceiling needs calm', () => {
+    for (const name of ['Lake Pupuke — Canoe Club (west)', 'Lake Pupuke — Sylvan Park (east)']) {
+      const spot = ak(name);
+      expect(calmAt(spot, high(0))).toBe(calmAt(spot, low(0)));
+      expect(scoreSpot(spot, makeHour({ windKn: 15, windDir: 270 }))).toBeLessThan(25);
+    }
   });
 });
 
