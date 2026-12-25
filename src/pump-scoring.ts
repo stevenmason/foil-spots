@@ -30,6 +30,7 @@ export interface Spot {
   // Tide-part points lost when away from high water (Salisbury depth
   // preference beyond the hard shallow cap); 0 elsewhere.
   awayFromHighDrop: number;
+  forecastPoint?: { lat: number; lon: number };
 }
 export const SPOTS: Spot[] = [
   { name: 'Tauranga Marina', lat: -37.673862, lng: 176.1775893, tide: 'high-best',
@@ -54,18 +55,38 @@ export const SPOTS: Spot[] = [
     notes: 'Best on slack tide as tide rips through here; high best for water clarity. Best on non north/west wind.' },
 ];
 
-// Auckland pump spots (beta, Dec 2026): only Lake Pupuke is
-// defensible from public sources — flat, deep freshwater, home to
-// NZ's first wingfoil school. Dock-start specifics (which dock,
-// height, access rules) are not documented publicly, so notes say
-// to check locally; tide fields are inert (a lake has no tide —
-// tideWeight 0 keeps the harbour tide series out of the score).
+// Auckland pump spots (beta, Dec 2026): permanent docks from local
+// session evidence approved by Steven 26 Dec 2026; portable/ladder
+// beaches deliberately excluded. Pins checked against public
+// sources/OSM (boat-ramp/pontoon locations); exact start point and
+// access rules still to confirm locally at Westhaven/Hobsonville.
+const PUPUKE_POINT = { lat: -36.78, lon: 174.766 };
+const UPPER_HARBOUR_POINT = { lat: -36.82, lon: 174.66 };
 export const AUCKLAND_PUMP_SPOTS: Spot[] = [
-  { name: 'Lake Pupuke', lat: -36.780, lng: 174.766, tide: 'any',
+  { name: 'Lake Pupuke — Canoe Club (west)', lat: -36.7827, lng: 174.7603, tide: 'any', forecastPoint: PUPUKE_POINT,
     tideWeight: 0, currentDrop: 0, currentGateDrop: 0, lowDrop: 0, awayFromHighDrop: 0,
-    // No "no tide or current" here: conditions/meta/ideal already
-    // say it once on every surface (Steven's duplication report).
-    notes: 'Flat, deep freshwater crater lake in Takapuna, sheltered by the crater rim and home to a wingfoil school. Dock-start access points and lake rules are not documented here — check locally before launching.' },
+    notes: 'Preferred west-side dock (Canoe/Rowing Club), longer run-up, less slippery; dock sits deep, keep board out. Busy Sat mornings with kayaks/rowing. Choose east side when this side is choppy. Check lake rules locally.' },
+  { name: 'Lake Pupuke — Sylvan Park (east)', lat: -36.775, lng: 174.773, tide: 'any', forecastPoint: PUPUKE_POINT,
+    tideWeight: 0, currentDrop: 0, currentGateDrop: 0, lowDrop: 0, awayFromHighDrop: 0,
+    notes: 'East-side Sylvan Park/Madloop dock; often good when west side is lumpy, easier elbow exit. Shallow with a 90 cm mast. Check lake rules locally.' },
+  { name: 'Ōkahu Bay Pontoon', lat: -36.850, lng: 174.811, tide: 'any', badWind: [[45, 135]],
+    tideWeight: 0.2, currentDrop: 20, currentGateDrop: 15, lowDrop: 10, awayFromHighDrop: 0,
+    notes: 'Boat-ramp floating pontoons by Akarana. Local reports good all tides, chest deep at dead low; public ramp guides say shallow at low and difficult in easterlies. Boat traffic at the pontoon.' },
+  { name: 'Hobsonville Point', lat: -36.793, lng: 174.657, tide: 'slack-best', forecastPoint: UPPER_HARBOUR_POINT,
+    tideWeight: 0.4, currentDrop: 55, currentGateDrop: 35, lowDrop: 35, awayFromHighDrop: 30,
+    notes: 'Catalina Bay pontoon area. High tide ±1h only, small window, not beginner: tidal flow, corner bits, rope/cleat hazards, poor parking. New swim pontoon may change access — check locally.' },
+  { name: 'Te Atatū — Taipari Strand', lat: -36.8368, lng: 174.6391, tide: 'high-only', forecastPoint: UPPER_HARBOUR_POINT,
+    tideWeight: 0.45, currentDrop: 60, currentGateDrop: 40, lowDrop: 40, awayFromHighDrop: 40,
+    notes: 'Waitematā Rowing Club dock. High tide ±1h, plenty depth at high, mud/low unusable, tide runs fast after window. Check SafeSwim, avoid after heavy rain; fishing lines on seaward start.' },
+  { name: 'Ōrākei Basin', lat: -36.8697, lng: 174.8115, tide: 'any',
+    tideWeight: 0.25, currentDrop: 10, currentGateDrop: 10, lowDrop: 20, awayFromHighDrop: 0,
+    notes: 'Floating jetty off Ōrākei Rd / St William’s Jetty area. Sheltered but shallow, very muddy, short run-up, posts and a rock hazard reported. Advanced/shallow caution; basin drained monthly.' },
+  { name: 'Westhaven', lat: -36.8388, lng: 174.7472, tide: 'any',
+    tideWeight: 0.2, currentDrop: 15, currentGateDrop: 10, lowDrop: 0, awayFromHighDrop: 0,
+    notes: 'Old west-end dock reported sheltered in all wind directions and fine all tides, short run-up with lower sections. Exact start/access to confirm locally.' },
+  { name: 'Manly Pontoon', lat: -36.628, lng: 174.759, tide: 'high-best', badWind: [[315, 405], [45, 90]],
+    tideWeight: 0.3, currentDrop: 15, currentGateDrop: 10, lowDrop: 20, awayFromHighDrop: 0,
+    notes: 'Big Manly Beach summer swimming pontoon (seasonal — may not be moored year-round). Calm is nicer; busy with kids in summer.' },
 ];
 
 // How strongly a direction counts as in a good/bad range: full inside

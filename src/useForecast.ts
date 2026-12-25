@@ -13,6 +13,10 @@ const reviveHours = (hours: Hour[]) =>
 const revive = (d: ForecastData): ForecastData => ({
   harbour: reviveHours(d.harbour),
   coast: reviveHours(d.coast),
+  ...(d.pumpHours
+    ? { pumpHours: Object.fromEntries(
+        Object.entries(d.pumpHours).map(([id, hours]) => [id, reviveHours(hours)])) }
+    : {}),
   ...(d.spotHours
     ? { spotHours: Object.fromEntries(
         Object.entries(d.spotHours).map(([id, hours]) => [id, reviveHours(hours)])) }

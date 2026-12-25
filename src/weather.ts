@@ -6,6 +6,7 @@ import { tideExtremaBetween, tideStateAt, type TideStation } from './tide';
 import type { LocationConfig } from './locations';
 import type { SurfSpot } from './surf-spots';
 import type { ForecastPoint, Run } from './runs';
+import { spotSlug, type Spot } from './pump-scoring';
 
 export interface SwellComponent {
   kind: 'primary' | 'secondary' | 'wind';
@@ -102,6 +103,7 @@ export interface ForecastData {
   harbour: Hour[];
   coast: Hour[];
   spotHours?: Record<string, Hour[]>;
+  pumpHours?: Record<string, Hour[]>;
   runHours?: Record<string, Hour[]>;
 }
 
@@ -114,6 +116,10 @@ export function surfSpotHours(data: ForecastData, spot: SurfSpot): Hour[] {
 // The series a run is scored from: its own point's hours when it
 // has one, else coast for coast runs and harbour for the rest
 // (the pre-per-arm behaviour everywhere else).
+export function pumpSpotHours(data: ForecastData, spot: Spot): Hour[] {
+  return data.pumpHours?.[spotSlug(spot.name)] ?? data.harbour;
+}
+
 export function runHours(data: ForecastData, run: Run): Hour[] {
   return data.runHours?.[run.id] ?? (run.area === 'coast' ? data.coast : data.harbour);
 }
@@ -121,6 +127,7 @@ export function runHours(data: ForecastData, run: Run): Hour[] {
 export async function fetchForecast(loc: LocationConfig): Promise<ForecastData> {
   const ownSpots = loc.surfSpots.filter((s) => s.forecastPoint);
   const ownRuns = loc.runs.filter((r) => r.forecastPoint);
+  const ownPump = loc.pumpSpots.filter((s) => s.forecastPoint);
   // Unique points across harbour/coast/spots/runs. A lake's
   // harbour and coast are the same point, and a run point equal
   // to it (Taupō crossing, Queenstown central) dedupes away.
@@ -128,7 +135,8 @@ export async function fetchForecast(loc: LocationConfig): Promise<ForecastData> 
   const key = (pt: ForecastPoint) => `${pt.lat},${pt.lon}`;
   for (const pt of [loc.harbourPoint, loc.coastPoint,
     ...ownSpots.map((s) => s.forecastPoint!),
-    ...ownRuns.map((r) => r.forecastPoint!)]) {
+    ...ownRuns.map((r) => r.forecastPoint!),
+    ...ownPump.map((s) => s.forecastPoint!)]) {
     if (!points.has(key(pt))) points.set(key(pt), pt);
   }
   // Marine only where swell is actually read: the coast series,
@@ -149,6 +157,9 @@ export async function fetchForecast(loc: LocationConfig): Promise<ForecastData> 
     coast: series(loc.coastPoint),
     ...(ownSpots.length ? {
       spotHours: Object.fromEntries(ownSpots.map((s) => [s.id, series(s.forecastPoint!)])),
+    } : {}),
+    ...(ownPump.length ? {
+      pumpHours: Object.fromEntries(ownPump.map((s) => [spotSlug(s.name), series(s.forecastPoint!)])),
     } : {}),
     ...(ownRuns.length ? {
       runHours: Object.fromEntries(ownRuns.map((r) => [r.id, series(r.forecastPoint!)])),

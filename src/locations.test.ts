@@ -10,7 +10,7 @@ describe('locations', () => {
     expect(LOCATIONS.map((l) => l.slug)).toEqual(['tauranga', 'wellington', 'auckland', 'taupo', 'queenstown', 'coromandel']);
     expect(AUCKLAND.tideStation).toBe('auckland');
     expect(AUCKLAND.liveHarbour).toBeUndefined();
-    expect(AUCKLAND.pumpSpots).toHaveLength(1); // Lake Pupuke only
+    expect(AUCKLAND.pumpSpots).toHaveLength(8);
     expect(WELLINGTON.tideStation).toBe('wellington');
     // Link-out only: CentrePort readings cannot be fetched in-app
     // (no CORS, terms require approval), so guidance + href, and

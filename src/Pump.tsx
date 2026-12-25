@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import type { Hour } from './weather';
+import { pumpSpotHours, type Hour } from './weather';
 import { useForecast } from './useForecast';
 import { scrollCardIntoView, useWideLayout } from './hooks';
 import {
@@ -105,11 +105,17 @@ export default function Pump({ location }: { location: LocationConfig }) {
   // while 8pm was a minute away. Downwind already does this.
   const current = upcoming.reduce<Hour | undefined>((a, b) =>
     !a || Math.abs(b.time.getTime() - now) < Math.abs(a.time.getTime() - now) ? b : a, undefined);
-  const rawBoards = spots.map((spot) => ({
-    spot,
-    scored: upcoming.map((hour) => ({ hour, score: scoreSpot(spot, hour) })),
-    nowScore: current ? scoreSpot(spot, current) : 0,
-  }));
+  const rawBoards = spots.map((spot) => {
+    const spotHours = forecast.data ? pumpSpotHours(forecast.data, spot) : hours;
+    const spotUpcoming = spotHours.filter((h) => h.time.getTime() + HOUR_MS > now);
+    const spotCurrent = spotUpcoming.reduce<Hour | undefined>((a, b) =>
+      !a || Math.abs(b.time.getTime() - now) < Math.abs(a.time.getTime() - now) ? b : a, undefined);
+    return {
+      spot,
+      scored: spotUpcoming.map((hour) => ({ hour, score: scoreSpot(spot, hour) })),
+      nowScore: spotCurrent ? scoreSpot(spot, spotCurrent) : 0,
+    };
+  });
   // List order + pill follow the verdict day (best remaining today,
   // tomorrow after sunset), not best overall: the head of the list
   // is the verdict pick, ties break the way Best today breaks them

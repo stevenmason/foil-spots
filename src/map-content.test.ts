@@ -216,9 +216,9 @@ describe('map timeline tide readout', () => {
     expect(mapReadoutTide(loc('tauranga'), 'pump', 'all')).toBe(true);
     expect(mapReadoutTide(loc('tauranga'), 'all', 'coast')).toBe(true); // surf/pump still shown
   });
-  it('no tide at lakes or the lake pump spot', () => {
+  it('no tide at lakes', () => {
     expect(mapReadoutTide(loc('taupo'), 'downwind', 'all')).toBe(false);
     expect(mapReadoutTide(loc('queenstown'), 'downwind', 'all')).toBe(false);
-    expect(mapReadoutTide(loc('auckland'), 'pump', 'all')).toBe(false);
+    expect(mapReadoutTide(loc('auckland'), 'pump', 'all')).toBe(true); // harbour pump spots are tide-scored
   });
 });

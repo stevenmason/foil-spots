@@ -16,7 +16,7 @@ import { scoreSurfSpot } from './surf-scoring';
 import { compass, ft, periodText, tideKnown } from './conditions';
 import { orderSpotBoards, windowText } from './spot-board';
 import { HOUR_MS, dayFmt, dayKey, tomorrowKey } from './nztime';
-import { runHours, surfSpotHours, type ForecastData, type Hour } from './weather';
+import { pumpSpotHours, runHours, surfSpotHours, type ForecastData, type Hour } from './weather';
 
 export type { ForecastData };
 
@@ -163,7 +163,7 @@ export function bestSummary(data: ForecastData, now: number, loc: LocationConfig
   // Pump: harbour series, same scoring/verdict chain as Pump.tsx.
   const pumpBoards = loc.pumpSpots.map((spot) => ({
     spot,
-    hours: data.harbour
+    hours: pumpSpotHours(data, spot)
       .filter((h) => h.time.getTime() + HOUR_MS > now)
       .map((h) => ({ hour: h, score: scoreSpot(spot, h) })),
   }));
@@ -183,7 +183,7 @@ export function bestSummary(data: ForecastData, now: number, loc: LocationConfig
         // tideWeight 0 = tide not scored (Lake Pupuke, a lake) —
         // naming the harbour tide there would mislead.
         + (spot.tideWeight > 0 && tideKnown(p.hour) ? ` · tide ${p.hour.tide}` : ''),
-      daylightWind: daylightWindRange(data.harbour, p.hour),
+      daylightWind: daylightWindRange(pumpSpotHours(data, spot), p.hour),
       note: null,
       href: `/${loc.slug}/dock-start?spot=${spotSlug(spot.name)}`,
     });

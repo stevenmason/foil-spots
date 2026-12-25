@@ -5,7 +5,7 @@ import { scoreRun } from './scoring';
 import { scoreSpot, spotShortName, spotSlug } from './pump-scoring';
 import type { LocationConfig } from './locations';
 import { scoreSurfSpot } from './surf-scoring';
-import { runHours, surfSpotHours, type ForecastData } from './weather';
+import { pumpSpotHours, runHours, surfSpotHours, type ForecastData } from './weather';
 import { HOUR_MS, compactDayFmt, fmtDayLabel, fmtHour } from './nztime';
 import { compass, tideKnown } from './conditions';
 import { fetchWindGrid } from './windgrid';
@@ -253,6 +253,11 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
     ])), [data, location]);
   // Per-run series (Queenstown arms) indexed the same way; runs
   // without their own point fall back via runHours.
+  const pumpByTime = useMemo(() => new Map(
+    location.pumpSpots.map((spot) => [
+      spotSlug(spot.name),
+      new Map(pumpSpotHours(data, spot).map((h) => [h.time.getTime(), h])),
+    ])), [data, location]);
   const runByTime = useMemo(() => new Map(
     location.runs.map((run) => [
       run.id,
@@ -282,14 +287,15 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
           })
         : [],
       pins: [
-        ...(showPump ? location.pumpSpots.map((spot) => {
-          const score = scoreSpot(spot, harbourHour);
-          return {
+        ...(showPump ? location.pumpSpots.flatMap((spot) => {
+          const spotHour = pumpByTime.get(spotSlug(spot.name))?.get(t) ?? harbourHour;
+          const score = scoreSpot(spot, spotHour);
+          return [{
             id: `pump:${spotSlug(spot.name)}`, kind: 'pump' as const,
             name: spot.name, shortName: spotShortName(spot.name),
             lat: spot.lat, lng: spot.lng, score,
-            popupHtml: pumpPopup(spot, harbourHour, score, location.slug),
-          };
+            popupHtml: pumpPopup(spot, spotHour, score, location.slug),
+          }];
         }) : []),
         ...(showSurf ? location.surfSpots.flatMap((spot) => {
           const h = spotByTime.get(spot.id)?.get(t);
@@ -304,7 +310,7 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
         }) : []),
       ],
     };
-  }, [sel, show, area, coastByTime, harbourByTime, spotByTime, runByTime, location]);
+  }, [sel, show, area, coastByTime, harbourByTime, spotByTime, pumpByTime, runByTime, location]);
 
   // Day segments under the slider, sized by hour count. Later days
   // use the compact "Fri 25" label: the full "Fri, 25 Dec" clipped
