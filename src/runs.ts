@@ -152,6 +152,8 @@ export const WELLINGTON_RUNS: Run[] = [
     // ~346° tailwind bearing (overall travel SSE) and punished a
     // due-northerly the logs call ideal; the wider window keeps a
     // 30° shoulder each side before the outside-window decay.
+    // Session-validated by Steven 25 Dec 2026: worked well in that
+    // day's northerly (Seaview 6°, Front Lead 347°).
     variants: [{ windMin: 290, windMax: 380, windOptMin: 320, windOptMax: 360, minWindKn: 15, tide: 'incoming', tideOffsetH: 1, tideWeight: 0.2 }] },
   // mapOffsetPx: this reverse shares its geometry with Petone →
   // Eastbourne, so without an offset one line hides the other
@@ -162,8 +164,16 @@ export const WELLINGTON_RUNS: Run[] = [
   // shares its last stretch with Kau Bay → Seatoun, so this line
   // sits slightly to the side — left of travel is east, out in the
   // harbour — and both stay visible. Tapers onto the beach.
-  { id: 'petone-seatoun', mapOffsetPx: 9, mapHitPx: 14, path: [[-41.224, 174.872], [-41.250, 174.855], [-41.280, 174.845], [-41.305, 174.840], [-41.322, 174.836]], name: 'Petone → Seatoun', area: 'harbour', distanceKm: '12', notes: 'Windy City Downwind course in a northerly. Long harbour crossing past the entrance — experienced riders, watch ferries and shipping.',
-    variants: [{ windMin: 320, windMax: 400, windOptMin: 340, windOptMax: 380, minWindKn: 15, tide: 'incoming', tideOffsetH: 1, tideWeight: 0.2 }] },
+  { id: 'petone-seatoun', mapOffsetPx: 9, mapHitPx: 14, path: [[-41.224, 174.872], [-41.250, 174.855], [-41.280, 174.845], [-41.305, 174.840], [-41.322, 174.836]], name: 'Petone → Seatoun', area: 'harbour', distanceKm: '12', notes: 'Windy City Downwind course in a northerly. Long harbour crossing past the entrance — experienced riders, watch ferries and shipping. In NNW–N the bumps run SSE–S toward Eastbourne and the entrance; making Seatoun means cutting right (west) hard across them — advanced riders. NNE lines up with the course.',
+    // Ideal 0–25° (stored 360–385), wider 330–55° (330–415):
+    // Steven-set 25 Dec 2026 after testing Petone → Eastbourne in a
+    // northerly that day (worked well) and finding Seatoun too east
+    // in the same wind unless advanced and cutting right hard. The
+    // old 340–20 ideal centred ~15° west of the run's ~15° NNE
+    // tailwind bearing (overall travel SSW) and called NNW
+    // direction-perfect, when following those bumps finishes
+    // kilometres east of Seatoun.
+    variants: [{ windMin: 330, windMax: 415, windOptMin: 360, windOptMax: 385, minWindKn: 15, tide: 'incoming', tideOffsetH: 1, tideWeight: 0.2 }] },
 ];
 
 // Auckland downwind runs (beta, Dec 2026): Water Nomads names the

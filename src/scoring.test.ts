@@ -139,6 +139,29 @@ describe('direction sweep', () => {
     expect(Math.abs(directionScore(20, v) - directionScore(20.5, v))).toBeLessThanOrEqual(1.5);
   });
 
+  it('Petone → Seatoun ideal is 0–25° (Steven-set 25 Dec 2026)', () => {
+    // Session-validated 25 Dec 2026: Petone → Eastbourne worked well
+    // in a northerly, Seatoun was too east unless advanced/cutting
+    // right hard. Old 340–20 ideal called NNW perfect despite the
+    // ~15° NNE tailwind bearing; wider window 330–55.
+    const run = WELLINGTON_RUNS.find((r) => r.id === 'petone-seatoun')!;
+    const v = run.variants[0];
+    expect([v.windMin, v.windMax, v.windOptMin, v.windOptMax]).toEqual([330, 415, 360, 385]);
+    expect(run.notes).toContain('cutting right (west) hard');
+    const table: [number, number][] = [
+      [330, 45], // wider-window west edge
+      [340, 60], [347, 74], [352, 84], [359, 98], // NNW–N penalised
+      [0, 100], [6, 100], [15, 100], [25, 100], // ideal incl. tailwind
+      [30, 90], [55, 45], // east shoulder to wider-window edge
+    ];
+    for (const [dir, expected] of table) {
+      expect(directionScore(dir, v), `${dir}°`).toBeCloseTo(expected);
+    }
+    // No cliff just outside either wider-window edge.
+    expect(Math.abs(directionScore(330, v) - directionScore(329.5, v))).toBeLessThanOrEqual(1.5);
+    expect(Math.abs(directionScore(55, v) - directionScore(55.5, v))).toBeLessThanOrEqual(1.5);
+  });
+
   it('word labels match geometry, not the part score', () => {
     expect(directionWord(0)).toBe('ideal');
     expect(directionWord(0.5)).toBe('good');
