@@ -199,6 +199,21 @@ describe('Auckland (beta)', () => {
     expect(scoreRun(east, westerly).score).toBeLessThan(40);
   });
 
+  it('Army Bay runs reach the beach; Hobsonville follows the channel (25 Dec 2026)', () => {
+    const west = AUCKLAND.runs.find((r) => r.id === 'orewa-army-bay')!;
+    const east = AUCKLAND.runs.find((r) => r.id === 'army-bay-orewa')!;
+    // Army Bay Beach water edge, both directions.
+    expect(west.path[west.path.length - 1]).toEqual([-36.601, 174.812]);
+    expect(east.path[0]).toEqual([-36.601, 174.812]);
+    // Reverse lane offsets north/offshore, not south over the peninsula.
+    expect(east.mapOffsetPx).toBeLessThan(0);
+    const hob = AUCKLAND.runs.find((r) => r.id === 'hobsonville-okahu')!;
+    // Channel waypoints south of Kauri Point; no straight land cut.
+    expect(hob.path.length).toBeGreaterThanOrEqual(7);
+    expect(Math.min(...hob.path.map((p) => p[0]))).toBeLessThan(-36.84);
+    expect(hob.path[0][1]).toBeGreaterThan(174.66);
+  });
+
   it('Takapuna Reef has its own Gulf forecast point; Orewa scores its recipe green', () => {
     const taka = AUCKLAND.surfSpots.find((s) => s.id === 'takapuna-reef')!;
     expect(taka.forecastPoint).toBeDefined();

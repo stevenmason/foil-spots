@@ -191,13 +191,23 @@ export const WELLINGTON_RUNS: Run[] = [
 // the harbour run carries tideWeight 0.3 (Auckland's range is big,
 // ~2.9 m springs, but the Waitematā is wide and fetch-driven).
 export const AUCKLAND_RUNS: Run[] = [
-  { id: 'orewa-army-bay', mapHitPx: 14, path: [[-36.585, 174.695], [-36.580, 174.730], [-36.585, 174.765], [-36.597, 174.799]], name: 'Orewa → Army Bay', area: 'coast', distanceKm: '10', notes: 'Whangaparāoa Peninsula run in a westerly, along the north side of the peninsula to north-facing Army Bay. Plenty of entry/exit beaches to shorten it; cliffs wrap the wind around points.',
+  { id: 'orewa-army-bay', mapHitPx: 14, path: [[-36.585, 174.698], [-36.580, 174.730], [-36.585, 174.765], [-36.597, 174.799], [-36.601, 174.812]], name: 'Orewa → Army Bay', area: 'coast', distanceKm: '10', notes: 'Whangaparāoa Peninsula run in a westerly, along the north side of the peninsula to north-facing Army Bay. Plenty of entry/exit beaches to shorten it; cliffs wrap the wind around points.',
     variants: [{ windMin: 230, windMax: 320, windOptMin: 250, windOptMax: 295, minWindKn: 12, tide: 'any' }] },
-  // mapOffsetPx: reverse shares geometry with Orewa → Army Bay;
-  // left of travel here is south, offshore, so both lines show.
-  { id: 'army-bay-orewa', mapOffsetPx: 9, mapHitPx: 14, path: [[-36.597, 174.799], [-36.585, 174.765], [-36.580, 174.730], [-36.585, 174.695]], name: 'Army Bay → Orewa', area: 'coast', distanceKm: '10–15', notes: 'Easterly reverse along the peninsula. Surfski guides log ~15 km with offshore tacking; bumps build further down the track.',
+  // mapOffsetPx: reverse shares geometry with Orewa → Army Bay.
+  // Negative shifts right of westbound travel = north, offshore
+  // (south is the peninsula — the old +9 lane drew over land once
+  // the line reached Army Bay Beach, 25 Dec 2026 shoreline check).
+  // Long taper so the low-zoom lane stays off the Hatfields coast.
+  // Army Bay endpoint is the beach water edge (OSM Army Bay Beach
+  // polygon, ~-36.601, 174.812), per Steven 25 Dec 2026.
+  { id: 'army-bay-orewa', mapOffsetPx: -9, mapOffsetTaper: 0.25, mapHitPx: 14, path: [[-36.601, 174.812], [-36.597, 174.799], [-36.585, 174.765], [-36.580, 174.730], [-36.585, 174.698]], name: 'Army Bay → Orewa', area: 'coast', distanceKm: '10–15', notes: 'Easterly reverse along the peninsula. Surfski guides log ~15 km with offshore tacking; bumps build further down the track.',
     variants: [{ windMin: 50, windMax: 140, windOptMin: 70, windOptMax: 115, minWindKn: 12, tide: 'any' }] },
-  { id: 'hobsonville-okahu', path: [[-36.795, 174.645], [-36.820, 174.700], [-36.835, 174.760], [-36.845, 174.815]], name: 'Hobsonville → Okahu Bay', area: 'harbour', distanceKm: '16', notes: 'Waitematā harbour run in a westerly, past the city waterfront. Busy harbour — ferries, shipping and the harbour bridge area; experienced riders.',
+  { id: 'hobsonville-okahu', path: [[-36.802, 174.673], [-36.811, 174.681], [-36.820, 174.690], [-36.830, 174.706], [-36.831, 174.733], [-36.834, 174.758], [-36.838, 174.785], [-36.845, 174.815]], name: 'Hobsonville → Okahu Bay', area: 'harbour', distanceKm: '16', notes: 'Waitematā harbour run in a westerly, past the city waterfront. Busy harbour — ferries, shipping and the harbour bridge area; experienced riders.',
+    // Path follows the upper-harbour channel south of Hobsonville
+    // Point, west/south of Kauri Point, then east past the city —
+    // the old 4-point line cut over the Hobsonville peninsula and
+    // Kauri Point (Steven, 25 Dec 2026; OSM shoreline sampled
+    // 0 land points raw/smoothed). Overall bearing ~111° unchanged.
     // Ideal 270–310°, wider 240–340°: Steven-approved 25 Dec 2026
     // geometry audit. It previously shared Orewa's 250–295 ideal,
     // but travels further south-east (overall ~110°, tailwind
