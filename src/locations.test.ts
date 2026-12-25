@@ -161,7 +161,7 @@ describe('wind-particle grids', () => {
         expect(lng, loc.slug).toBeLessThanOrEqual(lonMax);
       }
     }
-    expect(total).toBe(131); // +15 Coromandel grid points (25 Dec 2026)
+    expect(total).toBe(151); // +15 Coromandel (25 Dec), Auckland grid 20→40 for North Auckland runs (26 Dec 2026)
   });
 });
 
@@ -172,7 +172,7 @@ describe('Auckland (beta)', () => {
     for (const r of AUCKLAND.runs) {
       expect(r.path.length).toBeGreaterThan(1);
       for (const [lat, lng] of r.path) {
-        expect(lat).toBeLessThan(-36.5);
+        expect(lat).toBeLessThan(-36.2); // North Auckland runs reach Leigh
         expect(lat).toBeGreaterThan(-37);
         expect(lng).toBeGreaterThan(174.5);
         expect(lng).toBeLessThan(175);

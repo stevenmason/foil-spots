@@ -37,7 +37,7 @@ createRoot(document.getElementById('root')!).render(
       client={queryClient}
       // v8: Taupō runs gained per-area series; a v7 copy has no
       // Taupō runHours and would score every shore off mid-lake.
-      persistOptions={{ persister, maxAge: 6 * 3600_000, buster: 'v9' }}
+      persistOptions={{ persister, maxAge: 6 * 3600_000, buster: 'v10' }}
     >
       <App />
     </PersistQueryClientProvider>

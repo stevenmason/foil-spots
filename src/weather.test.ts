@@ -105,11 +105,12 @@ describe('fetchForecast per-run points', () => {
     expect(data.harbour).not.toBe(data.coast);
   });
 
-  it('Auckland: 5 deduped weather points, marine coast+reef, pump spots on their own series', async () => {
+  it('Auckland: 7 deduped weather points, marine coast+reef+north, pump spots on their own series', async () => {
     const urls = mockFetch();
     const data = await fetchForecast(AUCKLAND);
     // Harbour, coast, Takapuna Reef surf point, Lake Pupuke and
-    // upper-harbour pump points. Manly reuses the coast point
+    // upper-harbour pump points, plus Leigh/Omaha and outer-Gulf
+    // run points (26 Dec 2026). Manly reuses the coast point
     // exactly, so 8 pump spots add only 2 weighted calls.
     expect(urls).toHaveLength(2);
     const weather = urls.find((u) => !u.includes('marine-api'))!;
@@ -117,12 +118,13 @@ describe('fetchForecast per-run points', () => {
     const points = p.get('latitude')!.split(',')
       .map((lat, i) => `${lat},${p.get('longitude')!.split(',')[i]}`).sort();
     expect(points).toEqual([
-      '-36.6,174.78', '-36.78,174.766', '-36.79,174.82',
-      '-36.82,174.66', '-36.84,174.78',
+      '-36.4,174.9', '-36.55,174.88', '-36.6,174.78',
+      '-36.78,174.766', '-36.79,174.82', '-36.82,174.66',
+      '-36.84,174.78',
     ]);
     const marine = urls.find((u) => u.includes('marine-api'))!;
     expect(new URL(marine).searchParams.get('latitude')!.split(',').sort())
-      .toEqual(['-36.6', '-36.79']);
+      .toEqual(['-36.4', '-36.55', '-36.6', '-36.79']);
     const get = (name: string) => AUCKLAND.pumpSpots.find((s) => s.name === name)!;
     expect(Object.keys(data.pumpHours!).sort()).toEqual([
       'hobsonville-point', 'lake-pupuke-canoe-club-west',
@@ -141,7 +143,7 @@ describe('fetchForecast per-run points', () => {
       .not.toBe(data.harbour);
   });
 
-  it('only Queenstown carries a model override; run points only at the lakes', () => {
+  it('only Queenstown carries a model override; run points at lakes and North Auckland', () => {
     for (const loc of LOCATIONS) {
       if (loc.slug === 'queenstown') {
         expect(loc.forecastModel).toBe('icon_seamless');
@@ -156,6 +158,15 @@ describe('fetchForecast per-run points', () => {
         expect(loc.weatherPointLabel).toBe('Mid-lake');
         expect(loc.weatherSeriesNote).toContain('scored per area');
         expect(loc.downwindNote).toContain('modelled per area');
+      } else if (loc.slug === 'auckland') {
+        // North Auckland runs carry Leigh/Omaha + outer-Gulf
+        // points (26 Dec 2026); the rest score from coast/harbour.
+        expect(loc.forecastModel).toBeUndefined();
+        const own = loc.runs.filter((r) => r.forecastPoint);
+        expect(own.map((r) => r.id).sort()).toEqual([
+          'leigh-omaha', 'leigh-takapuna', 'tawharanui-omaha', 'waiwera-jones-bay',
+        ]);
+        expect(own.every((r) => r.forecastPoint?.label)).toBe(true);
       } else if (loc.slug === 'coromandel') {
         // One offshore point; the note is the secondary-port tide
         // caveat, not a per-area series label.

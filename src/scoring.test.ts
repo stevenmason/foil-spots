@@ -211,6 +211,16 @@ describe('direction sweep', () => {
     expect(directionScore(70, v('shakespear-arkles'))).toBe(100);
     expect(directionScore(100, v('shakespear-arkles'))).toBe(100);
     expect(directionScore(45, v('shakespear-arkles'))).toBeCloseTo(52.5);
+    // North Auckland (26 Dec 2026): Waiwera → Jones Bay is a
+    // SSW-wind northbound run (logged 20 kn SSW), not a northerly.
+    expect(directionScore(208, v('waiwera-jones-bay'))).toBe(100);
+    expect(directionScore(0, v('waiwera-jones-bay'))).toBeLessThan(40);
+    expect(directionScore(10, v('wenderholm-orewa'))).toBe(100);
+    expect(directionScore(350, v('long-bay-takapuna'))).toBe(100);
+    expect(directionScore(0, v('leigh-omaha'))).toBe(100);
+    expect(directionScore(114, v('tawharanui-omaha'))).toBe(100);
+    expect(directionScore(4, v('leigh-takapuna'))).toBe(100);
+    expect(directionScore(180, v('leigh-takapuna'))).toBeLessThan(40);
     // Winstones → Shakespear: SW ideal, very south crossed-up.
     expect(directionScore(180, v('winstones-shakespear'))).toBeCloseTo(52.5);
     expect(directionScore(213, v('winstones-shakespear'))).toBe(100);

@@ -195,19 +195,24 @@ export const AUCKLAND: LocationConfig = {
   runs: AUCKLAND_RUNS,
   surfSpots: AUCKLAND_SURF_SPOTS,
   pumpSpots: AUCKLAND_PUMP_SPOTS,
-  downwindNote: 'Scores are beta estimates from public Auckland run guides — tune them against your sessions.',
-  mapCentre: [-36.72, 174.76],
-  windGridLats: [-36.50, -36.60, -36.70, -36.80, -36.90],
-  windGridLons: [174.55, 174.65, 174.75, 174.85],
+  downwindNote: 'Scores are beta estimates from public Auckland run guides and local rider evidence — tune them against your sessions. North Auckland runs score from Leigh/Omaha and outer-Gulf forecast points.',
+  mapCentre: [-36.64, 174.80],
+  // Extended north/east 26 Dec 2026 for the North Auckland runs
+  // (Leigh to Takapuna); the 174.55 column only covered empty
+  // margin west of Hobsonville and was dropped to offset it.
+  windGridLats: [-36.25, -36.35, -36.45, -36.55, -36.65, -36.75, -36.85, -36.95],
+  windGridLons: [174.63, 174.71, 174.79, 174.87, 174.95],
   // Rough water outline: Hauraki Gulf + Waitematā, clipped at the
   // North Shore / Hibiscus Coast shoreline (approximate).
   swellMask: [
-    [-36.40, 174.60], [-36.40, 175.20], [-37.10, 175.20], [-37.05, 174.95],
+    [-36.20, 174.75], [-36.20, 175.20], [-37.10, 175.20], [-37.05, 174.95],
     [-36.92, 174.88], [-36.86, 174.86], [-36.845, 174.82], [-36.84, 174.76],
     [-36.82, 174.70], [-36.80, 174.64], [-36.78, 174.72], [-36.79, 174.77],
     [-36.76, 174.76], [-36.72, 174.745], [-36.685, 174.74], [-36.65, 174.71],
     [-36.62, 174.695], [-36.60, 174.72], [-36.595, 174.80], [-36.57, 174.80],
-    [-36.55, 174.72], [-36.50, 174.68], [-36.40, 174.60],
+    [-36.55, 174.72], [-36.50, 174.72], [-36.45, 174.75], [-36.40, 174.78],
+    [-36.38, 174.83], [-36.36, 174.87], [-36.32, 174.82], [-36.28, 174.82],
+    [-36.20, 174.75],
   ],
 };
 

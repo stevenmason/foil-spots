@@ -201,6 +201,14 @@ export const WELLINGTON_RUNS: Run[] = [
 // are Muse's translation: coast runs ignore tide like Tauranga's;
 // the harbour run carries tideWeight 0.3 (Auckland's range is big,
 // ~2.9 m springs, but the Waitematā is wide and fetch-driven).
+// North Auckland forecast points (26 Dec 2026): the runs below
+// span Leigh to Takapuna (~55 km), so the Hibiscus coast point
+// cannot speak for Omaha/Leigh or the outer Gulf. Both points
+// snap to 0 m ocean cells (checked 26 Dec 2026); runs sharing a
+// point share one fetch.
+const AK_NORTH: ForecastPoint = { lat: -36.40, lon: 174.90, label: 'Leigh/Omaha · north' };
+const AK_GULF: ForecastPoint = { lat: -36.55, lon: 174.88, label: 'Kawau/Tiri · outer Gulf' };
+
 export const AUCKLAND_RUNS: Run[] = [
   { id: 'orewa-army-bay', mapHitPx: 14, path: [[-36.585, 174.698], [-36.580, 174.730], [-36.585, 174.765], [-36.597, 174.799], [-36.601, 174.812]], name: 'Orewa → Army Bay', area: 'coast', distanceKm: '10', notes: 'Whangaparāoa Peninsula run in a westerly, along the north side of the peninsula to north-facing Army Bay. Plenty of entry/exit beaches to shorten it; cliffs wrap the wind around points. Meet/finish at Orewa Surf Club; cars at the Army Bay carpark. Bumps start just before Tindalls Reef.',
     variants: [{ windMin: 230, windMax: 320, windOptMin: 250, windOptMax: 295, minWindKn: 12, tide: 'any' }] },
@@ -252,6 +260,31 @@ export const AUCKLAND_RUNS: Run[] = [
   // penalised by the standard curve. 0 land samples 26 Dec 2026.
   { id: 'winstones-shakespear', mapHitPx: 14, path: [[-36.698, 174.76], [-36.68, 174.784], [-36.655, 174.804], [-36.632, 174.819], [-36.617, 174.826]], name: 'Winstones → Shakespear', area: 'coast', distanceKm: '11', notes: 'From Winstones Cove, Torbay, NE across to Te Haruhi Bay at Shakespear in a southerly to south-westerly. Very south is crossed-up at the start with the energy building in the second half; a bit more SW is better. Open-Gulf crossing — experienced riders, carry comms.',
     variants: [{ windMin: 180, windMax: 260, windOptMin: 205, windOptMax: 235, minWindKn: 12, tide: 'any' }] },
+  // North Auckland runs (26 Dec 2026, Steven-approved from local
+  // rider evidence; nothing beyond these notes kept). Waiwera →
+  // Jones Bay and Leigh → Takapuna are logged on
+  // race.downwind.app (21 km and ~65 km gates; Waiwera logged in
+  // 20 kn SSW — it runs north to Jones Bay on the south side of
+  // the Tāwharanui Peninsula, tailwind ~208°). Wenderholm →
+  // Orewa is logged there too (6.1 km gate). Long Bay →
+  // Takapuna, Leigh → Omaha and Tāwharanui → Omaha are repeated
+  // local runs, not logged lines, but named runs with local
+  // direction calls, so no unconfirmed label. Paths sampled
+  // against the OSM coastline 26 Dec 2026: 0 land samples raw
+  // and Chaikin-smoothed (Motuora Island and Ti Point clips in
+  // the first cuts were moved offshore).
+  { id: 'waiwera-jones-bay', forecastPoint: AK_GULF, mapHitPx: 14, path: [[-36.545, 174.716], [-36.52, 174.745], [-36.49, 174.775], [-36.455, 174.79], [-36.42, 174.81], [-36.395, 174.825], [-36.38, 174.826]], name: 'Waiwera → Jones Bay', area: 'coast', distanceKm: '21', notes: 'Logged run on race.downwind.app (21 km gate-to-gate). North from Waiwera Beach past Motuora Island and Mahurangi to Jones Bay, south side of the Tāwharanui Peninsula, in a SSW. Long open-water run with thin bailouts past Mahurangi — experienced riders, carry comms, plan the shuttle.',
+    variants: [{ windMin: 160, windMax: 260, windOptMin: 190, windOptMax: 230, minWindKn: 15, tide: 'any' }] },
+  { id: 'wenderholm-orewa', mapHitPx: 14, path: [[-36.535, 174.716], [-36.55, 174.722], [-36.568, 174.718], [-36.585, 174.71], [-36.594, 174.703]], name: 'Wenderholm → Orewa', area: 'coast', distanceKm: '7', notes: 'Logged run on race.downwind.app (6.1 km gate-to-gate). Short northerly hop from Wenderholm Beach past Waiwera to the Orewa river mouth. River-mouth bar and strong estuary currents at the finish — land clear of the channel; shuttle from Orewa Surf Club/Red Beach.',
+    variants: [{ windMin: 320, windMax: 420, windOptMin: 350, windOptMax: 390, minWindKn: 12, tide: 'any' }] },
+  { id: 'long-bay-takapuna', mapHitPx: 14, path: [[-36.685, 174.758], [-36.71, 174.768], [-36.74, 174.775], [-36.768, 174.779], [-36.789, 174.78]], name: 'Long Bay → Takapuna', area: 'coast', distanceKm: '11.8', notes: 'East Coast Bays northerly from Long Bay to Takapuna Beach — about three-quarters the foil distance of Shakespear → Takapuna for less than half the drive. Local riders parawing out from Long Bay to get clear of the shore shadow first. Swim areas and reef at both ends.',
+    variants: [{ windMin: 300, windMax: 400, windOptMin: 330, windOptMax: 370, minWindKn: 12, tide: 'any' }] },
+  { id: 'leigh-omaha', forecastPoint: AK_NORTH, mapHitPx: 14, path: [[-36.29, 174.822], [-36.304, 174.81], [-36.32, 174.805], [-36.333, 174.789], [-36.338, 174.784]], name: 'Leigh → Omaha', area: 'coast', distanceKm: '6.5', notes: 'Short northern run SSW from Leigh Harbour past Ti Point to Omaha Beach in a N–NNE. Goat Island marine reserve and boat traffic near the start; surf break and patrolled swim area at the finish.',
+    variants: [{ windMin: 325, windMax: 430, windOptMin: 355, windOptMax: 400, minWindKn: 12, tide: 'any' }] },
+  { id: 'tawharanui-omaha', forecastPoint: AK_NORTH, mapHitPx: 14, path: [[-36.362, 174.852], [-36.355, 174.83], [-36.348, 174.81], [-36.342, 174.792], [-36.338, 174.784]], name: 'Tāwharanui → Omaha', area: 'coast', distanceKm: '6.7', notes: 'West along Omaha Bay from Anchor Bay, Tāwharanui, to Omaha Beach in an ESE. Tāwharanui marine reserve at the start — check park access and landing rules; surf break and swim area at the finish.',
+    variants: [{ windMin: 65, windMax: 165, windOptMin: 95, windOptMax: 135, minWindKn: 12, tide: 'any' }] },
+  { id: 'leigh-takapuna', forecastPoint: AK_GULF, mapHitPx: 14, path: [[-36.288, 174.82], [-36.33, 174.875], [-36.39, 174.905], [-36.46, 174.915], [-36.53, 174.905], [-36.6, 174.875], [-36.67, 174.835], [-36.73, 174.805], [-36.789, 174.78]], name: 'Leigh → Takapuna', area: 'coast', distanceKm: '65', notes: 'Logged run on race.downwind.app (~65 km gate-to-gate; the line drawn here is ~61 km). Expert flagship northerly: Leigh past Kawau Island — big clean bumps off Kawau, crossed-up water before the Tiri Channel, washing-machine current off Tokatu Point. Navigation and comms are critical, bailouts are few and far between, and east swell crossing the wind bumps can shut it down. Experienced riders only, buddy or boat support, file a plan.',
+    variants: [{ windMin: 315, windMax: 415, windOptMin: 345, windOptMax: 385, minWindKn: 15, tide: 'any' }] },
   { id: 'hobsonville-okahu', path: [[-36.802, 174.673], [-36.811, 174.681], [-36.820, 174.690], [-36.830, 174.706], [-36.831, 174.733], [-36.834, 174.758], [-36.838, 174.785], [-36.845, 174.815]], name: 'Hobsonville → Okahu Bay', area: 'harbour', distanceKm: '16', notes: 'Waitematā harbour run in a westerly, past the city waterfront. Busy harbour — ferries, shipping and the harbour bridge area; experienced riders.',
     // Path follows the upper-harbour channel south of Hobsonville
     // Point, west/south of Kauri Point, then east past the city —
