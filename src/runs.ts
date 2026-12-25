@@ -180,7 +180,18 @@ export const WELLINGTON_RUNS: Run[] = [
 // Whangaparāoa Peninsula a downwind paradise — Orewa → Army Bay in
 // a westerly, Army Bay → Orewa in an easterly (surfski guides put
 // Army Bay → Orewa at ~15 km SE-to-NW; the straight beach-to-beach
-// line here is ~10 km, riders tack offshore). Hobsonville → Okahu
+// line here is ~10 km, riders tack offshore). Shakespear →
+// Takapuna is logged on race.downwind.app (18.5 km gate, checked
+// 26 Dec 2026). Local-rider evidence Steven supplied 26 Dec 2026
+// (not saved beyond these run notes) added Shakespear ↔ Takapuna,
+// the south-side Shakespear → Arkles Bay easterly and Winstones
+// (Torbay) → Shakespear, and set their direction calls below:
+// northerly Shakespear → Takapuna goes crossed-up too far north
+// and is poor too far west; the reverse wants 180°, any west in
+// it is a hard cut; in an easterly the south side to Arkles is
+// the smoother choice at 70–100° while the north side (Army Bay
+// → Orewa) is faster/bigger; Winstones → Shakespear wants a
+// southerly/SW, very south crossed-up at the start. Hobsonville → Okahu
 // Bay is a documented Waitematā harbour downwinder (~16 km) for
 // westerlies. Manukau Harbour is deliberately excluded for now:
 // guides call it epic but expert-only with a very fast-running
@@ -191,7 +202,7 @@ export const WELLINGTON_RUNS: Run[] = [
 // the harbour run carries tideWeight 0.3 (Auckland's range is big,
 // ~2.9 m springs, but the Waitematā is wide and fetch-driven).
 export const AUCKLAND_RUNS: Run[] = [
-  { id: 'orewa-army-bay', mapHitPx: 14, path: [[-36.585, 174.698], [-36.580, 174.730], [-36.585, 174.765], [-36.597, 174.799], [-36.601, 174.812]], name: 'Orewa → Army Bay', area: 'coast', distanceKm: '10', notes: 'Whangaparāoa Peninsula run in a westerly, along the north side of the peninsula to north-facing Army Bay. Plenty of entry/exit beaches to shorten it; cliffs wrap the wind around points.',
+  { id: 'orewa-army-bay', mapHitPx: 14, path: [[-36.585, 174.698], [-36.580, 174.730], [-36.585, 174.765], [-36.597, 174.799], [-36.601, 174.812]], name: 'Orewa → Army Bay', area: 'coast', distanceKm: '10', notes: 'Whangaparāoa Peninsula run in a westerly, along the north side of the peninsula to north-facing Army Bay. Plenty of entry/exit beaches to shorten it; cliffs wrap the wind around points. Meet/finish at Orewa Surf Club; cars at the Army Bay carpark. Bumps start just before Tindalls Reef.',
     variants: [{ windMin: 230, windMax: 320, windOptMin: 250, windOptMax: 295, minWindKn: 12, tide: 'any' }] },
   // mapOffsetPx: reverse shares geometry with Orewa → Army Bay.
   // Negative shifts right of westbound travel = north, offshore
@@ -200,8 +211,40 @@ export const AUCKLAND_RUNS: Run[] = [
   // Long taper so the low-zoom lane stays off the Hatfields coast.
   // Army Bay endpoint is the beach water edge (OSM Army Bay Beach
   // polygon, ~-36.601, 174.812), per Steven 25 Dec 2026.
-  { id: 'army-bay-orewa', mapOffsetPx: -9, mapOffsetTaper: 0.25, mapHitPx: 14, path: [[-36.601, 174.812], [-36.597, 174.799], [-36.585, 174.765], [-36.580, 174.730], [-36.585, 174.698]], name: 'Army Bay → Orewa', area: 'coast', distanceKm: '10–15', notes: 'Easterly reverse along the peninsula. Surfski guides log ~15 km with offshore tacking; bumps build further down the track.',
+  { id: 'army-bay-orewa', mapOffsetPx: -9, mapOffsetTaper: 0.25, mapHitPx: 14, path: [[-36.601, 174.812], [-36.597, 174.799], [-36.585, 174.765], [-36.580, 174.730], [-36.585, 174.698]], name: 'Army Bay → Orewa', area: 'coast', distanceKm: '10–15', notes: 'Easterly reverse along the north side of the peninsula — faster and bigger than the south-side Shakespear → Arkles Bay line, which is smoother at 70–100°. Surfski guides log ~15 km with offshore tacking; bumps build further down the track. Finish at Orewa Surf Club.',
     variants: [{ windMin: 50, windMax: 140, windOptMin: 70, windOptMax: 115, minWindKn: 12, tide: 'any' }] },
+  // Shakespear endpoint is Te Haruhi Bay (Shakespear Bay) water
+  // edge at the peninsula tip; Takapuna endpoint is Takapuna
+  // Beach water edge. Overall travel ~192°, tailwind ~12°, but
+  // local evidence penalises both flanks: too north crossed-up,
+  // too west poor — ideal 355–15° with 25° wider shoulders.
+  // Path sampled 0 land vs OSM coastline 26 Dec 2026.
+  { id: 'shakespear-takapuna', mapHitPx: 14, path: [[-36.617, 174.826], [-36.645, 174.818], [-36.68, 174.808], [-36.72, 174.797], [-36.76, 174.786], [-36.789, 174.78]], name: 'Shakespear → Takapuna', area: 'coast', distanceKm: '19.5', notes: 'Logged run on race.downwind.app (18.5 km gate-to-gate). The staple northerly from Te Haruhi Bay at Shakespear down the East Coast Bays to Takapuna Beach. Too far north goes crossed-up and too far west is poor — it wants a clean northerly. Long open-Gulf exposure, few bailouts mid-run; experienced riders, carry comms.',
+    variants: [{ windMin: 330, windMax: 400, windOptMin: 355, windOptMax: 375, minWindKn: 12, tide: 'any' }] },
+  // Reverse lane baked ~350 m east (offshore) of the southbound
+  // line so the pair stays separate/tappable; endpoints shared.
+  // Ideal 175–190°: local evidence is 180° perfect, any west in
+  // it a hard cut — the wider window's west edge sits only 15°
+  // below ideal (extra decay starts sooner on the west side)
+  // while the east shoulder runs 40°, preserving that asymmetry
+  // with the standard direction rule.
+  { id: 'takapuna-shakespear', mapHitPx: 14, path: [[-36.789, 174.78], [-36.76, 174.79], [-36.72, 174.801], [-36.68, 174.812], [-36.645, 174.822], [-36.617, 174.826]], name: 'Takapuna → Shakespear', area: 'coast', distanceKm: '19.5', notes: 'Southerly reverse to Te Haruhi Bay. Local call: 180° is perfect and any west in it makes a hard cut to lay Shakespear — a narrow, unforgiving angle. Long open-Gulf exposure; experienced riders, carry comms.',
+    variants: [{ windMin: 160, windMax: 230, windOptMin: 175, windOptMax: 190, minWindKn: 12, tide: 'any' }] },
+  // South-side easterly: overall travel ~248°, tailwind ~68°;
+  // local evidence puts the smoother south-side choice at
+  // 70–100°, so ideal follows the evidence (tailwind inside it)
+  // rather than centring on geometry alone. Path runs offshore
+  // south of the peninsula shore (first shore-hugging cut crossed
+  // land at Matakatia/Tindalls); 0 land samples 26 Dec 2026.
+  { id: 'shakespear-arkles', mapHitPx: 14, path: [[-36.617, 174.826], [-36.633, 174.802], [-36.64, 174.778], [-36.643, 174.758], [-36.641, 174.752]], name: 'Shakespear → Arkles Bay', area: 'coast', distanceKm: '7.5', notes: 'South-side easterly along the Whangaparāoa Peninsula to Arkles Bay — smoother and more manageable than the north-side Army Bay → Orewa line, which is faster and bigger. Riders parawing out a couple of kilometres to get the angle; weed can cause stops on this side.',
+    variants: [{ windMin: 45, windMax: 125, windOptMin: 70, windOptMax: 100, minWindKn: 12, tide: 'any' }] },
+  // Winstones Cove (Torbay) water edge to Te Haruhi Bay. Overall
+  // travel ~33°, tailwind ~213°; local evidence: southerly/SW,
+  // a bit more SW better, very south crossed-up at the start —
+  // ideal 205–235° centred on the tailwind, south shoulder
+  // penalised by the standard curve. 0 land samples 26 Dec 2026.
+  { id: 'winstones-shakespear', mapHitPx: 14, path: [[-36.698, 174.76], [-36.68, 174.784], [-36.655, 174.804], [-36.632, 174.819], [-36.617, 174.826]], name: 'Winstones → Shakespear', area: 'coast', distanceKm: '11', notes: 'From Winstones Cove, Torbay, NE across to Te Haruhi Bay at Shakespear in a southerly to south-westerly. Very south is crossed-up at the start with the energy building in the second half; a bit more SW is better. Open-Gulf crossing — experienced riders, carry comms.',
+    variants: [{ windMin: 180, windMax: 260, windOptMin: 205, windOptMax: 235, minWindKn: 12, tide: 'any' }] },
   { id: 'hobsonville-okahu', path: [[-36.802, 174.673], [-36.811, 174.681], [-36.820, 174.690], [-36.830, 174.706], [-36.831, 174.733], [-36.834, 174.758], [-36.838, 174.785], [-36.845, 174.815]], name: 'Hobsonville → Okahu Bay', area: 'harbour', distanceKm: '16', notes: 'Waitematā harbour run in a westerly, past the city waterfront. Busy harbour — ferries, shipping and the harbour bridge area; experienced riders.',
     // Path follows the upper-harbour channel south of Hobsonville
     // Point, west/south of Kauri Point, then east past the city —

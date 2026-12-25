@@ -181,6 +181,35 @@ describe('direction sweep', () => {
     expect(Math.abs(directionScore(340, v) - directionScore(340.5, v))).toBeLessThanOrEqual(1.5);
   });
 
+  it('Auckland local-evidence runs: windows and asymmetry (26 Dec 2026)', () => {
+    const v = (id: string) => AUCKLAND_RUNS.find((r) => r.id === id)!.variants[0];
+    // Shakespear → Takapuna: clean northerly only — too north
+    // crossed-up, too west poor, tailwind ~12° inside ideal.
+    expect(directionScore(0, v('shakespear-takapuna'))).toBe(100);
+    expect(directionScore(12, v('shakespear-takapuna'))).toBe(100);
+    expect(directionScore(30, v('shakespear-takapuna'))).toBeCloseTo(70);
+    expect(directionScore(330, v('shakespear-takapuna'))).toBeCloseTo(52.5);
+    // Takapuna → Shakespear: 180° perfect, west penalised harder
+    // than east at the same angular distance (160 vs 200).
+    expect(directionScore(180, v('takapuna-shakespear'))).toBe(100);
+    expect(directionScore(160, v('takapuna-shakespear'))).toBeCloseTo(70);
+    expect(directionScore(200, v('takapuna-shakespear'))).toBeCloseTo(80);
+    expect(directionScore(160, v('takapuna-shakespear')))
+      .toBeLessThan(directionScore(200, v('takapuna-shakespear')));
+    // South side easterly ideal follows local 70–100° evidence.
+    expect(directionScore(70, v('shakespear-arkles'))).toBe(100);
+    expect(directionScore(100, v('shakespear-arkles'))).toBe(100);
+    expect(directionScore(45, v('shakespear-arkles'))).toBeCloseTo(52.5);
+    // Winstones → Shakespear: SW ideal, very south crossed-up.
+    expect(directionScore(180, v('winstones-shakespear'))).toBeCloseTo(52.5);
+    expect(directionScore(213, v('winstones-shakespear'))).toBe(100);
+    expect(directionScore(235, v('winstones-shakespear'))).toBe(100);
+    for (const id of ['shakespear-takapuna', 'takapuna-shakespear', 'shakespear-arkles', 'winstones-shakespear']) {
+      expect(v(id).minWindKn).toBe(12);
+      expect(v(id).tide).toBe('any');
+    }
+  });
+
   it('word labels match geometry, not the part score', () => {
     expect(directionWord(0)).toBe('ideal');
     expect(directionWord(0.5)).toBe('good');
