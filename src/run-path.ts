@@ -87,6 +87,28 @@ export const smoothPath = (path: LatLng[]): LatLng[] => {
   return pts.map(proj.toLatLng);
 };
 
+/** Point at an arc-length fraction of a path (0 start, 1 finish),
+ *  so label anchors and a run's representative point spread evenly
+ *  along the line whatever the waypoint spacing. */
+export const pathPointAtFraction = (path: LatLng[], f: number): LatLng => {
+  const seg: number[] = [];
+  let total = 0;
+  for (let i = 1; i < path.length; i++) {
+    const d = Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]);
+    seg.push(d); total += d;
+  }
+  let want = total * f;
+  for (let i = 0; i < seg.length; i++) {
+    if (want <= seg[i] || i === seg.length - 1) {
+      const t = seg[i] ? Math.min(1, want / seg[i]) : 0;
+      return [path[i][0] + (path[i + 1][0] - path[i][0]) * t,
+        path[i][1] + (path[i + 1][1] - path[i][1]) * t];
+    }
+    want -= seg[i];
+  }
+  return path[path.length - 1];
+};
+
 /** Ground metres per screen pixel at a latitude/zoom (Web Mercator). */
 export const metersPerPixel = (lat: number, zoom: number): number =>
   (156543.03392 * Math.cos(rad(lat))) / 2 ** zoom;

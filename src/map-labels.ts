@@ -74,7 +74,7 @@ export function placeLabels(
   const out = new Map<string, LabelCandidate | null>();
   const ordered = [...items].sort((a, b) => b.priority - a.priority);
   for (const item of ordered) {
-    let best: { c: LabelCandidate; score: number; overlap: number } | null = null;
+    let best: { c: LabelCandidate; score: number; overlap: number; edge: number } | null = null;
     for (const c of item.candidates) {
       const r = rectOf(item, c);
       // 4px breathing room between pills: touching pills read as
@@ -85,14 +85,20 @@ export function placeLabels(
         + Math.max(0, r.x + r.w - (viewport.x + viewport.w))
         + Math.max(0, viewport.y - r.y)
         + Math.max(0, r.y + r.h - (viewport.y + viewport.h));
-      const score = overlap * 10 + obstacleHit * 2 + edge * 200 + c.cost;
-      if (!best || score < best.score) best = { c, score, overlap };
+      // Covering a score pin hides the number the pin exists to
+      // show, so obstacles weigh as heavily as another pill
+      // (at ×2 the Auckland pump cluster's labels sat on pins).
+      const score = overlap * 10 + obstacleHit * 10 + edge * 200 + c.cost;
+      if (!best || score < best.score) best = { c, score, overlap, edge };
     }
-    // Hide only when even the best candidate covers a large share
-    // of this label (or is covered by one): a slight kiss at a
-    // corner is better than losing the name entirely, a pill
-    // buried under another is worse than none.
-    if (!best || best.overlap > item.width * item.height * 0.35) {
+    // Hide when even the best candidate overlaps another pill
+    // materially, or spills past the usable viewport: at 320px
+    // the Auckland pump labels overlapped each other, clipped
+    // off the left edge ("obsonville") and slid under the
+    // legend rather than hide (QA 26 Dec 2026). The pin/line
+    // stays tappable and its popup carries the name. A slight
+    // kiss at a corner is still better than losing the name.
+    if (!best || best.overlap > item.width * item.height * 0.12 || best.edge > 10) {
       out.set(item.id, null);
     } else {
       out.set(item.id, best.c);

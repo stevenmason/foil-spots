@@ -9,6 +9,7 @@ import { pumpSpotHours, runHours, surfSpotHours, type ForecastData } from './wea
 import { HOUR_MS, compactDayFmt, fmtDayLabel, fmtHour } from './nztime';
 import { compass, tideKnown } from './conditions';
 import { fetchWindGrid } from './windgrid';
+import { pathPointAtFraction } from './run-path';
 import { useStoredState } from './hooks';
 import Tabs, { type TabItem } from './Tabs';
 import Logo from './Logo';
@@ -138,10 +139,47 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
   const focusIds = focuses.map((f) => f.id);
   const focus = focusIds.includes(searchParams.get('focus') ?? '')
     ? searchParams.get('focus')! : defaultFocus;
-  const setFocus = (v: string) =>
-    writeParams({ focus: v === defaultFocus ? null : v });
   const focusBounds = focuses.find((f) => f.id === focus)?.bounds ?? null;
   const focusLabel = focuses.find((f) => f.id === focus)?.label;
+  // The selected item's representative point (run midpoint / pin):
+  // the frame widens to include it on a deep link (below), and an
+  // explicit focus change that would leave it outside clears the
+  // selection instead — the widening otherwise nullified the tap,
+  // framing focus ∪ selected run and only jumping to the chosen
+  // focus when the popup was closed (QA 26 Dec 2026). Same rule
+  // as the area filter closing a card it hides: explicit tap wins.
+  const selectedAnchor: [number, number] | null = (() => {
+    if (!selectedId) return null;
+    if (selectedId.startsWith('downwind:')) {
+      const run = location.runs.find((r) => r.id === selectedId.slice('downwind:'.length));
+      return run ? pathPointAtFraction(run.path, 0.5) : null;
+    }
+    if (selectedId.startsWith('pump:')) {
+      const spot = location.pumpSpots.find((s) => spotSlug(s.name) === selectedId.slice('pump:'.length));
+      return spot ? [spot.lat, spot.lng] : null;
+    }
+    if (selectedId.startsWith('surf:')) {
+      const spot = location.surfSpots.find((s) => s.id === selectedId.slice('surf:'.length));
+      return spot ? [spot.lat, spot.lng] : null;
+    }
+    return null;
+  })();
+  const anchorOutside = (bounds: [[number, number], [number, number]] | null): boolean =>
+    !!bounds && !!selectedAnchor
+    && (selectedAnchor[0] < bounds[0][0] || selectedAnchor[0] > bounds[1][0]
+      || selectedAnchor[1] < bounds[0][1] || selectedAnchor[1] > bounds[1][1]);
+  const setFocus = (v: string) => {
+    const bounds = focuses.find((f) => f.id === v)?.bounds ?? null;
+    // Clear the selection in the same URL write: two sequential
+    // setSearchParams calls each derive from the same prev, so
+    // the second overwrites the first (QA 26 Dec 2026). The
+    // selection param is the arrival discipline's (?run= / ?spot=).
+    const clearSelection = !!selectedId && anchorOutside(bounds);
+    writeParams({
+      focus: v === defaultFocus ? null : v,
+      ...(clearSelection ? { [discipline === 'downwind' ? 'run' : 'spot']: null } : {}),
+    });
+  };
 
   // Strip malformed/default params rather than letting them linger
   // and override later choices (same rule as the list nav).
@@ -394,21 +432,19 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
   const compactDay = dayLabel === 'Tomorrow' ? 'Tmrw'
     : dayLabel === 'Today' ? dayLabel : compactDayFmt.format(sel.time);
   const shortReadoutLabel = readoutLabel?.split(' · ')[0].split('/')[0];
-  // A deep-linked/selected item outside the focus frame widens
-  // the frame to include it, rather than opening its popup
-  // off-screen or silently switching the user's focus.
-  const selectedPoints: [number, number][] = selectedRun
-    ? selectedRun.path
-    : selectedPumpSpot ? [[selectedPumpSpot.lat, selectedPumpSpot.lng]]
-    : selectedSurfId
-      ? location.surfSpots.filter((sp) => sp.id === selectedSurfId)
-          .map((sp) => [sp.lat, sp.lng] as [number, number])
-      : [];
-  const effectiveFocusBounds = focusBounds && selectedPoints.length
-    ? [[Math.min(focusBounds[0][0], ...selectedPoints.map((pt) => pt[0])),
-        Math.min(focusBounds[0][1], ...selectedPoints.map((pt) => pt[1]))],
-       [Math.max(focusBounds[1][0], ...selectedPoints.map((pt) => pt[0])),
-        Math.max(focusBounds[1][1], ...selectedPoints.map((pt) => pt[1]))]] as [[number, number], [number, number]]
+  // A deep-linked/selected item whose anchor sits outside the
+  // focus frame widens the frame to include that anchor, rather
+  // than opening its popup off-screen or silently switching the
+  // user's focus. Anchor only, not the whole path: widening by
+  // the full path refit the map on every tap of a run that merely
+  // leaves the frame (Shakespear → Takapuna in Hibiscus) and
+  // jumped back on popup close, discarding any pan (QA 26 Dec
+  // 2026). An in-frame anchor leaves the frame untouched.
+  const effectiveFocusBounds = focusBounds && selectedAnchor && anchorOutside(focusBounds)
+    ? [[Math.min(focusBounds[0][0], selectedAnchor[0]),
+        Math.min(focusBounds[0][1], selectedAnchor[1])],
+       [Math.max(focusBounds[1][0], selectedAnchor[0]),
+        Math.max(focusBounds[1][1], selectedAnchor[1])]] as [[number, number], [number, number]]
     : focusBounds;
   const tideText = readoutTide && tideKnown(readout)
     ? ` · tide ${readout.tide === 'incoming' ? 'rising' : 'falling'}` : '';

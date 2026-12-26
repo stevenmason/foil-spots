@@ -46,6 +46,25 @@ describe('placeLabels', () => {
     expect(out.get('b')).toBeNull();
   });
 
+  it('hides a label whose every candidate spills past the viewport', () => {
+    // Auckland pump at 320px: labels clipped off the left edge
+    // and under the legend instead of hiding (QA 26 Dec 2026).
+    const out = placeLabels([
+      item('clipped', 10, [cand(30, 300), cand(20, 360, 5)]),
+      item('fine', 9, [cand(195, 300)]),
+    ], view);
+    expect(out.get('clipped')).toBeNull();
+    expect(out.get('fine')).not.toBeNull();
+  });
+
+  it('avoids covering a score pin (obstacle) when a clear spot exists', () => {
+    const pin = { x: 178, y: 259, w: 34, h: 34 };
+    const out = placeLabels([
+      item('a', 10, [cand(195, 300), cand(195, 380, 10)]),
+    ], view, [pin]);
+    expect(out.get('a')?.anchorY).toBe(380);
+  });
+
   it('prefers candidates inside the usable viewport', () => {
     const out = placeLabels([
       item('a', 10, [cand(40, 300), cand(195, 300, 10)]),

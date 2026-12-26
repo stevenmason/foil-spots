@@ -78,7 +78,7 @@ export default function Surf({ location }: { location: LocationConfig }) {
     const next = new URLSearchParams();
     next.set('view', v);
     if (open) next.set('spot', open);
-    for (const k of ['show', 'layer', 'filter']) {
+    for (const k of ['show', 'layer', 'filter', 'focus']) {
       const val = searchParams.get(k);
       if (val) next.set(k, val);
     }

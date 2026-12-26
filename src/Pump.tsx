@@ -85,7 +85,7 @@ export default function Pump({ location }: { location: LocationConfig }) {
     // Carry the unified map's choices across Spots/Map toggles on
     // this page; a fresh arrival has none, so the map defaults to
     // pump spots (arrival discipline wins, see UnifiedMap).
-    for (const k of ['show', 'layer', 'filter']) {
+    for (const k of ['show', 'layer', 'filter', 'focus']) {
       const val = searchParams.get(k);
       if (val) next.set(k, val);
     }

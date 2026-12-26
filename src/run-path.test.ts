@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { displayPath, metersPerPixel, smoothPath, type LatLng } from './run-path';
+import { displayPath, metersPerPixel, pathPointAtFraction, smoothPath, type LatLng } from './run-path';
 import { LOCATIONS } from './locations';
 
 const R = 6371000;
@@ -154,5 +154,15 @@ describe('displayPath offset', () => {
       const mid = drawn[Math.floor(drawn.length / 2)];
       expect(distToPathM(mid, forward) / m).toBeCloseTo(9, 0);
     }
+  });
+});
+
+describe('pathPointAtFraction', () => {
+  it('midpoint is by arc length, not waypoint index', () => {
+    // Long first segment, short second: midpoint sits on the first.
+    const path: LatLng[] = [[0, 0], [0, 10], [0, 11]];
+    expect(pathPointAtFraction(path, 0)).toEqual([0, 0]);
+    expect(pathPointAtFraction(path, 0.5)[1]).toBeCloseTo(5.5);
+    expect(pathPointAtFraction(path, 1)).toEqual([0, 11]);
   });
 });

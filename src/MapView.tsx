@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { Run } from './runs';
-import { displayPath, metersPerPixel } from './run-path';
+import { displayPath, metersPerPixel, pathPointAtFraction as pointAtFraction } from './run-path';
 import { light } from './scoring';
 import { meanWindSpeed, sampleWind, windParticleDensity, type WindGrid } from './windgrid';
 import { resolveToken, scoreToken, tokenAlpha, type TokenName } from './theme';
@@ -107,28 +107,6 @@ const labelWidth = (text: string): number => {
   if (!measureCtx) return text.length * 6.5 + MAP_LABEL_PAD_X * 2 + 2;
   measureCtx.font = `600 ${MAP_LABEL_FONT_PX}px system-ui, sans-serif`;
   return Math.ceil(measureCtx.measureText(text).width) + MAP_LABEL_PAD_X * 2 + 2;
-};
-
-// Point at an arc-length fraction of a display path, so label
-// anchors spread evenly along the drawn line whatever the
-// waypoint spacing.
-const pointAtFraction = (path: [number, number][], f: number): [number, number] => {
-  const seg: number[] = [];
-  let total = 0;
-  for (let i = 1; i < path.length; i++) {
-    const d = Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]);
-    seg.push(d); total += d;
-  }
-  let want = total * f;
-  for (let i = 0; i < seg.length; i++) {
-    if (want <= seg[i] || i === seg.length - 1) {
-      const t = seg[i] ? Math.min(1, want / seg[i]) : 0;
-      return [path[i][0] + (path[i + 1][0] - path[i][0]) * t,
-        path[i][1] + (path[i + 1][1] - path[i][1]) * t];
-    }
-    want -= seg[i];
-  }
-  return path[path.length - 1];
 };
 
 // Screen-space tangent at an arc-length fraction (x east,
@@ -480,25 +458,37 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
       // Hibiscus default, a top-scoring Leigh run's label would
       // otherwise spend a slot off-screen and leave the visible
       // cluster anonymous.
-      [...runs]
-        .filter(({ run }) => {
-          if (!focusBoundsRef.current) return true;
-          // Label anchor (path midpoint) inside the frame, not
-          // merely an endpoint touching it: Shakespear/Long Bay/
-          // Leigh all finish at Takapuna, so endpoint-touch put
-          // their labels over the Harbour focus instead of the
-          // harbour run itself.
-          // Very long expert lines (Leigh → Takapuna, 65 km)
-          // pass through every frame; labelling them in a focus
-          // view steals a slot from the local runs the focus is
-          // for. All view and selection still label them.
-          if (parseFloat(run.distanceKm ?? '0') > 40) return false;
-          const [lat, lng] = pointAtFraction(run.path, 0.5);
-          return lat >= focusBoundsRef.current[0][0] && lat <= focusBoundsRef.current[1][0]
-            && lng >= focusBoundsRef.current[0][1] && lng <= focusBoundsRef.current[1][1];
-        })
-        .sort((a, b) => b.score - a.score).slice(0, 3)
-        .forEach((r) => labelledIds.add(r.run.id));
+      const inFrame = ([lat, lng]: [number, number]): boolean => {
+        const b = focusBoundsRef.current;
+        return !b || (lat >= b[0][0] && lat <= b[1][0] && lng >= b[0][1] && lng <= b[1][1]);
+      };
+      // Very long expert lines (Leigh → Takapuna, 65 km) pass
+      // through every frame; labelling them in a focus view
+      // steals a slot from the local runs the focus is for.
+      // All view and selection still label them.
+      const labelable = [...runs]
+        .filter(({ run }) => !focusBoundsRef.current
+          || parseFloat(run.distanceKm ?? '0') <= 40)
+        .sort((a, b) => b.score - a.score);
+      // First pass: label anchor (path midpoint) inside the
+      // frame, not merely an endpoint touching it:
+      // Shakespear/Long Bay/Leigh all finish at Takapuna, so
+      // endpoint-touch put their labels over the Harbour focus
+      // instead of the harbour run itself.
+      for (const r of labelable) {
+        if (labelledIds.size >= 3) break;
+        if (inFrame(pointAtFraction(r.run.path, 0.5))) labelledIds.add(r.run.id);
+      }
+      // Fill pass: a frame whose runs mostly terminate there
+      // (Harbour: only Hobsonville's midpoint is inside, and
+      // with the Coast area filter none is) would otherwise
+      // show anonymous lines. Runs whose path enters the frame
+      // take the remaining slots; placement picks an anchor
+      // fraction inside the viewport.
+      for (const r of labelable) {
+        if (labelledIds.size >= 3) break;
+        if (r.run.path.some((pt) => inFrame(pt))) labelledIds.add(r.run.id);
+      }
       if (selectedRef.current?.startsWith('downwind:')) {
         labelledIds.add(selectedRef.current.slice('downwind:'.length));
       }
@@ -659,7 +649,29 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
       // zoomend will also fire, but refresh now so the first paint
       // at the fitted zoom already has the right separation.
       refreshOffsetLines();
-      if (wasOpen && reopenId) {
+      // Reopen only when the popup's anchor is inside the new
+      // frame. A foreign-discipline popup (Show=All pin on the
+      // downwind map) is not the selection, so UnifiedMap cannot
+      // clear it on a focus change; reopening it outside the
+      // frame autopanned the map straight back, and the focus
+      // tap appeared to do nothing (QA 26 Dec 2026).
+      const reopenAnchor = reopenId
+        ? pinsRef.current.get(reopenId)?.marker.getLatLng()
+          ?? (reopenId.startsWith('downwind:')
+            ? L.latLng(pointAtFraction(
+              linesRef.current.get(reopenId.slice('downwind:'.length))?.run.path ?? [[0, 0]], 0.5))
+            : undefined)
+        : undefined;
+      // Compare against the focus frame, not the viewport: a
+      // portrait phone shows far beyond the fitted bounds, so
+      // the anchor can be on-screen yet outside the chosen
+      // focus, and reopening autopans back to it.
+      const fb = focusBoundsRef.current;
+      const anchorInFrame = !!reopenAnchor && (fb
+        ? reopenAnchor.lat >= fb[0][0] && reopenAnchor.lat <= fb[1][0]
+          && reopenAnchor.lng >= fb[0][1] && reopenAnchor.lng <= fb[1][1]
+        : map.getBounds().contains(reopenAnchor));
+      if (wasOpen && reopenId && anchorInFrame) {
         reopenPending = true;
         requestAnimationFrame(() => reopenPopup(reopenId));
       }
@@ -894,7 +906,7 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
   // so tile layers and listeners don't leak; refs reset so a remount —
   // including StrictMode's double-effect — builds a fresh map and refits.
   useEffect(() => () => {
-    tearingDownRef.current = true;
+tearingDownRef.current = true;
     mapRef.current?.stop();
     mapRef.current?.remove();
     mapRef.current = null;
