@@ -21,6 +21,7 @@ import { LiveHarbourLink, compass as compassShared, dirArrowSvg, tideKnown as ti
 import { tipNavHtml, useStripTooltip } from './strip-tip';
 import { makeStripCellTabbable, stripCellKeyDown } from './strip-keys';
 import HowToRead, { HowScoresWorkLink } from './HowToRead';
+import { CardsLoading, MapLoading } from './Loading';
 
 // Leaflet is ~150 kB and only the map view / an expanded card's
 // mini-map need it, so load both on demand (same split as Downwind /
@@ -206,7 +207,7 @@ export default function Pump({ location }: { location: LocationConfig }) {
     }
   }, [view, open]);
   return (
-    <main className={view === 'map' && forecast.data ? 'map-open' : undefined}>
+    <main className={view === 'map' && (forecast.data || forecast.isLoading) ? 'map-open' : undefined}>
       <header>
         <div className="view-toggle-top">
           <Tabs label="Dock start views" items={tabItems} />
@@ -248,7 +249,9 @@ export default function Pump({ location }: { location: LocationConfig }) {
         );
       })()}
       </header>
-      {forecast.isLoading && <p aria-live="polite">Loading forecast…</p>}
+      {forecast.isLoading && (view === 'map'
+        ? <MapLoading tabItems={tabItems} label="Loading forecast…" />
+        : <CardsLoading />)}
       {forecast.isError && (
         <p className="error" role="alert">
           Couldn't load forecast{forecast.error instanceof Error ? `: ${forecast.error.message}` : ''}.

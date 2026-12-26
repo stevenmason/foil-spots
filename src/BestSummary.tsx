@@ -6,6 +6,7 @@ import { bestSummary } from './best-summary';
 import { light } from './scoring';
 import { verdictWord } from './verdict';
 import { clockFmt, dayFmt, dayKey } from './nztime';
+import { LoadingMark } from './Loading';
 
 // "Best today" summary above a location's discipline list: the
 // best option per discipline, each row deep-linking to that card
@@ -36,7 +37,7 @@ export default function BestSummary({ location }: { location: LocationConfig }) 
 
       {forecast.isLoading && (
         <>
-          <p className="best-status" aria-live="polite">Loading forecast…</p>
+          <p className="best-status loading-status" aria-live="polite"><LoadingMark size={30} />Loading forecast…</p>
           {/* Placeholder rows hold the card's height so the discipline
               list doesn't jump when the picks land. */}
           <div className="best-grid" aria-hidden>

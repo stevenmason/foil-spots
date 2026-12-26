@@ -23,6 +23,7 @@ import { scoreToken } from './theme';
 import { tipNavHtml, useStripTooltip } from './strip-tip';
 import { makeStripCellTabbable, stripCellKeyDown } from './strip-keys';
 import HowToRead, { HowScoresWorkLink } from './HowToRead';
+import { CardsLoading, MapLoading } from './Loading';
 
 // Leaflet only for expanded-card mini-maps; the full map lazy-loads
 // inside UnifiedMap.
@@ -208,7 +209,7 @@ export default function Surf({ location }: { location: LocationConfig }) {
   }, [finishTip, tipRef, location.tideHatM]);
 
   return (
-    <main className={view === 'map' && forecast.data ? 'map-open' : undefined}>
+    <main className={view === 'map' && (forecast.data || forecast.isLoading) ? 'map-open' : undefined}>
       <header>
         <div className="view-toggle-top">
           <Tabs label="Surf foil views" items={tabItems} />
@@ -234,7 +235,9 @@ export default function Surf({ location }: { location: LocationConfig }) {
           </section>
         )}
       </header>
-      {forecast.isLoading && <p aria-live="polite">Loading forecast…</p>}
+      {forecast.isLoading && (view === 'map'
+        ? <MapLoading tabItems={tabItems} label="Loading forecast…" />
+        : <CardsLoading />)}
       {forecast.isError && (
         <p className="error" role="alert">
           Couldn't load forecast{forecast.error instanceof Error ? `: ${forecast.error.message}` : ''}.

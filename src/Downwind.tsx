@@ -12,6 +12,7 @@ import {
 import { scoreRun, light, type ScoredHour } from './scoring';
 import { downwindWhy, esc, tipHead } from './map-content';
 import UnifiedMap from './UnifiedMap';
+import { CardsLoading, MapLoading } from './Loading';
 import {
   accessNote, bestWindow, byRankPeak, contextScore, isScoreSort, sortBoards, sortDay,
   type RunBoard,
@@ -172,7 +173,7 @@ export default function Downwind({ location }: { location: LocationConfig }) {
   ];
 
   return (
-    <main className={view === 'map' && data ? 'map-open' : undefined}>
+    <main className={view === 'map' && (data || !error) ? 'map-open' : undefined}>
       <header>
         <div className="view-toggle-top">
           <Tabs items={tabItems} label="Downwind views" />
@@ -292,7 +293,9 @@ export default function Downwind({ location }: { location: LocationConfig }) {
           </button>
         </p>
       )}
-      {!data && !error && <p aria-live="polite">Loading forecast…</p>}
+      {!data && !error && (view === 'map'
+        ? <MapLoading tabItems={tabItems} label="Loading forecast…" />
+        : <CardsLoading />)}
       {data && board.length === 0 && (
         <p className="error" role="alert">
           This forecast no longer covers the next 72 hours.{' '}

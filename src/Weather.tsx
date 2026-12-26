@@ -10,6 +10,7 @@ import LiveHarbourCard from './LiveHarbourCard';
 import type { LocationConfig } from './locations';
 import { DirArrow, TideCircle, compass, ft, periodText, tideKnown, tideSince } from './conditions';
 import { combinedSwellFt, dominantSwell, tideExtrema } from './windgraph';
+import { WeatherLoading } from './Loading';
 
 // Weather tab: the "what's it doing?" job, split out of the runs list
 // (20 Dec 2026) so Runs can lead with the verdict. Forecast-now
@@ -113,7 +114,7 @@ export default function Weather({ location }: { location: LocationConfig }) {
           </button>
         </p>
       )}
-      {!data && !error && <p aria-live="polite">Loading forecast…</p>}
+      {!data && !error && <WeatherLoading lake={!location.tideStation} />}
 
       {current && (
         <section className="overview" aria-label="Forecast now overview">

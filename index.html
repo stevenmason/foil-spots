@@ -11,9 +11,44 @@
     <!-- Favicon: same mark as src/Logo.tsx but on D's card-background tile (header is no-tile; a bare white wave would vanish on light browser chrome). Colours inline --surface / --border-strong / --green from src/styles.css — change together. -->
     <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Crect%20x%3D%271%27%20y%3D%271%27%20width%3D%2762%27%20height%3D%2762%27%20rx%3D%2713%27%20fill%3D%27%23122334%27%20stroke%3D%27%2327465e%27%20stroke-width%3D%272%27%2F%3E%3Cg%20transform%3D%27translate%286.4%206.4%29%20scale%28.8%29%27%3E%3Cpath%20fill-rule%3D%27evenodd%27%20d%3D%27M32%2039s-11.5-10.8-11.5-20.3a11.5%2011.5%200%201%201%2023%200C43.5%2028.2%2032%2039%2032%2039ZM26.7%2018.7a5.3%205.3%200%201%200%2010.6%200a5.3%205.3%200%201%200-10.6%200Z%27%20fill%3D%27%232ecc71%27%2F%3E%3Cpath%20d%3D%27M12.5%2049c6.5-4%2013-4%2019.5%200s13%204%2019.5%200%27%20fill%3D%27none%27%20stroke%3D%27%23fff%27%20stroke-width%3D%274.6%27%20stroke-linecap%3D%27round%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" />
     <title>Foil Spots — Tauranga Downwind</title>
+    <!-- Boot splash: same pin-over-wave mark as src/Loading.tsx,
+         inline so first paint isn't a blank dark page while the
+         bundle loads. Colours inline --bg/--green/--muted from
+         src/styles.css (no stylesheet yet) — change together.
+         React replaces #root's children on mount. -->
+    <style>
+      body { margin: 0; background: #0b1620; }
+      .boot { min-height: 100dvh; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; gap: 14px;
+        font-family: system-ui, -apple-system, sans-serif; color: #9fc3d8; }
+      .boot-name { color: #e8f0f5; font-weight: 700; font-size: 1.35rem;
+        letter-spacing: -0.01em; }
+      .boot-name span { color: #2ecc71; }
+      .boot-pin { animation: boot-bob 1.6s ease-in-out infinite;
+        transform-origin: 32px 39px; }
+      @keyframes boot-bob { 0%,100% { transform: translateY(0); }
+        50% { transform: translateY(-2.5px); } }
+      .boot-wave { fill: none; stroke: #fff; stroke-width: 4.6;
+        stroke-linecap: round; stroke-dasharray: 46;
+        animation: boot-draw 1.6s ease-in-out infinite; }
+      @keyframes boot-draw { 0% { stroke-dashoffset: 46; opacity: .35; }
+        55% { stroke-dashoffset: 0; opacity: 1; }
+        100% { stroke-dashoffset: -46; opacity: .35; } }
+      @media (prefers-reduced-motion: reduce) {
+        .boot-pin, .boot-wave { animation: none; }
+        .boot-wave { stroke-dashoffset: 0; opacity: 1; }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="boot" role="status" aria-label="Loading Foil Spots">
+      <svg width="76" height="76" viewBox="0 0 64 64" aria-hidden="true">
+        <g class="boot-pin"><path fill-rule="evenodd" fill="#2ecc71" d="M32 39s-11.5-10.8-11.5-20.3a11.5 11.5 0 1 1 23 0C43.5 28.2 32 39 32 39ZM26.7 18.7a5.3 5.3 0 1 0 10.6 0a5.3 5.3 0 1 0-10.6 0Z"/></g>
+        <path d="M12.5 49c6.5-4 13-4 19.5 0s13 4 19.5 0" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="4.6" stroke-linecap="round"/><path class="boot-wave" d="M12.5 49c6.5-4 13-4 19.5 0s13 4 19.5 0"/>
+      </svg>
+      <div class="boot-name">Foil <span>Spots</span></div>
+      <div>Loading…</div>
+    </div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

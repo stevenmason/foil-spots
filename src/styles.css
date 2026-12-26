@@ -1122,3 +1122,75 @@ main.map-open > *:not(.map-mode) { display: none; }
 .timeline-days span.first { text-align: left; border-left: none; }
 .timeline-days span.last { text-align: right; }
 
+
+/* Loading states (26 Dec 2026): pin-over-wave mark + layout-shaped
+   skeletons. One shimmer language; everything stills under
+   prefers-reduced-motion. Skeleton blocks reserve the loaded
+   layout's heights so content doesn't jump when it lands. */
+.loading { animation: loading-in 0.25s ease 0.12s both; }
+@keyframes loading-in { from { opacity: 0; } to { opacity: 1; } }
+.loading-status { display: flex; align-items: center; gap: var(--space-2-5);
+  color: var(--muted); font-size: 0.95rem; margin: var(--space-2) 0 var(--space-3); }
+.loading-mark { flex: none; overflow: visible; }
+.loading-pin { animation: loading-bob 1.6s ease-in-out infinite; transform-origin: 32px 39px; }
+@keyframes loading-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2.5px); }
+}
+.loading-wave-base { fill: none; stroke: color-mix(in srgb, var(--white) 28%, transparent); stroke-width: 4.6; stroke-linecap: round; }
+.loading-wave { fill: none; stroke: var(--white); stroke-width: 4.6; stroke-linecap: round;
+  stroke-dasharray: 46; animation: loading-draw 1.6s ease-in-out infinite; }
+@keyframes loading-draw {
+  0% { stroke-dashoffset: 46; opacity: 0.35; }
+  55% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: -46; opacity: 0.35; }
+}
+.skel { display: block; border-radius: var(--radius-xs);
+  background: linear-gradient(100deg, var(--surface-3) 40%,
+    color-mix(in srgb, var(--surface-3) 55%, var(--accent-2)) 50%, var(--surface-3) 60%);
+  background-size: 220% 100%; animation: skel-sheen 1.8s ease-in-out infinite; }
+@keyframes skel-sheen { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+.verdict-skeleton { display: flex; flex-direction: column; gap: var(--space-2-5);
+  min-height: 128px; }
+.skel-verdict-links { border-top: 1px solid var(--border);
+  padding-top: var(--space-2-5); margin-top: auto; }
+.skel-legend { margin-bottom: var(--space-2); }
+.loading-grid { display: grid; grid-template-columns: 1fr; }
+.card-skeleton { display: flex; flex-direction: column; gap: var(--space-2);
+  min-height: 252px; content-visibility: visible; }
+.skel-card-head { display: flex; align-items: center; gap: var(--space-2-5); }
+.skel-card-title { flex: 1; display: flex; flex-direction: column; gap: var(--space-2); }
+.skel-pill { width: 54px; height: 46px; border-radius: var(--radius-control); flex: none; }
+.skel-strips { display: flex; flex-direction: column; gap: 5px; margin-top: var(--space-1); }
+.skel-strip-row { display: flex; align-items: center; gap: var(--space-2); }
+.skel-strip { flex: 1; height: 12px; border-radius: 2px; }
+.skel-circle { width: 56px; height: 56px; border-radius: 50%; margin-bottom: 3px; }
+.graph-skeleton { display: flex; flex-direction: column; gap: var(--space-3); }
+.skel-graph { height: 190px; border-radius: var(--radius-sm); }
+.map-loading { background:
+  radial-gradient(ellipse 90% 60% at 50% 42%,
+    color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
+  var(--bg); }
+.map-loading-centre { position: absolute; inset: 0; display: flex;
+  flex-direction: column; align-items: center; justify-content: center;
+  gap: var(--space-3); color: var(--muted); font-size: 0.95rem; }
+.map-loading-centre p { margin: 0; }
+.skel-timeline { width: 100%; height: 71px; border-radius: var(--radius);
+  pointer-events: none; }
+@media (min-width: 1024px) {
+  .loading-grid { grid-template-columns: 1fr 1fr; gap: 0 var(--space-4); }
+  .card-skeleton { min-height: 232px; }
+}
+/* Best-summary + live-card skeletons join the same sheen. */
+.best-skeleton-line, .live-skeleton span {
+  background: linear-gradient(100deg, var(--surface-3) 40%,
+    color-mix(in srgb, var(--surface-3) 55%, var(--accent-2)) 50%, var(--surface-3) 60%);
+  background-size: 220% 100%; animation: skel-sheen 1.8s ease-in-out infinite; }
+.live-skeleton span { background-color: var(--surface-inset); }
+@media (prefers-reduced-motion: reduce) {
+  .loading, .loading-pin, .loading-wave, .skel,
+  .best-skeleton-line, .live-skeleton span { animation: none; }
+  .loading-wave { stroke-dashoffset: 0; opacity: 1; }
+}
+.home-checking { display: flex; align-items: center; gap: var(--space-2); }
+.best-status.loading-status { margin-bottom: var(--space-2-5); }

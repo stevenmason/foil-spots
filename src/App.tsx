@@ -7,6 +7,7 @@ import Weather from './Weather';
 import BestSummary from './BestSummary';
 import HowToRead, { HowScoresWorkLink } from './HowToRead';
 import Logo from './Logo';
+import { LoadingMark } from './Loading';
 import { useForecast } from './useForecast';
 import { bestSummary, homePick } from './best-summary';
 import { light } from './scoring';
@@ -74,7 +75,7 @@ function HomeRow({ loc, remembered, check }: {
           </span>
         )}
         {!showPick && (remembered || check) && forecast.isFetching && (
-          <span className="meta home-pick">Checking forecast…</span>
+          <span className="meta home-pick home-checking"><LoadingMark size={22} />Checking forecast…</span>
         )}
       </span>
       {showPick && (

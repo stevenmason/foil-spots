@@ -18,6 +18,7 @@ import {
   MAP_SHOW_LABELS, downwindPopup, mapReadoutTide, pumpPopup, surfPopup,
   type MapDiscipline, type MapShow,
 } from './map-content';
+import { MapLoading } from './Loading';
 
 // Leaflet is ~150 kB and only the map view / expanded-card mini-maps
 // need it, so load on demand instead of taxing every list visit.
@@ -451,7 +452,7 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
   return (
     <div className="map-mode">
       <MapBoundary fallback={<div className="map-full map-unavailable">Map unavailable — reload the page to retry, or switch back to the list.</div>}>
-        <Suspense fallback={<div className="map-full" aria-label="Loading map" />}>
+        <Suspense fallback={<MapLoading />}>
           <MapView
             centre={location.mapCentre}
             focusBounds={effectiveFocusBounds}
