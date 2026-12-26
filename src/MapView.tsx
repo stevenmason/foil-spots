@@ -6,7 +6,7 @@ import { displayPath, metersPerPixel } from './run-path';
 import { light } from './scoring';
 import { meanWindSpeed, sampleWind, windParticleDensity, type WindGrid } from './windgrid';
 import { resolveToken, scoreToken, tokenAlpha, type TokenName } from './theme';
-import { placeLabels, type LabelCandidate } from './map-labels';
+import { labelOffsets, MAP_LABEL_FONT_PX, MAP_LABEL_HIT_H, MAP_LABEL_PAD_X, placeLabels, type LabelCandidate } from './map-labels';
 
 export interface MapRun {
   run: Run;
@@ -87,6 +87,9 @@ interface DesiredLabel {
   className: string;
   priority: number;
   anchors: [number, number][];
+  // Screen-space line tangent per anchor (runs only), so the
+  // pill can offset perpendicular beside the line.
+  tangents?: [number, number][];
   kind: 'run' | 'pin';
   onClick: () => void;
 }
@@ -95,17 +98,16 @@ const escHtml = (t: string): string =>
   t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 // Pill width for placement maths, measured the way it renders
-// (0.72rem/600 + horizontal padding + border) rather than guessed
+// (0.66rem/600 + horizontal padding + border) rather than guessed
 // per character: long Coromandel names are exactly where a guess
 // under-measures and pills collide.
 let measureCtx: CanvasRenderingContext2D | null = null;
 const labelWidth = (text: string): number => {
   measureCtx ??= document.createElement('canvas').getContext('2d');
-  if (!measureCtx) return text.length * 7 + 24;
-  measureCtx.font = '600 11.5px system-ui, sans-serif';
-  return Math.ceil(measureCtx.measureText(text).width) + 24;
+  if (!measureCtx) return text.length * 6.5 + MAP_LABEL_PAD_X * 2 + 2;
+  measureCtx.font = `600 ${MAP_LABEL_FONT_PX}px system-ui, sans-serif`;
+  return Math.ceil(measureCtx.measureText(text).width) + MAP_LABEL_PAD_X * 2 + 2;
 };
-const LABEL_H = 31;
 
 // Point at an arc-length fraction of a display path, so label
 // anchors spread evenly along the drawn line whatever the
@@ -127,6 +129,14 @@ const pointAtFraction = (path: [number, number][], f: number): [number, number] 
     want -= seg[i];
   }
   return path[path.length - 1];
+};
+
+// Screen-space tangent at an arc-length fraction (x east,
+// y south), for perpendicular label offset.
+const tangentAtFraction = (path: [number, number][], f: number): [number, number] => {
+  const a = pointAtFraction(path, Math.max(0, f - 0.02));
+  const b = pointAtFraction(path, Math.min(1, f + 0.02));
+  return [(b[1] - a[1]) * Math.cos((a[0] * Math.PI) / 180), -(b[0] - a[0])];
 };
 
 // Travel bearing (degrees clockwise from north) of a path end
@@ -216,29 +226,25 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
     const desired = desiredLabelsRef.current;
     const items = desired.map((d) => {
       const width = labelWidth(d.text);
-      const offsets: [number, number][] = d.kind === 'run'
-        ? [[0, -24], [0, 24], [0, -46], [0, 46],
-          [-(width / 2 + 18), -24], [width / 2 + 18, -24],
-          [-(width / 2 + 18), 24], [width / 2 + 18, 24]]
-        : [[width / 2 + 26, 0], [-(width / 2 + 26), 0], [0, -34], [0, 34],
-          [width / 2 + 22, -26], [-(width / 2 + 22), -26],
-          [width / 2 + 22, 26], [-(width / 2 + 22), 26],
-          [0, -60], [0, 60],
-          [width / 2 + 22, -52], [-(width / 2 + 22), -52],
-          [width / 2 + 22, 52], [-(width / 2 + 22), 52]];
       const fractions = d.kind === 'run'
         ? [0.5, 0.38, 0.62, 0.26, 0.74, 0.14, 0.86] : [0];
       const candidates: LabelCandidate[] = [];
       d.anchors.forEach((anchor, ai) => {
         const pt = map.latLngToContainerPoint(anchor);
-        offsets.forEach(([offsetX, offsetY], oi) => {
+        for (const o of labelOffsets(d.kind, width, d.tangents?.[ai])) {
           candidates.push({
-            anchorX: pt.x, anchorY: pt.y, offsetX, offsetY,
-            cost: Math.abs((fractions[ai] ?? 0.5) - 0.5) * 160 + oi * 6,
+            anchorX: pt.x, anchorY: pt.y,
+            offsetX: o.offsetX, offsetY: o.offsetY,
+            cost: Math.abs((fractions[ai] ?? 0.5) - 0.5) * 160 + o.cost,
           });
-        });
+        }
       });
-      return { id: d.id, width, height: LABEL_H, priority: d.priority, candidates };
+      // Placement uses the 44px hit size, not just the 24px
+      // visual pill, so invisible hit margins never overlap.
+      return {
+        id: d.id, width: Math.max(width, MAP_LABEL_HIT_H),
+        height: MAP_LABEL_HIT_H, priority: d.priority, candidates,
+      };
     });
     const bottomInset = size.x < 640 ? 150 : 112;
     const placed = placeLabels(items,
@@ -264,11 +270,12 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
       const key = `${d.text}|${anchorLatLng.lat.toFixed(5)},${anchorLatLng.lng.toFixed(5)}|${Math.round(choice.offsetX)},${choice.offsetY}`;
       if (entry.label && entry.labelKey === key) continue;
       entry.labelKey = key;
+      const hitW = Math.max(width, MAP_LABEL_HIT_H);
       const icon = L.divIcon({
         className: 'map-label-icon',
-        html: `<span class="${d.className} map-name-label">${escHtml(d.text)}</span>`,
-        iconSize: [width, LABEL_H],
-        iconAnchor: [width / 2 - choice.offsetX, LABEL_H / 2 - choice.offsetY],
+        html: `<span class="${d.className} map-name-label" style="width:${width}px">${escHtml(d.text)}</span>`,
+        iconSize: [hitW, MAP_LABEL_HIT_H],
+        iconAnchor: [hitW / 2 - choice.offsetX, MAP_LABEL_HIT_H / 2 - choice.offsetY],
       });
       if (!entry.label) {
         entry.label = L.marker(anchorLatLng, { icon, keyboard: false, zIndexOffset: 1000 })
@@ -500,15 +507,16 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
         const entry = linesRef.current.get(run.id);
         if (!entry) continue;
         const drawn = displayPath(run, metersPerPixel(run.path[0][0], map.getZoom()));
-        const anchors = [0.5, 0.38, 0.62, 0.26, 0.74, 0.14, 0.86]
-          .map((f) => pointAtFraction(drawn, f));
+        const fractions = [0.5, 0.38, 0.62, 0.26, 0.74, 0.14, 0.86];
+        const anchors = fractions.map((f) => pointAtFraction(drawn, f));
+        const tangents = fractions.map((f) => tangentAtFraction(drawn, f));
         desired.push({
           id: `downwind:${run.id}`,
           text: `${run.name} · ${score}`,
           className: 'run-label',
           // Selected keeps the natural spot; then score order.
           priority: (selectedRef.current === `downwind:${run.id}` ? 10000 : 1000) + score,
-          anchors, kind: 'run',
+          anchors, tangents, kind: 'run',
           // Interactive: a name+score pill reads as a button, so it
           // must behave as one (Steven, 24 Dec 2026).
           onClick: () => {

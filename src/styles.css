@@ -920,8 +920,8 @@ main.map-open > *:not(.map-mode) { display: none; }
 .leaflet-container .spot-label {
   background: color-mix(in srgb, var(--surface-2) 92%, transparent);
   border: 1px solid var(--border-strong); border-radius: var(--radius-pill);
-  color: var(--text); font-size: 0.72rem; font-weight: 600;
-  padding: 1px var(--space-2); box-shadow: none; white-space: nowrap;
+  color: var(--text); font-size: 0.66rem; font-weight: 600;
+  padding: 0 var(--space-2); box-shadow: none; white-space: nowrap;
 }
 .leaflet-container .spot-label::before { display: none; }
 /* Popup footer links (spot card / Google Maps), same slim link row
@@ -1070,27 +1070,32 @@ main.map-open > *:not(.map-mode) { display: none; }
 .leaflet-container .run-label {
   background: color-mix(in srgb, var(--surface-2) 92%, transparent);
   border: 1px solid var(--border-strong); border-radius: var(--radius-pill);
-  color: var(--text); font-size: 0.72rem; font-weight: 600;
-  padding: 1px var(--space-2); box-shadow: none; white-space: nowrap;
+  color: var(--text); font-size: 0.66rem; font-weight: 600;
+  padding: 0 var(--space-2); box-shadow: none; white-space: nowrap;
 }
 .leaflet-container .run-label::before { display: none; }
 /* Name labels are buttons (tap opens the popup — Steven, 24 Dec
    2026: the run name+score pill looked clickable but wasn't).
-   Padding grows the tap target to ~31px tall without a chunkier
-   pill; pointer + hover/active surface carry the affordance.
+   Small 24px visual pill (26 Dec: big pills covered the runs
+   they named) centred in a 44px transparent hit area — the
+   marker icon is 44px tall, this span is the visible pill;
+   pointer + hover/active surface carry the affordance.
    .leaflet-interactive (added by Leaflet for interactive
    tooltips) restores pointer-events the tooltip base removes.
    Lives after both label rules: equal specificity, so an earlier
    shared rule lost the padding to .run-label's own. */
 .leaflet-container .spot-label, .leaflet-container .run-label {
-  padding: var(--space-1-5) var(--space-2-5); cursor: pointer;
+  padding: 0 var(--space-2); cursor: pointer;
 }
 .leaflet-container .map-label-icon, .leaflet-container .run-finish-icon {
   background: transparent; border: none;
 }
+.leaflet-container .map-label-icon {
+  display: flex; align-items: center; justify-content: center;
+}
 .leaflet-container .map-name-label {
   display: flex; align-items: center; justify-content: center;
-  height: 31px; box-sizing: border-box;
+  height: 24px; box-sizing: border-box;
 }
 .run-finish-arrow {
   display: flex; align-items: center; justify-content: center;

@@ -11,6 +11,13 @@
 // - Moving beats shrinking or truncating: the full name + score
 //   stays readable, anchored to a different point on the same
 //   line, so association with the run is preserved.
+// - Labels sit beside, not on, their line/pin (Steven, 26 Dec
+//   2026, Auckland screenshot): run pills offset perpendicular
+//   to the line at the anchor, so a north-south run's pill no
+//   longer centres over and hides the line it names. The pill
+//   is small (24px visual) inside a 44px transparent hit area;
+//   placement maths uses the hit size so taps can't be stolen
+//   by a neighbouring label's invisible margin.
 // - Hiding is the last resort, only when every candidate still
 //   overlaps badly (dense pin clusters at low zoom). A hidden
 //   label returns on zoom-in, when candidates separate; the
@@ -90,6 +97,58 @@ export function placeLabels(
     } else {
       out.set(item.id, best.c);
       placed.push(rectOf(item, best.c));
+    }
+  }
+  return out;
+}
+
+// Rendered pill size (styles.css .map-name-label) and hit size.
+// Keep in sync: labelWidth in MapView measures text at this
+// font plus horizontal padding and border.
+export const MAP_LABEL_FONT_PX = 10.6;
+export const MAP_LABEL_VISUAL_H = 24;
+export const MAP_LABEL_HIT_H = 44;
+export const MAP_LABEL_PAD_X = 8;
+
+const support = (dirX: number, dirY: number, width: number): number =>
+  Math.abs(dirX) * width / 2 + Math.abs(dirY) * MAP_LABEL_VISUAL_H / 2;
+
+// Candidate offsets for one anchor. Run labels go beside the
+// line: offset perpendicular by the pill's extent in that
+// direction plus a gap, so the pill edge clears the line
+// whatever its bearing, with along-line shifts as fallbacks.
+// Pin labels ring the pin the same way (pin radius 17px).
+export function labelOffsets(
+  kind: 'run' | 'pin',
+  width: number,
+  tangent?: [number, number],
+): { offsetX: number; offsetY: number; cost: number }[] {
+  if (kind === 'pin') {
+    const dirs: [number, number][] = [
+      [1, 0], [-1, 0], [0, -1], [0, 1],
+      [0.707, -0.707], [-0.707, -0.707], [0.707, 0.707], [-0.707, 0.707],
+    ];
+    return dirs.flatMap(([dx, dy], i) => [0, 34].map((extra) => {
+      const d = support(dx, dy, width) + 23 + extra;
+      return { offsetX: dx * d, offsetY: dy * d, cost: i * 6 + extra };
+    }));
+  }
+  const [tx0, ty0] = tangent ?? [1, 0];
+  const len = Math.hypot(tx0, ty0) || 1;
+  const tx = tx0 / len; const ty = ty0 / len;
+  // Preferred side: east of a north-south line, north of an
+  // east-west line (reads as beside/above, not underneath).
+  let px = -ty; let py = tx;
+  if (px < 0 || (px === 0 && py > 0)) { px = -px; py = -py; }
+  const out: { offsetX: number; offsetY: number; cost: number }[] = [];
+  for (const side of [1, -1]) {
+    const d = support(px, py, width) + 8;
+    for (const along of [0, -56, 56, -112, 112]) {
+      out.push({
+        offsetX: px * side * d + tx * along,
+        offsetY: py * side * d + ty * along,
+        cost: (side === 1 ? 0 : 14) + Math.abs(along) / 4,
+      });
     }
   }
   return out;

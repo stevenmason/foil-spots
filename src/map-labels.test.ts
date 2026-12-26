@@ -1,28 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { placeLabels, type LabelCandidate, type LabelItem } from './map-labels';
+import { labelOffsets, MAP_LABEL_VISUAL_H, placeLabels, type LabelCandidate, type LabelItem } from './map-labels';
 
 const cand = (x: number, y: number, cost = 0): LabelCandidate =>
   ({ anchorX: x, anchorY: y, offsetX: 0, offsetY: -24, cost });
 const item = (id: string, priority: number, candidates: LabelCandidate[]): LabelItem =>
-  ({ id, width: 180, height: 31, priority, candidates });
+  ({ id, width: 180, height: 44, priority, candidates });
 const view = { x: 8, y: 64, w: 374, h: 600 };
 
 describe('placeLabels', () => {
   it('separates the Coromandel cluster instead of stacking pills', () => {
     // Screenshot case: three long labels anchored within ~40px.
     const out = placeLabels([
-      item('tairua-beach', 1048, [cand(195, 340), cand(195, 300, 10), cand(120, 380, 20)]),
-      item('pauanui-beach', 1043, [cand(195, 370), cand(195, 410, 10), cand(270, 430, 20)]),
-      item('tairua-pauanui', 1030, [cand(210, 385), cand(210, 445, 10), cand(300, 350, 20)]),
+      item('tairua-beach', 1048, [cand(195, 340), cand(195, 290, 10), cand(120, 390, 20)]),
+      item('pauanui-beach', 1043, [cand(195, 370), cand(195, 420, 10), cand(270, 440, 20)]),
+      item('tairua-pauanui', 1030, [cand(210, 385), cand(210, 480, 10), cand(300, 340, 20)]),
     ], view);
     const rects = [...out.values()].filter(Boolean).map((c) => ({
-      x: c!.anchorX + c!.offsetX - 90, y: c!.anchorY + c!.offsetY - 15.5,
+      x: c!.anchorX + c!.offsetX - 90, y: c!.anchorY + c!.offsetY - 22,
     }));
     expect(rects).toHaveLength(3);
     for (let i = 0; i < rects.length; i++) {
       for (let j = i + 1; j < rects.length; j++) {
         const overlapX = Math.min(rects[i].x + 180, rects[j].x + 180) - Math.max(rects[i].x, rects[j].x);
-        const overlapY = Math.min(rects[i].y + 31, rects[j].y + 31) - Math.max(rects[i].y, rects[j].y);
+        const overlapY = Math.min(rects[i].y + 44, rects[j].y + 44) - Math.max(rects[i].y, rects[j].y);
         expect(overlapX <= 0 || overlapY <= 0).toBe(true);
       }
     }
@@ -51,5 +51,40 @@ describe('placeLabels', () => {
       item('a', 10, [cand(40, 300), cand(195, 300, 10)]),
     ], view);
     expect(out.get('a')?.anchorX).toBe(195);
+  });
+});
+
+describe('labelOffsets', () => {
+  it('run pill sits beside a north-south line, edge clear of it', () => {
+    const [first] = labelOffsets('run', 180, [0, 1]);
+    // Centre east of the line by half pill + gap: pill edge
+    // is 8px from the line, not centred over it.
+    expect(first.offsetX).toBe(180 / 2 + 8);
+    expect(first.offsetY).toBe(0);
+  });
+
+  it('run pill sits above an east-west line', () => {
+    const [first] = labelOffsets('run', 180, [1, 0]);
+    expect(first.offsetX).toBe(0);
+    expect(first.offsetY).toBe(-(MAP_LABEL_VISUAL_H / 2 + 8));
+  });
+
+  it('every run candidate clears the line by the gap', () => {
+    for (const tangent of [[0, 1], [1, 0], [0.707, 0.707], [-0.5, 0.866]] as [number, number][]) {
+      for (const o of labelOffsets('run', 180, tangent)) {
+        // Perpendicular distance from line to pill centre must
+        // exceed pill extent in that direction + gap.
+        const px = -tangent[1]; const py = tangent[0];
+        const dist = Math.abs(o.offsetX * px + o.offsetY * py);
+        const extent = Math.abs(px) * 90 + Math.abs(py) * MAP_LABEL_VISUAL_H / 2;
+        expect(dist).toBeGreaterThanOrEqual(extent + 7.9);
+      }
+    }
+  });
+
+  it('pin pill clears the pin radius', () => {
+    const [first] = labelOffsets('pin', 90);
+    expect(first.offsetX).toBe(90 / 2 + 23);
+    expect(first.offsetY).toBe(0);
   });
 });
