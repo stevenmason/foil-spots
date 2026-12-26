@@ -129,6 +129,17 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
     writeParams({ filter: v === 'all' ? null : v });
   };
 
+  // Map focus presets (Auckland): framing only, nothing filtered
+  // out. Default comes from location data; ?focus= deep-links.
+  const focuses = location.mapFocuses ?? [];
+  const defaultFocus = location.defaultMapFocus ?? focuses[0]?.id ?? 'all';
+  const focusIds = focuses.map((f) => f.id);
+  const focus = focusIds.includes(searchParams.get('focus') ?? '')
+    ? searchParams.get('focus')! : defaultFocus;
+  const setFocus = (v: string) =>
+    writeParams({ focus: v === defaultFocus ? null : v });
+  const focusBounds = focuses.find((f) => f.id === focus)?.bounds ?? null;
+
   // Strip malformed/default params rather than letting them linger
   // and override later choices (same rule as the list nav).
   useEffect(() => {
@@ -151,6 +162,9 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
         || searchParams.get('filter') === 'all'
         || areaOptions.length <= 2
         || !areaOptions.includes(searchParams.get('filter') as Area))) updates.filter = null;
+    if (searchParams.has('focus')
+      && (!focusIds.includes(searchParams.get('focus') ?? '')
+        || searchParams.get('focus') === defaultFocus)) updates.focus = null;
     if (Object.keys(updates).length) writeParams(updates);
     // writeParams/param are recreated per render; the params are the input.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -377,6 +391,22 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
   const compactDay = dayLabel === 'Tomorrow' ? 'Tmrw'
     : dayLabel === 'Today' ? dayLabel : compactDayFmt.format(sel.time);
   const shortReadoutLabel = readoutLabel?.split(' · ')[0].split('/')[0];
+  // A deep-linked/selected item outside the focus frame widens
+  // the frame to include it, rather than opening its popup
+  // off-screen or silently switching the user's focus.
+  const selectedPoints: [number, number][] = selectedRun
+    ? selectedRun.path
+    : selectedPumpSpot ? [[selectedPumpSpot.lat, selectedPumpSpot.lng]]
+    : selectedSurfId
+      ? location.surfSpots.filter((sp) => sp.id === selectedSurfId)
+          .map((sp) => [sp.lat, sp.lng] as [number, number])
+      : [];
+  const effectiveFocusBounds = focusBounds && selectedPoints.length
+    ? [[Math.min(focusBounds[0][0], ...selectedPoints.map((pt) => pt[0])),
+        Math.min(focusBounds[0][1], ...selectedPoints.map((pt) => pt[1]))],
+       [Math.max(focusBounds[1][0], ...selectedPoints.map((pt) => pt[0])),
+        Math.max(focusBounds[1][1], ...selectedPoints.map((pt) => pt[1]))]] as [[number, number], [number, number]]
+    : focusBounds;
   const tideText = readoutTide && tideKnown(readout)
     ? ` · tide ${readout.tide === 'incoming' ? 'rising' : 'falling'}` : '';
   return (
@@ -385,6 +415,7 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
         <Suspense fallback={<div className="map-full" aria-label="Loading map" />}>
           <MapView
             centre={location.mapCentre}
+            focusBounds={effectiveFocusBounds}
             swellMask={location.swellMask}
             runs={runs}
             pins={pins}
@@ -429,6 +460,12 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
             </svg>
           </button>
         </div>
+        {focuses.length > 1 && (
+          <Segmented options={focusIds} value={focus}
+            onChange={(v) => startTransition(() => setFocus(v))}
+            label="Map focus area"
+            labels={Object.fromEntries(focuses.map((f) => [f.id, f.label]))} />
+        )}
         <div id="map-options" className={`map-options${optionsOpen ? ' open' : ''}`} aria-label="Map options">
           {(location.surfSpots.length > 0 || location.pumpSpots.length > 0) && (<>
           <span className="map-options-label">Show</span>

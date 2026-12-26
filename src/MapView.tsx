@@ -143,9 +143,12 @@ const endBearing = (path: [number, number][], reversed: boolean): number => {
 // run lines and/or surf/pump score pins, chosen by the Show control
 // in UnifiedMap. Wind/swell animation layers ride along whichever
 // spots are shown.
-export default function MapView({ runs, pins = [], showLabels = true, selectedId = null, onSelect, onPopupOpenChange, grid, gridHour, layer, swells, centre = [-37.68, 176.25], swellMask }: {
+export default function MapView({ runs, pins = [], showLabels = true, selectedId = null, onSelect, onPopupOpenChange, grid, gridHour, layer, swells, centre = [-37.68, 176.25], swellMask, focusBounds = null }: {
   centre?: [number, number];
   swellMask?: [number, number][];
+  // Focus preset frame (Auckland North/Hibiscus/Harbour): fit
+  // this instead of every shown item. Null = fit shown set.
+  focusBounds?: [[number, number], [number, number]] | null;
   runs: MapRun[];
   pins?: MapPin[];
   // Permanent name labels beside pins. Off when everything is shown:
@@ -194,6 +197,12 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
   // item is shown again.
   const suppressCloseRef = useRef(false);
   const fittedFor = useRef<string>('');
+  // Focus bounds arrive as a fresh union array when a selection
+  // widens the frame; key the refit on the values, not identity,
+  // or every timeline scrub would refit the map.
+  const focusKey = focusBounds ? focusBounds.flat().join(',') : 'all';
+  const focusBoundsRef = useRef(focusBounds);
+  focusBoundsRef.current = focusBounds;
   const desiredLabelsRef = useRef<DesiredLabel[]>([]);
   // Collision-aware label layout (map-labels.ts): runs after every
   // render pass (timeline scrub changes scores/priorities), after
@@ -460,7 +469,28 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
     const desired: DesiredLabel[] = [];
     if (showLabels) {
       const labelledIds = new Set<string>();
-      [...runs].sort((a, b) => b.score - a.score).slice(0, 3)
+      // Top 3 among runs intersecting the focus frame: at the
+      // Hibiscus default, a top-scoring Leigh run's label would
+      // otherwise spend a slot off-screen and leave the visible
+      // cluster anonymous.
+      [...runs]
+        .filter(({ run }) => {
+          if (!focusBoundsRef.current) return true;
+          // Label anchor (path midpoint) inside the frame, not
+          // merely an endpoint touching it: Shakespear/Long Bay/
+          // Leigh all finish at Takapuna, so endpoint-touch put
+          // their labels over the Harbour focus instead of the
+          // harbour run itself.
+          // Very long expert lines (Leigh → Takapuna, 65 km)
+          // pass through every frame; labelling them in a focus
+          // view steals a slot from the local runs the focus is
+          // for. All view and selection still label them.
+          if (parseFloat(run.distanceKm ?? '0') > 40) return false;
+          const [lat, lng] = pointAtFraction(run.path, 0.5);
+          return lat >= focusBoundsRef.current[0][0] && lat <= focusBoundsRef.current[1][0]
+            && lng >= focusBoundsRef.current[0][1] && lng <= focusBoundsRef.current[1][1];
+        })
+        .sort((a, b) => b.score - a.score).slice(0, 3)
         .forEach((r) => labelledIds.add(r.run.id));
       if (selectedRef.current?.startsWith('downwind:')) {
         labelledIds.add(selectedRef.current.slice('downwind:'.length));
@@ -583,7 +613,8 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
     }
     suppressCloseRef.current = false;
     let reopenPending = false;
-    const key = [...runs.map((r) => `downwind:${r.run.id}`), ...pins.map((p) => p.id)].sort().join(',');
+    const key = [...runs.map((r) => `downwind:${r.run.id}`), ...pins.map((p) => p.id)].sort().join(',')
+      + `|focus:${focusKey}`;
     if ((runs.length || pins.length) && key !== fittedFor.current) {
       fittedFor.current = key;
       // A popup left open across the refit ends up parked under the
@@ -605,7 +636,7 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
       // Pins-only views cap the zoom so a tight cluster (pump spots)
       // doesn't fill a wide desktop with empty bay; room on the
       // right for permanent labels when they're on.
-      map.fitBounds(L.latLngBounds([
+      map.fitBounds(focusBoundsRef.current ? L.latLngBounds(focusBoundsRef.current) : L.latLngBounds([
         ...runs.flatMap((r) => r.run.path),
         ...pins.map((p) => [p.lat, p.lng] as [number, number]),
       ]), {
@@ -639,7 +670,7 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
     // frame later the container points are final.
     requestAnimationFrame(() => layoutLabelsRef.current());
     if (!reopenPending) onPopupOpenChangeRef.current?.(openPopupId() !== null);
-  }, [runs, pins, showLabels, selectedId]);
+  }, [runs, pins, showLabels, selectedId, focusKey]);
 
   // Deep link / Back-forward: open the selected item's popup when
   // the URL names one that isn't open. Clicks already open theirs
@@ -784,7 +815,12 @@ export default function MapView({ runs, pins = [], showLabels = true, selectedId
       // eases toward the target rather than jumping — excess particles
       // retire as they age out below, new ones trickle in — so scrubbing
       // the timeline across hours doesn't pop.
-      const MAX = size.x < 640 ? 350 : 700;
+      // Fewer particles at wide zoom: the same pool spread over
+      // 70 km of Auckland read as dense streaks over land and
+      // competed with the run lines (26 Dec 2026 screenshot).
+      // Density only — particle speed still honestly tracks wind.
+      const zoomScale = map.getZoom() <= 9 ? 0.45 : map.getZoom() === 10 ? 0.7 : 1;
+      const MAX = Math.round((size.x < 640 ? 350 : 700) * zoomScale);
       const target = Math.round(MAX * windParticleDensity(meanWindSpeed(grid, gridHour)));
       // First fill (mount, pan/zoom resume, resize) goes straight to the
       // target; after that, cap spawns per frame so a calm→windy scrub

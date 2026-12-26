@@ -31,6 +31,13 @@ export type LiveHarbour =
       guidance: LiveHarbourGuidance[]; caution: string;
     };
 
+export interface MapFocus {
+  id: string;
+  label: string;
+  // Null bounds = fit everything shown (the All focus).
+  bounds: [[number, number], [number, number]] | null;
+}
+
 export interface LocationConfig {
   slug: string;
   name: string;
@@ -67,6 +74,16 @@ export interface LocationConfig {
   liveHarbour?: LiveHarbour;
   downwindNote: string; // footer provenance for the run scores
   mapCentre: [number, number];
+  // Optional map focus presets for locations spanning several
+  // distinct areas (Auckland: Leigh to Hobsonville is ~70 km, so
+  // fit-everything makes the Hibiscus cluster unreadable on a
+  // phone — Steven's screenshot, 26 Dec 2026). Data, not a slug
+  // branch: UnifiedMap renders the segmented control only where
+  // focuses exist, defaults to defaultMapFocus, and ?focus=
+  // deep-links the rest. Focus only frames the map; every run
+  // stays drawn and tappable.
+  mapFocuses?: MapFocus[];
+  defaultMapFocus?: string;
   // Wind-particle grid: the original ~0.08-0.1 degree spacing
   // (~9-11 km) retained over the runs/spots bounding box, with
   // outer rows/columns that only covered empty map margin
@@ -197,6 +214,16 @@ export const AUCKLAND: LocationConfig = {
   pumpSpots: AUCKLAND_PUMP_SPOTS,
   downwindNote: 'Scores are beta estimates from public Auckland run guides and local rider evidence — tune them against your sessions. North Auckland runs score from Leigh/Omaha and outer-Gulf forecast points.',
   mapCentre: [-36.64, 174.80],
+  // Default Hibiscus: 8 of 13 runs live there; North and Harbour
+  // are one tap away on the visible focus control, All restores
+  // the full Leigh-to-Hobsonville span.
+  defaultMapFocus: 'hibiscus',
+  mapFocuses: [
+    { id: 'all', label: 'All', bounds: null },
+    { id: 'north', label: 'North', bounds: [[-36.56, 174.68], [-36.26, 174.98]] },
+    { id: 'hibiscus', label: 'Hibiscus', bounds: [[-36.72, 174.68], [-36.50, 174.92]] },
+    { id: 'harbour', label: 'Harbour', bounds: [[-36.88, 174.62], [-36.74, 174.86]] },
+  ],
   // Extended north/east 26 Dec 2026 for the North Auckland runs
   // (Leigh to Takapuna); the 174.55 column only covered empty
   // margin west of Hobsonville and was dropped to offset it.

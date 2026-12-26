@@ -569,3 +569,22 @@ describe('wind grid cell selection', () => {
     }
   });
 });
+
+describe('map focus presets', () => {
+  it('Auckland defaults to Hibiscus with All/North/Harbour one tap away', () => {
+    const akl = LOCATIONS.find((l) => l.slug === 'auckland')!;
+    expect(akl.defaultMapFocus).toBe('hibiscus');
+    expect(akl.mapFocuses?.map((f) => f.id)).toEqual(['all', 'north', 'hibiscus', 'harbour']);
+    // All fits everything shown; the rest carry real bounds.
+    expect(akl.mapFocuses?.[0].bounds).toBeNull();
+    for (const f of akl.mapFocuses!.slice(1)) {
+      expect(f.bounds![0][0]).toBeLessThan(f.bounds![1][0]);
+      expect(f.bounds![0][1]).toBeLessThan(f.bounds![1][1]);
+    }
+  });
+  it('other locations have no focus control', () => {
+    for (const l of LOCATIONS.filter((x) => x.slug !== 'auckland')) {
+      expect(l.mapFocuses).toBeUndefined();
+    }
+  });
+});
