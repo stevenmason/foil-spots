@@ -51,7 +51,9 @@ const surfShortName = (name: string) =>
 // Steven moved it into the map options the same day to give the map
 // the screen space back — it leads the options card / cog popover,
 // and the cog carries a badge whenever Show differs from the
-// arrival discipline so a non-default map never looks unexplained.
+// arrival discipline or the focus area differs from its default
+// (Steven moved focus into settings 26 Dec 2026), so a
+// non-default map never looks unexplained.
 // Arrival context wins over any remembered choice: landing on the
 // surf map to find pump pins because of a choice made last week
 // would read as a bug, so Show lives in the URL (?show=all) for
@@ -139,6 +141,7 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
   const setFocus = (v: string) =>
     writeParams({ focus: v === defaultFocus ? null : v });
   const focusBounds = focuses.find((f) => f.id === focus)?.bounds ?? null;
+  const focusLabel = focuses.find((f) => f.id === focus)?.label;
 
   // Strip malformed/default params rather than letting them linger
   // and override later choices (same rule as the list nav).
@@ -181,7 +184,7 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
   const [popupOpen, setPopupOpen] = useState(false);
   const onPopupOpenChange = useCallback((open: boolean) => setPopupOpen(open), []);
   const [optionsOpen, setOptionsOpen] = useState(false);
-  // One-time cog hint: nothing said the cog holds Show/Area/
+  // One-time cog hint: nothing said the cog holds Show/Focus/Area/
   // Animation until tapped. The word rides beside it until the
   // options have been opened once, then never again.
   const [cogHint, setCogHint] = useState(() => {
@@ -442,8 +445,8 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
           <Tabs items={tabItems} label="Views" />
           <button type="button" ref={optionsBtnRef} className="options-btn" aria-expanded={optionsOpen}
             aria-controls="map-options" aria-haspopup="true"
-            aria-label={`Map options, showing ${MAP_SHOW_LABELS[show]}`}
-            title={`Map options — showing ${MAP_SHOW_LABELS[show]}`}
+            aria-label={`Map options, showing ${MAP_SHOW_LABELS[show]}${focusLabel ? `, focus ${focusLabel}` : ''}`}
+            title={`Map options — showing ${MAP_SHOW_LABELS[show]}${focusLabel ? `, focus ${focusLabel}` : ''}`}
             onClick={() => {
               setOptionsOpen(!optionsOpen);
               if (cogHint) {
@@ -452,7 +455,7 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
               }
             }}>
             {cogHint && <span className="options-hint" aria-hidden>Options</span>}
-            {show !== discipline && <span className="options-badge" aria-hidden />}
+            {(show !== discipline || focus !== defaultFocus) && <span className="options-badge" aria-hidden />}
             <svg className="cog-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden
               fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="12" cy="12" r="3.2" />
@@ -460,12 +463,6 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
             </svg>
           </button>
         </div>
-        {focuses.length > 1 && (
-          <Segmented options={focusIds} value={focus}
-            onChange={(v) => startTransition(() => setFocus(v))}
-            label="Map focus area"
-            labels={Object.fromEntries(focuses.map((f) => [f.id, f.label]))} />
-        )}
         <div id="map-options" className={`map-options${optionsOpen ? ' open' : ''}`} aria-label="Map options">
           {(location.surfSpots.length > 0 || location.pumpSpots.length > 0) && (<>
           <span className="map-options-label">Show</span>
@@ -476,6 +473,15 @@ export default function UnifiedMap({ location, discipline, tabItems, data, area:
             onChange={(v) => startTransition(() => setShow(v))}
             label="Spots to show" labels={MAP_SHOW_LABELS} />
           </>)}
+          {focuses.length > 1 && (
+            <>
+              <span className="map-options-label">Focus area</span>
+              <Segmented options={focusIds} value={focus}
+                onChange={(v) => startTransition(() => setFocus(v))}
+                label="Map focus area"
+                labels={Object.fromEntries(focuses.map((f) => [f.id, f.label]))} />
+            </>
+          )}
           {(show === 'downwind' || show === 'all') && areaOptions.length > 2 && (
             <>
               <span className="map-options-label">Downwind area</span>

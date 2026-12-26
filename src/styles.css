@@ -658,9 +658,9 @@ main.map-open > *:not(.map-mode) { display: none; }
   color: var(--text-2); cursor: pointer;
 }
 .options-btn[aria-expanded='true'] { background: var(--accent); color: var(--white); }
-/* Badge when Show differs from the arrival discipline: the control
-   lives in the options now, so the cog itself flags that the map
-   isn't showing the default spots (aria-label names which). */
+/* Badge when Show differs from the arrival discipline or focus
+   from its default: both live in the options, so the cog itself
+   flags a non-default map (aria-label names which). */
 .options-badge {
   position: absolute; top: -4px; right: -4px; width: 11px; height: 11px;
   border-radius: 50%; background: var(--accent);

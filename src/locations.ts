@@ -215,7 +215,7 @@ export const AUCKLAND: LocationConfig = {
   downwindNote: 'Scores are beta estimates from public Auckland run guides and local rider evidence — tune them against your sessions. North Auckland runs score from Leigh/Omaha and outer-Gulf forecast points.',
   mapCentre: [-36.64, 174.80],
   // Default Hibiscus: 8 of 13 runs live there; North and Harbour
-  // are one tap away on the visible focus control, All restores
+  // are in map settings (cog/options card), All restores
   // the full Leigh-to-Hobsonville span.
   defaultMapFocus: 'hibiscus',
   mapFocuses: [
