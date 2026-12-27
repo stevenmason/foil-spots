@@ -21,6 +21,12 @@ export function fmtTime(s){
 export function fmtDist(m){
   return m<1000?Math.round(m)+' m':(m/1000).toFixed(2)+' km';
 }
+/* lifetime totals run past an hour: 62:00 reads as a broken clock */
+export function fmtDuration(s){
+  if(s<3600)return fmtTime(s);
+  const h=Math.floor(s/3600),m=Math.floor(s%3600/60);
+  return h+'h '+(m<10?'0':'')+m+'m';
+}
 export const feedbackEl=document.getElementById('feedback'),feedbackTimer=0;
 export function showFeedback(text,color){
   feedbackEl.textContent=text;
@@ -91,9 +97,8 @@ export function renderProgress(){
       upgradeLevels:totalUpgradeLevels(progress.upgrades),
       runTime:0,runScore:0});
     dNote.textContent='🌊 Challenge: '+difficultyLabel(d.progression)+
-      ' — early water is forgiving; islands, areas, upgrades and long '+
-      'high-scoring runs gradually tighten stamina, stall grace, '+
-      'combo time and point income. Upgrades still help.';
+      ' — it tightens gradually as you discover, upgrade and score. '+
+      'Upgrades still help.';
   }
   const bal=document.getElementById('pointsBal');
   if(bal)bal.textContent=progress.points.toLocaleString()+' pts';
@@ -105,8 +110,9 @@ export function renderProgress(){
       const card=document.createElement('div');card.className='shopCard';
       const pips=Array.from({length:MAX_LEVEL},function(_,i){
         return '<i class="'+(i<lv?'on':'')+'"></i>';}).join('');
-      card.innerHTML='<b>'+info.icon+' '+info.name+'</b>'+
-        '<span class="pips" aria-label="Level '+lv+' of '+MAX_LEVEL+'">'+pips+'</span>'+
+      card.innerHTML='<b>'+info.icon+' '+info.name+
+        ' <span class="shopLevel">Lv '+lv+'/'+MAX_LEVEL+'</span></b>'+
+        '<span class="pips" aria-hidden="true">'+pips+'</span>'+
         '<span class="shopGain">'+info.gain+'</span>'+
         '<span class="shopTrade">'+info.tradeoff+'</span>';
       const btn=document.createElement('button');
@@ -133,12 +139,28 @@ export function renderProgress(){
   renderIslands();
   renderAreas();
   renderRecords();
+  /* Ride tab: one concrete next goal instead of dead space under
+     the start cards on tall phones */
+  const goal=document.getElementById('nextGoal');
+  if(goal){
+    const islLeft=ISLANDS.length-progress.discovered.length;
+    const areaLeft=AREAS.filter(function(a){return !areaUnlocked(a.id);}).length;
+    goal.innerHTML='<b>🧭 Next goal</b><span>'+
+      (islLeft>0
+        ?'Discover '+(islLeft===1?'the last island':islLeft+' more islands')+
+         ' ('+progress.discovered.length+'/'+ISLANDS.length+') — follow the compass down-swell.'
+        :areaLeft>0
+        ?'Unlock the last '+areaLeft+' area'+(areaLeft===1?'':'s')+' and chase the multipliers.'
+        :'Everything discovered — chase your ghost and the leaderboard.')+
+      '</span>';
+    goal.classList.remove('hidden');
+  }
   const grid=document.getElementById('statsGrid');
   if(grid){
     const st=progress.stats;
     const rows:[string,string][]=[
       ['Runs',String(st.runs)],['Best score',Math.floor(st.bestScore).toLocaleString()],
-      ['Time on foil',fmtTime(st.foilTime)],['Distance',fmtDist(st.distance)],
+      ['Time on foil',fmtDuration(st.foilTime)],['Distance',fmtDist(st.distance)],
       ['Waves linked',String(st.links)],['Pocket carves',String(st.pocketCarves)],
       ['Big turns',String(st.bigTurns)],['Jumps landed',String(st.jumps)],
       ['Air time',st.airTime.toFixed(1)+' s'],['Perfect pumps',String(st.perfectPumps)],
@@ -173,10 +195,13 @@ export function renderRunSummary(){
     '<span class="bankLine">Banked · balance '+progress.points.toLocaleString()+' pts'+
     (progressSaveFailed()?' · ⚠ not saved — storage full':'')+'</span>';
   const bd=document.getElementById('scoreBreakdown');
-  if(bd)bd.innerHTML=
-    '<span>Time +'+Math.floor(rs.timePts)+'</span><span>Distance +'+Math.floor(rs.distPts)+'</span>'+
-    '<span>Style +'+Math.floor(rs.stylePts)+'</span><span>Speed +'+Math.floor(rs.speedPts)+'</span>'+
-    (rs.bestCombo>1?'<span>Best combo ×'+comboMultiplier(rs.bestCombo-1).toFixed(1)+'</span>':'');
+  if(bd){
+    const parts:[string,number][]=[['Time',rs.timePts],['Distance',rs.distPts],
+      ['Style',rs.stylePts],['Speed',rs.speedPts]];
+    bd.innerHTML=parts.filter(function(x){return Math.floor(x[1])>0;})
+      .map(function(x){return '<span>'+x[0]+' +'+Math.floor(x[1])+'</span>';}).join('')+
+      (rs.bestCombo>1?'<span>Best combo ×'+comboMultiplier(rs.bestCombo-1).toFixed(1)+'</span>':'');
+  }
   const counts=document.getElementById('runCounts');
   if(counts){
     const items:[string,number][]=[['🌊 links',rs.links],['🌀 pocket carves',rs.pocketCarves],
@@ -258,7 +283,7 @@ export function renderIslands(){
         const btn=document.createElement('button');
         const active=S.startType==='checkpoint'&&progress.checkpoint===isl.id;
         btn.className='dockBtn'+(active?' sel':'');
-        btn.textContent=active?'⚓ Start: this dock':'Start at dock';
+        btn.textContent=active?'✓ Start here':'Start here';
         btn.setAttribute('aria-pressed',active?'true':'false');
         btn.addEventListener('click',function(){
           initAudio();setCheckpoint(isl.id);selectStart('checkpoint');
@@ -297,13 +322,24 @@ export function renderIslands(){
         g.beginPath();g.arc(cx+x*scale,cy+z*scale,r,0,Math.PI*2);
         g.fillStyle=fill;g.fill();
         g.font='700 17px system-ui,sans-serif';g.textAlign='center';
+        /* halo so labels stay readable where they cross rings/dots */
+        g.lineWidth=4;g.strokeStyle='rgba(4,38,60,.85)';
+        const lx=cx+x*scale+dx,ly=cy+z*scale+(below?r+18:-r-6);
+        g.strokeText(label,lx,ly);
         g.fillStyle='#fff';
-        g.fillText(label,cx+x*scale+dx,cy+z*scale+(below?r+18:-r-6));
+        g.fillText(label,lx,ly);
       };
-      dot(0,0,9,'#22c55e','Home',6,true);
+      dot(0,0,9,'#22c55e','Home',26,true);
+      /* Sunset Reef / Harbour sit either side of Home: push their
+         labels out so the three names never collide */
+      const areaOff:Record<string,{dx:number,below:boolean}>={
+        'sunset-reef':{dx:-34,below:false},'harbour':{dx:58,below:false},
+        'lake':{dx:0,below:false}};
       for(const area of AREAS){
-        if(area.id!=='storm-island'&&area.id!=='foil-paradise'&&areaUnlocked(area.id))
-          dot(area.x,area.z,9,'#38bdf8',area.icon+' '+area.name);
+        if(area.id!=='storm-island'&&area.id!=='foil-paradise'&&areaUnlocked(area.id)){
+          const o=areaOff[area.id]||{dx:0,below:false};
+          dot(area.x,area.z,9,'#38bdf8',area.icon+' '+area.name,o.dx,o.below);
+        }
       }
       for(const isl of ISLANDS){
         const known=progress.discovered.includes(isl.id);
@@ -346,7 +382,8 @@ export function renderAreas(){
       const btn=document.createElement('button');
       const active=S.startType==='area:'+area.id;
       btn.className='dockBtn'+(active?' sel':'');
-      btn.textContent=active?'▶ Start: here':area.start.label;
+      btn.textContent=active?'✓ Start here':'Start here';
+      btn.title=area.start.label;
       btn.setAttribute('aria-pressed',active?'true':'false');
       btn.addEventListener('click',function(){
         initAudio();selectStart('area:'+area.id);
@@ -479,12 +516,15 @@ export function renderRecords(){
     list.innerHTML=board.length?board.map(function(r,i){
       const medal=i===0?'🥇':i===1?'🥈':i===2?'🥉':'#'+(i+1);
       const when=r.date?new Date(r.date).toLocaleDateString('en-NZ',{day:'numeric',month:'short'}):'';
-      return '<div class="statRow"><span>'+medal+' '+r.start+' · '+r.foil+
-        (when?' · '+when:'')+'</span><b>'+r.score.toLocaleString()+' · '+
-        fmtTime(r.foilTime)+' · '+fmtDist(r.distance)+'</b></div>';
+      return '<div class="statRow boardRow"><span>'+medal+' '+r.start+' · '+r.foil+
+        (when?' · '+when:'')+'<small>'+fmtTime(r.foilTime)+' · '+
+        fmtDist(r.distance)+'</small></span><b>'+r.score.toLocaleString()+' pts</b></div>';
     }).join('')
     :'<p class="shopNote">No runs recorded yet — finish a run and it lands here, with a ghost to race from that start.</p>';
   }
+  const clear=document.getElementById('clearRecords') as HTMLButtonElement|null;
+  if(clear)clear.disabled=board.length===0&&
+    Object.keys(records.ghosts).length===0;
   const on=document.getElementById('ghostOn'),off=document.getElementById('ghostOff');
   if(on&&off){
     on.classList.toggle('on',prefs.ghost);off.classList.toggle('on',!prefs.ghost);

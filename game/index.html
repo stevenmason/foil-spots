@@ -125,26 +125,27 @@
     </div>
     <div id="tutorialBanner" class="hidden"><b>👋 First ride?</b><span>Four quick prompts teach pump, carve and wave-linking.</span><button id="tutorialStart">Guided start</button></div>
     <div id="bestLine" class="hidden"></div>
+    <div id="nextGoal" class="hidden"></div>
     <button id="fsBtn" class="ghostBtn hidden" style="width:100%;margin-top:8px">⛶&nbsp; Fullscreen — hide browser bars</button>
     </section>
     <section class="tabPanel hidden" id="panel-upgrades" role="tabpanel" aria-labelledby="tab-upgrades" tabindex="0" data-panel="upgrades">
-    <div class="groupLabel" id="shopLabel" tabindex="-1">Spend points · one clutch save each per run</div>
+    <div class="groupLabel" id="shopLabel" tabindex="-1">Spend points</div>
     <p class="shopNote" id="difficultyNote"></p>
     <div id="shopRow"></div>
-    <p class="shopNote">Earn points for time, distance, wave links, pocket carves, big turns, air, perfect pumps and stall saves. Style chains build a combo multiplier. Motor + parawing unlock at level 1.</p>
+    <p class="shopNote">Earn points riding waves, linking, carving and pumping in rhythm. Buying Motor or Parawing level 1 unlocks that gear — one use per run, never a recharge.</p>
     </section>
     <section class="tabPanel hidden" id="panel-explore" role="tabpanel" aria-labelledby="tab-explore" tabindex="0" data-panel="explore">
     <details id="islandsBox" open><summary>Islands &amp; map · <span id="islandCount">0/7 discovered</span></summary>
     <canvas id="islandMap" width="520" height="340" aria-label="Map of discovered islands"></canvas>
     <div id="swellBox"></div>
     <div id="islandList"></div>
-    <p class="shopNote">Most islands lie down-swell — cut left or right across the faces and the ocean carries you there. Follow the compass to undiscovered land. Each discovery pays points, unlocks the next upgrade tier and sets that island's dock as a start checkpoint. The dark peak far up-swell is Storm Island; discovering the second-to-last island reverses the swell so the final island — 🌈 Foil Paradise, big clean waves and dolphins — becomes a down-swell run.</p></details>
+    <p class="shopNote">Most islands lie down-swell — cut across the faces and follow the 🧭 compass. Each discovery pays points, unlocks the next upgrade tier and adds a dock start. Discovering the second-to-last island reverses the swell for the final run to 🌈 Foil Paradise.</p></details>
     <details id="areasBox"><summary>Areas · <span id="areaCount">0/5 unlocked</span></summary>
     <div id="areaList"></div>
-    <p class="shopNote">Ride into a new area to discover it and unlock its start. Sunset Reef and Harbour pay bonus points, the Lake has a buoy-gate pump course, Storm Island (discover the island first) pays ×2.2 in massive storm swell, and 🌈 Foil Paradise pays ×1.65 on big clean waves.</p></details>
+    <p class="shopNote">Ride into a new area to discover it and unlock its start. Multipliers show the points bonus while you ride there.</p></details>
     </section>
     <section class="tabPanel hidden" id="panel-more" role="tabpanel" aria-labelledby="tab-more" tabindex="0" data-panel="more">
-    <details id="recordsBox"><summary>🏆 Leaderboard &amp; ghost · <span id="recordsCount">no runs yet</span></summary>
+    <details id="recordsBox" open><summary>🏆 Leaderboard &amp; ghost · <span id="recordsCount">no runs yet</span></summary>
     <div id="leaderboard"></div>
     <div class="segRow two" role="group" aria-label="Ghost rider">
       <button id="ghostOn" aria-pressed="true">👻 Ghost on</button>
@@ -156,10 +157,10 @@
     <details id="settingsBox"><summary>⚙️ Setup &amp; settings</summary>
     <div class="groupLabel">Controls</div>
     <div class="segRow two" role="group" aria-label="Control style"><button id="controlsJoystick" aria-pressed="true">🕹️ Joystick</button><button id="controlsButtons" aria-pressed="false">◀▶ Buttons</button></div>
-    <div class="groupLabel">Sound</div>
-    <div class="segRow two" role="group" aria-label="Sound on or off"><button id="soundOn" aria-pressed="true">🔊 Sound on</button><button id="soundOff" aria-pressed="false">🔇 Muted</button></div>
     <div class="groupLabel">Camera</div>
     <div class="segRow" role="group" aria-label="Camera mode"><button data-cam="chase" aria-pressed="true">Chase</button><button data-cam="board" aria-pressed="false">Board</button><button data-cam="eyes" aria-pressed="false">Eyes</button></div>
+    <div class="groupLabel">Sound</div>
+    <div class="segRow two" role="group" aria-label="All sound on or off"><button id="soundOn" aria-pressed="true">🔊 All sound on</button><button id="soundOff" aria-pressed="false">🔇 Muted</button></div>
     <div class="settingRow"><label for="musicVol">🎵 Music</label><input id="musicVol" type="range" min="0" max="100" step="1"><output id="musicVolOut"></output></div>
     <div class="segRow two" role="group" aria-label="Music on or off"><button id="musicOn" aria-pressed="true">Music on</button><button id="musicOff" aria-pressed="false">Music off</button></div>
     <div class="settingRow"><label for="sfxVol">🌊 Effects</label><input id="sfxVol" type="range" min="0" max="100" step="1"><output id="sfxVolOut"></output></div>
@@ -172,7 +173,15 @@
     <button id="replayTutorial" class="ghostBtn" style="width:100%;margin-top:8px">↻ Replay guided first ride</button>
     <p class="shopNote">Camera, controls and sound also live here in Setup; motion comfort is in Pause while riding. Settings save on this device.</p>
     </details>
-    <details id="howto"><summary>How to play</summary><div class="howtoBody"><b>Left thumb on the stick:</b> push sideways to carve (further = harder), up to climb, down to drop. <b>Drag the scene</b> with another finger to swivel / look around — let go and it eases back. <b>Camera (Setup ⚙️, Pause, top-right or C):</b> Chase reads the wave best; Board sits low so board, mast and waterline stay in frame; Eyes is first-person — board tip and feet below you, mast-height gauge at the right (green = sweet spot). Pause for Calm comfort if Eyes swims. Tap <b>PUMP</b> / Space in rhythm — the yellow ring shows the beat. Setup ⚙️ (or 🕹️ top-right while riding) swaps the stick for ◀ ▶ ▲ ▼ buttons; A·D / W·S work too. 🧭 compass (top) points to the nearest undiscovered island or area, and 🏠 Home points back to the home island once you're far out — arrows are screen-relative: up = straight ahead, right = right of frame, down = behind you, and they follow the camera when you swivel/look around. Most islands are down-swell, so cut left/right across the faces to reach them; Storm Island sits far up-swell and is the hardest expedition. Discovering the second-to-last island reverses the swell (then it's a toggle in Islands &amp; map), turning the final island, 🌈 Foil Paradise — and the ride home — into a down-swell run. Bright emerald faces carry you; the tag up top calls <b>On the face</b>, <b>Set</b>, <b>Big set</b> or <b>Lull</b>. Biggest, steepest waves are at the tall orange buoys in a set; the smaller orange buoys mark the reef shoulders, and a Big set lifts the whole ocean for ~20 s. Lift meter below the white tick = sinking. <b>Gear (buy in Upgrades) — one clutch save each per run:</b> tap <b>WING</b> / F to spend your parawing extra life (~10 s): deployed slow it relaunches you downwind out of a stall or lull, deployed fast it's a downwind push (it drives downwind, so point that way first); it barely turns, drags upwind, then it's gone. Tap <b>MOTOR</b> / M for a single 4 s boost — catch the set, escape the shallows, link the wave. Nothing auto-saves you and there's no recharge: timing the one shot is the skill. Powered seconds earn 0 points and freeze your combo — gear saves runs, unpowered foiling earns. <b>Challenge rises as you progress:</b> early water is forgiving, but islands, areas, upgrades and long high-scoring runs gradually tighten stamina, stall grace, combo time and point income — no sudden jumps, and upgrades still help. Storm Island is the hardest water; Paradise stays the reward. <b>Setup &amp; settings ⚙️</b> (menu): controls, sound, camera, music/effects volume, graphics Auto/High/Battery, haptics, tutorial replay. Music is generated live and ducks in storms/pause. <b>Ghost:</b> your best run from each start replays as a translucent rider next time you launch there — beat it and the summary tags your new ghost. Top-10 local leaderboard is in the menu; nothing leaves this device. Out to sea fish schools jump now and then — and very rarely a shark fin circles you. It's harmless, but foil close past it for a near-miss bonus.</div></details>
+    <details id="howto"><summary>How to play</summary><div class="howtoBody">
+    <p><b>Steer</b> — Left thumb on the stick: sideways to carve (further = harder), up to climb, down to drop. Drag the scene with another finger to look around. Buttons mode (Setup ⚙️) swaps the stick for ◀ ▶ ▲ ▼; A·D / W·S work too.</p>
+    <p><b>Pump</b> — Tap PUMP / Space as the yellow ring lands. Lift meter below the white tick = sinking; pump earlier, before the stall warning.</p>
+    <p><b>Ride waves</b> — Bright emerald faces carry you. The tag up top calls <b>On the face</b>, <b>Set</b>, <b>Big set</b> or <b>Lull</b>; biggest waves break at the tall orange buoys. Kick out before the whitewater, pump back out, link the next wave.</p>
+    <p><b>Explore</b> — 🧭 compass points to the nearest undiscovered island or area, 🏠 Home points back once you're far out. Arrows are screen-relative: up = ahead, right = right of frame, down = behind. Most islands are down-swell; Storm Island sits far up-swell. Discovering the second-to-last island reverses the swell for 🌈 Foil Paradise.</p>
+    <p><b>Gear</b> — Buy in Upgrades, one use each per run, no recharge. <b>WING</b> / F: parawing extra life (~10 s) that relaunches you and drives downwind — point downwind first. <b>MOTOR</b> / M: one 4 s boost. Powered seconds earn 0 points and freeze your combo.</p>
+    <p><b>Camera</b> — Chase reads the wave best; Board keeps board, mast and waterline in frame; Eyes is first-person with a mast-height gauge (green = sweet spot). Change in Setup ⚙️, Pause, top-right or C. Pause → Calm comfort if Eyes swims.</p>
+    <p><b>Progress</b> — Points buy upgrades; discoveries unlock tiers and starts. Challenge rises gradually as you progress. Your best run from each start replays as a 👻 ghost; the top-10 leaderboard is local only. Out to sea, fish jump — and very rarely a shark circles. Foil close past it for a near-miss bonus.</p>
+    </div></details>
     <a id="backLink" href="../">← Foil Spots</a>
     </section>
     <div id="menuFoot">

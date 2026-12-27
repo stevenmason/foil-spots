@@ -15,18 +15,18 @@ export function tutorialStep(s:TutorialState):TutorialStep{
   const total=dock?TUTORIAL_TOTAL:TUTORIAL_TOTAL-1;
   if(dock&&s.pumpCount<3)
     return {index:1,total:total,done:false,
-      text:'Tap PUMP as the ring lands — feel the surge'};
+      text:'Tap PUMP as the ring lands'};
   if(!s.hasCarved)
     return {index:dock?2:1,total:total,done:false,
       text:s.controlMode==='joystick'
-        ?'Push the stick sideways to carve — further = harder turn'
-        :'Hold ◀ ▶ to carve — release to straighten up'};
+        ?'Push the stick sideways to carve'
+        :'Hold ◀ ▶ to carve'};
   if(s.onWave<=0.55&&s.runTime<18)
     return {index:dock?3:2,total:total,done:false,
-      text:dock?'Pump out the channel, turn onto an orange-buoy reef peak'
-               :'Find an emerald face — bright water carries you'};
+      text:dock?'Pump out to an orange-buoy reef peak'
+               :'Find a bright emerald face'};
   if(s.runTime<24)
     return {index:total,total:total,done:false,
-      text:'Kick out before the whitewater, pump back out, link the next wave'};
+      text:'Kick out, pump back, link the next wave'};
   return {index:total,total:total,done:true,text:''};
 }

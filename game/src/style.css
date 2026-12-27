@@ -792,3 +792,77 @@ body[data-mode="menu"] #hud{display:none}
   #menuOverlay #menuHead{margin:0 -14px;padding-left:14px;padding-right:14px}
   #menuOverlay #menuFoot{margin-left:-14px;margin-right:-14px;padding-left:14px;padding-right:14px}
 }
+
+/* ================= screen-by-screen review (28 Dec) =================
+   Phone screenshots of every screen: crash units wrapped, sticky
+   menu bars bled scrolled text through, selection colours and
+   primary buttons competed, Ride/More had dead space. */
+:root{--card-opaque:#06283d}
+/* sticky header/footer fully opaque: scrolled rows no longer ghost
+   through the title/tabs/Start bar */
+#menuOverlay #menuHead,#menuOverlay #menuFoot{background:var(--card-opaque)}
+.overlay .card .btnRow{background:var(--card-opaque);
+  border-radius:0 0 var(--r-lg) var(--r-lg)}
+/* opened sections land below the sticky header, summary visible */
+#menuOverlay details{scroll-margin-top:158px}
+@media (max-width:560px){#menuOverlay details{scroll-margin-top:150px}}
+@media (max-height:500px){#menuOverlay details{scroll-margin-top:112px}}
+/* one selected state: start cards match foil cards (accent) */
+.startCard.sel{border-color:var(--accent);background:var(--accent-soft)}
+/* island/area start buttons are choices, not primaries: quiet until
+   selected, so Start foiling stays the one gradient call to action */
+.dockBtn{background:var(--soft);border:2px solid var(--line-soft);color:var(--ink)}
+.dockBtn.sel{background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}
+/* section summaries one colour (ink), chevron carries the accent */
+.overlay details>summary{color:var(--ink)}
+/* foil descriptions back on phones: choice needs the words, and the
+   Ride tab fills its full-screen card better */
+@media (max-width:560px){
+  .foilCard .fdesc{display:block;font-size:10.5px;min-height:26px}
+}
+#nextGoal{margin-top:var(--sp-3);padding:11px 13px;border-radius:var(--r-md);
+  background:var(--soft);border:1px solid var(--line-soft);
+  font-size:var(--fs-sm);line-height:1.4}
+#nextGoal b{display:block;color:var(--accent);margin-bottom:2px}
+#nextGoal span{color:var(--ink-dim)}
+.shopLevel{color:var(--accent);font-size:var(--fs-xs);font-weight:900;
+  white-space:nowrap}
+/* leaderboard: score right, time/distance as a quiet second line —
+   one line wrapped mid-value at 390 */
+.boardRow{align-items:center}
+.boardRow span small{display:block;color:var(--ink-faint);font-size:var(--fs-xs)}
+.boardRow b{white-space:nowrap;color:var(--accent)}
+/* how-to: headed paragraphs, not a wall */
+#howto .howtoBody p{margin:0 0 9px}
+#howto .howtoBody p:last-child{margin-bottom:2px}
+/* HUD: points label returns at 390 (only the narrowest phones drop
+   labels); stats baseline-aligned as one plate */
+@media (min-width:341px) and (max-width:560px){
+  #comboVal{display:block}
+}
+#stats{align-items:center}
+#speedWrap{white-space:nowrap}
+/* crash card: three equal stat columns, value+unit never wraps
+   (509 / m and 21.1 / kn stacked in Steven's screenshot) */
+#crashStats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;
+  justify-content:stretch}
+#crashStats .stat{min-width:0}
+#crashStats .stat b{white-space:nowrap;font-size:clamp(18px,5.6vw,23px)}
+#crashStats .stat span{white-space:nowrap}
+#crashTitle{text-wrap:balance}
+#runScore .bestTag{white-space:nowrap}
+/* pause actions on one line each (Restart wrapped to two) */
+#pauseOverlay .btnRow button{white-space:nowrap;padding:14px 8px;
+  font-size:15px}
+#pauseOverlay .btnRow .primaryBtn{font-size:16px}
+@media (max-width:340px){
+  #pauseOverlay .btnRow button{font-size:13.5px;padding:12px 4px}
+  #crashStats .stat b{font-size:17px}
+  #crashStats .stat span{font-size:9px}
+}
+#islandsBox summary,#areasBox summary,#recordsBox summary,
+#statsBox summary,#settingsBox summary,#howto summary{color:var(--ink)}
+@media (max-width:560px){.shopCard b{font-size:13px;white-space:nowrap}}
+.overlay .card .btnRow{background:transparent}
+/* crash labels survive the <=380 HUD label-drop rule */
+#crashStats .stat span{display:block}
