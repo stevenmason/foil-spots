@@ -1,5 +1,17 @@
 /* ============================== CONFIG ============================== */
 export const G=9.81, RHO=1000, MASS=88, WEIGHT=MASS*G;
+/** Board-to-foil mast length. Lengthened 0.90 -> 1.05 m: at the top
+ *  of the ideal ride-height band (~0.82 m clearance) the old foil sat
+ *  only ~8 cm under the surface, so pitch/roll or a wave slope poked
+ *  it out. At 1.05 m it stays ~23 cm submerged there. Physics, rider
+ *  and ghost visuals, and the mast gauge all read this one value. */
+export const MAST_LENGTH=1.05;
+/** Mast gauge scale/thresholds (board clearance, metres). Green tops
+ *  out 8 cm before the foil reaches the surface; red once clearance
+ *  passes mast length and the foil is breaching. */
+export const MAST_GAUGE_MAX=1.30;
+export const MAST_AMBER_HIGH=MAST_LENGTH-0.08;
+export const MAST_RED_HIGH=MAST_LENGTH+0.02;
 export interface Foil { id:string; name:string; desc:string; area:number; clMax:number; cd0:number;
   ar:number; maxRoll:number; rollRate:number; pumpThrust:number; pumpInterval:number; trimPitch:number;
   mastDrag:number; wingSpan:number; wingChord:number; color:number;

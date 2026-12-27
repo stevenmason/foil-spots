@@ -5,6 +5,7 @@ import { computePose, type Pose, type PoseInput, type Vec } from '../pose';
 import { suitByIdx } from '../suits';
 import { prefs } from '../prefs';
 import { progress } from '../progress';
+import { MAST_LENGTH } from '../config';
 
 /* ============================== RIDER ============================== */
 export const riderGroup=new THREE.Group();       /* position + heading */
@@ -49,14 +50,14 @@ export function wingMesh(span,chord,color){
 }
 export function buildFoilVisual(f){
   while(foilGroup.children.length)foilGroup.remove(foilGroup.children[0]);
-  const mast=new THREE.Mesh(new THREE.BoxGeometry(0.035,0.88,0.13),carbonMat);
-  mast.position.set(0,-0.46,-0.12); mast.castShadow=true; foilGroup.add(mast);
+  const mast=new THREE.Mesh(new THREE.BoxGeometry(0.035,MAST_LENGTH-0.02,0.13),carbonMat);
+  mast.position.set(0,-(MAST_LENGTH/2)-0.01,-0.12); mast.castShadow=true; foilGroup.add(mast);
   const fuse=new THREE.Mesh(new THREE.CylinderGeometry(0.032,0.026,0.92,8),carbonMat);
-  fuse.rotation.x=Math.PI/2; fuse.position.set(0,-0.90,-0.05); foilGroup.add(fuse);
+  fuse.rotation.x=Math.PI/2; fuse.position.set(0,-MAST_LENGTH,-0.05); foilGroup.add(fuse);
   const front=wingMesh(f.wingSpan,f.wingChord,f.color);
-  front.position.set(0,-0.90,0.30); foilGroup.add(front);
+  front.position.set(0,-MAST_LENGTH,0.30); foilGroup.add(front);
   const tail=wingMesh(f.wingSpan*0.42,f.wingChord*0.62,0x1c2733);
-  tail.position.set(0,-0.86,-0.48); foilGroup.add(tail);
+  tail.position.set(0,-MAST_LENGTH+0.04,-0.48); foilGroup.add(tail);
   board.material.color.set(f.color);
   /* motor pod on the mast (task 5): visible once bought, prop spins
      under thrust. Rebuilt with the foil so buying shows immediately. */
@@ -64,9 +65,9 @@ export function buildFoilVisual(f){
   if(progress.upgrades.motor>0){
     const pod=new THREE.Mesh(new THREE.CapsuleGeometry(0.055,0.30,4,10),
       new THREE.MeshStandardMaterial({color:0xf59e0b,roughness:0.35,metalness:0.3}));
-    pod.rotation.x=Math.PI/2; pod.position.set(0,-0.62,-0.30);
+    pod.rotation.x=Math.PI/2; pod.position.set(0,-0.72,-0.30);
     pod.castShadow=true; foilGroup.add(pod);
-    const prop=new THREE.Group(); prop.position.set(0,-0.62,-0.52);
+    const prop=new THREE.Group(); prop.position.set(0,-0.72,-0.52);
     for(let i=0;i<3;i++){
       const blade=new THREE.Mesh(new THREE.BoxGeometry(0.035,0.34,0.012),carbonMat);
       blade.rotation.z=i*Math.PI*2/3; prop.add(blade);

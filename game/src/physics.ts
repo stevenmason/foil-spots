@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { haptic, initAudio, noiseBurst, tone } from './audio';
-import { G, MASS, RHO, WEIGHT, railCatch, rollSpring } from './config';
+import { G, MASS, MAST_LENGTH, RHO, WEIGHT, railCatch, rollSpring } from './config';
 import { pitchInput, rollInput } from './input';
 import { DOCK, terrainHeight } from './render/scenery';
 import { ISLANDS, isDiscoveredAt, maxUpgradeTier, remainingIsland, shouldAutoReverseSwell, swellFlipUnlocked } from './islands';
@@ -200,10 +200,10 @@ export function stepRiding(dt){
   _right.set(-Math.cos(h),0,Math.sin(h)); /* forward x up */
   _f3.set(_fwd.x*Math.cos(pitchR),Math.sin(pitchR),_fwd.z*Math.cos(pitchR));
 
-  /* foil wing position (mast 0.9 m below board, tilted by pitch/roll) */
-  const foilX=S.pos.x+_fwd.x*Math.sin(pitchR)*0.9-_right.x*Math.sin(rollR)*0.9;
-  const foilZ=S.pos.z+_fwd.z*Math.sin(pitchR)*0.9-_right.z*Math.sin(rollR)*0.9;
-  const foilY=S.pos.y-0.90*Math.cos(rollR)*Math.cos(pitchR);
+  /* foil wing position (MAST_LENGTH below board, tilted by pitch/roll) */
+  const foilX=S.pos.x+_fwd.x*Math.sin(pitchR)*MAST_LENGTH-_right.x*Math.sin(rollR)*MAST_LENGTH;
+  const foilZ=S.pos.z+_fwd.z*Math.sin(pitchR)*MAST_LENGTH-_right.z*Math.sin(rollR)*MAST_LENGTH;
+  const foilY=S.pos.y-MAST_LENGTH*Math.cos(rollR)*Math.cos(pitchR);
   const waterYFoil=waveHeight(foilX,foilZ,t);
   const submersion=clamp((waterYFoil+0.02-foilY)/0.14,0,1);
   S.submersion=submersion;

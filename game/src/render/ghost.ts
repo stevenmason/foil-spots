@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { scene } from './scene';
 import { boardMesh } from './rider';
 import type { GhostPose } from '../records';
+import { MAST_LENGTH } from '../config';
 
 /* Translucent best-run ghost: simplified rider + board + mast, cyan
    and see-through so it reads as a recording, never a rival you can
@@ -17,10 +18,10 @@ scene.add(ghostGroup);
   const board=boardMesh(0x67e8f9);
   board.material=ghostMat; board.castShadow=false;
   ghostBoard.add(board);
-  const mast=new THREE.Mesh(new THREE.BoxGeometry(0.035,0.88,0.13),ghostMat);
-  mast.position.set(0,-0.46,-0.12); ghostBoard.add(mast);
+  const mast=new THREE.Mesh(new THREE.BoxGeometry(0.035,MAST_LENGTH-0.02,0.13),ghostMat);
+  mast.position.set(0,-(MAST_LENGTH/2)-0.01,-0.12); ghostBoard.add(mast);
   const wing=new THREE.Mesh(new THREE.BoxGeometry(1.05,0.03,0.22),ghostMat);
-  wing.position.set(0,-0.90,0.30); ghostBoard.add(wing);
+  wing.position.set(0,-MAST_LENGTH,0.30); ghostBoard.add(wing);
   /* rider: legs, torso, arms, head — proportions close enough at
      chase distance, pose comes from recorded roll/pitch */
   const legGeo=new THREE.CapsuleGeometry(0.075,0.62,4,8);

@@ -11,6 +11,7 @@ import { prefs, savePrefs } from '../prefs';
 import { tutorialStep } from '../tutorial';
 import { showFeedback } from './menu';
 import { arrowRotationDeg, bearingTo } from '../navigation';
+import { MAST_AMBER_HIGH, MAST_GAUGE_MAX, MAST_RED_HIGH } from '../config';
 
 /* ============================== HUD ============================== */
 export const el: any = {
@@ -52,10 +53,10 @@ export function updateHUD(){
   el.mastGauge.classList.toggle('hidden',!showGauge);
   if(showGauge){
     const clear=Math.max(0,S.clearance);
-    el.mastMarker.style.bottom=(clamp(clear/1.15,0,1)*100)+'%';
+    el.mastMarker.style.bottom=(clamp(clear/MAST_GAUGE_MAX,0,1)*100)+'%';
     el.mastVal.textContent=clear.toFixed(1)+' m';
-    el.mastVal.style.color=(clear>0.92||clear<0.14)?'#fca5a5':
-      ((clear>0.82||clear<0.32)?'#fde68a':'#a3e635');
+    el.mastVal.style.color=(clear>MAST_RED_HIGH||clear<0.14)?'#fca5a5':
+      ((clear>MAST_AMBER_HIGH||clear<0.32)?'#fde68a':'#a3e635');
   }
   el.speedVignette.style.opacity=S.mode==='riding'
     ?String(clamp((S.speed-7)/7,0,1)*(calmCam()?0.28:0.55)):0;
