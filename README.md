@@ -37,6 +37,13 @@ npm run build    # production build into dist/ (deploy anywhere static)
   direction/period, wind offshore↔onshore, tide preference) over the
   coast forecast series.
 
+## 3D foiling game (/game/)
+
+`game/` is a separate Vite entry: a 3D foiling physics prototype
+(Three.js, Gerstner swell, lift/drag/stall, reef break) served at
+`/game/` and linked subtly from the home footer. It is a separate
+bundle — the main app never downloads it. See `game/README.md`.
+
 ## Data & licensing
 
 - Open-Meteo free tier: non-commercial use, CC BY 4.0 attribution required.

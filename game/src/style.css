@@ -1,0 +1,175 @@
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#0a6e9e;font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,sans-serif;color:#fff;user-select:none;-webkit-user-select:none}
+  #scene{position:fixed;inset:0;touch-action:none}
+  #scene canvas{display:block;touch-action:none;cursor:grab}
+  #scene canvas:active{cursor:grabbing}
+  .plate{background:rgba(4,42,64,.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.22);border-radius:14px;box-shadow:0 6px 24px rgba(0,30,50,.35)}
+  button{font-family:inherit;color:#fff;border:1px solid rgba(255,255,255,.25);background:rgba(4,42,64,.6);border-radius:12px;cursor:pointer;min-height:44px;min-width:44px}
+  button:active{transform:scale(.96)}
+  button:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+  /* ---------- HUD ---------- */
+  #hud{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:10px;right:10px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;z-index:5;gap:8px}
+  #stats{padding:8px 14px 9px;display:flex;gap:16px;align-items:baseline}
+  #speedWrap{line-height:1}
+  #speed{font-size:34px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.5px}
+  #speedUnit{font-size:12px;font-weight:700;opacity:.85;margin-left:3px}
+  .stat{text-align:center;line-height:1.15}
+  .stat b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
+  .stat span{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.8}
+  #hudRight{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+  #foilTag{padding:7px 12px;font-size:13px;font-weight:700;display:flex;gap:10px;align-items:center;white-space:nowrap}
+  #heightTag{font-variant-numeric:tabular-nums;opacity:.92;font-weight:600}
+  #swellTag{font-weight:800;color:#7dd3fc}
+  #sysBtns{display:flex;gap:6px;pointer-events:auto}
+  #sysBtns button{width:44px;height:44px;font-size:18px;padding:0;border-radius:12px;background:rgba(4,42,64,.55);touch-action:none}
+  #sysBtns button.on{border-color:#ffd23f;background:rgba(255,210,63,.28)}
+  #stickBtn{font-size:15px !important;font-weight:900;letter-spacing:-1px}
+  /* camera mode segmented control: direct choice, current mode always visible */
+  #camSeg{display:flex;gap:0;padding:3px;border-radius:12px;pointer-events:auto}
+  #camSeg button{min-height:36px;min-width:0;padding:5px 11px;border:none;border-radius:9px;background:transparent;font-size:13px;font-weight:800;opacity:.82}
+  #camSeg button.on{background:#0ea5c6;opacity:1;box-shadow:0 2px 10px rgba(14,165,198,.5)}
+  /* mast-height gauge: only in Board/Eyes, where the waterline is hard to judge.
+     Green = sweet spot, amber = near touchdown/breach, red = about to happen. */
+  #mastGauge{position:fixed;right:10px;top:50%;transform:translateY(-50%);z-index:5;width:47px;padding:8px 6px 6px;text-align:center;pointer-events:none}
+  #mastTrack{position:relative;height:148px;border-radius:7px;overflow:hidden;border:1px solid rgba(255,255,255,.4);
+    background:linear-gradient(to top,#ef4444 0 9%,#f59e0b 9% 30%,#22c55e 38% 71%,#f59e0b 78% 86%,#ef4444 92% 100%)}
+  #mastMarker{position:absolute;left:-2px;right:-2px;height:4px;margin-bottom:-2px;background:#fff;border:1px solid rgba(0,40,60,.65);border-radius:2px;box-shadow:0 1px 6px rgba(0,30,50,.6)}
+  #mastGauge .gLabel{font-size:8.5px;font-weight:900;letter-spacing:.04em;text-transform:uppercase;opacity:.9;margin-top:5px;white-space:nowrap}
+  #mastVal{font-size:11px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1.1;white-space:nowrap}
+  /* stall warning */
+  #stall{position:fixed;top:calc(env(safe-area-inset-top,0px) + 142px);left:50%;transform:translateX(-50%) scale(.9);z-index:6;padding:8px 20px;border-radius:999px;font-weight:900;font-size:19px;letter-spacing:.06em;background:#f59e0b;color:#3a2400;opacity:0;pointer-events:none;transition:opacity .12s,transform .12s;white-space:nowrap;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+  #stall.show{opacity:1;transform:translateX(-50%) scale(1)}
+  #stall.danger{background:#ef4444;color:#fff;animation:stallPulse .45s infinite alternate}
+  @keyframes stallPulse{from{transform:translateX(-50%) scale(1)}to{transform:translateX(-50%) scale(1.07)}}
+  #vignette{position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;background:radial-gradient(ellipse at center,transparent 52%,rgba(239,68,68,.55) 100%);transition:opacity .15s}
+  /* subtle speed vignette: edges darken as speed builds, all camera modes */
+  #speedVignette{position:fixed;inset:0;pointer-events:none;z-index:3;opacity:0;background:radial-gradient(ellipse at center,transparent 58%,rgba(0,32,52,.42) 100%)}
+  #feedback{position:fixed;top:34%;left:50%;transform:translate(-50%,0);z-index:6;font-size:26px;font-weight:900;text-shadow:0 2px 14px rgba(0,40,60,.7);opacity:0;pointer-events:none;letter-spacing:.02em}
+  #feedback.pop{animation:feedPop .8s ease-out}
+  @keyframes feedPop{0%{opacity:0;transform:translate(-50%,14px) scale(.85)}18%{opacity:1;transform:translate(-50%,0) scale(1.08)}35%{transform:translate(-50%,0) scale(1)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-16px)}}
+  /* ---------- bottom controls ---------- */
+  #controls{position:fixed;left:10px;right:10px;bottom:calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 10px);z-index:5;display:flex;align-items:flex-end;justify-content:space-between;gap:8px;pointer-events:none}
+  #controls button{pointer-events:auto}
+  .cluster{display:flex;gap:8px;align-items:flex-end}
+  .carveBtn{width:62px;height:62px;border-radius:18px;font-size:26px;font-weight:900;background:rgba(4,42,64,.55)}
+  .carveBtn.held{background:#0ea5c6}
+  .pitchCol{display:flex;flex-direction:column;gap:6px}
+  .pitchBtn{width:48px;height:48px;border-radius:14px;font-size:19px;font-weight:900;background:rgba(4,42,64,.55);touch-action:none}
+  .pitchBtn.held{background:#0ea5c6}
+  /* virtual joystick: left thumb, proportional carve (x) + pitch (y) */
+  #joystick{position:relative;flex:none;width:132px;height:132px;border-radius:50%;pointer-events:auto;touch-action:none;
+    background:radial-gradient(circle at 50% 50%,rgba(14,165,198,.16) 0 34%,rgba(4,42,64,.42) 62%,rgba(4,42,64,.58) 100%);
+    border:2px solid rgba(255,255,255,.34);box-shadow:0 8px 26px rgba(0,30,50,.38),inset 0 0 0 10px rgba(255,255,255,.05)}
+  #joystick::before,#joystick::after{content:"";position:absolute;background:rgba(255,255,255,.16);pointer-events:none}
+  #joystick::before{left:50%;top:12px;bottom:12px;width:1px}
+  #joystick::after{top:50%;left:12px;right:12px;height:1px}
+  #joystick.active{border-color:#ffd23f;box-shadow:0 8px 26px rgba(0,30,50,.38),0 0 0 4px rgba(255,210,63,.30)}
+  .joyMark{position:absolute;font-size:12px;font-weight:900;color:rgba(255,255,255,.82);pointer-events:none;line-height:1;text-shadow:0 1px 6px rgba(0,30,50,.8)}
+  .joyMark.up{top:7px;left:50%;transform:translateX(-50%)}
+  .joyMark.down{bottom:7px;left:50%;transform:translateX(-50%)}
+  .joyMark.left{left:8px;top:50%;transform:translateY(-50%)}
+  .joyMark.right{right:8px;top:50%;transform:translateY(-50%)}
+  #joyKnob{position:absolute;left:50%;top:50%;width:56px;height:56px;border-radius:50%;pointer-events:none;
+    transform:translate(-50%,-50%);
+    background:radial-gradient(circle at 35% 28%,#7dd3fc,#0ea5c6 58%,#0369a1);
+    border:3px solid rgba(255,255,255,.78);
+    box-shadow:0 8px 20px rgba(0,40,70,.55),inset 0 -6px 12px rgba(0,40,70,.35)}
+  #joyKnob::after{content:"";position:absolute;inset:17px;border-radius:50%;border:2px solid rgba(255,255,255,.55)}
+  #joystick:not(.active) #joyKnob{transition:transform .22s cubic-bezier(.2,1.6,.4,1)}
+  #joystick.active #joyKnob{background:radial-gradient(circle at 35% 28%,#fde68a,#f59e0b 58%,#d97706)}
+  #meters{flex:1;max-width:340px;padding:9px 14px 10px;pointer-events:none}
+  .meterRow{display:flex;align-items:center;gap:9px;margin:3px 0}
+  .meterRow label{font-size:10px;font-weight:800;letter-spacing:.09em;width:52px;text-transform:uppercase;opacity:.9}
+  .meter{flex:1;height:11px;border-radius:6px;background:rgba(255,255,255,.18);overflow:hidden;position:relative}
+  .meterFill{height:100%;border-radius:6px;width:50%;transition:width .08s linear}
+  #staminaFill{background:linear-gradient(90deg,#22c55e,#a3e635)}
+  #staminaFill.low{background:linear-gradient(90deg,#ef4444,#f59e0b)}
+  #liftFill{background:linear-gradient(90deg,#38bdf8,#22d3ee)}
+  #liftFill.weak{background:linear-gradient(90deg,#ef4444,#f59e0b)}
+  .meterTick{position:absolute;top:0;bottom:0;width:2px;background:rgba(255,255,255,.85)}
+  #pumpBtn{position:relative;flex:none;touch-action:none;width:92px;height:92px;padding:0;border-radius:50%;border:3px solid rgba(255,255,255,.65);background:radial-gradient(circle at 35% 30%,#ffb347,#f97316 62%,#ea580c);font-size:19px;font-weight:900;letter-spacing:.05em;box-shadow:0 10px 28px rgba(180,60,0,.5);overflow:visible}
+  #pumpBtn:active{transform:scale(.93)}
+  #pumpBtn.tired{filter:saturate(.35) brightness(.8)}
+  #beatRing{position:absolute;inset:-3px;border-radius:50%;border:3px solid #ffd23f;opacity:0;pointer-events:none}
+  #pumpBtn.onBeat{box-shadow:0 0 0 5px rgba(163,230,53,.75),0 10px 28px rgba(180,60,0,.5)}
+  #prompt{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 152px);z-index:6;padding:9px 18px;border-radius:999px;background:rgba(4,42,64,.72);border:1px solid rgba(255,210,63,.65);font-weight:800;font-size:15px;letter-spacing:.02em;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis;opacity:0;pointer-events:none;transition:opacity .25s}
+  #prompt.show{opacity:1}
+  /* ---------- overlays / menu ---------- */
+  .overlay{position:fixed;inset:0;z-index:10;display:flex;align-items:flex-end;justify-content:center;padding:12px;padding-bottom:calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 12px);pointer-events:none}
+  .overlay .card{pointer-events:auto;width:min(560px,100%);padding:16px 18px 14px;background:rgba(4,38,60,.78);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.25);border-radius:20px;box-shadow:0 18px 50px rgba(0,25,45,.55)}
+  .overlay h1{margin:0 0 2px;font-size:24px;font-weight:900;letter-spacing:-.01em}
+  .overlay h1 .accent{color:#ffd23f}
+  .overlay p.sub{margin:0 0 12px;font-size:13.5px;opacity:.9;line-height:1.4}
+  .groupLabel{font-size:10.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;opacity:.75;margin:10px 0 6px}
+  #foilRow{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .foilCard{padding:10px 10px 8px;text-align:left;border-radius:14px;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.18);min-height:44px}
+  .foilCard.sel{border-color:#ffd23f;background:rgba(255,210,63,.14)}
+  .foilCard .fname{font-weight:900;font-size:15px;display:block}
+  .foilCard .fdesc{font-size:11px;opacity:.85;display:block;margin:2px 0 7px;line-height:1.3;min-height:28px}
+  .barRow{display:flex;align-items:center;gap:5px;font-size:9px;font-weight:800;letter-spacing:.05em;margin:2.5px 0;text-transform:uppercase}
+  .barRow span{width:34px;opacity:.8}
+  .bar{flex:1;height:5px;border-radius:3px;background:rgba(255,255,255,.2);overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:3px}
+  #startRow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .startCard{padding:10px 12px;text-align:left;border-radius:14px;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.18)}
+  .startCard.sel{border-color:#2dd4bf;background:rgba(45,212,191,.15)}
+  .startCard b{display:block;font-size:15px}
+  .startCard span{font-size:11.5px;opacity:.85;line-height:1.3;display:block;margin-top:2px}
+  #goBtn{width:100%;margin-top:14px;padding:15px;font-size:19px;font-weight:900;letter-spacing:.04em;border:none;border-radius:16px;background:linear-gradient(135deg,#22c55e,#0ea5c6);box-shadow:0 10px 26px rgba(14,165,198,.45)}
+  #howto{margin-top:11px;font-size:12px;line-height:1.55;opacity:.92}
+  #howto b{color:#ffd23f}
+  .hidden{display:none !important}
+  /* crash / pause */
+  #crashOverlay,#pauseOverlay{align-items:center}
+  #crashOverlay .card,#pauseOverlay .card{width:min(420px,100%);text-align:center}
+  #crashTitle{font-size:27px}
+  #crashReason{opacity:.92;font-size:14.5px;margin:4px 0 12px;line-height:1.45}
+  #crashStats{display:flex;justify-content:center;gap:26px;margin:8px 0 4px}
+  #crashStats .stat b{font-size:23px}
+  .segRow{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .segRow.two{grid-template-columns:1fr 1fr}
+  .segRow button{padding:10px 6px;font-size:14px;font-weight:800;border-radius:12px;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.18)}
+  .segRow button.on{border-color:#ffd23f;background:rgba(255,210,63,.16)}
+  #pauseOverlay .groupLabel{text-align:center}
+  #comfortDesc{font-size:12px;opacity:.85;line-height:1.4;margin:7px 0 0}
+  .btnRow{display:grid;grid-template-columns:1.4fr 1fr;gap:8px;margin-top:14px}
+  .primaryBtn{padding:14px;font-size:17px;font-weight:900;border:none;border-radius:14px;background:linear-gradient(135deg,#22c55e,#0ea5c6)}
+  .ghostBtn{padding:14px;font-size:15px;font-weight:800;border-radius:14px;background:rgba(255,255,255,.1)}
+  #errBox{position:fixed;top:70px;left:50%;transform:translateX(-50%);z-index:50;max-width:92vw;padding:12px 16px;border-radius:12px;background:#7f1d1d;color:#fff;font-size:13px;display:none;white-space:pre-wrap}
+  @media (max-width:560px){
+    #speed{font-size:27px}
+    #stats{gap:11px;padding:7px 11px}
+    #stats .stat:last-child{display:none} /* distance: crash card still shows it */
+    .stat b{font-size:15px}
+    #foilTag{font-size:12px;padding:6px 9px;gap:7px}
+    #sysBtns{gap:5px}
+    #sysBtns button{width:40px;height:40px;font-size:16px}
+    #stickBtn{font-size:14px !important}
+    #camSeg button{padding:5px 8px;font-size:12px;min-height:34px}
+    #mastGauge{width:45px;right:7px}
+    #mastTrack{height:118px}
+    .carveBtn{width:56px;height:56px}
+    #joystick{width:118px;height:118px}
+    #joyKnob{width:50px;height:50px}
+    #joyKnob::after{inset:15px}
+    #pumpBtn{width:84px;height:84px;font-size:16px}
+    .pitchBtn{width:44px;height:44px}
+    #meters{padding:7px 9px 8px;min-width:0}
+    .meterRow label{width:36px;font-size:9px}
+    .meterRow{gap:6px}
+    .overlay h1{font-size:20px}
+    .overlay .card{padding:12px 14px 10px}
+    .overlay p.sub{font-size:12.5px;margin-bottom:6px}
+    .groupLabel{margin:7px 0 4px}
+    .foilCard{padding:7px 8px 6px}
+    .foilCard .fdesc{display:none}
+    .startCard{padding:8px 10px}
+    #goBtn{margin-top:10px;padding:12px;font-size:17px}
+    #howto{font-size:11px;margin-top:8px;line-height:1.45}
+    #stall{font-size:16px;top:calc(env(safe-area-inset-top,0px) + 150px)}
+    #prompt{font-size:13px;bottom:calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 140px);padding:8px 14px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    #stall.danger{animation:none}
+    #feedback.pop{animation-duration:.01s}
+  }

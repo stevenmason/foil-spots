@@ -124,7 +124,7 @@ function Home() {
           <span>Scores load for your last location; the rest check on tap, to save forecast requests.</span>
         </p>
       )}
-      <footer>Forecast data by <a href="https://open-meteo.com">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>); scores derived from it.</footer>
+      <footer>Forecast data by <a href="https://open-meteo.com">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>); scores derived from it. · <a href="./game/">3D foiling game (prototype)</a></footer>
     </main>
   );
 }

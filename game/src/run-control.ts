@@ -1,0 +1,92 @@
+import { initAudio, tone } from './audio';
+import { joyReset, setCamDrag } from './input';
+import { _slope } from './physics';
+import { buildFoilVisual } from './render/rider';
+import { DOCK } from './render/scenery';
+import { S, foil } from './state';
+import { snapshotCamBlend } from './ui/camera-controls';
+import { showFeedback } from './ui/menu';
+import { setEnvelope, waveHeight, waveSlope } from './waves';
+
+/* ============================== RUN CONTROL ============================== */
+export function placePreview(){
+  if(S.startType==='dock'){
+    S.pos.set(DOCK.x,DOCK.deckY+0.12,DOCK.z1+1.6);
+    S.heading=0; S.pitch=0; S.roll=0;
+  }else{
+    S.pos.set(-34,0,152);
+    S.heading=Math.atan2(-6-(-34),36-152);
+    S.pitch=0; S.roll=0;
+    S.pos.y=waveHeight(S.pos.x,S.pos.z,S.simTime)+0.14;
+  }
+  S.vel.set(0,0,0); S.camHeading=S.heading;
+}
+export function startRun(){
+  initAudio();
+  const f=foil();
+  S.stamina=100;S.pumpT=-1;S.pumpCount=0;S.lastPumpAt=-10;
+  S.runTime=0;S.foilTime=0;S.distance=0;S.topSpeed=0;
+  S.touchTime=0;S.airTime=0;S.stallLevel=0;S.pitchVel=0;S.rollVel=0;S.roll=0;
+  S.carveLoad=0;S.prevRollIn=0;S.pumpBoost=1;S.promptStep=0;S.hasCarved=false;
+  S.prevClearance=0.8;S.clearanceVel=0;S.savedTimer=0;
+  S.linkArmed=false;S.linkCooldown=0;S.linkCount=0;S.setState='';S.setMsgCooldown=0;
+  S.carvePeakSpeed=0;S.onWave=0;S.faceSlope=0;S.shoalAmp=1;S.peakZone=0;
+  S.inBreak=false;S.breakMsgCooldown=0;S.bigWaveCooldown=0;S.wasOnWave=false;
+  S.bomb=0;S.bombMsgCooldown=0;S.wasBomb=false;
+  if(S.startType==='dock'){
+    S.pos.set(DOCK.x,0,DOCK.z1+6.2);
+    S.pos.y=waveHeight(S.pos.x,S.pos.z,S.simTime)+0.78;
+    S.heading=0.55;
+    S.vel.set(Math.sin(0.55)*7.4,0,Math.cos(0.55)*7.4);
+    S.pitch=f.trimPitch+0.5;
+    showFeedback('Pump in rhythm!','#fde68a');
+  }else{
+    /* find a descending wave face along the ride line outside the west reef
+       peak, preferring faces inside a set so the drop-in has energy even in
+       a lull cycle; the wave then stands up as it crosses the reef */
+    const tx=-6,tz=36,bx=-34,bz=152;
+    let dirx=tx-bx,dirz=tz-bz; const dl=Math.hypot(dirx,dirz);dirx/=dl;dirz/=dl;
+    let bestS=0,bestScore=1e9;
+    for(let s=-55;s<=25;s+=2){
+      const px=bx+dirx*s,pz=bz+dirz*s;
+      waveSlope(px,pz,S.simTime,_slope);
+      const along=_slope.x*dirx+_slope.z*dirz;
+      const score=along-0.04*setEnvelope(px,pz,S.simTime);
+      if(score<bestScore){bestScore=score;bestS=s;}
+    }
+    S.pos.set(bx+dirx*bestS,0,bz+dirz*bestS);
+    S.pos.y=waveHeight(S.pos.x,S.pos.z,S.simTime)+0.85;
+    S.heading=Math.atan2(dirx,dirz);
+    S.vel.set(dirx*7.4,-0.4,dirz*7.4);
+    S.pitch=f.trimPitch+1;
+    showFeedback('Ride it in — it steepens over the reef!','#fde68a');
+  }
+  S.camHeading=S.heading;
+  S.camYawOff=0; S.camPitchOff=0; S.camReturnDelay=0; setCamDrag(null); joyReset();
+  S.lookYaw=0; S.lookPitch=0; S.lookReturnDelay=0; S.boardHeading=S.heading;
+  if(S.mode==='menu'&&S.camMode!=='chase')snapshotCamBlend();
+  S.mode='riding'; S.paused=false;
+  document.getElementById('menuOverlay').classList.add('hidden');
+  document.getElementById('crashOverlay').classList.add('hidden');
+  document.getElementById('pauseOverlay').classList.add('hidden');
+  document.getElementById('controls').classList.remove('hidden');
+  tone(523,0.16,0.10,'sine'); tone(784,0.22,0.10,'sine',0.11);
+}
+export function toMenu(){
+  S.mode='menu'; S.paused=false;
+  S.camYawOff=0; S.camPitchOff=0; setCamDrag(null); joyReset();
+  S.lookYaw=0; S.lookPitch=0; S.camBlendT=1;
+  buildFoilVisual(foil());
+  placePreview();
+  document.getElementById('menuOverlay').classList.remove('hidden');
+  document.getElementById('crashOverlay').classList.add('hidden');
+  document.getElementById('pauseOverlay').classList.add('hidden');
+  document.getElementById('controls').classList.add('hidden');
+  document.getElementById('stall').className='';
+  document.getElementById('vignette').style.opacity='0';
+}
+export function setPaused(p){
+  if(S.mode!=='riding')return;
+  S.paused=p;
+  document.getElementById('pauseOverlay').classList.toggle('hidden',!p);
+}

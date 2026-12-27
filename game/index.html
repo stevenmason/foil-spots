@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="3D foiling game: real lift, drag and stall on moving swell, reef break, sets and lulls.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌊</text></svg>">
+<title>3D Foiling Physics Prototype</title>
+<link rel="stylesheet" href="/game/src/style.css">
+</head>
+<body>
+<div id="scene" aria-label="3D foiling game scene"></div>
+<div id="speedVignette"></div>
+<div id="vignette"></div>
+<div id="errBox" role="alert"></div>
+
+<div id="hud">
+  <div id="stats" class="plate">
+    <div id="speedWrap"><span id="speed">0.0</span><span id="speedUnit">kn</span></div>
+    <div class="stat"><b id="timeVal">0:00</b><span>on foil</span></div>
+    <div class="stat"><b id="distVal">0 m</b><span>distance</span></div>
+  </div>
+  <div id="hudRight">
+    <div id="foilTag" class="plate"><span id="foilName">Mid</span><span id="swellTag">Swell</span><span id="heightTag">▲ 0.0 m</span></div>
+    <div id="sysBtns">
+      <button id="stickBtn" class="on" aria-pressed="true" aria-label="Joystick controls on — tap for carve buttons" title="Joystick / buttons">🕹️</button>
+      <button id="muteBtn" aria-label="Toggle sound">🔊</button>
+      <button id="pauseBtn" aria-label="Pause">⏸</button>
+      <button id="resetBtn" aria-label="Restart run">↻</button>
+    </div>
+    <div id="camSeg" class="plate" role="group" aria-label="Camera mode">
+      <button data-cam="chase" class="on" aria-pressed="true" title="Chase camera (C to cycle)">Chase</button>
+      <button data-cam="board" aria-pressed="false" title="Board camera: low over the board, mast height in frame (C to cycle)">Board</button>
+      <button data-cam="eyes" aria-pressed="false" title="First-person: rider's eyes, mast gauge at right (C to cycle)">Eyes</button>
+    </div>
+  </div>
+</div>
+
+<div id="mastGauge" class="plate hidden" aria-hidden="true">
+  <div id="mastTrack"><div id="mastMarker" style="bottom:62%"></div></div>
+  <div class="gLabel">Mast</div>
+  <div id="mastVal">0.7 m</div>
+</div>
+
+<div id="stall" role="status">⚠ STALL — PUMP!</div>
+<div id="feedback"></div>
+<div id="prompt" role="status"></div>
+
+<div id="controls" class="hidden">
+  <div id="joystick" aria-label="Joystick: push sideways to carve, up to climb, down to drop" title="Stick: sideways carve, up climb, down drop">
+    <span class="joyMark up">▲</span><span class="joyMark down">▼</span>
+    <span class="joyMark left">◀</span><span class="joyMark right">▶</span>
+    <div id="joyKnob"></div>
+  </div>
+  <div class="cluster hidden" id="carveCluster">
+    <button class="carveBtn" id="leftBtn" aria-label="Carve left">◀</button>
+    <button class="carveBtn" id="rightBtn" aria-label="Carve right">▶</button>
+  </div>
+  <div id="meters" class="plate">
+    <div class="meterRow"><label>Pump</label><div class="meter"><div class="meterFill" id="staminaFill"></div></div></div>
+    <div class="meterRow"><label>Lift</label><div class="meter"><div class="meterFill" id="liftFill"></div><div class="meterTick" style="left:50%"></div></div></div>
+  </div>
+  <div class="cluster">
+    <div class="pitchCol hidden" id="pitchCol">
+      <button class="pitchBtn" id="pitchUpBtn" aria-label="Nose up, climb">▲</button>
+      <button class="pitchBtn" id="pitchDownBtn" aria-label="Nose down, descend">▼</button>
+    </div>
+    <button id="pumpBtn" aria-label="Pump">PUMP<span id="beatRing"></span></button>
+  </div>
+</div>
+
+<div class="overlay" id="menuOverlay">
+  <div class="card">
+    <h1>Foiling <span class="accent">Physics</span> Prototype</h1>
+    <p class="sub">Real lift, drag &amp; stall on moving swell that arrives in sets with lulls between. Offshore waves stand up steep over a wide reef break — seek a set wave at an orange-buoy peak, carve it, then kick out before the whitewater. Every couple of minutes a bigger set rolls through everywhere, even off the reef.</p>
+    <div class="groupLabel">Choose your foil</div>
+    <div id="foilRow"></div>
+    <div class="groupLabel">Start</div>
+    <div id="startRow">
+      <button class="startCard sel" id="dockStart"><b>⚓ Dock start</b><span>Launch in the calm lagoon, pump out the channel to the reef peaks.</span></button>
+      <button class="startCard" id="surfStart"><b>🌊 Surf start</b><span>Drop in outside the west reef peak and feel it steepen under you.</span></button>
+    </div>
+    <button id="goBtn">▶&nbsp; Start foiling</button>
+    <div id="howto"><b>Left thumb on the stick:</b> push sideways to carve (further = harder), up to climb, down to drop. <b>Drag the scene</b> with another finger to swivel / look around — let go and it eases back. <b>Camera top-right (or C):</b> Chase reads the wave best; Board sits low so board, mast and waterline stay in frame; Eyes is first-person — board tip below you, mast-height gauge at the right (green = sweet spot). Pause for Calm comfort if Eyes swims. Tap <b>PUMP</b> / Space in rhythm — the yellow ring shows the beat. 🕹️ top-right swaps the stick for ◀ ▶ ▲ ▼ buttons; A·D / W·S work too. Bright emerald faces carry you; the tag up top calls <b>On the face</b>, <b>Set</b>, <b>Big set</b> or <b>Lull</b>. Biggest, steepest waves are at the tall orange buoys in a set; the smaller orange buoys mark the reef shoulders, and a Big set lifts the whole ocean for ~20 s. Lift meter below the white tick = sinking.</div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="crashOverlay">
+  <div class="card">
+    <h1 id="crashTitle">Off foil!</h1>
+    <p id="crashReason"></p>
+    <div id="crashStats">
+      <div class="stat"><b id="cTime">0:00</b><span>on foil</span></div>
+      <div class="stat"><b id="cDist">0 m</b><span>distance</span></div>
+      <div class="stat"><b id="cTop">0 kn</b><span>top speed</span></div>
+    </div>
+    <div class="btnRow">
+      <button class="primaryBtn" id="againBtn">↻&nbsp; Go again</button>
+      <button class="ghostBtn" id="changeBtn">Change foil</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="pauseOverlay">
+  <div class="card">
+    <h1>Paused</h1>
+    <p class="sub" style="text-align:center">Catch your breath. The swell will wait.</p>
+    <div class="groupLabel">Camera</div>
+    <div class="segRow" role="group" aria-label="Camera mode">
+      <button data-cam="chase" class="on" aria-pressed="true">Chase</button>
+      <button data-cam="board" aria-pressed="false">Board</button>
+      <button data-cam="eyes" aria-pressed="false">Eyes</button>
+    </div>
+    <div class="groupLabel">Motion comfort</div>
+    <div class="segRow two" role="group" aria-label="Motion comfort">
+      <button data-comfort="calm" aria-pressed="false">Calm</button>
+      <button data-comfort="dynamic" class="on" aria-pressed="true">Dynamic</button>
+    </div>
+    <p id="comfortDesc">Dynamic: FOV widens with speed, horizon rolls with the board. Calm: gentler FOV change, levelled horizon, no shake — try it in Eyes if it swims.</p>
+    <div class="btnRow">
+      <button class="primaryBtn" id="resumeBtn">▶&nbsp; Resume</button>
+      <button class="ghostBtn" id="quitBtn">Menu</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){var errBox=document.getElementById('errBox');
+window.addEventListener('error',function(e){errBox.style.display='block';errBox.textContent='Error: '+(e.message||e.type);});
+window.addEventListener('unhandledrejection',function(e){errBox.style.display='block';errBox.textContent='Error: '+(e.reason&&e.reason.message||e.reason);});})();
+</script>
+<script type="module" src="/game/src/main.ts"></script>
+</body>
+</html>

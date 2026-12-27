@@ -1,0 +1,207 @@
+import { audio, tone } from './audio';
+import { controlMode, input, pitchInput, rollInput, setControlMode } from './input';
+import { DEG, _slope, doPump, pumpPhase, stepCrashed, stepRiding } from './physics';
+import { speedK, updateCamera } from './render/camera';
+import { FAR_SNAP, OCEAN_SNAP, farOcean, farOceanMat, ocean, oceanUniforms } from './render/ocean';
+import { blobShadow, boardGroup, buildFoilVisual, poseRider, riderGroup } from './render/rider';
+import { camera, curPR, renderer, scene, setCurPR, sky, sun } from './render/scene';
+import { buoys, clouds, flagGroup } from './render/scenery';
+import { streaks, updateSpray, updateStreaks } from './render/spray';
+import { placePreview, startRun } from './run-control';
+import { REDUCED, S, clamp, foil } from './state';
+import { calmCam, cycleCam, setCamMode, setComfort } from './ui/camera-controls';
+import { updateHUD } from './ui/hud';
+import { WAVES, bombPulse, breakFactor, setEnvelope, waveHeight, waveSlope } from './waves';
+
+const errBox=document.getElementById('errBox') as HTMLElement;
+buildFoilVisual(foil());
+document.getElementById('foilName').textContent=foil().name;
+placePreview();
+poseRider(0.25,0,0,0);
+
+let lastNow=performance.now(),accumulator=0;
+const STEP=1/120;
+const quality={ema:16.7,frames:0,lastAt:0,startedAt:0};
+function updateQuality(now){
+  if(!quality.lastAt){quality.lastAt=now;quality.startedAt=now;return;}
+  const interval=now-quality.lastAt; quality.lastAt=now;
+  if(interval>1000||interval<=0)return; /* tab switch, not load */
+  quality.ema=quality.ema*0.95+Math.min(interval,100)*0.05;
+  quality.frames++;
+  if(now-quality.startedAt<6000||S.mode!=='riding'||quality.frames<180)return;
+  quality.frames=0;
+  if(quality.ema>23&&curPR>1.15){
+    setCurPR(Math.max(1.15,curPR-0.3));
+    renderer.setPixelRatio(curPR);
+    renderer.setSize(window.innerWidth,window.innerHeight);
+    oceanUniforms.uDetail.value=curPR<=1.45?0.55:1;
+    quality.ema=16.7;
+  }
+}
+function animate(now){
+  requestAnimationFrame(animate);
+  try{
+    updateQuality(now);
+    const dt=Math.min(0.05,(now-lastNow)/1000);
+    lastNow=now;
+    if(!S.paused){
+      accumulator+=dt;
+      let guard=0;
+      while(accumulator>=STEP&&guard<10){
+        S.simTime+=STEP;
+        if(S.mode==='riding')stepRiding(STEP);
+        else if(S.mode==='crashed')stepCrashed(STEP);
+        accumulator-=STEP; guard++;
+      }
+      if(guard>=10)accumulator=0;
+      updateSpray(dt);
+      /* stall warning beep */
+      if(S.mode==='riding'&&S.stallLevel===2){
+        S.beepTimer-=dt;
+        if(S.beepTimer<=0){tone(760,0.10,0.055,'square');S.beepTimer=0.40;}
+      }else if(S.mode==='riding'&&S.stallLevel===1){
+        S.beepTimer-=dt;
+        if(S.beepTimer<=0){tone(520,0.09,0.028,'sine');S.beepTimer=0.85;}
+      }
+      /* wind audio follows speed */
+      if(audio.ctx&&audio.windGain&&!audio.muted){
+        const target=S.mode==='riding'?clamp((S.speed-2.5)/11,0,1)*0.16+S.onWave*0.055:0.015;
+        audio.windGain.gain.setTargetAtTime(target,audio.ctx.currentTime,0.12);
+        const stallDrop=S.stallLevel===2?0.55:(S.stallLevel===1?0.8:1);
+        /* water rush rises on the face — you can hear the pocket */
+        audio.windFilter.frequency.setTargetAtTime((380+S.speed*65+S.onWave*320)*stallDrop,audio.ctx.currentTime,0.12);
+        if(audio.speedOsc){
+          const skA=S.mode==='riding'?clamp((S.speed-6)/7,0,1):0;
+          audio.speedOsc.frequency.setTargetAtTime(
+            (165+S.speed*34+S.onWave*40)*stallDrop,audio.ctx.currentTime,0.10);
+          audio.speedGain.gain.setTargetAtTime(skA*0.014,audio.ctx.currentTime,0.12);
+        }
+      }else if(audio.ctx&&audio.speedGain){
+        audio.speedGain.gain.setTargetAtTime(0,audio.ctx.currentTime,0.08);
+      }
+    }
+    const t=S.simTime;
+    oceanUniforms.uTime.value=t;
+    /* ocean + sky + sun follow the rider */
+    ocean.position.set(Math.round(S.pos.x/OCEAN_SNAP)*OCEAN_SNAP,0,Math.round(S.pos.z/OCEAN_SNAP)*OCEAN_SNAP);
+    farOcean.position.x=Math.round(S.pos.x/FAR_SNAP)*FAR_SNAP;
+    farOcean.position.z=Math.round(S.pos.z/FAR_SNAP)*FAR_SNAP;
+    farOceanMat.uniforms.uSkirtCenter.value.set(ocean.position.x,ocean.position.z);
+    sky.position.copy(camera.position);
+    sun.position.set(S.pos.x-70,95,S.pos.z+45);
+    sun.target.position.copy(S.pos);
+    /* buoys + flag + clouds */
+    for(let i=0;i<buoys.length;i++){
+      const b=buoys[i];
+      b.g.position.y=waveHeight(b.x,b.z,t)-0.12;
+      waveSlope(b.x,b.z,t,_slope);
+      b.g.rotation.x=_slope.z*0.8; b.g.rotation.z=-_slope.x*0.8;
+    }
+    flagGroup.rotation.y=Math.sin(t*1.9)*0.35-0.5;
+    for(let i=0;i<clouds.length;i++){
+      clouds[i].position.x+=dt*1.1;
+      if(clouds[i].position.x>760)clouds[i].position.x=-760;
+    }
+    /* menu surf preview floats on swell */
+    if(S.mode==='menu'&&S.startType==='surf')
+      S.pos.y=waveHeight(S.pos.x,S.pos.z,t)+0.14;
+    /* rider transform + pose */
+    riderGroup.position.copy(S.pos);
+    riderGroup.rotation.y=S.heading;
+    boardGroup.rotation.order='ZXY';
+    boardGroup.rotation.x=-S.pitch*DEG;
+    /* bank INTO the turn: positive roll = turning right (heading falls,
+       lift tilts to the rider's right), and with the nose along +Z the
+       rider's right is -X, so positive rotation.z drops the right rail.
+       This was negated — the rider leaned out of every carve. */
+    boardGroup.rotation.z=S.roll*DEG;
+    /* pump dip/drive + stall shudder, read from the board itself */
+    let dipY=0,shudder=0;
+    const phNow=pumpPhase();
+    if(S.mode==='riding'&&phNow>=0&&phNow<1)
+      dipY=phNow<0.3?-0.09*Math.sin(phNow/0.3*Math.PI/2):0.07*Math.sin((phNow-0.3)/0.7*Math.PI);
+    if(S.mode==='riding'&&S.stallLevel>0&&!REDUCED)
+      shudder=Math.sin(t*(S.stallLevel===2?47:31))*(S.stallLevel===2?0.022:0.010);
+    /* high-speed board vibration: felt in the tip (Eyes), seen in Chase/Board */
+    const skNow=S.mode==='riding'?clamp((S.speed-6)/7,0,1):0;
+    const vibAmp=skNow*skNow*(calmCam()?0.004:0.013);
+    const boardVib=Math.sin(t*71)*vibAmp+Math.sin(t*47+1.3)*vibAmp*0.6;
+    boardGroup.position.y=dipY+shudder+boardVib;
+    boardGroup.position.x=Math.sin(t*59)*vibAmp*0.5;
+    boardGroup.rotation.z+=shudder*1.6+boardVib*1.4;
+    S.dipY=dipY;
+    const phase=pumpPhase();
+    let crouch=0.30+clamp(Math.abs(S.roll)/160,0,0.25);
+    let armSwing=Math.sin(t*1.6)*0.25;
+    if(S.mode==='riding'&&phase>=0){
+      crouch=0.22+0.62*Math.sin(Math.PI*Math.min(phase,1));
+      armSwing=Math.sin(phase*Math.PI*2)*1.0;
+    }else if(S.mode==='riding'){
+      const beatFrac=S.pumpCount>0?clamp((t-S.lastPumpAt)/foil().pumpInterval,0,1.2):0.4;
+      crouch+=Math.sin(Math.min(beatFrac,1)*Math.PI)*0.14;
+      armSwing=Math.sin(Math.min(beatFrac,1)*Math.PI*2)*0.55;
+    }else if(S.mode==='menu'){
+      crouch=0.22+Math.sin(t*1.8)*0.05;
+    }else if(S.mode==='crashed'){
+      crouch=0.75;
+    }
+    /* lean sign: poseRider shifts hips/shoulders toward +X, which is the
+       rider's left (nose +Z) — negate so the body leans into the carve */
+    S.crouch=crouch;
+    poseRider(crouch,-S.roll/50,armSwing,t);
+    /* blob shadow */
+    const wy=waveHeight(S.pos.x,S.pos.z,t);
+    blobShadow.position.set(S.pos.x,wy+0.07,S.pos.z);
+    const hgt=clamp(S.pos.y-wy,0,3);
+    blobShadow.material.opacity=0.30-hgt*0.07;
+    const bs=1+hgt*0.22; blobShadow.scale.set(bs,1,bs*1.5);
+    blobShadow.rotation.y=S.heading;
+    updateStreaks(S.paused?0:dt);
+    /* water flow detail + stall desaturation: colour drains as lift dies */
+    oceanUniforms.uSpeedK.value=S.mode==='riding'?clamp((S.speed-6)/7,0,1):0;
+    const desatTarget=S.mode==='riding'?(S.stallLevel===2?0.45:(S.stallLevel===1?0.78:1)):1;
+    S.desat+=(desatTarget-S.desat)*Math.min(1,dt*5);
+    if(Math.abs(S.desat-(S.desatShown||1))>0.012){
+      S.desatShown=S.desat;
+      renderer.domElement.style.filter=
+        'saturate('+S.desat.toFixed(2)+') contrast('+(0.94+0.06*S.desat).toFixed(2)+')';
+    }
+    updateCamera(S.paused?0:dt);
+    updateHUD();
+    renderer.render(scene,camera);
+  }catch(err){
+    errBox.style.display='block';
+    errBox.textContent='Error: '+(err&&err.message||err);
+  }
+}
+requestAnimationFrame(animate);
+
+/* debug handle for automated verification */
+(window as any).__foil={
+  state:function(){
+    return {mode:S.mode,paused:S.paused,foil:foil().id,start:S.startType,
+      speed:S.speed,speedKn:S.speed*1.944,heading:S.heading,roll:S.roll,pitch:S.pitch,
+      alpha:S.alpha,liftRatio:S.liftRatio,clearance:S.clearance,submersion:S.submersion,
+      stamina:S.stamina,stallLevel:S.stallLevel,foilTime:S.foilTime,distance:S.distance,
+      x:S.pos.x,y:S.pos.y,z:S.pos.z,pumpCount:S.pumpCount,carveLoad:S.carveLoad,
+      clearanceVel:S.clearanceVel,fov:camera.fov,
+      env:S.env,slopeAlong:S.slopeAlong,swellDot:S.swellDot,linkCount:S.linkCount,
+      setState:S.setState,stallSpeed:foil().stallSpeed,carvePeakSpeed:S.carvePeakSpeed,
+      phaseSpeed:WAVES[0].c,vSwell:S.vSwell,boardRollDeg:boardGroup.rotation.z/DEG,
+      onWave:S.onWave,faceSlope:S.faceSlope,shoalAmp:S.shoalAmp,
+      peakZone:S.peakZone,inBreak:S.inBreak,bomb:S.bomb,
+      controlMode:controlMode,rollJoy:input.rollJoy,pitchJoy:input.pitchJoy,
+      rollInput:rollInput(),pitchInput:pitchInput(),
+      camYawOff:S.camYawOff,camPitchOff:S.camPitchOff,
+      camMode:S.camMode,comfort:S.comfort,lookYaw:S.lookYaw,lookPitch:S.lookPitch,
+      speedK:speedK(),desat:S.desat,streaksVisible:streaks.visible,
+      pixelRatio:curPR,waterDetail:oceanUniforms.uDetail.value,frameMs:quality.ema,
+      camX:camera.position.x,camY:camera.position.y,camZ:camera.position.z};
+  },
+  start:startRun,pump:doPump,setControlMode:setControlMode,
+  setCamMode:setCamMode,cycleCam:cycleCam,setComfort:setComfort,
+  waveHeight:function(x,z){return waveHeight(x,z,S.simTime);},
+  setEnvelope:function(x,z){return setEnvelope(x,z,S.simTime);},
+  bombPulse:function(x,z){return bombPulse(x,z,S.simTime);},
+  breakFactor:function(x,z){const o={};breakFactor(x,z,o);return o;}
+};

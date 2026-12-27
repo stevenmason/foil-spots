@@ -1,0 +1,88 @@
+import { controlMode, pumpBtn } from '../input';
+import { S, clamp, foil } from '../state';
+import { calmCam } from './camera-controls';
+import { fmtDist, fmtTime } from './menu';
+
+/* ============================== HUD ============================== */
+export const el: any = {
+  speed:document.getElementById('speed'),time:document.getElementById('timeVal'),
+  dist:document.getElementById('distVal'),height:document.getElementById('heightTag'),
+  stamina:document.getElementById('staminaFill'),lift:document.getElementById('liftFill'),
+  stall:document.getElementById('stall'),vignette:document.getElementById('vignette'),
+  prompt:document.getElementById('prompt'),
+  beat:document.getElementById('beatRing'),pumpBtn:pumpBtn,
+  swell:document.getElementById('swellTag'),
+  mastGauge:document.getElementById('mastGauge'),
+  mastMarker:document.getElementById('mastMarker'),
+  mastVal:document.getElementById('mastVal'),
+  speedVignette:document.getElementById('speedVignette')
+};
+export let lastSwellText='';
+export function updateHUD(){
+  const kn=S.speed*1.944;
+  el.speed.textContent=kn.toFixed(1);
+  el.speed.style.color=S.stallLevel===2?'#fca5a5':(S.stallLevel===1?'#fde68a':'#fff');
+  el.time.textContent=fmtTime(S.foilTime);
+  el.dist.textContent=fmtDist(S.distance);
+  el.height.textContent='▲ '+Math.max(0,S.clearance).toFixed(1)+' m';
+  /* mast gauge replaces the waterline you cannot see in Board/Eyes */
+  const showGauge=S.camMode!=='chase'&&S.mode!=='menu';
+  el.mastGauge.classList.toggle('hidden',!showGauge);
+  if(showGauge){
+    const clear=Math.max(0,S.clearance);
+    el.mastMarker.style.bottom=(clamp(clear/1.15,0,1)*100)+'%';
+    el.mastVal.textContent=clear.toFixed(1)+' m';
+    el.mastVal.style.color=(clear>0.92||clear<0.14)?'#fca5a5':
+      ((clear>0.82||clear<0.32)?'#fde68a':'#a3e635');
+  }
+  el.speedVignette.style.opacity=S.mode==='riding'
+    ?String(clamp((S.speed-7)/7,0,1)*(calmCam()?0.28:0.55)):0;
+  const onFace=S.mode==='riding'&&S.onWave>0.55;
+  const bigSet=S.mode==='riding'&&S.bomb>0.55;
+  const swellText=onFace?'🌊 On the face':
+    (S.mode==='riding'&&S.inBreak?'Reef peak':
+    (bigSet?'🌊 Big set':
+    (S.env>0.92?'🌊 Set':(S.env<0.68?'Lull':'Swell'))));
+  if(swellText!==lastSwellText){
+    lastSwellText=swellText; el.swell.textContent=swellText;
+    el.swell.style.color=onFace?'#6ee7b7':
+      (S.inBreak?'#fda4af':(bigSet?'#38bdf8':
+      (S.env>0.92?'#7dd3fc':(S.env<0.68?'#fde68a':'#a5f3fc'))));
+  }
+  el.stamina.style.width=S.stamina+'%';
+  el.stamina.className='meterFill'+(S.stamina<25?' low':'');
+  el.lift.style.width=clamp(S.liftRatio/2*100,0,100)+'%';
+  el.lift.className='meterFill'+(S.liftRatio<0.92?' weak':'');
+  el.pumpBtn.classList.toggle('tired',S.stamina<10);
+  if(S.mode==='riding'&&S.stallLevel>0){
+    el.stall.textContent=S.alpha>13?'⚠ NOSE TOO HIGH — STALLING':
+      (S.stallLevel===2?'⚠ STALL — PUMP NOW!':'Speed fading — pump soon');
+    el.stall.className='show'+(S.stallLevel===2?' danger':'');
+    el.vignette.style.opacity=S.stallLevel===2?0.85:0.32;
+  }else{
+    el.stall.className=''; el.vignette.style.opacity=0;
+  }
+  /* sequenced start prompts, fading once the skill is shown */
+  let promptText='';
+  if(S.mode==='riding'&&S.runTime<16&&S.stallLevel<2){
+    if(S.startType==='dock'&&S.pumpCount<3)promptText='Tap PUMP as the ring lands — feel the surge';
+    else if(!S.hasCarved)promptText=controlMode==='joystick'
+      ?(S.startType==='surf'?'Push the stick sideways to carve across the face':'Push the stick ◀ ▶ to carve — then centre it')
+      :(S.startType==='surf'?'Hold ◀ ▶ to carve across the face':'Hold ◀ ▶ to carve — then release');
+    else if(S.runTime<11)promptText=S.startType==='surf'?'Emerald face = on the wave — carve it, kick out at the whitewater':'Pump out the channel, turn onto an orange-buoy reef peak';
+  }
+  el.prompt.textContent=promptText;
+  el.prompt.className=promptText?'show':'';
+  /* beat ring: shrinks onto the pump button at the ideal next tap */
+  if(S.mode==='riding'){
+    const frac=S.pumpCount>0?(S.simTime-S.lastPumpAt)/foil().pumpInterval
+                            :(S.runTime%foil().pumpInterval)/foil().pumpInterval;
+    if(frac<1.25){
+      const sc=1.5-0.5*Math.min(frac,1);
+      el.beat.style.transform='scale('+sc+')';
+      el.beat.style.opacity=frac>0.55?String(clamp((frac-0.55)/0.3,0,1)*(frac>1?Math.max(0,1-(frac-1)*4):1)):0;
+      el.beat.style.borderColor=(Math.abs(frac-1)<0.14||S.pumpFlash>0)?'#a3e635':'#ffd23f';
+    }else el.beat.style.opacity=S.pumpFlash>0?1:0;
+    el.pumpBtn.classList.toggle('onBeat',Math.abs(frac-1)<0.13||S.pumpFlash>0);
+  }else{el.beat.style.opacity=0;el.pumpBtn.classList.remove('onBeat');}
+}

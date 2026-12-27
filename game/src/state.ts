@@ -1,0 +1,34 @@
+import * as THREE from 'three';
+import { FOILS } from './config';
+import { DOCK } from './render/scenery';
+
+/* ============================== GAME STATE ============================== */
+export const REDUCED=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const S: any = {
+  mode:'menu', paused:false, foilIdx:1, startType:'dock',
+  pos:new THREE.Vector3(DOCK.x,DOCK.deckY+0.12,DOCK.z1+1.6),
+  vel:new THREE.Vector3(), heading:0, camHeading:0,
+  camYawOff:0, camPitchOff:0, camReturnDelay:0,
+  /* camera mode: chase (default) / board / eyes. Remembered across runs and
+     menu visits for the session; comfort calms FOV kick + horizon roll. */
+  camMode:'chase', comfort:'dynamic',
+  lookYaw:0, lookPitch:0, lookReturnDelay:0,
+  camBlendT:1, crouch:0.3, dipY:0, boardHeading:0, desat:1, desatShown:1,
+  pitch:0, roll:0, pitchVel:0, rollVel:0,
+  stamina:100, pumpT:-1, pumpQuality:1, lastPumpAt:-10, pumpCount:0,
+  simTime:0, runTime:0, foilTime:0, distance:0, topSpeed:0,
+  speed:0, alpha:0, liftRatio:0, clearance:0, submersion:0, stallLevel:0,
+  touchTime:0, airTime:0, crashTimer:0, crashShown:false, beepTimer:0,
+  hintTimer:0, shake:0, menuAngle:0.6,
+  prevClearance:0.72, clearanceVel:0, carveLoad:0, prevRollIn:0, slingTimer:0,
+  pumpBoost:1, pumpFlash:0, promptStep:0, hasCarved:false, stallWarned:0, savedTimer:0,
+  env:1, slopeAlong:0, swellDot:0, carvePeakSpeed:0, vSwell:0,
+  linkArmed:false, linkCooldown:0, linkCount:0, setState:'', setMsgCooldown:0,
+  onWave:0, faceSlope:0, shoalAmp:1, peakZone:0, inBreak:false,
+  breakMsgCooldown:0, bigWaveCooldown:0, wasOnWave:false,
+  bomb:0, bombMsgCooldown:0, wasBomb:false
+};
+export function foil(){return FOILS[S.foilIdx];}
+export function wrapPi(a){while(a>Math.PI)a-=Math.PI*2;while(a<-Math.PI)a+=Math.PI*2;return a;}
+export function clamp(v,a,b){return v<a?a:(v>b?b:v);}
+export function lerpAngle(a,b,t){return a+wrapPi(b-a)*t;}

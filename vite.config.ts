@@ -2,4 +2,19 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 // base './' so the build works under a GitHub Pages project path (/repo-name/).
-export default defineConfig({ plugins: [react()], base: './' });
+// Two entries: the Foil Spots app (index.html) and the 3D foiling game
+// (game/index.html, served at /game/). They are separate bundles — the
+// game (Three.js) is only downloaded when /game/ is visited, never by
+// the main app.
+export default defineConfig({
+  plugins: [react()],
+  base: './',
+  build: {
+    rollupOptions: {
+      input: {
+        main: new URL('./index.html', import.meta.url).pathname,
+        game: new URL('./game/index.html', import.meta.url).pathname,
+      },
+    },
+  },
+});

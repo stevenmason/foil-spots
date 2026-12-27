@@ -1,0 +1,354 @@
+import * as THREE from 'three';
+import { FOG_COLOR, camera, scene } from './scene';
+import { BOMB, BREAK, SET, WAVES, WAVE_AMP_SUM } from '../waves';
+
+/* ============================== OCEAN ============================== */
+export function waveUniforms(){
+  const arr=[];
+  for(let i=0;i<WAVES.length;i++){const w=WAVES[i];
+    arr.push(new THREE.Vector4(w.dx,w.dz,w.k,w.amp));}
+  const arr2=[];
+  for(let i=0;i<WAVES.length;i++){const w=WAVES[i];
+    arr2.push(new THREE.Vector4(w.omega,w.q,w.env,w.shoal));}
+  return {dirKamp:arr,omQ:arr2};
+}
+export const wu=waveUniforms();
+export const oceanUniforms: Record<string,{value:any}> = {
+  uTime:{value:0},
+  uWaves:{value:wu.dirKamp},
+  uWave2:{value:wu.omQ},
+  /* set envelope: dx,dz,kg,cg and lull,peak,power,phase — mirrors SET in JS */
+  uSet:{value:new THREE.Vector4(SET.dx,SET.dz,SET.kg,SET.cg)},
+  uSet2:{value:new THREE.Vector4(SET.lull,SET.peak,SET.power,SET.phase)},
+  /* bomb set: kg,gain,power,phase — mirrors BOMB in JS (soft cap 1.26/0.22
+     is hardcoded in both setEnvelope() and the vertex shader) */
+  uBomb:{value:new THREE.Vector4(BOMB.kg,BOMB.gain,BOMB.power,BOMB.phase)},
+  /* reef break: zOff,zReef,zFallTop,zFallBot, peakAx,peakBx,peakW,peakB and
+     shelfX,shelfW,shelfAmp — mirrors BREAK in JS; gains match breakFactor() */
+  uBreakA:{value:new THREE.Vector4(BREAK.zOff,BREAK.zReef,BREAK.zFallTop,BREAK.zFallBot)},
+  uBreakB:{value:new THREE.Vector4(BREAK.peakAx,BREAK.peakBx,BREAK.peakW,BREAK.peakB)},
+  uBreakC:{value:new THREE.Vector4(BREAK.shelfX,BREAK.shelfW,BREAK.shelfAmp,0)},
+  uSunDir:{value:new THREE.Vector3(-0.45,0.62,0.3).normalize()},
+  uCamPos:{value:camera.position},
+  uFogColor:{value:FOG_COLOR},
+  uFogDensity:{value:0.0016},
+  /* reference crest height: set crests read bright/foamy, lull crests muted */
+  uAmpSum:{value:WAVE_AMP_SUM*0.92},
+  uSpeedK:{value:0}, /* 0..1 rider speed: surface detail flows faster */
+  uDetail:{value:1}  /* 1 = full micro-normal/caustic/foam detail; adaptive
+                        quality drops this on phones that cannot hold frame */
+};
+export const oceanVertexShader=[
+   'uniform float uTime;',
+   'uniform vec4 uWaves[4];',   /* dx,dz,k,amp */
+   'uniform vec4 uWave2[4];',   /* omega,q,env,shoal */
+   'uniform vec4 uSet;',        /* dx,dz,kg,cg */
+   'uniform vec4 uSet2;',       /* lull,peak,power,phase */
+   'uniform vec4 uBomb;',       /* kg,gain,power,phase */
+   'uniform vec4 uBreakA;',     /* zOff,zReef,zFallTop,zFallBot */
+   'uniform vec4 uBreakB;',     /* peakAx,peakBx,peakW,peakB */
+   'uniform vec4 uBreakC;',     /* shelfX,shelfW,shelfAmp,- */
+   'uniform vec2 uSkirtCenter;', /* near-ocean centre xz (far layer only) */
+   'uniform float uSkirtHalf;',  /* near-ocean half size */
+   'uniform float uSkirtDepth;', /* 0 = near layer; >0 sinks under it */
+   'varying vec3 vWorld; varying vec3 vNormal; varying float vH; varying float vSteep; varying float vEnv;',
+   'varying float vAmp; varying float vPeakZone; varying float vWhite;',
+   'varying float vJac; varying vec3 vReef;', /* Jacobian + shoal,fall,peak */
+   'float s01(float t){ t=clamp(t,0.0,1.0); return t*t*(3.0-2.0*t); }',
+   'void main(){',
+   ' vec4 wp=modelMatrix*vec4(position,1.0);',
+   ' vec3 p=wp.xyz;',
+   /* set/lull group envelope — identical maths to setEnvelope() in JS */
+   ' float psi=uSet.z*((dot(uSet.xy,p.xz))-uSet.w*uTime+uSet2.w);',
+   ' float ec=0.5+0.5*cos(psi);',
+   /* bomb set + soft cap — identical to setEnvelope() in JS */
+   ' float psiB=uBomb.x*((dot(uSet.xy,p.xz))-uSet.w*uTime+uBomb.w);',
+   ' float ecB=0.5+0.5*cos(psiB);',
+   ' float envRaw=uSet2.x+(uSet2.y-uSet2.x)*pow(ec,uSet2.z)+uBomb.y*pow(ecB,uBomb.z);',
+   ' float env=envRaw>1.26?1.26+0.22*(1.0-exp(-(envRaw-1.26)/0.22)):envRaw;',
+   ' float dEds=(uSet2.y-uSet2.x)*uSet2.z*pow(max(ec,1e-6),uSet2.z-1.0)*(-0.5*sin(psi))*uSet.z',
+   '           +uBomb.y*uBomb.z*pow(max(ecB,1e-6),uBomb.z-1.0)*(-0.5*sin(psiB))*uBomb.x;',
+   ' if(envRaw>1.26)dEds*=exp(-(envRaw-1.26)/0.22);',
+   /* reef-break shoaling — identical maths to breakFactor() in JS, plus its
+      spatial gradient so normals/steepness include the wave standing up */
+   ' float tShoal=clamp((uBreakA.x-p.z)/(uBreakA.x-uBreakA.y),0.0,1.0);',
+   ' float shoal=s01(tShoal);',
+   ' float dShoalDz=6.0*tShoal*(1.0-tShoal)*(-1.0/(uBreakA.x-uBreakA.y));',
+   ' float tFall=clamp((uBreakA.z-p.z)/(uBreakA.z-uBreakA.w),0.0,1.0);',
+   ' float fall=s01(tFall);',
+   ' float dFallDz=6.0*tFall*(1.0-tFall)*(-1.0/(uBreakA.z-uBreakA.w));',
+   ' float lagoon=1.0-0.52*fall;',
+   ' float ga=exp(-pow((p.x-uBreakB.x)/uBreakB.z,2.0));',
+   ' float gb=uBreakB.w*exp(-pow((p.x-uBreakB.y)/uBreakB.z,2.0));',
+   ' float shelf=uBreakC.z*exp(-pow((p.x-uBreakC.x)/uBreakC.y,2.0));',
+   ' float peak=1.0-(1.0-ga)*(1.0-gb)*(1.0-shelf);',
+   ' float dGaDx=ga*(-2.0*(p.x-uBreakB.x)/(uBreakB.z*uBreakB.z));',
+   ' float dGbDx=gb*(-2.0*(p.x-uBreakB.y)/(uBreakB.z*uBreakB.z));',
+   ' float dShelfDx=shelf*(-2.0*(p.x-uBreakC.x)/(uBreakC.y*uBreakC.y));',
+   ' float dPeakDx=(1.0-gb)*(1.0-shelf)*dGaDx+(1.0-ga)*(1.0-shelf)*dGbDx',
+   '              +(1.0-ga)*(1.0-gb)*dShelfDx;',
+   ' float ampGain=-0.02+0.46*peak;',
+   ' float gainFade=1.0-0.65*fall;',
+   ' float ampMult=lagoon*(1.0+shoal*ampGain*gainFade);',
+   ' float steepMult=1.0+shoal*(0.12+0.48*peak)*(1.0-0.55*fall);',
+   ' float dAmpDx=lagoon*shoal*0.46*dPeakDx*gainFade;',
+   ' float dAmpDz=(-0.52*dFallDz)*(1.0+shoal*ampGain*gainFade)',
+   '             +lagoon*(dShoalDz*ampGain*gainFade',
+   '                      +shoal*ampGain*(-0.65*dFallDz));',
+   ' float dhx=0.0; float dhz=0.0; float h=0.0; float envSin=0.0; float shoalSin=0.0;',
+   /* Gerstner Jacobian accumulators: where horizontal displacement pinches
+      the surface (det -> low) the crest is compressing and about to foam */
+   ' float jxx=0.0; float jxz=0.0; float jzz=0.0;',
+   ' for(int i=0;i<4;i++){',
+   '   vec2 d=uWaves[i].xy; float k=uWaves[i].z; float a=uWaves[i].w;',
+   '   float om=uWave2[i].x; float q=uWave2[i].y; float ew=uWave2[i].z; float sw=uWave2[i].w;',
+   '   float es=1.0-ew+ew*env;',
+   '   float scale=es*(1.0+(ampMult-1.0)*sw);',
+   '   float qe=q*(1.0+(steepMult-1.0)*sw);',
+   '   float ph=k*dot(d,p.xz)-om*uTime;',
+   '   float s=sin(ph); float c=cos(ph);',
+   '   p.x+=d.x*qe*a*scale*c; p.z+=d.y*qe*a*scale*c; p.y+=a*scale*s; h+=a*scale*s;',
+   '   dhx+=a*scale*k*d.x*c; dhz+=a*scale*k*d.y*c;',
+   '   float jc=qe*a*scale*k*s;',
+   '   jxx-=jc*d.x*d.x; jxz-=jc*d.x*d.y; jzz-=jc*d.y*d.y;',
+   '   envSin+=ew*a*s;',
+   '   shoalSin+=a*es*sw*s;',
+   ' }',
+   /* envelope + shoaling gradients tilt the surface where a set is
+      growing/fading and where the wave stands up over the reef */
+   ' dhx+=envSin*dEds*uSet.x+shoalSin*dAmpDx;',
+   ' dhz+=envSin*dEds*uSet.y+shoalSin*dAmpDz;',
+   ' vH=h; vEnv=env; vSteep=length(vec2(dhx,dhz));',
+   ' vAmp=ampMult; vPeakZone=shoal*(1.0-fall)*peak;',
+   ' vWhite=4.0*fall*(1.0-fall)*(0.22+0.78*peak);',
+   ' vJac=(1.0+jxx)*(1.0+jzz)-jxz*jxz;',
+   ' vReef=vec3(shoal,fall,peak);',
+   ' vNormal=normalize(vec3(-dhx,1.0,-dhz));',
+   /* far-layer skirt: dive smoothly below the near surface inside its
+      footprint so coarse far triangles can never poke through a trough.
+      Inside-distance is measured on the undisplaced grid position. */
+   ' if(uSkirtDepth>0.0){',
+   '   vec2 rel=abs(wp.xz-uSkirtCenter);',
+   '   float inside=uSkirtHalf-max(rel.x,rel.y);',
+   '   p.y-=uSkirtDepth*s01(inside/22.0);',
+   ' }',
+   ' vWorld=p;',
+   ' gl_Position=projectionMatrix*viewMatrix*vec4(p,1.0);',
+   '}'].join('\n');
+export const oceanFragmentShader=[
+   'uniform vec3 uSunDir; uniform vec3 uCamPos; uniform float uTime; uniform float uSpeedK;',
+   'uniform vec3 uFogColor; uniform float uFogDensity; uniform float uAmpSum; uniform float uDetail;',
+   'uniform vec4 uSet;',
+   'varying vec3 vWorld; varying vec3 vNormal; varying float vH; varying float vSteep; varying float vEnv;',
+   'varying float vAmp; varying float vPeakZone; varying float vWhite;',
+   'varying float vJac; varying vec3 vReef;',
+   'float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }',
+   'float vnoise(vec2 p){ vec2 i=floor(p); vec2 f=fract(p); f=f*f*(3.0-2.0*f);',
+   ' return mix(mix(hash(i),hash(i+vec2(1.0,0.0)),f.x),',
+   '            mix(hash(i+vec2(0.0,1.0)),hash(i+vec2(1.0,1.0)),f.x),f.y); }',
+   /* Worley F1 for lacy foam: bubbles/holes instead of a solid white cap */
+   'float worley(vec2 p){ vec2 ip=floor(p); vec2 fp=fract(p); float f1=8.0;',
+   ' for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){',
+   '  vec2 g=vec2(float(i),float(j));',
+   '  vec2 o=vec2(hash(ip+g),hash(ip+g+19.19));',
+   '  vec2 r=g+o-fp; f1=min(f1,dot(r,r)); }',
+   ' return sqrt(f1); }',
+   /* same gradient as the sky dome, so Fresnel reflection matches the sky */
+   'vec3 skyColor(vec3 dir){',
+   ' float h=clamp(dir.y,-0.08,1.0);',
+   ' vec3 col=mix(vec3(0.78,0.93,0.97),vec3(0.30,0.72,0.92),smoothstep(0.0,0.22,h));',
+   ' col=mix(col,vec3(0.08,0.45,0.82),smoothstep(0.2,0.75,h));',
+   ' float s=max(dot(normalize(dir),uSunDir),0.0);',
+   ' col+=vec3(1.0,0.85,0.55)*pow(s,240.0)*1.6;',
+   ' col+=vec3(1.0,0.8,0.5)*pow(s,8.0)*0.16;',
+   ' return col; }',
+   /* analytic seabed depth (m) under the surface point: deep offshore,
+      shallow over the reef peaks, turquoise lagoon, shelving to every
+      island shore. Drives Beer-Lambert depth colour, shoreline foam
+      and lagoon caustics. Shading only — physics never reads this. */
+   'float seabedDepth(vec2 p){',
+   ' float depth=17.0;',
+   ' float shoal=vReef.x; float fall=vReef.y; float peak=vReef.z;',
+   ' float local=exp(-pow((p.x-5.0)/185.0,2.0));',
+   ' float reefDepth=mix(8.0,3.1,peak);',
+   ' depth=mix(depth,reefDepth,shoal*(1.0-fall)*local);',
+   ' float lagoonMask=local*smoothstep(-110.0,0.0,p.y);',
+   ' depth=mix(depth,mix(6.8,4.4,peak),fall*lagoonMask);',
+   ' depth=min(depth,clamp((length(p)-22.5)*0.28,0.0,17.0));',
+   ' depth=min(depth,clamp((length(p-vec2(-260.0,-300.0))-75.7)*0.28,0.0,17.0));',
+   ' depth=min(depth,clamp((length(p-vec2(310.0,-210.0))-61.0)*0.28,0.0,17.0));',
+   ' depth=min(depth,clamp((length(p-vec2(-340.0,230.0))-89.5)*0.28,0.0,17.0));',
+   ' depth=min(depth,clamp((length(p-vec2(380.0,300.0))-67.3)*0.28,0.0,17.0));',
+   ' return depth; }',
+   'void main(){',
+   ' float hn=clamp(vH/uAmpSum*0.5+0.5,0.0,1.0);',
+   ' float dist=length(uCamPos-vWorld);',
+   /* depth colour (Beer-Lambert): red dies first, so sand shallows read
+      pale turquoise, reef/lagoon emerald-teal, offshore deep blue. A
+      crest is thinner water, so it lightens over the same seabed. */
+   ' float depth=seabedDepth(vWorld.xz);',
+   /* smooth max(vH,0): a hard kink here drew a faint contour line along
+      the zero-crossing of every face where crest lightening switched on */
+   ' float hPos=0.5*(vH+sqrt(vH*vH+0.02));',
+   ' float effDepth=max(depth-hPos*0.85,0.12);',
+   ' vec3 absorb=vec3(0.42,0.155,0.082);',
+   ' vec3 trans=exp(-effDepth*absorb);',
+   ' float patchN=vnoise(vWorld.xz*0.07);',
+   ' vec3 bottom=mix(vec3(0.78,0.73,0.52),vec3(0.16,0.40,0.34),',
+   '                 clamp(vPeakZone*1.15,0.0,1.0));',
+   ' bottom*=0.82+0.36*patchN;',
+   ' vec3 scatter=mix(vec3(0.03,0.56,0.62),vec3(0.008,0.30,0.52),',
+   '                  1.0-exp(-effDepth*0.13));',
+   ' vec3 col=mix(bottom*trans*1.28,scatter,clamp(1.0-trans.g,0.0,1.0));',
+   ' col=mix(col,vec3(0.35,0.90,0.88),smoothstep(0.72,1.0,hn)*0.42);',
+   /* face shading: the rideable front face (normal tilted along swell travel)
+      reads bright emerald, the back reads deep navy — from behind/above you
+      can see at a glance whether you are on the face, and pick the next one.
+      Steeper (reef/set) faces saturate harder, so big waves advertise. */
+   ' float face=clamp(dot(vNormal.xz,uSet.xy)*2.8,-1.0,1.0);',
+   ' float faceAmt=smoothstep(0.05,0.85,face);',
+   ' col=mix(col,vec3(0.04,0.80,0.72),faceAmt*0.58);',
+   ' col=mix(col,vec3(0.01,0.70,0.48),faceAmt*smoothstep(0.10,0.26,vSteep)*0.55);',
+   ' col=mix(col,vec3(0.005,0.20,0.44),smoothstep(0.05,0.85,-face)*0.52);',
+   /* reef peaks read as richer emerald water even between waves, so the
+      shallow spots are findable from offshore; lagoon reads pale/calm */
+   ' col=mix(col,vec3(0.02,0.62,0.58),vPeakZone*0.30);',
+   ' col=mix(col,vec3(0.30,0.78,0.80),(1.0-smoothstep(0.45,0.85,vAmp))*0.22);',
+   /* set water reads richer, lull water paler — the band is visible ahead */
+   ' col=mix(col,col*vec3(0.82,1.03,1.06),smoothstep(0.80,1.25,vEnv)*0.55);',
+   ' col=mix(col,vec3(0.25,0.72,0.78),(1.0-smoothstep(0.50,0.78,vEnv))*0.16);',
+   /* lagoon caustics: ridged-noise light webs on the shallow floor,
+      strongest at 1.5-5 m, fading with depth and distance so the
+      horizon never boils. Two scrolling layers at full detail. */
+   ' float shallowK=exp(-depth*0.30)*smoothstep(0.25,1.4,depth)',
+   '               *exp(-dist*0.016);',
+   ' if(shallowK>0.02){',
+   '   vec2 cp=vWorld.xz*1.15;',
+   '   float cn=vnoise(cp+vec2(uTime*0.45,-uTime*0.32));',
+   '   float ca=pow(1.0-abs(2.0*cn-1.0),5.0);',
+   '   if(uDetail>0.75){',
+   '     float cn2=vnoise(cp*1.9-vec2(uTime*0.60,uTime*0.38));',
+   '     ca=max(ca,pow(1.0-abs(2.0*cn2-1.0),6.0)*0.85);',
+   '   }',
+   '   col+=vec3(0.45,0.90,0.88)*ca*shallowK*0.30*smoothstep(0.02,0.07,shallowK);',
+   ' }',
+   ' float crestLine=smoothstep(0.74,0.95,hn)*smoothstep(0.05,0.16,vSteep);',
+   ' col=mix(col,vec3(0.82,0.99,0.98),crestLine*0.65);',
+   /* micro-normal detail: two scrolling directional octaves (chop +
+      sparkle grain), each faded with distance — fine grain dies first,
+      so near water glitters and the horizon stays glassy, no moire.
+      Amplitude grows a little with rider speed (surface rushing past). */
+   ' vec2 mp=vWorld.xz;',
+   ' float oct1=exp(-dist*0.014)*(0.75+0.45*uSpeedK);',
+   ' float oct2=exp(-dist*0.055)*uDetail;',
+   ' vec2 pert=vec2(0.0);',
+   ' pert+=vec2(0.83,0.55)*cos(dot(mp,vec2(0.83,0.55))*2.1+uTime*1.6)*0.030*oct1;',
+   ' pert+=vec2(-0.45,0.89)*cos(dot(mp,vec2(-0.45,0.89))*2.9-uTime*1.25)*0.024*oct1;',
+   ' pert+=vec2(0.98,-0.20)*cos(dot(mp,vec2(0.98,-0.20))*4.3+uTime*2.1)*0.016*oct1;',
+   ' pert+=vec2(0.31,0.95)*cos(dot(mp,vec2(0.31,0.95))*7.6-uTime*2.7)*0.013*oct2;',
+   ' pert+=vec2(-0.88,0.47)*cos(dot(mp,vec2(-0.88,0.47))*10.8+uTime*3.4)*0.009*oct2;',
+   ' pert+=vec2(0.64,-0.77)*cos(dot(mp,vec2(0.64,-0.77))*15.0-uTime*4.2)*0.006*oct2;',
+   ' vec3 n=normalize(vNormal+vec3(pert.x,0.0,pert.y));',
+   ' vec3 viewDir=normalize(uCamPos-vWorld);',
+   /* Fresnel sky reflection (Schlick, F0=0.02, stylised boost): grazing
+      angles mirror the actual sky gradient + sun glow, steep angles
+      see into the water. Capped and eased on the rideable face so the
+      emerald readability cue is never washed out at eye level. */
+   ' float ndv=max(dot(viewDir,n),0.0);',
+   ' float fres=0.02+0.98*pow(1.0-ndv,5.0);',
+   ' vec3 refl=reflect(-viewDir,n);',
+   ' refl.y=max(refl.y,0.015); refl=normalize(refl);',
+   ' float fresAmt=clamp(fres*1.30,0.0,0.80)*(1.0-0.32*faceAmt);',
+   ' col=mix(col,skyColor(refl),fresAmt);',
+   /* subsurface scattering fake: sun shining through a thin crest
+      toward the camera glows emerald — strongest on high, steep,
+      pinching (low-Jacobian) set/reef faces looking toward the sun */
+   ' vec2 sunH=normalize(uSunDir.xz);',
+   ' vec2 viewH=normalize(viewDir.xz+vec2(1e-4));',
+   ' float towardSun=pow(clamp(-dot(viewH,sunH),0.0,1.0),3.0);',
+   ' float thin=1.0-smoothstep(0.80,0.97,vJac);',
+   ' float sss=towardSun*smoothstep(0.52,0.95,hn)',
+   '          *(0.30+0.70*faceAmt)*(0.45+0.55*thin)',
+   '          *smoothstep(0.65,1.20,vEnv);',
+   ' col+=vec3(0.04,0.82,0.52)*sss*0.50;',
+   /* sun glitter: broad sheen + tight sparkle on the micro normals */
+   ' vec3 hv=normalize(viewDir+uSunDir);',
+   ' float ndh=max(dot(n,hv),0.0);',
+   ' float spec=pow(ndh,160.0)*0.85+pow(ndh,720.0)*2.4;',
+   ' col+=vec3(1.0,0.92,0.75)*spec;',
+   /* foam masks, combined then laced (below) so no cap is solid white:
+      Jacobian compression where the Gerstner surface pinches at a crest,
+      steepness, face streaks, broken whitewater, shoreline wash */
+   ' vec2 crestDir=vec2(-uSet.y,uSet.x);',
+   ' float jacFoam=(1.0-smoothstep(0.79,0.94,vJac))',
+   '              *smoothstep(0.35,0.78,hn);',
+   ' float steepFoam=smoothstep(0.12,0.27,vSteep)*smoothstep(0.45,0.85,hn);',
+   ' float streakN=vnoise(vec2(dot(vWorld.xz,crestDir)*1.4,dot(vWorld.xz,uSet.xy)*0.35-uTime*0.9));',
+   ' float streak=smoothstep(0.16,0.30,vSteep)*faceAmt*smoothstep(0.58,0.90,streakN);',
+   ' float whiteN=vnoise(vWorld.xz*0.45+vec2(uTime*0.55,-uTime*0.8));',
+   ' float whiteN2=vnoise(vWorld.xz*1.5-vec2(uTime*0.9,uTime*1.3));',
+   ' float white=vWhite*smoothstep(0.30,0.88,0.55*whiteN+0.45*whiteN2+0.25*hn);',
+   /* shoreline foam: lacy wash bands crawling up the shelving beach */
+   ' float shoreBand=0.5+0.5*sin(depth*8.0-uTime*1.7+whiteN*3.0);',
+   ' float shore=(1.0-smoothstep(0.10,1.15,depth))',
+   '            *smoothstep(0.30,0.85,shoreBand);',
+   ' float foamMask=max(max(jacFoam,steepFoam*0.85),',
+   '                max(max(streak*0.55,white*0.92),shore*0.9));',
+   ' foamMask=clamp(foamMask,0.0,1.0);',
+   /* lacy Worley breakup, stretched along the crest line and drifting
+      with the swell; holes let the emerald face show through the cap.
+      Far away the lace fades to the plain mask (no shimmer). */
+   ' float foam=0.0;',
+   ' if(foamMask>0.015){',
+   '   vec2 fp=vec2(dot(vWorld.xz,crestDir)*1.35,',
+   '                dot(vWorld.xz,uSet.xy)*3.6-uTime*0.85);',
+   '   float lace;',
+   '   if(uDetail>0.75){',
+   '     lace=0.55*(1.0-worley(fp))',
+   '         +0.45*vnoise(fp*2.6+vec2(0.0,-uTime*0.8));',
+   '   }else{',
+   '     lace=vnoise(fp*2.2+vec2(0.0,-uTime*0.8));',
+   '   }',
+   '   foam=smoothstep(0.95-foamMask*0.75,1.25-foamMask*0.75,lace);',
+   '   foam*=(0.55+0.45*foamMask)*smoothstep(0.01,0.09,foamMask);',
+   '   foam=mix(foam,foamMask*0.82,smoothstep(90.0,240.0,dist));',
+   ' }',
+   ' vec3 foamCol=mix(vec3(0.80,0.92,0.96),vec3(0.98,0.995,1.0),foam);',
+   ' col=mix(col,foamCol,clamp(foam,0.0,1.0)*0.92);',
+   /* speed flow: fine surface streaks stream past faster as pace builds */
+   ' float flowN=vnoise(vec2(dot(vWorld.xz,crestDir)*2.3,dot(vWorld.xz,uSet.xy)*0.16-uTime*(0.5+uSpeedK*2.2)));',
+   ' col=mix(col,vec3(0.85,0.97,1.0),smoothstep(0.76,0.96,flowN)*uSpeedK*0.08);',
+   ' float fogF=1.0-exp(-uFogDensity*uFogDensity*dist*dist);',
+   ' col=mix(col,uFogColor,clamp(fogF,0.0,1.0));',
+   ' gl_FragColor=vec4(col,1.0);',
+   '}'].join('\n');
+/* Two layers, one surface: a detailed near ocean follows the rider and a
+   coarse far ocean fills the horizon. They share every uniform object
+   (time, waves, detail) so shading is identical; the far layer alone
+   carries the skirt that sinks it under the near footprint (see vertex
+   shader) — without it, its coarse triangles intersect the near surface
+   in troughs and draw straight lines across the bumps. */
+export function makeOceanMaterial(skirtDepth:number){
+  const u: Record<string,{value:any}>={};
+  for(const k in oceanUniforms)u[k]=oceanUniforms[k];
+  u.uSkirtCenter={value:new THREE.Vector2(0,0)};
+  u.uSkirtHalf={value:230};
+  u.uSkirtDepth={value:skirtDepth};
+  return new THREE.ShaderMaterial({
+    uniforms:u,vertexShader:oceanVertexShader,fragmentShader:oceanFragmentShader});
+}
+export const oceanMat=makeOceanMaterial(0);
+export const farOceanMat=makeOceanMaterial(2.6);
+/* near ocean wide enough to read the next set/lull band ahead and to push
+   the near/far seam 230 m out into the fog; far ocean at 10 m cells so
+   set bands still show at distance and the seam mismatch stays ~cm */
+export const OCEAN_SIZE=460,OCEAN_SEG=300,OCEAN_SNAP=OCEAN_SIZE/OCEAN_SEG;
+export const oceanGeo=new THREE.PlaneGeometry(OCEAN_SIZE,OCEAN_SIZE,OCEAN_SEG,OCEAN_SEG);
+oceanGeo.rotateX(-Math.PI/2);
+export const ocean=new THREE.Mesh(oceanGeo,oceanMat);
+ocean.frustumCulled=false;
+scene.add(ocean);
+export const FAR_SIZE=2200,FAR_SEG=220,FAR_SNAP=FAR_SIZE/FAR_SEG;
+export const farOcean=new THREE.Mesh(new THREE.PlaneGeometry(FAR_SIZE,FAR_SIZE,FAR_SEG,FAR_SEG).rotateX(-Math.PI/2),farOceanMat);
+farOcean.frustumCulled=false;
+scene.add(farOcean);

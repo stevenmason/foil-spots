@@ -48,8 +48,22 @@ export default tseslint.config(
     },
   },
   {
+    // The 3D game (game/) is an extracted prototype with dynamic
+    // state objects (S, audio, wave tables) typed as any and its own
+    // non-strict tsconfig; tightening those types is future work as
+    // scoring/upgrades land. Every other rule still applies there.
+    files: ['game/**/*.{ts,tsx}'],
+    rules: { '@typescript-eslint/no-explicit-any': 'off' },
+  },
+  {
     // This config file itself runs in Node, not the browser.
     files: ['eslint.config.js'],
     languageOptions: { globals: globals.node },
+  },
+  {
+    // Playwright QA script: Node host, page.evaluate callbacks run
+    // in the browser, so both global sets apply.
+    files: ['game/scripts/*.mjs'],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
 );
