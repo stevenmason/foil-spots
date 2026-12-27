@@ -10,6 +10,7 @@ import { AREAS } from '../areas';
 import { ISLANDS, maxUpgradeTier, swellFlipUnlocked } from '../islands';
 import { setSwellTarget } from '../waves';
 import { comboMultiplier } from '../scoring';
+import { clearRecords, records } from '../records';
 
 /* ============================== UI ============================== */
 export function fmtTime(s){
@@ -117,6 +118,7 @@ export function renderProgress(){
   }
   renderIslands();
   renderAreas();
+  renderRecords();
   const grid=document.getElementById('statsGrid');
   if(grid){
     const st=progress.stats;
@@ -152,6 +154,8 @@ export function renderRunSummary(){
   const scoreEl=document.getElementById('runScore');
   if(scoreEl)scoreEl.innerHTML='<b>'+Math.floor(rs.score).toLocaleString()+'</b> pts'+
     (bank&&bank.isBestScore?' <span class="bestTag">★ best score</span>':'')+
+    (S.lastRecord&&S.lastRecord.rank?' <span class="bestTag">🏆 #'+S.lastRecord.rank+' local</span>':'')+
+    (S.lastRecord&&S.lastRecord.newGhost?' <span class="bestTag">👻 new ghost</span>':'')+
     '<span class="bankLine">Banked · balance '+progress.points.toLocaleString()+' pts</span>';
   const bd=document.getElementById('scoreBreakdown');
   if(bd)bd.innerHTML=
@@ -184,6 +188,7 @@ export function selectStart(type){
   }
   renderIslands();
   renderAreas();
+  renderRecords();
   if(S.mode==='menu')placePreview();
 }
 /** Discovered-island list + map. Undiscovered land shows as ??? with its
@@ -377,6 +382,48 @@ document.getElementById('muteBtn').addEventListener('click',function(){
   if(audio.windGain)audio.windGain.gain.value=0;
 });
 syncMuteBtn();
+/** Local leaderboard (top 10 by score) + ghost toggle. */
+export function renderRecords(){
+  const count=document.getElementById('recordsCount');
+  const board=records.leaderboard;
+  if(count)count.textContent=board.length
+    ?'best '+board[0].score.toLocaleString()+' pts':'no runs yet';
+  const list=document.getElementById('leaderboard');
+  if(list){
+    list.innerHTML=board.length?board.map(function(r,i){
+      const medal=i===0?'🥇':i===1?'🥈':i===2?'🥉':'#'+(i+1);
+      const when=r.date?new Date(r.date).toLocaleDateString('en-NZ',{day:'numeric',month:'short'}):'';
+      return '<div class="statRow"><span>'+medal+' '+r.start+' · '+r.foil+
+        (when?' · '+when:'')+'</span><b>'+r.score.toLocaleString()+' · '+
+        fmtTime(r.foilTime)+' · '+fmtDist(r.distance)+'</b></div>';
+    }).join('')
+    :'<p class="shopNote">No runs recorded yet — finish a run and it lands here, with a ghost to race from that start.</p>';
+  }
+  const on=document.getElementById('ghostOn'),off=document.getElementById('ghostOff');
+  if(on&&off){
+    on.classList.toggle('on',prefs.ghost);off.classList.toggle('on',!prefs.ghost);
+    on.setAttribute('aria-pressed',prefs.ghost?'true':'false');
+    off.setAttribute('aria-pressed',!prefs.ghost?'true':'false');
+  }
+}
+for(const [id,val] of [['ghostOn',true],['ghostOff',false]] as const){
+  const el=document.getElementById(id);
+  if(el)el.addEventListener('click',function(){
+    initAudio();savePrefs({ghost:val});renderRecords();
+    showFeedback(val?'👻 Ghost on — race your best run':'Ghost off','#a5f3fc');
+  });
+}
+(function(){
+  const el=document.getElementById('clearRecords');
+  if(!el)return;
+  let armed=false;
+  el.addEventListener('click',function(){
+    if(!armed){armed=true;el.textContent='Tap again to clear records';return;}
+    armed=false;el.textContent='Clear leaderboard & ghosts';
+    clearRecords();S.ghost=null;renderRecords();
+    showFeedback('Records cleared','#fca5a5');
+  });
+})();
 /* reflect persisted start choice + best run on the menu */
 selectStart(S.startType);
 export function syncBestLine(){

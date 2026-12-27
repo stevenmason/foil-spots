@@ -11,7 +11,8 @@ import { setEnvelope, waveHeight, waveSlope } from './waves';
 import { dockPoint, islandById } from './islands';
 import { areaById, areaScoreMult } from './areas';
 import { areaUnlocked, progress } from './progress';
-import { recordBest } from './prefs';
+import { prefs, recordBest } from './prefs';
+import { beginRecording, finishRecording, ghostContext, ghostFor } from './records';
 
 /* ============================== RUN CONTROL ============================== */
 /* every start launches at this speed (14.39 kn) — speed tiers at or
@@ -75,6 +76,23 @@ function bankCurrentRun(){
   if(S.mode!=='riding')return;
   const bank=bankRun(S.score,{foilTime:S.foilTime,distance:S.distance,topSpeed:S.topSpeed});
   if(bank)S.lastBank=bank;
+  finishCurrentRecording();
+}
+/** Leaderboard + ghost for the run that just ended, however it ended
+ *  (crash calls this too). Idempotent via records.ts. */
+export function finishCurrentRecording(){
+  const res=finishRecording({score:S.score.score,foilTime:S.foilTime,
+    distance:S.distance,topSpeed:S.topSpeed,foil:foil().name,
+    links:S.score.links,pocketCarves:S.score.pocketCarves,
+    bigTurns:S.score.bigTurns,jumps:S.score.jumps});
+  if(res)S.lastRecord=res;
+  return res;
+}
+/** Human label for the current start, for leaderboard/ghost rows. */
+export function startLabel(){
+  const cp=checkpointIsland(),area=startArea();
+  const base=area?area.name:cp?cp.name+' dock':S.startType==='dock'?'Dock start':'Surf start';
+  return base+(progress.swellReversed?' · swell reversed':'');
 }
 /** Page going away (close, reload, tab discard) mid-run: bank the
  *  unbanked score and record the best before storage access ends, or
@@ -110,6 +128,12 @@ export function startRun(){
   /* one boost + one wing deploy, refreshed each run */
   S.motorUsed=false;S.motorBoostT=0;S.motorOn=false;
   S.wingUsed=false;S.wingUp=false;S.wingK=0;S.wingTimeLeft=0;S.gearMsgCooldown=0;
+  /* record this run; race the stored ghost for the same start +
+     swell direction (if the player has ghosts on) */
+  const ctx=ghostContext(S.startType,progress.checkpoint,progress.swellReversed);
+  beginRecording(ctx,startLabel());
+  S.ghost=prefs.ghost?ghostFor(ctx):null;
+  S.ghostScoreDelta=null; S.lastRecord=null;
   const cp=checkpointIsland();
   const area=startArea();
   if(area){

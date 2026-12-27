@@ -8,9 +8,9 @@ describe('persisted prefs parsing', () => {
   });
   it('keeps valid choices, rejects invalid ones field by field', () => {
     const p = parsePrefs(JSON.stringify({ foilIdx: 2, startType: 'surf', camMode: 'eyes',
-      comfort: 'calm', controlMode: 'buttons', muted: true, bestTime: 83, bestDist: 640, suitIdx: 3 }));
+      comfort: 'calm', controlMode: 'buttons', muted: true, bestTime: 83, bestDist: 640, suitIdx: 3, ghost: false }));
     expect(p).toEqual({ foilIdx: 2, startType: 'surf', camMode: 'eyes', comfort: 'calm',
-      controlMode: 'buttons', muted: true, bestTime: 83, bestDist: 640, suitIdx: 3 });
+      controlMode: 'buttons', muted: true, bestTime: 83, bestDist: 640, suitIdx: 3, ghost: false });
     const bad = parsePrefs(JSON.stringify({ foilIdx: 9, camMode: 'drone', bestTime: -5, suitIdx: 42 }));
     expect(bad.suitIdx).toBe(0);
     expect(bad.foilIdx).toBe(DEFAULT_PREFS.foilIdx);

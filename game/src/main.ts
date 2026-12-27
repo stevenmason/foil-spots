@@ -18,6 +18,8 @@ import { calmCam, cycleCam, setCamMode, setComfort } from './ui/camera-controls'
 import { renderProgress, syncBestLine } from './ui/menu';
 import { updateHUD } from './ui/hud';
 import { WAVES, bombPulse, breakFactor, setEnvelope, setSwellTarget, swellDir, swellSign, updateSwellTransition, waveHeight, waveSlope } from './waves';
+import { RECORDS_KEY, ghostPoseAt, recordSample, recorder, records, syncRecordsFromStorage } from './records';
+import { ghostGroup, hideGhost, updateGhost } from './render/ghost';
 
 const errBox=document.getElementById('errBox') as HTMLElement;
 buildFoilVisual(foil());
@@ -53,6 +55,8 @@ window.addEventListener('storage',function(e){
     if(S.mode==='menu')placePreview();
   }else if(e.key===PREFS_KEY&&syncPrefsFromStorage(e.newValue)){
     syncBestLine();
+  }else if(e.key===RECORDS_KEY&&syncRecordsFromStorage(e.newValue)){
+    renderProgress();
   }
 });
 poseRider({mode:'menu',crouch:0.25,rollDeg:0,armSwing:0,pumpPhase:-1,air:0,stallLevel:0,crashT:0,t:0});
@@ -101,6 +105,8 @@ function animate(now){
         accumulator-=STEP; guard++;
       }
       if(guard>=10)accumulator=0;
+      if(S.mode==='riding')
+        recordSample(S.runTime,S.pos.x,S.pos.y,S.pos.z,S.heading,S.roll,S.pitch,S.score.score);
       updateSpray(dt);
       /* stall warning beep */
       if(S.mode==='riding'&&S.stallLevel===2){
@@ -260,6 +266,13 @@ function animate(now){
     updateParadise(S.simTime);
     updateWeather(S.paused?0:dt);
     updateCamera(S.paused?0:dt);
+    /* best-run ghost for this start: same run clock, score delta for HUD */
+    if(S.mode==='riding'&&S.ghost){
+      const pose=ghostPoseAt(S.ghost,S.runTime);
+      updateGhost(pose);
+      S.ghostScoreDelta=Math.floor(S.score.score-pose.score);
+      S.ghostDone=pose.done;
+    }else{hideGhost();S.ghostScoreDelta=null;S.ghostDone=false;}
     updateHUD();
     renderer.render(scene,camera);
   }catch(err){
@@ -310,6 +323,11 @@ requestAnimationFrame(animate);
       motorBoosts:S.score.motorBoosts,parawingDeploys:S.score.parawingDeploys,
       parawingTime:S.score.parawingTime,comboTimer:S.score.comboTimer,
       swellReversed:swellDir.reversed,swellAngle:swellDir.angle,
+      ghost:S.ghost?{score:S.ghost.score,samples:S.ghost.samples.length}:null,
+      ghostVisible:ghostGroup.visible,ghostX:ghostGroup.position.x,
+      ghostZ:ghostGroup.position.z,ghostDelta:S.ghostScoreDelta,ghostDone:!!S.ghostDone,
+      leaderboard:records.leaderboard.map(r=>({score:r.score,start:r.start})),
+      lastRecord:S.lastRecord,recordedSamples:recorder?recorder.samples.length:0,
       upgrades:{...progress.upgrades}};
   },
   start:startRun,pump:doPump,crash:crash,deployParawing:deployParawing,fireMotorBoost:fireMotorBoost,

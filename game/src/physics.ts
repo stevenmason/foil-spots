@@ -12,6 +12,7 @@ import { REDUCED, S, clamp, foil, lerpAngle } from './state';
 import { fmtDist, fmtTime, renderRunSummary, showFeedback, syncBestLine } from './ui/menu';
 import { recordBest } from './prefs';
 import { POINTS, accrue, awardStyle, bankRun, checkSpeedTier, detectStyle } from './scoring';
+import { finishRecording } from './records';
 import { SET, WAVES, _brk, bombPulse, breakFactor, setEnvelope, setSwellTarget, waveHeight, waveSlope, waveVelocity } from './waves';
 import { isGearPowered, motorBoostSeconds, motorThrust, parawingDrive,
   parawingDuration, parawingTurnFactor, parawingUpwindDrag, poweredFactor, windAt } from './gear';
@@ -632,6 +633,11 @@ export function crash(title,reason){
   const isBest=recordBest(S.foilTime,S.distance); syncBestLine();
   const bank=bankRun(S.score,{foilTime:S.foilTime,distance:S.distance,topSpeed:S.topSpeed});
   if(bank)S.lastBank=bank;
+  const rec=finishRecording({score:S.score.score,foilTime:S.foilTime,
+    distance:S.distance,topSpeed:S.topSpeed,foil:foil().name,
+    links:S.score.links,pocketCarves:S.score.pocketCarves,
+    bigTurns:S.score.bigTurns,jumps:S.score.jumps});
+  if(rec)S.lastRecord=rec;
   renderRunSummary();
   const bestEl=document.getElementById('crashBest');
   bestEl.textContent=isBest?'★ New best run!':'';

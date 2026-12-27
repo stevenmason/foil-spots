@@ -6,9 +6,9 @@ import { AREA_IDS } from './areas';
 export const PREFS_KEY='foil-game:prefs-v1';
 const KEY=PREFS_KEY;
 export interface Prefs{foilIdx:number;startType:string;camMode:string;comfort:string;
-  controlMode:string;muted:boolean;bestTime:number;bestDist:number;suitIdx:number}
+  controlMode:string;muted:boolean;bestTime:number;bestDist:number;suitIdx:number;ghost:boolean}
 export const DEFAULT_PREFS:Prefs={foilIdx:1,startType:'dock',camMode:'chase',
-  comfort:'dynamic',controlMode:'joystick',muted:false,bestTime:0,bestDist:0,suitIdx:0};
+  comfort:'dynamic',controlMode:'joystick',muted:false,bestTime:0,bestDist:0,suitIdx:0,ghost:true};
 export function parsePrefs(raw:string|null):Prefs{
   const out={...DEFAULT_PREFS};
   if(!raw)return out;
@@ -22,6 +22,7 @@ export function parsePrefs(raw:string|null):Prefs{
     if(v.comfort==='calm'||v.comfort==='dynamic')out.comfort=v.comfort;
     if(v.controlMode==='joystick'||v.controlMode==='buttons')out.controlMode=v.controlMode;
     if(typeof v.muted==='boolean')out.muted=v.muted;
+    if(typeof v.ghost==='boolean')out.ghost=v.ghost;
     if(Number.isFinite(v.bestTime)&&v.bestTime>0)out.bestTime=v.bestTime;
     if(Number.isFinite(v.bestDist)&&v.bestDist>0)out.bestDist=v.bestDist;
     if(Number.isInteger(v.suitIdx)&&v.suitIdx>=0&&v.suitIdx<SUITS.length)out.suitIdx=v.suitIdx;

@@ -27,7 +27,8 @@ export const el: any = {
   compass:document.getElementById('compassTag'),compassArrow:document.getElementById('compassArrow'),
   compassText:document.getElementById('compassText'),
   area:document.getElementById('areaTag'),areaText:document.getElementById('areaText'),
-  gear:document.getElementById('gearTag'),gearText:document.getElementById('gearText')
+  gear:document.getElementById('gearTag'),gearText:document.getElementById('gearText'),
+  ghost:document.getElementById('ghostTag'),ghostText:document.getElementById('ghostText')
 };
 const motorLabel=motorBtn.querySelector('span');
 const wingLabel=wingBtn.querySelector('span');
@@ -142,6 +143,16 @@ export function updateHUD(){
     if(S.score.powered)txt+=' · 0 pts';
     el.gearText.textContent=txt;
     el.gearText.style.color=rel>0.35?'#a3e635':(rel<-0.35?'#fca5a5':'#bae6fd');
+  }
+  /* ghost race: points delta at the same run clock */
+  const showGhost=S.mode==='riding'&&!!S.ghost;
+  el.ghost.classList.toggle('hidden',!showGhost);
+  if(showGhost){
+    const d=S.ghostScoreDelta||0;
+    el.ghostText.textContent=S.ghostDone
+      ?'👻 Ghost finished '+S.ghost.score.toLocaleString()+' · you '+(d>=0?'+':'')+d.toLocaleString()
+      :'👻 '+(d>=0?'+':'')+d.toLocaleString()+' vs ghost ('+S.ghost.score.toLocaleString()+')';
+    el.ghostText.style.color=d>=0?'#a3e635':'#fca5a5';
   }
   el.stamina.style.width=S.stamina+'%';
   el.stamina.className='meterFill'+(S.stamina<25?' low':'');
