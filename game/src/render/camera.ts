@@ -58,23 +58,28 @@ export function updateCamera(dt){
      a crash falls through to Chase: first-person through the crash
      flail hid the rider's head and the whole point of the animation. */
   if(S.camMode==='eyes'&&S.mode==='riding'){
-    /* First-person: eyes just behind/above the head so board tip and feet
-       stay in the bottom of frame; looking slightly down at the water
-       ahead is how you actually foil. Head roll/pitch are damped — a real
-       head stabilises — more so in Calm. Mast height: gauge + tip pitch
-       + spray/shadow. Pump bob is halved so it reads without swimming. */
+    /* First-person: eyes forward and up from the old spot (0.48 m
+       behind board centre at 1.84 m put the camera inside the vest,
+       which filled the lower half of the phone frame). Now 0.28 m
+       behind centre at ~2.08 m — above the head, torso/shoulders/
+       upper arms hidden (setRiderEyesMode) — looking down enough
+       that board tip, lead foot and forearms/hands sit in the
+       bottom/edges of frame with the water ahead above them.
+       Head roll/pitch are damped — a real head stabilises — more
+       so in Calm. Mast height: gauge + tip pitch + spray/shadow.
+       Pump bob is halved so it reads without swimming. */
     const eh=S.heading-S.lookYaw;
     const efx=Math.sin(S.heading),efz=Math.cos(S.heading);
     const erx=-efz,erz=efx;
-    const eyeY=1.84-S.crouch*0.18+S.dipY*0.5;
+    const eyeY=2.08-S.crouch*0.14+S.dipY*0.5;
     const vib=calm?0:sk*sk*0.006*Math.sin(S.simTime*63);
     camera.position.set(
-      S.pos.x-efx*0.48+erx*(-S.roll*0.004),
+      S.pos.x-efx*0.28+erx*(-S.roll*0.004),
       S.pos.y+eyeY+vib,
-      S.pos.z-efz*0.48+erz*(-S.roll*0.004));
+      S.pos.z-efz*0.28+erz*(-S.roll*0.004));
     const eyeWater=waveHeight(camera.position.x,camera.position.z,S.simTime);
     if(camera.position.y<eyeWater+0.45)camera.position.y=eyeWater+0.45;
-    const elev=-0.48+S.pitch*DEG*(calm?0.16:0.30)+S.lookPitch;
+    const elev=-0.62+S.pitch*DEG*(calm?0.16:0.30)+S.lookPitch;
     _look.set(camera.position.x+Math.sin(eh)*Math.cos(elev)*10,
               camera.position.y+Math.sin(elev)*10,
               camera.position.z+Math.cos(eh)*Math.cos(elev)*10);
@@ -87,7 +92,9 @@ export function updateCamera(dt){
     }
     camPos.copy(camera.position);
     applyCamBlend(dt);
-    setFov(calm?72+sk*3:74+sk*8+S.onWave*2,dt);
+    /* wider than chase: portrait phones need the vertical spread to
+       hold horizon, board tip and feet in one frame */
+    setFov(calm?78+sk*3:80+sk*8+S.onWave*2,dt);
     return;
   }
 

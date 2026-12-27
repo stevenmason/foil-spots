@@ -306,13 +306,24 @@ export function poseRider(inp:PoseInput){
   capGroup.rotation.x=-p.capFly*2.4;
   capGroup.rotation.z=p.capFly*1.2;
 }
-/** Eyes camera sits just behind/above the head: hide the head so it
- *  never clips, keep the torso in the bottom of frame connecting the
- *  arms and legs (hiding it left floating limbs), with hands, feet
- *  and board tip as body reference. */
+/** Eyes camera is a first-person view from above/behind the head.
+ *  Hide everything between the camera and the board that would fill
+ *  the frame at that distance — head, neck, torso/vest, shoulder
+ *  joints and upper arms (the pink vest + purple shoulders filled
+ *  the lower half of the phone screenshot). Forearms/hands, legs,
+ *  feet and the board stay as the body reference at the frame edges
+ *  and bottom; the hidden upper arms start behind the camera, so
+ *  the forearms entering frame read as your own arms. */
 export function setRiderEyesMode(eyes:boolean){
   headGroup.visible=!eyes;
   neckSeg.visible=!eyes; /* no headless neck stump in first person */
+  torsoGroup.visible=!eyes;
+  shoulderLeadJ.visible=!eyes;
+  shoulderTrailJ.visible=!eyes;
+  upperArmLead.visible=!eyes;
+  upperArmTrail.visible=!eyes;
+  elbowLeadJ.visible=!eyes; /* elbow balls read as floating joints */
+  elbowTrailJ.visible=!eyes;
 }
 setSuit(currentSuitIdx);
 
