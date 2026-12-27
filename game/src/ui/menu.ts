@@ -128,7 +128,7 @@ export function renderProgress(){
       ['Waves linked',String(st.links)],['Pocket carves',String(st.pocketCarves)],
       ['Big turns',String(st.bigTurns)],['Jumps landed',String(st.jumps)],
       ['Air time',st.airTime.toFixed(1)+' s'],['Perfect pumps',String(st.perfectPumps)],
-      ['Stall saves',String(st.stallSaves)],['Motor boosts',String(st.motorBoosts)],
+      ['Stall saves',String(st.stallSaves)],['🦈 Shark near misses',String(st.sharkNearMisses)],['Motor boosts',String(st.motorBoosts)],
       ['Parawing deploys',String(st.parawingDeploys)],['Parawing time',fmtTime(st.parawingTime)],
       ['Top speed',(st.topSpeed*1.944).toFixed(1)+' kn'],
       ['Points earned',Math.floor(st.pointsEarned).toLocaleString()],
@@ -167,7 +167,7 @@ export function renderRunSummary(){
   if(counts){
     const items:[string,number][]=[['🌊 links',rs.links],['🌀 pocket carves',rs.pocketCarves],
       ['↩️ big turns',rs.bigTurns],['🕊️ air',rs.jumps],['🎯 perfect pumps',rs.perfectPumps],
-      ['🛟 stall saves',rs.stallSaves],['🚩 lake gates',rs.gates],
+      ['🛟 stall saves',rs.stallSaves],['🦈 shark near miss',rs.sharkNearMisses],['🚩 lake gates',rs.gates],
       ['💨 downwind 250 m',rs.downwindBonuses],['🔋 motor boost',rs.motorBoosts],
       ['🪂 parawing save',rs.parawingDeploys]];
     const shown=items.filter(function(x){return x[1]>0;});

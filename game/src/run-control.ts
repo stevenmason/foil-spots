@@ -115,7 +115,7 @@ export function startRun(){
   if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
   initAudio();
   const f=foil();
-  S.stamina=100;S.pumpT=-1;S.pumpCount=0;S.lastPumpAt=-10;
+  S.stamina=foil().staminaMax;S.pumpT=-1;S.pumpCount=0;S.lastPumpAt=-10;
   S.runTime=0;S.foilTime=0;S.distance=0;S.topSpeed=0;
   S.touchTime=0;S.airTime=0;S.stallLevel=0;S.pitchVel=0;S.rollVel=0;S.roll=0;
   S.carveLoad=0;S.prevRollIn=0;S.pumpBoost=1;S.promptStep=0;S.hasCarved=false;

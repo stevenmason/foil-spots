@@ -46,7 +46,7 @@ describe('multi-tab progress merge', () => {
     const base = prog({ points: 1000 });
     /* this tab changed nothing; other tab spent 150 on speed 1 */
     const local = prog({ points: 1000 });
-    const incoming = prog({ points: 850, upgrades: { speed: 1, glide: 0, turn: 0, motor: 0, parawing: 0 } });
+    const incoming = prog({ points: 850, upgrades: { speed: 1, glide: 0, turn: 0, stamina: 0, motor: 0, parawing: 0 } });
     const merged = mergeProgress(base, local, incoming);
     expect(merged.points).toBe(850);
     expect(merged.upgrades.speed).toBe(1);
@@ -54,8 +54,8 @@ describe('multi-tab progress merge', () => {
 
   it('both tabs buying applies both purchases and both costs', () => {
     const base = prog({ points: 1000 });
-    const local = prog({ points: 850, upgrades: { speed: 1, glide: 0, turn: 0, motor: 0, parawing: 0 } });
-    const incoming = prog({ points: 850, upgrades: { speed: 1, glide: 0, turn: 0, motor: 0, parawing: 0 } });
+    const local = prog({ points: 850, upgrades: { speed: 1, glide: 0, turn: 0, stamina: 0, motor: 0, parawing: 0 } });
+    const incoming = prog({ points: 850, upgrades: { speed: 1, glide: 0, turn: 0, stamina: 0, motor: 0, parawing: 0 } });
     const merged = mergeProgress(base, local, incoming);
     expect(merged.points).toBe(700);
     expect(merged.upgrades.speed).toBe(2);
@@ -92,7 +92,7 @@ describe('multi-tab progress merge', () => {
   it('no other-tab write merges to exactly local state', () => {
     const base = prog({ points: 500, discovered: ['tui-cay'], checkpoint: 'tui-cay' });
     const local = prog({ points: 640, discovered: ['tui-cay', 'koru-isle'],
-      checkpoint: 'tui-cay', upgrades: { speed: 0, glide: 1, turn: 0, motor: 0, parawing: 0 } });
+      checkpoint: 'tui-cay', upgrades: { speed: 0, glide: 1, turn: 0, stamina: 0, motor: 0, parawing: 0 } });
     const merged = mergeProgress(base, local, base);
     expect(merged.points).toBe(640);
     expect(merged.upgrades.glide).toBe(1);
@@ -138,5 +138,26 @@ describe('progress save under quota pressure', () => {
     const roomy=fakeStore(1_000_000);
     expect(saveProgress(roomy.store)).toBe(true);
     expect(progressSaveFailed()).toBe(false); /* recovers + clears */
+  });
+});
+
+describe('pump stamina upgrade', () => {
+  it('bigger tank, cheaper pumps, faster regen, weaker drive tradeoff', async () => {
+    const { effectiveFoil, parseProgress, UPGRADE_INFO } =
+      await import('../src/progress');
+    const { FOILS } = await import('../src/config');
+    const base = FOILS[1];
+    const up = { ...DEFAULT_PROGRESS.upgrades, stamina: 5 };
+    const f = effectiveFoil(base, up);
+    expect(f.staminaMax).toBe(160);
+    expect(f.pumpCost).toBeLessThan(base.pumpCost * 0.7);
+    expect(f.staminaRegen).toBeGreaterThan(1.4);
+    expect(f.pumpThrust).toBeLessThan(base.pumpThrust);
+    expect(UPGRADE_INFO.stamina.tradeoff).toMatch(/less/);
+    // old saves without the track parse at level 0
+    const old = parseProgress(JSON.stringify(
+      { points: 10, upgrades: { speed: 2 } }));
+    expect(old.upgrades.stamina).toBe(0);
+    expect(old.upgrades.speed).toBe(2);
   });
 });

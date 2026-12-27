@@ -195,7 +195,7 @@ describe('gear shop / progress', () => {
 
   it('gear carries physical drag tradeoffs', () => {
     const base = FOILS[1];
-    const none = { speed: 0, glide: 0, turn: 0, motor: 0, parawing: 0 };
+    const none = { speed: 0, glide: 0, turn: 0, stamina: 0, motor: 0, parawing: 0 };
     const motor = effectiveFoil(base, { ...none, motor: 5 });
     expect(motor.mastDrag).toBeGreaterThan(base.mastDrag);
     const wing = effectiveFoil(base, { ...none, parawing: 5 });

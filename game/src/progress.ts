@@ -5,12 +5,12 @@ import { defaultStorage, evictStoredGhosts, type StorageLike } from './records';
 
 /* Persistent progression: points currency, upgrade levels, lifetime stats.
    Local only; every storage access guarded like prefs. */
-export type UpgradeId='speed'|'glide'|'turn'|'motor'|'parawing';
-export const UPGRADE_IDS:UpgradeId[]=['speed','glide','turn','motor','parawing'];
-export interface Upgrades{speed:number;glide:number;turn:number;motor:number;parawing:number}
+export type UpgradeId='speed'|'glide'|'turn'|'stamina'|'motor'|'parawing';
+export const UPGRADE_IDS:UpgradeId[]=['speed','glide','turn','stamina','motor','parawing'];
+export interface Upgrades{speed:number;glide:number;turn:number;stamina:number;motor:number;parawing:number}
 export interface LifetimeStats{runs:number;foilTime:number;distance:number;links:number;
   pocketCarves:number;bigTurns:number;jumps:number;airTime:number;perfectPumps:number;
-  stallSaves:number;topSpeed:number;pointsEarned:number;bestScore:number;
+  stallSaves:number;sharkNearMisses:number;topSpeed:number;pointsEarned:number;bestScore:number;
   motorBoosts:number;parawingDeploys:number;parawingTime:number}
 export interface Progress{points:number;upgrades:Upgrades;stats:LifetimeStats;
   discovered:string[];checkpoint:string|null;areas:string[];
@@ -22,7 +22,7 @@ export const MAX_LEVEL=5;
 export const UPGRADE_COSTS=[150,300,550,900,1400];
 /* gear unlocks cost more than foil tweaks: level 1 IS the equipment */
 export const UPGRADE_COSTS_BY_ID:Record<UpgradeId,number[]>={
-  speed:UPGRADE_COSTS,glide:UPGRADE_COSTS,turn:UPGRADE_COSTS,
+  speed:UPGRADE_COSTS,glide:UPGRADE_COSTS,turn:UPGRADE_COSTS,stamina:UPGRADE_COSTS,
   motor:[400,700,1100,1600,2300],parawing:[350,650,1000,1500,2200]};
 export const UPGRADE_INFO:Record<UpgradeId,{name:string;icon:string;gain:string;tradeoff:string}>={
   speed:{name:'Speed',icon:'⚡',gain:'Less foil + mast drag, quicker pump cadence',
@@ -31,14 +31,16 @@ export const UPGRADE_INFO:Record<UpgradeId,{name:string;icon:string;gain:string;
     tradeoff:'Stiffer wing — max bank falls'},
   turn:{name:'Turn',icon:'↩️',gain:'More bank, faster roll response, a touch more lift',
     tradeoff:'Draggier setup — top speed bleeds sooner'},
+  stamina:{name:'Pump Stamina',icon:'🦵',gain:'Bigger tank, cheaper pumps, faster recovery — pump further between waves',
+    tradeoff:'Heavier setup — each pump drives a touch less'},
   motor:{name:'Motor',icon:'🔋',gain:'Tap MOTOR for ONE 4 s boost per run — catch the set, escape the shallows. Stronger thrust per level, never a second boost',
     tradeoff:'Motor pod drag on the mast; powered seconds earn 0 points'},
   parawing:{name:'Parawing',icon:'🪂',gain:'Tap WING for ONE extra-life deploy per run (~10 s): relaunches you from a stall and drives downwind. Longer + faster per level, never a second deploy',
     tradeoff:'Barely turns while up and drags upwind; powered seconds earn 0 points'},
 };
-export const DEFAULT_PROGRESS:Progress={points:0,upgrades:{speed:0,glide:0,turn:0,motor:0,parawing:0},
+export const DEFAULT_PROGRESS:Progress={points:0,upgrades:{speed:0,glide:0,turn:0,stamina:0,motor:0,parawing:0},
   stats:{runs:0,foilTime:0,distance:0,links:0,pocketCarves:0,bigTurns:0,jumps:0,
-    airTime:0,perfectPumps:0,stallSaves:0,topSpeed:0,pointsEarned:0,bestScore:0,motorBoosts:0,parawingDeploys:0,parawingTime:0},discovered:[],checkpoint:null,areas:[],swellReversed:false};
+    airTime:0,perfectPumps:0,stallSaves:0,sharkNearMisses:0,topSpeed:0,pointsEarned:0,bestScore:0,motorBoosts:0,parawingDeploys:0,parawingTime:0},discovered:[],checkpoint:null,areas:[],swellReversed:false};
 export const PROGRESS_KEY='foil-game:progress-v1';
 const KEY=PROGRESS_KEY;
 function num(v:unknown,max=1e12):number{
@@ -213,6 +215,12 @@ export function effectiveFoil(base:Foil,up:Upgrades):Foil{
   f.maxRoll*=Math.pow(0.98,g)*Math.pow(1.04,t);
   f.rollRate*=Math.pow(1.08,t);
   f.pumpThrust*=Math.pow(1.02,g);
+  /* pump stamina: tank +12/level, pump cost and regen scale;
+     tradeoff is a heavier setup driving less per pump */
+  f.staminaMax=base.staminaMax+12*up.stamina;
+  f.pumpCost=base.pumpCost*Math.pow(0.92,up.stamina);
+  f.staminaRegen=Math.pow(1.07,up.stamina);
+  f.pumpThrust*=Math.pow(0.985,up.stamina);
   /* gear weight/drag: motor pod on the mast, stowed wing on the back */
   f.mastDrag*=1+0.035*up.motor;
   f.cd0*=1+0.012*up.parawing;
@@ -225,7 +233,7 @@ export function effectiveFoil(base:Foil,up:Upgrades):Foil{
 let cacheKey='',cacheFoil:Foil|null=null;
 export function foilWithUpgrades(idx:number):Foil{
   const u=progress.upgrades;
-  const key=idx+':'+u.speed+','+u.glide+','+u.turn+','+u.motor+','+u.parawing;
+  const key=idx+':'+u.speed+','+u.glide+','+u.turn+','+u.stamina+','+u.motor+','+u.parawing;
   if(key!==cacheKey){cacheKey=key;cacheFoil=effectiveFoil(FOILS[idx],u);}
   return cacheFoil as Foil;
 }

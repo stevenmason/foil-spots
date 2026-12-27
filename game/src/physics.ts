@@ -14,6 +14,8 @@ import { recordBest } from './prefs';
 import { POINTS, accrue, awardStyle, bankRun, checkSpeedTier, detectStyle, primeSpeedTiers } from './scoring';
 import { finishRecording } from './records';
 import { SET, WAVES, _brk, bombPulse, breakFactor, setEnvelope, setSwellTarget, waveHeight, waveSlope, waveVelocity } from './waves';
+import { capLift, heightAssistDeg, pitchInputDeg, pumpLiftBoost as pumpLiftBoostAt,
+  pumpPitchOscDeg, speedTrimDeg, submersionFactor, sweetClearance } from './height';
 import { isGearPowered, motorBoostSeconds, motorThrust, parawingDrive,
   parawingDuration, parawingTurnFactor, parawingUpwindDrag, poweredFactor, windAt } from './gear';
 
@@ -34,7 +36,7 @@ export function doPump(){
   let quality;
   if(S.pumpCount===0||dt>2.2)quality=0.85;
   else quality=clamp(1-Math.abs(dt-f.pumpInterval)/f.pumpInterval*0.85,0.30,1);
-  const tired=S.stamina<10;
+  const tired=S.stamina<f.staminaMax*0.10;
   /* cooked legs barely drive: 0.45 still pumped out of most stalls,
      so stamina never really bit (review pass) */
   if(tired)quality*=0.25;
@@ -48,7 +50,7 @@ export function doPump(){
   if(perfect&&!isGearPowered(S.motorBoostT,S.wingUp,S.wingK)){S.score.perfectPumps++;awardStyle(S.score,POINTS.perfectPump,undefined,{refreshCombo:false});S.pumpFlash=0.35;tone(988,0.14,0.07,'sine');tone(1319,0.18,0.06,'sine',0.07);haptic(18);}
   S.pumpQuality=quality;
   S.pumpT=0; S.lastPumpAt=now; S.pumpCount++;
-  S.stamina=Math.max(0,S.stamina-4.3);
+  S.stamina=Math.max(0,S.stamina-f.pumpCost);
   noiseBurst(0.32,900,240,0.10+0.13*quality);
   if(tired)showFeedback('Legs cooked — glide to recover','#fca5a5');
   else if(lastChance)showFeedback('Last chance — drive!','#fda4af');
@@ -114,7 +116,7 @@ export function deployParawing(){
     S.vel.set(dx*sp,Math.max(S.vel.y,0.4),dz*sp);
     S.pos.y=Math.max(S.pos.y,waveHeight(S.pos.x,S.pos.z,S.simTime)+0.78);
     S.touchTime=0; S.stallLevel=0;
-    S.stamina=Math.max(S.stamina,45);
+    S.stamina=Math.max(S.stamina,f.staminaMax*0.45);
     showFeedback('🪂 Parawing save — extra life! 0 pts while up','#ffd23f');
   }else{
     const rel=S.windRel;
@@ -142,8 +144,8 @@ export function stepRiding(dt){
        the glide that follows stays honest */
     const pumpFade=clamp(1-Math.max(0,speedH-6)*0.13,0.35,1);
     pumpThrust=f.pumpThrust*1.22*S.pumpQuality*S.pumpBoost*prof*pumpFade;
-    pumpLiftBoost=0.26*prof*S.pumpQuality;
-    pumpPitchOsc=(ph<0.3?-2.2*(1-ph/0.3):2.8*Math.sin((ph-0.3)/0.7*Math.PI))*S.pumpQuality;
+    pumpLiftBoost=pumpLiftBoostAt(prof,S.pumpQuality,speedH,S.clearance);
+    pumpPitchOsc=pumpPitchOscDeg(ph,S.pumpQuality,speedH,S.clearance);
     S.pumpT+=dt;
     if(pumpPhase()>=1)S.pumpT=-1;
   }
@@ -182,17 +184,16 @@ export function stepRiding(dt){
   const pIn=pitchInput();
   /* on a steep reef face the water falls away under the board, so ride a
      touch lower and assist harder or the foil breaches at speed */
-  const sweet=0.72-S.onWave*0.11+pIn*0.34;
-  let heightAssist=clamp(((S.clearance-sweet)*3.4+S.clearanceVel*1.15)*(1+S.onWave*0.75),-6.8,5.6);
-  if(Math.abs(pIn)>0.05)heightAssist*=0.45;
-  if(S.submersion<0.35||speedH<f.stallSpeed*0.8||S.clearance>1.85)heightAssist=0;
-  const speedTrim=S.submersion>0.4?clamp((6.5-speedH)*0.9,0,4):0;
+  const sweet=sweetClearance(S.onWave,pIn);
+  const heightAssist=heightAssistDeg(S.clearance,S.clearanceVel,sweet,
+    S.onWave,pIn,speedH,f.stallSpeed);
+  const speedTrim=speedTrimDeg(speedH);
   /* match the board to the face slope when on a wave: descending a steep
      reef face with a level board spikes angle of attack and stalls the
      foil at speed; pitching down the face keeps lift and reads clearly */
   const facePitch=clamp(S.slopeAlong,-0.32,0.32)*52*S.onWave;
-  const pitchTarget=f.trimPitch+speedTrim+pIn*6.5-heightAssist+pumpPitchOsc+facePitch;
-  S.pitchVel+=((pitchTarget-S.pitch)*26-S.pitchVel*8.2)*dt;
+  const pitchTarget=f.trimPitch+speedTrim+pitchInputDeg(pIn,S.clearance)-heightAssist+pumpPitchOsc+facePitch;
+  S.pitchVel+=((pitchTarget-S.pitch)*30-S.pitchVel*10.5)*dt;
   S.pitch=clamp(S.pitch+S.pitchVel*dt,-22,30);
 
   const h=S.heading, pitchR=S.pitch*DEG, rollR=S.roll*DEG;
@@ -201,11 +202,14 @@ export function stepRiding(dt){
   _f3.set(_fwd.x*Math.cos(pitchR),Math.sin(pitchR),_fwd.z*Math.cos(pitchR));
 
   /* foil wing position (MAST_LENGTH below board, tilted by pitch/roll) */
-  const foilX=S.pos.x+_fwd.x*Math.sin(pitchR)*MAST_LENGTH-_right.x*Math.sin(rollR)*MAST_LENGTH;
-  const foilZ=S.pos.z+_fwd.z*Math.sin(pitchR)*MAST_LENGTH-_right.z*Math.sin(rollR)*MAST_LENGTH;
-  const foilY=S.pos.y-MAST_LENGTH*Math.cos(rollR)*Math.cos(pitchR);
+  /* front wing sits 0.30 m ahead of the mast foot (rider.ts), so
+     pitch raises it toward the surface — physics samples there,
+     not at the mast foot, or the visual wing breaches first */
+  const foilX=S.pos.x+_fwd.x*(Math.sin(pitchR)*MAST_LENGTH+0.30*Math.cos(pitchR))-_right.x*Math.sin(rollR)*MAST_LENGTH;
+  const foilZ=S.pos.z+_fwd.z*(Math.sin(pitchR)*MAST_LENGTH+0.30*Math.cos(pitchR))-_right.z*Math.sin(rollR)*MAST_LENGTH;
+  const foilY=S.pos.y-MAST_LENGTH*Math.cos(rollR)*Math.cos(pitchR)+0.30*Math.sin(pitchR);
   const waterYFoil=waveHeight(foilX,foilZ,t);
-  const submersion=clamp((waterYFoil+0.02-foilY)/0.14,0,1);
+  const submersion=submersionFactor(waterYFoil-foilY);
   S.submersion=submersion;
   const waterYBoard=waveHeight(S.pos.x,S.pos.z,t);
   S.clearance=S.pos.y-waterYBoard;
@@ -228,7 +232,7 @@ export function stepRiding(dt){
   cd+=bankFrac*bankFrac*0.011; /* hard carves bleed speed — release to get it back */
   if(submersion>0&&submersion<1)cd+=0.02*(1-submersion); /* ventilation drag */
   const q=0.5*RHO*relSpeed*relSpeed;
-  const lift=q*f.area*cl*submersion*(1+pumpLiftBoost);
+  const lift=capLift(q*f.area*cl*submersion*(1+pumpLiftBoost));
   S.liftRatio=lift/WEIGHT;
   const drag=q*f.area*cd*submersion;
 
@@ -250,7 +254,7 @@ export function stepRiding(dt){
   /* pump thrust along heading */
   if(pumpThrust>0){
     const eff=pumpThrust*(0.3+0.7*submersion)/MASS;
-    _acc.x+=_fwd.x*eff; _acc.z+=_fwd.z*eff; _acc.y+=eff*0.10;
+    _acc.x+=_fwd.x*eff; _acc.z+=_fwd.z*eff; _acc.y+=eff*0.03; /* mostly forward: vertical pump thrust breached the foil */
   }
   /* wave-face pressure gradient: the moving swell pushes the foil
      downhill on a face — this is what makes catching a wave work.
@@ -331,7 +335,7 @@ export function stepRiding(dt){
     if(!progress.areas.includes(area.id)&&isAreaDiscoveredAt(area,S.pos.x,S.pos.z)){
       const reward=discoverArea(area.id);
       if(reward>0){ /* 0 = another tab discovered it first */
-        S.stamina=100;
+        S.stamina=f.staminaMax;
         showFeedback(area.icon+' '+area.name+' discovered! +'+reward+
           ' pts · start unlocked','#ffd23f');
         tone(659,0.2,0.09,'sine');tone(880,0.22,0.09,'sine',0.12);tone(1319,0.3,0.08,'sine',0.24);
@@ -349,7 +353,7 @@ export function stepRiding(dt){
       showFeedback('Gate '+n+'/'+LAKE_GATES.length+'! +points'+
         (n===LAKE_GATES.length?' · course complete — go again!':''),'#a3e635');
       tone(880,0.14,0.07,'sine');tone(1175,0.16,0.06,'sine',0.08);
-      S.stamina=Math.min(100,S.stamina+7);
+      S.stamina=Math.min(f.staminaMax,S.stamina+7);
     }
   }
   /* harbour downwind: distance made good with the wind pays out */
@@ -519,7 +523,7 @@ export function stepRiding(dt){
   if(sincePump>0.9){
     let regen=6.0;
     if(slopeAlongRide<-0.045&&speedH>f.stallSpeed)regen=13; /* free energy from wave */
-    S.stamina=Math.min(100,S.stamina+regen*dt);
+    S.stamina=Math.min(f.staminaMax,S.stamina+regen*f.staminaRegen*dt);
   }
   /* wave linking: climb the back of one wave travelling with the swell,
      then drop onto the next face without pumping — legs back as reward */
@@ -528,7 +532,7 @@ export function stepRiding(dt){
   if(S.linkArmed&&slopeAlongRide<-0.055&&speedH>f.stallSpeed&&sincePump>0.7
      &&S.linkCooldown<=0&&S.swellDot>0.35&&S.clearance>0.15&&!S.score.powered){
     S.linkCount++; S.score.links++; awardStyle(S.score,POINTS.link); S.linkArmed=false; S.linkCooldown=4;
-    S.stamina=Math.min(100,S.stamina+9);
+    S.stamina=Math.min(f.staminaMax,S.stamina+9);
     showFeedback('Linked the next wave! +legs','#a3e635');
     tone(880,0.15,0.07,'sine'); tone(1175,0.18,0.06,'sine',0.08);
   }
@@ -567,7 +571,7 @@ export function stepRiding(dt){
       const hadCheckpoint=!!progress.checkpoint;
       const reward=discoverIsland(isl.id);
       if(reward>0){ /* 0 = another tab discovered it first */
-        S.stamina=100;
+        S.stamina=f.staminaMax;
         /* second-to-last island: the swell turns. Auto-reverse only
            when the final island is up-swell (normal route: Storm);
            either way the menu toggle unlocks from here. The turn

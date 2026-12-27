@@ -9,7 +9,7 @@ export interface RunScore{
   links:number; pocketCarves:number; bigTurns:number; jumps:number; airTime:number;
   gates:number; downwindBonuses:number; areaMult:number;
   motorBoosts:number; parawingDeploys:number; parawingTime:number; powered:boolean;
-  perfectPumps:number; stallSaves:number; speedTier:number; banked:boolean;
+  perfectPumps:number; stallSaves:number; sharkNearMisses:number; speedTier:number; banked:boolean;
   /* detectors */
   carveTime:number; carveHeading:number; pocketTime:number; pocketCooldown:number;
   bigTurnCooldown:number; bigTurnArmed:boolean;
@@ -19,13 +19,13 @@ export function createRunScore():RunScore{
   return {score:0,timePts:0,distPts:0,stylePts:0,speedPts:0,
     combo:0,comboTimer:0,bestCombo:0,
     links:0,pocketCarves:0,bigTurns:0,jumps:0,airTime:0,gates:0,downwindBonuses:0,areaMult:1,
-    perfectPumps:0,stallSaves:0,speedTier:0,banked:false,motorBoosts:0,parawingDeploys:0,parawingTime:0,powered:false,
+    perfectPumps:0,stallSaves:0,sharkNearMisses:0,speedTier:0,banked:false,motorBoosts:0,parawingDeploys:0,parawingTime:0,powered:false,
     carveTime:0,carveHeading:0,pocketTime:0,pocketCooldown:0,
     bigTurnCooldown:0,bigTurnArmed:true,
     airEpisode:0,airPeak:0,wasAirborne:false};
 }
 export const POINTS={perSecond:2,perMetre:0.04,link:50,pocketCarve:40,bigTurn:60,
-  jumpBase:35,perfectPump:10,stallSave:75,gate:60,downwind:50};
+  jumpBase:35,perfectPump:10,stallSave:75,gate:60,downwind:50,sharkNearMiss:100};
 export const SPEED_TIERS=[{kn:14,pts:25},{kn:17,pts:50},{kn:20,pts:90},
   {kn:23,pts:140},{kn:26,pts:200}];
 export function comboMultiplier(combo:number):number{
@@ -153,7 +153,7 @@ export function bankRun(rs:RunScore,totals:RunTotals):BankResult|null{
   st.runs++; st.foilTime+=totals.foilTime; st.distance+=totals.distance;
   st.links+=rs.links; st.pocketCarves+=rs.pocketCarves; st.bigTurns+=rs.bigTurns;
   st.jumps+=rs.jumps; st.airTime+=rs.airTime; st.perfectPumps+=rs.perfectPumps;
-  st.stallSaves+=rs.stallSaves;
+  st.stallSaves+=rs.stallSaves; st.sharkNearMisses+=rs.sharkNearMisses;
   st.motorBoosts+=rs.motorBoosts; st.parawingDeploys+=rs.parawingDeploys; st.parawingTime+=rs.parawingTime; st.topSpeed=Math.max(st.topSpeed,totals.topSpeed);
   st.pointsEarned+=points; st.bestScore=Math.max(st.bestScore,points);
   saveProgress();

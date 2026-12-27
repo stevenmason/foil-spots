@@ -135,11 +135,12 @@ export function updateHUD(){
   /* wind/gear-ready and ghost-delta lines removed from gameplay
      (Steven screenshot): buttons already show ready/countdown/USED,
      ghost result lives in menu/summary. Screen is for the wave. */
-  el.stamina.style.width=S.stamina+'%';
-  el.stamina.className='meterFill'+(S.stamina<25?' low':'');
+  const staminaMax=foil().staminaMax;
+  el.stamina.style.width=clamp(S.stamina/staminaMax*100,0,100)+'%';
+  el.stamina.className='meterFill'+(S.stamina<staminaMax*0.25?' low':'');
   el.lift.style.width=clamp(S.liftRatio/2*100,0,100)+'%';
   el.lift.className='meterFill'+(S.liftRatio<0.92?' weak':'');
-  el.pumpBtn.classList.toggle('tired',S.stamina<10);
+  el.pumpBtn.classList.toggle('tired',S.stamina<staminaMax*0.10);
   if(S.mode==='riding'&&S.stallLevel>0){
     el.stall.textContent=S.alpha>13?'⚠ NOSE TOO HIGH — STALLING':
       (S.stallLevel===2?'⚠ STALL — PUMP NOW!':'Speed fading — pump soon');

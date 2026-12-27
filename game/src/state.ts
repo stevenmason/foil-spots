@@ -3,6 +3,7 @@ import { foilWithUpgrades } from './progress';
 import { createRunScore } from './scoring';
 import { DOCK } from './render/scenery';
 import { prefs } from './prefs';
+import { createWildlife } from './wildlife';
 
 /* ============================== GAME STATE ============================== */
 export const REDUCED=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -39,7 +40,8 @@ export const S: any = {
   wingUsed:false,wingUp:false,wingK:0,wingTimeLeft:0,gearMsgCooldown:0,wasPowered:false,
   wind:{dx:-0.14,dz:-0.99,speed:7},windRel:0,
   /* best-run ghost for this start (records.ts); null = none yet */
-  ghost:null,ghostScoreDelta:null,lastRecord:null,tutorialActive:false
+  ghost:null,ghostScoreDelta:null,lastRecord:null,tutorialActive:false,
+  wildlife:createWildlife(),fishMsgCooldown:0
 };
 export function foil(){return foilWithUpgrades(S.foilIdx);}
 export function wrapPi(a){while(a>Math.PI)a-=Math.PI*2;while(a<-Math.PI)a+=Math.PI*2;return a;}

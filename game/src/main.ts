@@ -1,9 +1,9 @@
-import { audio, tone, updateMusic } from './audio';
+import { audio, haptic, tone, updateMusic } from './audio';
 import { controlMode, input, pitchInput, rollInput, setControlMode } from './input';
 import { DEG, _slope, crash, deployParawing, doPump, fireMotorBoost, pumpPhase, stepCrashed, stepRiding } from './physics';
 import { speedK, updateCamera } from './render/camera';
 import { FAR_SNAP, OCEAN_SNAP, farOcean, farOceanMat, ocean, oceanUniforms, syncOceanSwell } from './render/ocean';
-import { blobShadow, boardGroup, buildFoilVisual, currentSuitIdx, headGroup, lastPose, poseRider, riderGroup, setRiderEyesMode, updateGearVisual, wingGroup } from './render/rider';
+import { blobShadow, boardGroup, buildFoilVisual, foilGroup, currentSuitIdx, headGroup, lastPose, poseRider, riderGroup, setRiderEyesMode, updateGearVisual, wingGroup } from './render/rider';
 import { pumpArmSwing } from './pose';
 import { MAX_PR, camera, curPR, renderer, scene, setCurPR, sky, sun } from './render/scene';
 import { buoys, clouds, flagGroup, setReefBuoySide, updateAreaVisibility, updateGateHighlight, updateParadise,
@@ -15,12 +15,15 @@ import { streaks, updateSpray, updateStreaks } from './render/spray';
 import { bankOnPageHide, placePreview, startRun, toMenu } from './run-control';
 import { REDUCED, S, clamp, foil } from './state';
 import { calmCam, cycleCam, setCamMode, setComfort } from './ui/camera-controls';
-import { renderProgress, syncBestLine } from './ui/menu';
+import { renderProgress, showFeedback, syncBestLine } from './ui/menu';
 import { updateHUD } from './ui/hud';
 import { WAVES, bombPulse, breakFactor, setEnvelope, setSwellTarget, swellDir, swellSign, updateSwellTransition, waveHeight, waveSlope } from './waves';
 import { RECORDS_KEY, ghostPoseAt, recordSample, recorder, records, syncRecordsFromStorage } from './records';
 import { ghostGroup, hideGhost, updateGhost } from './render/ghost';
 import { renderSettings, setGraphicsApplier } from './ui/settings';
+import { spawnFishSchool, spawnShark, updateWildlife } from './wildlife';
+import { updateWildlifeVisual, wildlifeVisible } from './render/wildlife';
+import { POINTS, awardStyle } from './scoring';
 
 const errBox=document.getElementById('errBox') as HTMLElement;
 buildFoilVisual(foil());
@@ -226,6 +229,9 @@ function animate(now){
     const vibAmp=skNow*skNow*(calmCam()?0.004:0.013);
     const boardVib=Math.sin(t*71)*vibAmp+Math.sin(t*47+1.3)*vibAmp*0.6;
     boardGroup.position.y=dipY+shudder+boardVib;
+    /* pump bob is cosmetic: counter it on the foil so the visual
+       wing stays at physics depth instead of bobbing +7 cm out */
+    foilGroup.position.y=-dipY-boardVib;
     boardGroup.position.x=Math.sin(t*59)*vibAmp*0.5;
     boardGroup.rotation.z+=shudder*1.6+boardVib*1.4;
     S.dipY=dipY;
@@ -275,6 +281,31 @@ function animate(now){
     updateAreaVisibility(S.pos.x,S.pos.z,areaUnlocked);
     updateGateHighlight(S.gateIdx%6);
     updateParadise(S.simTime);
+    /* wildlife: fish jumps offshore, rare harmless shark */
+    if(!S.paused){
+      S.fishMsgCooldown=Math.max(0,S.fishMsgCooldown-dt);
+      const wEvents=updateWildlife(S.wildlife,dt,{
+        x:S.pos.x,z:S.pos.z,heading:S.heading,speed:S.speed,
+        riding:S.mode==='riding',
+        distHome:Math.hypot(S.pos.x,S.pos.z),
+        lake:S.areaW?S.areaW.lake:0,powered:!!S.score.powered});
+      for(const ev of wEvents){
+        if(ev==='fishJump'&&S.fishMsgCooldown<=0){
+          showFeedback('🐟 Fish jumping!','#7dd3fc');S.fishMsgCooldown=40;
+        }else if(ev==='sharkStart'){
+          showFeedback('🦈 Shark! It\'s circling — harmless, foil close past the fin for a bonus','#fca5a5');
+          tone(196,0.5,0.1,'triangle');tone(147,0.7,0.09,'triangle',0.18);haptic([40,60,40]);
+        }else if(ev==='sharkNearMiss'){
+          S.score.sharkNearMisses++;
+          awardStyle(S.score,POINTS.sharkNearMiss);
+          showFeedback('🦈 Shark near miss! +points','#ffd23f');
+          tone(880,0.16,0.08,'sine');tone(1319,0.2,0.07,'sine',0.09);haptic(25);
+        }else if(ev==='sharkEnd'){
+          showFeedback('🦈 The shark sinks away…','#a5f3fc');
+        }
+      }
+    }
+    updateWildlifeVisual(S.wildlife,S.simTime);
     updateWeather(S.paused?0:dt);
     updateCamera(S.paused?0:dt);
     /* best-run ghost for this start: same run clock, score delta for HUD */
@@ -343,7 +374,10 @@ requestAnimationFrame(animate);
       ghostZ:ghostGroup.position.z,ghostDelta:S.ghostScoreDelta,ghostDone:!!S.ghostDone,
       leaderboard:records.leaderboard.map(r=>({score:r.score,start:r.start})),
       lastRecord:S.lastRecord,recordedSamples:recorder?recorder.samples.length:0,
-      upgrades:{...progress.upgrades}};
+      upgrades:{...progress.upgrades},
+      wildlife:{fish:S.wildlife.fish.length,shark:!!S.wildlife.shark,
+        sharkTimer:S.wildlife.sharkTimer,...wildlifeVisible()},
+      sharkNearMisses:S.score.sharkNearMisses};
   },
   start:startRun,pump:doPump,crash:crash,deployParawing:deployParawing,fireMotorBoost:fireMotorBoost,
   pose:function(){return lastPose?JSON.parse(JSON.stringify(lastPose)):null;},
@@ -355,6 +389,12 @@ requestAnimationFrame(animate);
     if(heading!=null){S.heading=heading;S.camHeading=heading;}
     S.vel.set(Math.sin(S.heading)*7.4,0,Math.cos(S.heading)*7.4);},
   setCamMode:setCamMode,cycleCam:cycleCam,setComfort:setComfort,
+  forceFish:function(){spawnFishSchool(S.wildlife,{x:S.pos.x,z:S.pos.z,
+    heading:S.heading,speed:S.speed,riding:true,
+    distHome:999,lake:0,powered:false});},
+  forceShark:function(){spawnShark(S.wildlife,{x:S.pos.x,z:S.pos.z,
+    heading:S.heading,speed:S.speed,riding:true,
+    distHome:999,lake:0,powered:false});},
   waveHeight:function(x,z){return waveHeight(x,z,S.simTime);},
   setEnvelope:function(x,z){return setEnvelope(x,z,S.simTime);},
   bombPulse:function(x,z){return bombPulse(x,z,S.simTime);},
