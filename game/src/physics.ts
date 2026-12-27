@@ -5,8 +5,9 @@ import { pitchInput, rollInput } from './input';
 import { DOCK, ISLAND, islandHeight } from './render/scenery';
 import { emitSpray } from './render/spray';
 import { REDUCED, S, clamp, foil, lerpAngle } from './state';
-import { fmtDist, fmtTime, showFeedback, syncBestLine } from './ui/menu';
+import { fmtDist, fmtTime, renderRunSummary, showFeedback, syncBestLine } from './ui/menu';
 import { recordBest } from './prefs';
+import { POINTS, accrue, awardStyle, bankRun, checkSpeedTier, detectStyle } from './scoring';
 import { SET, WAVES, _brk, bombPulse, breakFactor, setEnvelope, waveHeight, waveSlope, waveVelocity } from './waves';
 
 /* ============================== PHYSICS ============================== */
@@ -31,7 +32,7 @@ export function doPump(){
   const lastChance=S.stallLevel===2&&!tired;
   if(lastChance)quality=Math.max(quality,0.9);
   S.pumpBoost=(quality>0.93?1.18:1)*(lastChance?1.4:1);
-  if(quality>0.93){S.pumpFlash=0.35;tone(988,0.14,0.07,'sine');tone(1319,0.18,0.06,'sine',0.07);}
+  if(quality>0.93){S.score.perfectPumps++;awardStyle(S.score,POINTS.perfectPump);S.pumpFlash=0.35;tone(988,0.14,0.07,'sine');tone(1319,0.18,0.06,'sine',0.07);}
   S.pumpQuality=quality;
   S.pumpT=0; S.lastPumpAt=now; S.pumpCount++;
   S.stamina=Math.max(0,S.stamina-4.3);
@@ -305,6 +306,18 @@ export function stepRiding(dt){
   S.distance+=speedH*dt;
   S.topSpeed=Math.max(S.topSpeed,speedH);
   if(S.clearance>0.35&&submersion<0.15)S.airTime+=dt; else S.airTime=0;
+  /* scoring: steady time/distance, style detectors, speed milestones */
+  accrue(S.score,dt,speedH,S.clearance>0.12&&submersion>0.35);
+  const styleEvents=detectStyle(S.score,{dt:dt,roll:S.roll,onWave:S.onWave,
+    heading:S.heading,clearance:S.clearance,submersion:submersion});
+  for(const ev of styleEvents){
+    if(ev==='pocketCarve')showFeedback('Pocket carve! +points','#6ee7b7');
+    else if(ev==='bigTurn')showFeedback('Big turn! +points','#7dd3fc');
+    else showFeedback('Air — landed it! +points','#f0abfc');
+    tone(ev==='jump'?1047:784,0.14,0.06,'sine');
+  }
+  const tierPts=checkSpeedTier(S.score,speedH*1.944);
+  if(tierPts>0)showFeedback('Top speed bonus +'+tierPts,'#ffd23f');
 
   /* stamina: regen when gliding, faster surfing down a face */
   const sincePump=t-S.lastPumpAt;
@@ -319,7 +332,7 @@ export function stepRiding(dt){
   if(slopeAlongRide>0.035&&speedH>f.stallSpeed*0.95&&S.swellDot>0.35)S.linkArmed=true;
   if(S.linkArmed&&slopeAlongRide<-0.055&&speedH>f.stallSpeed&&sincePump>0.7
      &&S.linkCooldown<=0&&S.swellDot>0.35&&S.clearance>0.15){
-    S.linkCount++; S.linkArmed=false; S.linkCooldown=4;
+    S.linkCount++; S.score.links++; awardStyle(S.score,POINTS.link); S.linkArmed=false; S.linkCooldown=4;
     S.stamina=Math.min(100,S.stamina+9);
     showFeedback('Linked the next wave! +legs','#a3e635');
     tone(880,0.15,0.07,'sine'); tone(1175,0.18,0.06,'sine',0.08);
@@ -348,7 +361,7 @@ export function stepRiding(dt){
   }
   if(S.stallLevel===2&&prevStall<2&&!REDUCED)S.shake=Math.min(0.4,S.shake+0.18);
   if(prevStall===2&&S.stallLevel===0&&ratio>1.5&&S.savedTimer<=0){
-    showFeedback('Saved it!','#a3e635'); tone(784,0.16,0.08,'sine'); S.savedTimer=6;
+    S.score.stallSaves++; awardStyle(S.score,POINTS.stallSave); showFeedback('Saved it! +points','#a3e635'); tone(784,0.16,0.08,'sine'); S.savedTimer=6;
   }
   S.savedTimer=Math.max(0,S.savedTimer-dt);
   S.pumpFlash=Math.max(0,S.pumpFlash-dt);
@@ -393,6 +406,9 @@ export function crash(title,reason){
   document.getElementById('cDist').textContent=fmtDist(S.distance);
   document.getElementById('cTop').textContent=(S.topSpeed*1.944).toFixed(1)+' kn';
   const isBest=recordBest(S.foilTime,S.distance); syncBestLine();
+  const bank=bankRun(S.score,{foilTime:S.foilTime,distance:S.distance,topSpeed:S.topSpeed});
+  if(bank)S.lastBank=bank;
+  renderRunSummary();
   const bestEl=document.getElementById('crashBest');
   bestEl.textContent=isBest?'★ New best run!':'';
   bestEl.classList.toggle('hidden',!isBest);

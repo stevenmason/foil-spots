@@ -2,6 +2,7 @@ import { controlMode, pumpBtn } from '../input';
 import { S, clamp, foil } from '../state';
 import { calmCam } from './camera-controls';
 import { fmtDist, fmtTime } from './menu';
+import { comboMultiplier } from '../scoring';
 
 /* ============================== HUD ============================== */
 export const el: any = {
@@ -17,7 +18,8 @@ export const el: any = {
   mastVal:document.getElementById('mastVal'),
   speedVignette:document.getElementById('speedVignette'),
   home:document.getElementById('homeTag'),homeArrow:document.getElementById('homeArrow'),
-  homeDist:document.getElementById('homeDist')
+  homeDist:document.getElementById('homeDist'),
+  score:document.getElementById('scoreVal'),combo:document.getElementById('comboVal')
 };
 export let lastSwellText='';
 export function updateHUD(){
@@ -26,6 +28,10 @@ export function updateHUD(){
   el.speed.style.color=S.stallLevel===2?'#fca5a5':(S.stallLevel===1?'#fde68a':'#fff');
   el.time.textContent=fmtTime(S.foilTime);
   el.dist.textContent=fmtDist(S.distance);
+  el.score.textContent=Math.floor(S.score.score).toLocaleString();
+  const mult=comboMultiplier(S.score.combo);
+  el.combo.textContent=S.score.combo>0?'combo ×'+mult.toFixed(1):'points';
+  el.combo.style.color=S.score.combo>=4?'#ffd23f':'';
   el.height.textContent='▲ '+Math.max(0,S.clearance).toFixed(1)+' m';
   /* mast gauge replaces the waterline you cannot see in Board/Eyes */
   const showGauge=S.camMode!=='chase'&&S.mode!=='menu';

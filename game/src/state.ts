@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { FOILS } from './config';
+import { foilWithUpgrades } from './progress';
+import { createRunScore } from './scoring';
 import { DOCK } from './render/scenery';
 import { prefs } from './prefs';
 
@@ -26,9 +27,10 @@ export const S: any = {
   linkArmed:false, linkCooldown:0, linkCount:0, setState:'', setMsgCooldown:0,
   onWave:0, faceSlope:0, shoalAmp:1, peakZone:0, inBreak:false,
   breakMsgCooldown:0, bigWaveCooldown:0, wasOnWave:false,
-  bomb:0, bombMsgCooldown:0, wasBomb:false
+  bomb:0, bombMsgCooldown:0, wasBomb:false,
+  score:createRunScore(), lastBank:null
 };
-export function foil(){return FOILS[S.foilIdx];}
+export function foil(){return foilWithUpgrades(S.foilIdx);}
 export function wrapPi(a){while(a>Math.PI)a-=Math.PI*2;while(a<-Math.PI)a+=Math.PI*2;return a;}
 export function clamp(v,a,b){return v<a?a:(v>b?b:v);}
 export function lerpAngle(a,b,t){return a+wrapPi(b-a)*t;}

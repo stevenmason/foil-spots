@@ -43,6 +43,8 @@ npm run preview  # serve the production build
 | `game/src/config.ts` | Foil definitions, physical constants |
 | `game/src/waves.ts` | Gerstner swell, set/lull envelope, bomb sets, reef shoaling, CPU sampling |
 | `game/src/physics.ts` | Lift/drag/stall, pumping, carving, crash checks (120 Hz) |
+| `game/src/scoring.ts` | Run scoring: time/distance, style events, combo, banking |
+| `game/src/progress.ts` | Points currency, upgrade levels/tradeoffs, lifetime stats |
 | `game/src/state.ts` | Game state, shared helpers |
 | `game/src/input.ts` | Joystick, hold buttons, camera swivel, keyboard |
 | `game/src/run-control.ts` | Start/menu/pause flow |
@@ -57,6 +59,12 @@ npm run preview  # serve the production build
 - No backend, no accounts; nothing is saved server-side.
 - Adaptive quality steps pixel ratio (then water detail) down if a phone
   cannot hold frame rate while riding, protecting feel before looks.
-- Planned next (tracked separately): scoring/upgrades capturing waves
-  linked and pocket carves, island discovery, rider model, new areas
-  including a storm island, motor/parawing, ghost/leaderboards, polish.
+- Scoring/upgrades (task 1, 27 Dec 2026): points for time, distance,
+  waves linked, pocket carves, big turns, air, perfect pumps, stall
+  saves and top-speed tiers, style combo multiplier to x2.6, banked
+  into a persistent currency. Speed/glide/turn upgrade tracks (5 levels,
+  150–1400 pts) each carry a physical tradeoff. Lifetime stats and run
+  summary in the menu/crash card.
+- Planned next (tracked separately): island discovery, rider model, new
+  areas including a storm island, motor/parawing, ghost/leaderboards,
+  polish.

@@ -139,7 +139,7 @@
   @media (max-width:560px){
     #speed{font-size:27px}
     #stats{gap:11px;padding:7px 11px}
-    #stats .stat:last-child{display:none} /* distance: crash card still shows it */
+    #distStat{display:none} /* distance: crash card still shows it; score stays */
     .stat b{font-size:15px}
     #foilTag{font-size:12px;padding:6px 9px;gap:7px}
     #sysBtns{gap:5px}
@@ -211,4 +211,42 @@
     /* mast gauge must not cover the camera segmented control */
     #mastGauge{top:auto;bottom:104px;transform:none}
     #mastTrack{height:86px}
+  }
+  /* ---------- scoring / upgrades / stats ---------- */
+  #scoreStat b{color:#ffd23f}
+  #shopLabel #pointsBal{color:#ffd23f;letter-spacing:0}
+  #shopRow{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .shopCard{padding:10px;border-radius:14px;background:rgba(255,255,255,.08);
+    border:2px solid rgba(255,255,255,.18);display:flex;flex-direction:column;gap:5px}
+  .shopCard b{font-size:14.5px}
+  .pips{display:flex;gap:4px}
+  .pips i{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.2)}
+  .pips i.on{background:#ffd23f}
+  .shopGain{font-size:11px;line-height:1.3;opacity:.92}
+  .shopTrade{font-size:11px;line-height:1.3;color:#fca5a5}
+  .buyBtn{margin-top:auto;padding:9px 6px;font-size:12.5px;font-weight:900;border:none;
+    border-radius:10px;background:linear-gradient(135deg,#f59e0b,#f97316);color:#fff}
+  .buyBtn:disabled{background:rgba(255,255,255,.14);color:rgba(255,255,255,.55);cursor:default}
+  .shopNote{font-size:11.5px;line-height:1.4;opacity:.85;margin:8px 0 0}
+  #statsBox{margin-top:10px;font-size:12.5px}
+  #statsBox summary{cursor:pointer;font-weight:800;color:#ffd23f;padding:6px 0;min-height:32px}
+  #statsGrid{display:grid;grid-template-columns:1fr 1fr;gap:2px 18px;margin-top:4px}
+  .statRow{display:flex;justify-content:space-between;gap:10px;padding:3px 0;
+    border-bottom:1px solid rgba(255,255,255,.1)}
+  .statRow span{opacity:.85}.statRow b{font-variant-numeric:tabular-nums}
+  #runScore{font-size:17px;font-weight:800;margin:6px 0 2px}
+  #runScore b{font-size:34px;color:#ffd23f;font-variant-numeric:tabular-nums}
+  #runScore .bestTag{color:#a3e635;font-size:13px}
+  #runScore .bankLine{display:block;font-size:12.5px;opacity:.85;font-weight:700;margin-top:1px}
+  #scoreBreakdown,#runCounts{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin:7px 0 0}
+  #scoreBreakdown span,#runCounts span{font-size:11.5px;font-weight:800;padding:4px 9px;
+    border-radius:999px;background:rgba(255,255,255,.1)}
+  #runCounts span{color:#bae6fd}
+  @media (max-width:560px){
+    #shopRow{grid-template-columns:1fr}
+    .shopCard{flex-direction:row;flex-wrap:wrap;align-items:center}
+    .shopCard b{flex:1}.pips{flex:1}
+    .shopGain,.shopTrade{flex-basis:100%}
+    .buyBtn{flex-basis:100%}
+    #statsGrid{grid-template-columns:1fr}
   }

@@ -19,7 +19,8 @@
   <div id="stats" class="plate">
     <div id="speedWrap"><span id="speed">0.0</span><span id="speedUnit">kn</span></div>
     <div class="stat"><b id="timeVal">0:00</b><span>on foil</span></div>
-    <div class="stat"><b id="distVal">0 m</b><span>distance</span></div>
+    <div class="stat" id="distStat"><b id="distVal">0 m</b><span>distance</span></div>
+    <div class="stat" id="scoreStat"><b id="scoreVal">0</b><span id="comboVal">points</span></div>
   </div>
   <div id="homeTag" class="plate hidden"><span id="homeArrow">⬆</span><span id="homeDist">Island</span></div>
   <div id="hudRight">
@@ -84,6 +85,10 @@
     </div>
     <button id="goBtn">▶&nbsp; Start foiling</button>
     <div id="bestLine" class="hidden"></div>
+    <div class="groupLabel" id="shopLabel">Upgrades · <span id="pointsBal">0 pts</span></div>
+    <div id="shopRow"></div>
+    <p class="shopNote">Earn points for time, distance, wave links, pocket carves, big turns, air, perfect pumps and stall saves. Style chains build a combo multiplier.</p>
+    <details id="statsBox"><summary>Your stats</summary><div id="statsGrid"></div></details>
     <details id="howto"><summary>How to play</summary><div class="howtoBody"><b>Left thumb on the stick:</b> push sideways to carve (further = harder), up to climb, down to drop. <b>Drag the scene</b> with another finger to swivel / look around — let go and it eases back. <b>Camera top-right (or C):</b> Chase reads the wave best; Board sits low so board, mast and waterline stay in frame; Eyes is first-person — board tip below you, mast-height gauge at the right (green = sweet spot). Pause for Calm comfort if Eyes swims. Tap <b>PUMP</b> / Space in rhythm — the yellow ring shows the beat. 🕹️ top-right swaps the stick for ◀ ▶ ▲ ▼ buttons; A·D / W·S work too. Bright emerald faces carry you; the tag up top calls <b>On the face</b>, <b>Set</b>, <b>Big set</b> or <b>Lull</b>. Biggest, steepest waves are at the tall orange buoys in a set; the smaller orange buoys mark the reef shoulders, and a Big set lifts the whole ocean for ~20 s. Lift meter below the white tick = sinking.</div></details>
     <a id="backLink" href="../">← Foil Spots</a>
   </div>
@@ -94,6 +99,9 @@
     <h1 id="crashTitle">Off foil!</h1>
     <p id="crashReason"></p>
     <div id="crashBest" class="hidden"></div>
+    <div id="runScore"></div>
+    <div id="scoreBreakdown"></div>
+    <div id="runCounts"></div>
     <div id="crashStats">
       <div class="stat"><b id="cTime">0:00</b><span>on foil</span></div>
       <div class="stat"><b id="cDist">0 m</b><span>distance</span></div>
@@ -101,7 +109,7 @@
     </div>
     <div class="btnRow">
       <button class="primaryBtn" id="againBtn">↻&nbsp; Go again</button>
-      <button class="ghostBtn" id="changeBtn">Change foil</button>
+      <button class="ghostBtn" id="changeBtn">Upgrades</button>
     </div>
   </div>
 </div>

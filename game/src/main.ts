@@ -1,6 +1,6 @@
 import { audio, tone } from './audio';
 import { controlMode, input, pitchInput, rollInput, setControlMode } from './input';
-import { DEG, _slope, doPump, pumpPhase, stepCrashed, stepRiding } from './physics';
+import { DEG, _slope, crash, doPump, pumpPhase, stepCrashed, stepRiding } from './physics';
 import { speedK, updateCamera } from './render/camera';
 import { FAR_SNAP, OCEAN_SNAP, farOcean, farOceanMat, ocean, oceanUniforms } from './render/ocean';
 import { blobShadow, boardGroup, buildFoilVisual, poseRider, riderGroup } from './render/rider';
@@ -9,6 +9,7 @@ import { buoys, clouds, flagGroup } from './render/scenery';
 import { streaks, updateSpray, updateStreaks } from './render/spray';
 import { placePreview, startRun } from './run-control';
 import { REDUCED, S, clamp, foil } from './state';
+import { progress } from './progress';
 import { calmCam, cycleCam, setCamMode, setComfort } from './ui/camera-controls';
 import { updateHUD } from './ui/hud';
 import { WAVES, bombPulse, breakFactor, setEnvelope, waveHeight, waveSlope } from './waves';
@@ -201,7 +202,8 @@ requestAnimationFrame(animate);
       stamina:S.stamina,stallLevel:S.stallLevel,foilTime:S.foilTime,distance:S.distance,
       x:S.pos.x,y:S.pos.y,z:S.pos.z,pumpCount:S.pumpCount,carveLoad:S.carveLoad,
       clearanceVel:S.clearanceVel,fov:camera.fov,
-      env:S.env,slopeAlong:S.slopeAlong,swellDot:S.swellDot,linkCount:S.linkCount,
+      env:S.env,slopeAlong:S.slopeAlong,swellDot:S.swellDot,linkCount:S.linkCount,score:S.score.score,combo:S.score.combo,
+      pocketCarves:S.score.pocketCarves,bigTurns:S.score.bigTurns,jumps:S.score.jumps,
       setState:S.setState,stallSpeed:foil().stallSpeed,carvePeakSpeed:S.carvePeakSpeed,
       phaseSpeed:WAVES[0].c,vSwell:S.vSwell,boardRollDeg:boardGroup.rotation.z/DEG,
       onWave:S.onWave,faceSlope:S.faceSlope,shoalAmp:S.shoalAmp,
@@ -214,7 +216,8 @@ requestAnimationFrame(animate);
       pixelRatio:curPR,waterDetail:oceanUniforms.uDetail.value,frameMs:quality.ema,
       camX:camera.position.x,camY:camera.position.y,camZ:camera.position.z};
   },
-  start:startRun,pump:doPump,setControlMode:setControlMode,
+  start:startRun,pump:doPump,crash:crash,
+  progress:function(){return JSON.parse(JSON.stringify(progress));},setControlMode:setControlMode,
   setCamMode:setCamMode,cycleCam:cycleCam,setComfort:setComfort,
   waveHeight:function(x,z){return waveHeight(x,z,S.simTime);},
   setEnvelope:function(x,z){return setEnvelope(x,z,S.simTime);},

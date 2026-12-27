@@ -4,6 +4,8 @@ import { buildFoilVisual } from '../render/rider';
 import { placePreview, setPaused, startRun, toMenu } from '../run-control';
 import { S, foil } from '../state';
 import { prefs, savePrefs } from '../prefs';
+import { MAX_LEVEL, UPGRADE_INFO, buyUpgrade, foilWithUpgrades, progress, upgradeCost, type UpgradeId } from '../progress';
+import { comboMultiplier } from '../scoring';
 
 /* ============================== UI ============================== */
 export function fmtTime(s){
@@ -22,7 +24,8 @@ export function showFeedback(text,color){
   feedbackEl.classList.add('pop');
 }
 export const foilRow=document.getElementById('foilRow');
-FOILS.forEach(function(f,i){
+FOILS.forEach(function(base,i){
+  const f=foilWithUpgrades(i);
   const b=document.createElement('button');
   b.className='foilCard'+(i===S.foilIdx?' sel':'');
   b.setAttribute('aria-label','Choose '+f.name+' foil');
@@ -43,6 +46,88 @@ FOILS.forEach(function(f,i){
   });
   foilRow.appendChild(b);
 });
+
+/* ---------- progression: shop, stats, run summary ---------- */
+export function renderProgress(){
+  const bal=document.getElementById('pointsBal');
+  if(bal)bal.textContent=progress.points.toLocaleString()+' pts';
+  const row=document.getElementById('shopRow');
+  if(row){
+    row.innerHTML='';
+    (Object.keys(UPGRADE_INFO) as UpgradeId[]).forEach(function(id){
+      const info=UPGRADE_INFO[id],lv=progress.upgrades[id],cost=upgradeCost(id);
+      const card=document.createElement('div');card.className='shopCard';
+      const pips=Array.from({length:MAX_LEVEL},function(_,i){
+        return '<i class="'+(i<lv?'on':'')+'"></i>';}).join('');
+      card.innerHTML='<b>'+info.icon+' '+info.name+'</b>'+
+        '<span class="pips" aria-label="Level '+lv+' of '+MAX_LEVEL+'">'+pips+'</span>'+
+        '<span class="shopGain">'+info.gain+'</span>'+
+        '<span class="shopTrade">'+info.tradeoff+'</span>';
+      const btn=document.createElement('button');
+      btn.className='buyBtn';
+      if(cost===null){btn.textContent='Maxed';btn.disabled=true;}
+      else{
+        btn.textContent='Upgrade · '+cost+' pts';
+        btn.disabled=progress.points<cost;
+        btn.setAttribute('aria-label','Upgrade '+info.name+' to level '+(lv+1)+' for '+cost+' points');
+        btn.addEventListener('click',function(){
+          if(buyUpgrade(id)){initAudio();tone(784,0.14,0.08,'sine');tone(1175,0.18,0.07,'sine',0.08);
+            buildFoilVisual(foil());renderProgress();refreshFoilCards();
+            showFeedback(info.name+' level '+progress.upgrades[id]+'!','#ffd23f');}
+        });
+      }
+      card.appendChild(btn);row.appendChild(card);
+    });
+  }
+  const grid=document.getElementById('statsGrid');
+  if(grid){
+    const st=progress.stats;
+    const rows:[string,string][]=[
+      ['Runs',String(st.runs)],['Best score',Math.floor(st.bestScore).toLocaleString()],
+      ['Time on foil',fmtTime(st.foilTime)],['Distance',fmtDist(st.distance)],
+      ['Waves linked',String(st.links)],['Pocket carves',String(st.pocketCarves)],
+      ['Big turns',String(st.bigTurns)],['Jumps landed',String(st.jumps)],
+      ['Air time',st.airTime.toFixed(1)+' s'],['Perfect pumps',String(st.perfectPumps)],
+      ['Stall saves',String(st.stallSaves)],
+      ['Top speed',(st.topSpeed*1.944).toFixed(1)+' kn'],
+      ['Points earned',Math.floor(st.pointsEarned).toLocaleString()],
+      ['Points balance',progress.points.toLocaleString()]];
+    grid.innerHTML=rows.map(function(r){
+      return '<div class="statRow"><span>'+r[0]+'</span><b>'+r[1]+'</b></div>';}).join('');
+  }
+}
+export function refreshFoilCards(){
+  Array.prototype.forEach.call(foilRow.children,function(card,i){
+    const f=foilWithUpgrades(i);
+    const bars=card.querySelectorAll('.bar i');
+    ['turn','glide','speed'].forEach(function(k,j){
+      if(bars[j])bars[j].style.width=f.bars[k]+'%';});
+    const stall=card.querySelector('.barRow:last-child span:last-child');
+    if(stall)stall.textContent=(f.stallSpeed*1.944).toFixed(1)+' kn';
+  });
+}
+export function renderRunSummary(){
+  const rs=S.score,bank=S.lastBank;
+  const scoreEl=document.getElementById('runScore');
+  if(scoreEl)scoreEl.innerHTML='<b>'+Math.floor(rs.score).toLocaleString()+'</b> pts'+
+    (bank&&bank.isBestScore?' <span class="bestTag">★ best score</span>':'')+
+    '<span class="bankLine">Banked · balance '+progress.points.toLocaleString()+' pts</span>';
+  const bd=document.getElementById('scoreBreakdown');
+  if(bd)bd.innerHTML=
+    '<span>Time +'+Math.floor(rs.timePts)+'</span><span>Distance +'+Math.floor(rs.distPts)+'</span>'+
+    '<span>Style +'+Math.floor(rs.stylePts)+'</span><span>Speed +'+Math.floor(rs.speedPts)+'</span>'+
+    (rs.bestCombo>1?'<span>Best combo ×'+comboMultiplier(rs.bestCombo-1).toFixed(1)+'</span>':'');
+  const counts=document.getElementById('runCounts');
+  if(counts){
+    const items:[string,number][]=[['🌊 links',rs.links],['🌀 pocket carves',rs.pocketCarves],
+      ['↩️ big turns',rs.bigTurns],['🕊️ air',rs.jumps],['🎯 perfect pumps',rs.perfectPumps],
+      ['🛟 stall saves',rs.stallSaves]];
+    const shown=items.filter(function(x){return x[1]>0;});
+    counts.innerHTML=shown.length?shown.map(function(x){
+      return '<span>'+x[0]+' <b>'+x[1]+'</b></span>';}).join(''):'';
+  }
+  renderProgress();
+}
 export function selectStart(type){
   S.startType=type; savePrefs({startType:type});
   for(const t of ['dock','surf']){
@@ -87,3 +172,4 @@ export function syncBestLine(){
   el.classList.toggle('hidden',!(prefs.bestTime>0));
 }
 syncBestLine();
+renderProgress();

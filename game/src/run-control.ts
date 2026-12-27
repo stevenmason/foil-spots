@@ -5,7 +5,8 @@ import { buildFoilVisual } from './render/rider';
 import { DOCK } from './render/scenery';
 import { S, foil } from './state';
 import { snapshotCamBlend } from './ui/camera-controls';
-import { showFeedback } from './ui/menu';
+import { renderProgress, showFeedback } from './ui/menu';
+import { bankRun, createRunScore } from './scoring';
 import { setEnvelope, waveHeight, waveSlope } from './waves';
 
 /* ============================== RUN CONTROL ============================== */
@@ -21,7 +22,14 @@ export function placePreview(){
   }
   S.vel.set(0,0,0); S.camHeading=S.heading;
 }
+function bankCurrentRun(){
+  if(S.mode!=='riding')return;
+  const bank=bankRun(S.score,{foilTime:S.foilTime,distance:S.distance,topSpeed:S.topSpeed});
+  if(bank)S.lastBank=bank;
+}
 export function startRun(){
+  bankCurrentRun(); /* restart mid-run still pays out */
+  S.score=createRunScore();
   /* drop button focus: Space is pump/start, and a focused Go/Again button
      would also fire click on keyup, restarting the run just started */
   if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
@@ -76,6 +84,8 @@ export function startRun(){
   tone(523,0.16,0.10,'sine'); tone(784,0.22,0.10,'sine',0.11);
 }
 export function toMenu(){
+  bankCurrentRun();
+  renderProgress();
   S.mode='menu'; S.paused=false;
   S.camYawOff=0; S.camPitchOff=0; setCamDrag(null); joyReset();
   S.lookYaw=0; S.lookPitch=0; S.camBlendT=1;
