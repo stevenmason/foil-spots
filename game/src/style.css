@@ -770,3 +770,25 @@ button:disabled{cursor:default;filter:none}
   #menuOverlay{padding-top:12px}
   #menuOverlay .card{max-height:calc(100dvh - 24px)}
 }
+
+/* ---- full-screen setup/menu: no floating HUD over the menu ----
+   Controls/sound/camera live in Setup & settings (⚙️ in the header);
+   the riding HUD (stick/mute/pause/camera) is hidden in menu mode. */
+body[data-mode="menu"] #hud{display:none}
+#menuOverlay{padding:0;align-items:stretch;justify-content:stretch}
+#menuOverlay .card{width:100%;height:100dvh;max-height:none;border:0;border-radius:0;
+  background:var(--card-solid);padding:0 18px calc(env(safe-area-inset-bottom,0px) + 14px);
+  display:flex;flex-direction:column}
+#menuOverlay .tabPanel{flex:1 0 auto}
+#menuOverlay .card>*{max-width:640px;margin-left:auto;margin-right:auto}
+#menuOverlay #menuHead{top:0;max-width:none;width:auto;margin:0 -18px;border-radius:0;
+  padding:calc(env(safe-area-inset-top,0px) + 14px) max(18px,calc((100vw - 640px)/2)) 10px}
+#menuOverlay #menuFoot{bottom:0;max-width:none;width:auto;margin:var(--sp-3) -18px 0;
+  padding:10px max(18px,calc((100vw - 640px)/2)) calc(env(safe-area-inset-bottom,0px) + 14px)}
+#menuSettingsBtn{flex:none;width:44px;height:44px;padding:0;font-size:19px;
+  border-radius:var(--r-md);background:var(--soft);border:1px solid var(--line-soft)}
+@media (max-width:560px){
+  #menuOverlay .card{padding:0 14px calc(env(safe-area-inset-bottom,0px) + 10px)}
+  #menuOverlay #menuHead{margin:0 -14px;padding-left:14px;padding-right:14px}
+  #menuOverlay #menuFoot{margin-left:-14px;margin-right:-14px;padding-left:14px;padding-right:14px}
+}

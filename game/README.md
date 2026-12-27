@@ -1,6 +1,6 @@
-# Foil Game
+# Pocket Carve: Foil Paradise
 
-3D foiling game: real lift, drag and stall on moving Gerstner
+3D foiling game with real lift, drag and stall on moving Gerstner
 swell that arrives in sets with lulls, standing up steep over a reef break.
 Choose a surf / mid / glide foil, dock-start in the lagoon or drop in
 outside the reef peak, pump in rhythm, carve the pocket, link waves.

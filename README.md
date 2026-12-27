@@ -37,9 +37,9 @@ npm run build    # production build into dist/ (deploy anywhere static)
   direction/period, wind offshore↔onshore, tide preference) over the
   coast forecast series.
 
-## 3D foiling game (/game/)
+## Pocket Carve: Foil Paradise (/game/)
 
-`game/` is a separate Vite entry: a 3D foiling physics prototype
+`game/` is a separate Vite entry: Pocket Carve: Foil Paradise, a 3D foiling game
 (Three.js, Gerstner swell, lift/drag/stall, reef break) served at
 `/game/` and linked subtly from the home footer. It is a separate
 bundle — the main app never downloads it. See `game/README.md`.

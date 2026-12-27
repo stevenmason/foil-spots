@@ -145,15 +145,26 @@ export function setControlMode(m){
     ?'Joystick controls on — tap for carve buttons'
     :'Button controls on — tap for joystick');
   btn.textContent=stick?'🕹️':'◀▶';
+  /* Setup section mirrors the riding toggle */
+  for(const [id,on] of [['controlsJoystick',stick],['controlsButtons',!stick]] as const){
+    const b=document.getElementById(id);
+    if(b){b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');}
+  }
   input.rollBtn=0; input.pitchBtn=0; joyReset();
 }
-document.getElementById('stickBtn').addEventListener('click',function(){
+function toggleControlMode(){
   initAudio(); tone(660,0.08,0.06,'sine');
   setControlMode(controlMode==='joystick'?'buttons':'joystick');
   showFeedback(controlMode==='joystick'
     ?'Stick: sideways carve, up/down climb/drop'
     :'Buttons: hold ◀ ▶ to carve, ▲ ▼ pitch','#bae6fd');
-});
+}
+document.getElementById('stickBtn').addEventListener('click',toggleControlMode);
+for(const [id,mode] of [['controlsJoystick','joystick'],['controlsButtons','buttons']] as const){
+  document.getElementById(id)?.addEventListener('click',function(){
+    if(controlMode!==mode)toggleControlMode();
+  });
+}
 /* keyboard. Focus guard: form controls, summaries and buttons own
    their native keys — arrows must move a volume slider (not carve),
    Space must toggle a <summary> / press the focused button (not

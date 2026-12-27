@@ -441,11 +441,31 @@ export function syncMuteBtn(){
   b.textContent=audio.muted?'🔇':'🔊';
   b.setAttribute('aria-pressed',audio.muted?'true':'false');
   b.setAttribute('aria-label',audio.muted?'Sound off — tap to unmute':'Sound on — tap to mute');
+  /* Setup section mirrors the riding mute toggle */
+  for(const [id,on] of [['soundOn',!audio.muted],['soundOff',audio.muted]] as const){
+    const seg=document.getElementById(id);
+    if(seg){seg.classList.toggle('on',on);seg.setAttribute('aria-pressed',on?'true':'false');}
+  }
 }
-document.getElementById('muteBtn').addEventListener('click',function(){
-  initAudio(); audio.muted=!audio.muted; savePrefs({muted:audio.muted}); applyAudioSettings();
+function setMuted(muted:boolean){
+  initAudio(); audio.muted=muted; savePrefs({muted:audio.muted}); applyAudioSettings();
   syncMuteBtn();
   if(audio.windGain)audio.windGain.gain.value=0;
+}
+document.getElementById('muteBtn').addEventListener('click',function(){setMuted(!audio.muted);});
+document.getElementById('soundOn')?.addEventListener('click',function(){setMuted(false);});
+document.getElementById('soundOff')?.addEventListener('click',function(){setMuted(true);});
+/* ⚙️ in the menu header opens Setup & settings (More tab) — the
+   menu carries no floating HUD controls of its own */
+document.getElementById('menuSettingsBtn')?.addEventListener('click',function(){
+  initAudio(); tone(660,0.06,0.04,'sine');
+  showMenuTab('more');
+  const box=document.getElementById('settingsBox') as HTMLDetailsElement|null;
+  if(box){
+    box.open=true;
+    box.scrollIntoView({block:'start'});
+    box.querySelector('summary')?.focus({preventScroll:true});
+  }
 });
 syncMuteBtn();
 /** Local leaderboard (top 10 by score) + ghost toggle. */

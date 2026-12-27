@@ -28,7 +28,7 @@ jobs:
           cache: npm
       - run: npm ci
       # Tests cover the app and the game (game/tests). The build is a
-      # two-entry Vite build: Foil Spots at / and the 3D foiling game
+      # two-entry Vite build: Foil Spots at / and Pocket Carve: Foil Paradise
       # at /game/ as a separate bundle the main app never loads.
       - run: npm test
       - run: npm run lint
