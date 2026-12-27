@@ -1,11 +1,12 @@
 /* Persisted player preferences + best run (local only, no account).
    Every read/write is guarded: private mode / blocked storage must
    never break the game. */
+import { SUITS } from './suits';
 const KEY='foil-game:prefs-v1';
 export interface Prefs{foilIdx:number;startType:string;camMode:string;comfort:string;
-  controlMode:string;muted:boolean;bestTime:number;bestDist:number}
+  controlMode:string;muted:boolean;bestTime:number;bestDist:number;suitIdx:number}
 export const DEFAULT_PREFS:Prefs={foilIdx:1,startType:'dock',camMode:'chase',
-  comfort:'dynamic',controlMode:'joystick',muted:false,bestTime:0,bestDist:0};
+  comfort:'dynamic',controlMode:'joystick',muted:false,bestTime:0,bestDist:0,suitIdx:0};
 export function parsePrefs(raw:string|null):Prefs{
   const out={...DEFAULT_PREFS};
   if(!raw)return out;
@@ -19,6 +20,7 @@ export function parsePrefs(raw:string|null):Prefs{
     if(typeof v.muted==='boolean')out.muted=v.muted;
     if(Number.isFinite(v.bestTime)&&v.bestTime>0)out.bestTime=v.bestTime;
     if(Number.isFinite(v.bestDist)&&v.bestDist>0)out.bestDist=v.bestDist;
+    if(Number.isInteger(v.suitIdx)&&v.suitIdx>=0&&v.suitIdx<SUITS.length)out.suitIdx=v.suitIdx;
   }catch{/* corrupt prefs: defaults */}
   return out;
 }

@@ -1,6 +1,7 @@
 import { audio, initAudio, tone } from '../audio';
 import { FOILS } from '../config';
-import { buildFoilVisual } from '../render/rider';
+import { buildFoilVisual, setSuit } from '../render/rider';
+import { SUITS, suitCss } from '../suits';
 import { placePreview, setPaused, startRun, toMenu } from '../run-control';
 import { S, foil } from '../state';
 import { prefs, savePrefs } from '../prefs';
@@ -47,6 +48,33 @@ FOILS.forEach(function(base,i){
   });
   foilRow.appendChild(b);
 });
+
+/* ---------- wetsuit colour picker (persisted, preview is live) ---------- */
+export const suitRow=document.getElementById('suitRow');
+export function renderSuitRow(){
+  const nameEl=document.getElementById('suitName');
+  if(nameEl)nameEl.textContent=SUITS[S.suitIdx].name;
+  if(!suitRow)return;
+  Array.prototype.forEach.call(suitRow.children,function(c,j){
+    c.classList.toggle('sel',j===S.suitIdx);
+    c.setAttribute('aria-pressed',j===S.suitIdx?'true':'false');
+  });
+}
+SUITS.forEach(function(suit,i){
+  const b=document.createElement('button');
+  b.className='suitBtn'+(i===S.suitIdx?' sel':'');
+  b.style.background='linear-gradient(135deg,'+suitCss(suit.suit)+' 55%,'+
+    suitCss(suit.accent)+' 55%)';
+  b.title=suit.name;
+  b.setAttribute('aria-label','Wetsuit: '+suit.name);
+  b.setAttribute('aria-pressed',i===S.suitIdx?'true':'false');
+  b.addEventListener('click',function(){
+    S.suitIdx=i; savePrefs({suitIdx:i}); setSuit(i); renderSuitRow();
+    initAudio(); tone(720,0.07,0.05,'sine');
+  });
+  suitRow.appendChild(b);
+});
+renderSuitRow();
 
 /* ---------- progression: shop, stats, run summary ---------- */
 export function renderProgress(){

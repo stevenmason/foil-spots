@@ -63,15 +63,15 @@ export function updateCamera(dt){
     const eh=S.heading-S.lookYaw;
     const efx=Math.sin(S.heading),efz=Math.cos(S.heading);
     const erx=-efz,erz=efx;
-    const eyeY=1.80-S.crouch*0.17+S.dipY*0.5;
+    const eyeY=1.84-S.crouch*0.18+S.dipY*0.5;
     const vib=calm?0:sk*sk*0.006*Math.sin(S.simTime*63);
     camera.position.set(
-      S.pos.x-efx*0.60+erx*(-S.roll*0.004),
+      S.pos.x-efx*0.48+erx*(-S.roll*0.004),
       S.pos.y+eyeY+vib,
-      S.pos.z-efz*0.60+erz*(-S.roll*0.004));
+      S.pos.z-efz*0.48+erz*(-S.roll*0.004));
     const eyeWater=waveHeight(camera.position.x,camera.position.z,S.simTime);
     if(camera.position.y<eyeWater+0.45)camera.position.y=eyeWater+0.45;
-    const elev=-0.42+S.pitch*DEG*(calm?0.16:0.30)+S.lookPitch;
+    const elev=-0.48+S.pitch*DEG*(calm?0.16:0.30)+S.lookPitch;
     _look.set(camera.position.x+Math.sin(eh)*Math.cos(elev)*10,
               camera.position.y+Math.sin(elev)*10,
               camera.position.z+Math.cos(eh)*Math.cos(elev)*10);

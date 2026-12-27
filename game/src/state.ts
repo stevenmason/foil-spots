@@ -8,6 +8,7 @@ import { prefs } from './prefs';
 export const REDUCED=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const S: any = {
   mode:'menu', paused:false, foilIdx:prefs.foilIdx, startType:prefs.startType,
+  suitIdx:prefs.suitIdx,
   pos:new THREE.Vector3(DOCK.x,DOCK.deckY+0.12,DOCK.z1+1.6),
   vel:new THREE.Vector3(), heading:0, camHeading:0,
   camYawOff:0, camPitchOff:0, camReturnDelay:0,

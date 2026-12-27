@@ -110,6 +110,10 @@
   .barRow span{width:34px;opacity:.8}
   .bar{flex:1;height:5px;border-radius:3px;background:rgba(255,255,255,.2);overflow:hidden}
   .bar i{display:block;height:100%;border-radius:3px}
+  #suitRow{display:flex;gap:8px}
+  .suitBtn{flex:1;height:44px;min-width:0;padding:0;border-radius:12px;border:2px solid rgba(255,255,255,.25);position:relative}
+  .suitBtn.sel{border-color:#ffd23f;box-shadow:0 0 0 2px rgba(255,210,63,.45),0 4px 14px rgba(0,0,0,.35)}
+  #suitName{color:#ffd23f;letter-spacing:0;text-transform:none;font-size:11px}
   #startRow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .startCard{padding:10px 12px;text-align:left;border-radius:14px;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.18)}
   .startCard.sel{border-color:#2dd4bf;background:rgba(45,212,191,.15)}

@@ -3,7 +3,7 @@ import { controlMode, input, pitchInput, rollInput, setControlMode } from './inp
 import { DEG, _slope, crash, doPump, pumpPhase, stepCrashed, stepRiding } from './physics';
 import { speedK, updateCamera } from './render/camera';
 import { FAR_SNAP, OCEAN_SNAP, farOcean, farOceanMat, ocean, oceanUniforms } from './render/ocean';
-import { blobShadow, boardGroup, buildFoilVisual, poseRider, riderGroup } from './render/rider';
+import { blobShadow, boardGroup, buildFoilVisual, currentSuitIdx, lastPose, poseRider, riderGroup } from './render/rider';
 import { camera, curPR, renderer, scene, setCurPR, sky, sun } from './render/scene';
 import { buoys, clouds, flagGroup, updateIslandVisibility } from './render/scenery';
 import { streaks, updateSpray, updateStreaks } from './render/spray';
@@ -27,7 +27,7 @@ renderer.domElement.addEventListener('webglcontextlost',function(e){
 });
 document.getElementById('foilName').textContent=foil().name;
 placePreview();
-poseRider(0.25,0,0,0);
+poseRider({mode:'menu',crouch:0.25,rollDeg:0,armSwing:0,pumpPhase:-1,air:0,stallLevel:0,crashT:0,t:0});
 
 let lastNow=performance.now(),accumulator=0;
 const STEP=1/120;
@@ -162,10 +162,13 @@ function animate(now){
     }else if(S.mode==='crashed'){
       crouch=0.75;
     }
-    /* lean sign: poseRider shifts hips/shoulders toward +X, which is the
-       rider's left (nose +Z) — negate so the body leans into the carve */
     S.crouch=crouch;
-    poseRider(crouch,-S.roll/50,armSwing,t);
+    /* air pose once the foil is fully out and the board is high */
+    const airK=S.mode==='riding'&&S.submersion<0.2
+      ?clamp((S.clearance-0.85)/0.45,0,1):0;
+    poseRider({mode:S.mode,crouch:crouch,rollDeg:S.roll,armSwing:armSwing,
+      pumpPhase:phase,air:airK,stallLevel:S.mode==='riding'?S.stallLevel:0,
+      crashT:S.mode==='crashed'?S.crashTimer:0,t:t,reducedMotion:REDUCED});
     /* blob shadow */
     const wy=waveHeight(S.pos.x,S.pos.z,t);
     blobShadow.position.set(S.pos.x,wy+0.07,S.pos.z);
@@ -218,9 +221,11 @@ requestAnimationFrame(animate);
       camX:camera.position.x,camY:camera.position.y,camZ:camera.position.z,
       discovered:progress.discovered.slice(),checkpoint:progress.checkpoint,
       compassId:S.compassId||null,compassDist:S.compassDist||null,
+      suitIdx:currentSuitIdx,
       discoveredThisRun:(S.discoveredThisRun||[]).slice()};
   },
   start:startRun,pump:doPump,crash:crash,
+  pose:function(){return lastPose?JSON.parse(JSON.stringify(lastPose)):null;},
   progress:function(){return JSON.parse(JSON.stringify(progress));},setControlMode:setControlMode,
   teleport:function(x,z,heading){S.pos.set(x,waveHeight(x,z,S.simTime)+0.78,z);
     if(heading!=null){S.heading=heading;S.camHeading=heading;}

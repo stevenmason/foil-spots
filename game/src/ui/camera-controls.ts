@@ -1,7 +1,7 @@
 import { initAudio, tone } from '../audio';
 import { setCamDrag } from '../input';
 import { blendFromPos, blendFromQuat } from '../render/camera';
-import { cap, capBrim, head, torso } from '../render/rider';
+import { setRiderEyesMode } from '../render/rider';
 import { camera } from '../render/scene';
 import { REDUCED, S } from '../state';
 import { showFeedback } from './menu';
@@ -37,9 +37,9 @@ export function setCamMode(mode:string,announce?:boolean){
     b.classList.toggle('on',on);
     b.setAttribute('aria-pressed',on?'true':'false');
   });
-  /* in Eyes the camera sits at the head — hide it or you are inside it */
-  const eyes=mode==='eyes';
-  head.visible=!eyes; cap.visible=!eyes; capBrim.visible=!eyes; torso.visible=!eyes;
+  /* in Eyes the camera sits at the head — hide the head, keep the
+     torso/arms/hands/legs/feet/board as body reference */
+  setRiderEyesMode(mode==='eyes');
   if(changed&&S.mode!=='menu')snapshotCamBlend();
   if(announce!==false&&changed)showFeedback(CAM_MSG[mode],'#bae6fd');
 }

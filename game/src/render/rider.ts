@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { scene } from './scene';
 import { mat } from './scenery';
+import { computePose, type Pose, type PoseInput, type Vec } from '../pose';
+import { suitByIdx } from '../suits';
+import { prefs } from '../prefs';
 
 /* ============================== RIDER ============================== */
 export const riderGroup=new THREE.Group();       /* position + heading */
@@ -56,62 +59,185 @@ export function buildFoilVisual(f){
   board.material.color.set(f.color);
 }
 
-/* stylised rider with procedural limbs */
-export const skinMat=mat(0xd99a68,0.65), suitMat=mat(0x0e7490,0.7), vestMat=mat(0xff5a4e,0.65);
-export function limb(r:number,material?:THREE.Material){
-  const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r*0.85,1,8),material);
-  m.castShadow=true; boardGroup.add(m); return m;
+/* ================= articulated rider =================
+   No external assets: tapered limb segments with joint spheres, an
+   elliptical torso in a vest, head with cap/sunglasses, hands and
+   booties — all posed from the pure IK maths in ../pose.ts. Segment
+   count is ~45 small meshes, phone-friendly, and every part is built
+   once; posing only moves transforms. */
+export const skinMat=mat(0xd99a68,0.6);
+export const suitMat=mat(0x0e7490,0.55);
+export const suitDarkMat=mat(0x083344,0.6);
+export const accentMat=mat(0xff5a4e,0.55);
+export const bootieMat=mat(0x1f2937,0.8);
+export const hairMat=mat(0x3b2a1e,0.85);
+export const shadeMat=mat(0x111827,0.35);
+export let currentSuitIdx=prefs.suitIdx;
+export function setSuit(idx:number){
+  const s=suitByIdx(idx);
+  currentSuitIdx=Math.max(0,Math.min(5,Math.floor(idx)||0));
+  suitMat.color.set(s.suit);
+  suitDarkMat.color.set(s.dark);
+  accentMat.color.set(s.accent);
+  return s;
 }
-export const _va=new THREE.Vector3(),_vb=new THREE.Vector3(),_vm=new THREE.Vector3(),_up=new THREE.Vector3(0,1,0);
-export function setLimb(mesh,ax,ay,az,bx,by,bz){
-  _va.set(ax,ay,az); _vb.set(bx,by,bz);
-  _vm.addVectors(_va,_vb).multiplyScalar(0.5);
-  mesh.position.copy(_vm);
+
+const _va=new THREE.Vector3(),_vb=new THREE.Vector3(),
+      _up=new THREE.Vector3(0,1,0),_m4=new THREE.Matrix4(),
+      _xa=new THREE.Vector3(),_ya=new THREE.Vector3(),_za=new THREE.Vector3();
+function setSegment(mesh:THREE.Mesh,a:Vec,b:Vec){
+  _va.set(a.x,a.y,a.z); _vb.set(b.x,b.y,b.z);
+  mesh.position.addVectors(_va,_vb).multiplyScalar(0.5);
   const len=_va.distanceTo(_vb);
-  mesh.scale.set(1,len,1);
+  mesh.scale.set(1,Math.max(len,0.001),1);
   _vb.sub(_va).normalize();
   mesh.quaternion.setFromUnitVectors(_up,_vb);
 }
-export const thighL=limb(0.085,suitMat),thighR=limb(0.085,suitMat),
-    shinL=limb(0.065,skinMat),shinR=limb(0.065,skinMat),
-    armUL=limb(0.055,skinMat),armUR=limb(0.055,skinMat),
-    armFL=limb(0.045,skinMat),armFR=limb(0.045,skinMat),
-    torso=limb(0.16,vestMat);
-export const head=new THREE.Mesh(new THREE.SphereGeometry(0.145,14,12),skinMat);
-head.castShadow=true; boardGroup.add(head);
-export const cap=new THREE.Mesh(new THREE.SphereGeometry(0.155,14,8,0,Math.PI*2,0,Math.PI*0.52),mat(0xffd23f,0.6));
-boardGroup.add(cap);
-export const capBrim=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.17,0.025,12),mat(0xffd23f,0.6));
-boardGroup.add(capBrim);
-export const footL=new THREE.Mesh(new THREE.BoxGeometry(0.11,0.05,0.27),skinMat);
-footL.position.set(-0.13,0.1,0.28); boardGroup.add(footL);
-export const footR=new THREE.Mesh(new THREE.BoxGeometry(0.11,0.05,0.27),skinMat);
-footR.position.set(0.13,0.1,-0.42); boardGroup.add(footR);
-
-/* pose: crouch 0..1 (pump), lean = roll lean, armSwing */
-export function poseRider(crouch,lean,armSwing,t){
-  const hipY=0.98-crouch*0.30, hipZ=-0.05-crouch*0.06, hipX=lean*0.10;
-  const shoY=hipY+0.58, shoZ=hipZ+0.10+Math.sin(t*1.7)*0.012, shoX=hipX+lean*0.14;
-  /* legs: front foot z .28, back foot z -.42, knees forward */
-  const kneeFY=0.52-crouch*0.16, kneeFZ=0.42+crouch*0.10;
-  const kneeBY=0.50-crouch*0.18, kneeBZ=-0.16+crouch*0.12;
-  setLimb(thighL,hipX-0.11,hipY,hipZ+0.05,-0.15,kneeFY,kneeFZ);
-  setLimb(shinL,-0.15,kneeFY,kneeFZ,-0.13,0.13,0.28);
-  setLimb(thighR,hipX+0.11,hipY,hipZ-0.05,0.16,kneeBY,kneeBZ);
-  setLimb(shinR,0.16,kneeBY,kneeBZ,0.13,0.13,-0.42);
-  setLimb(torso,hipX,hipY,hipZ,shoX,shoY,shoZ);
-  /* arms out for balance, swinging with pump */
-  const sw=armSwing*0.35;
-  const handLY=shoY-0.44+sw, handLZ=shoZ+0.18+sw*0.6;
-  const handRY=shoY-0.44-sw, handRZ=shoZ-0.22-sw*0.6;
-  setLimb(armUL,shoX-0.17,shoY-0.03,shoZ,shoX-0.48,shoY-0.24+sw*0.7,shoZ+0.06);
-  setLimb(armFL,shoX-0.48,shoY-0.24+sw*0.7,shoZ+0.06,shoX-0.56,handLY,handLZ);
-  setLimb(armUR,shoX+0.17,shoY-0.03,shoZ,shoX+0.48,shoY-0.24-sw*0.7,shoZ-0.06);
-  setLimb(armFR,shoX+0.48,shoY-0.24-sw*0.7,shoZ-0.06,shoX+0.56,handRY,handRZ);
-  head.position.set(shoX,shoY+0.24,shoZ+0.03);
-  cap.position.copy(head.position); cap.position.y+=0.015;
-  capBrim.position.set(shoX,shoY+0.30,shoZ+0.14);
+/* tapered segment: radius at the a (proximal) end -> radius at b */
+function segment(rA:number,rB:number,material:THREE.Material){
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(rB,rA,1,10),material);
+  m.castShadow=true; boardGroup.add(m); return m;
 }
+function joint(r:number,material:THREE.Material,sx=1,sy=1,sz=1){
+  const m=new THREE.Mesh(new THREE.SphereGeometry(r,12,10),material);
+  m.scale.set(sx,sy,sz); m.castShadow=true; boardGroup.add(m); return m;
+}
+function place(mesh:THREE.Object3D,p:Vec){mesh.position.set(p.x,p.y,p.z);}
+
+const thighLead=segment(0.088,0.066,suitMat), thighTrail=segment(0.088,0.066,suitMat);
+const shinLead=segment(0.062,0.044,suitMat), shinTrail=segment(0.062,0.044,suitMat);
+const upperArmLead=segment(0.060,0.048,suitMat), upperArmTrail=segment(0.060,0.048,suitMat);
+const forearmLead=segment(0.046,0.036,suitMat), forearmTrail=segment(0.046,0.036,suitMat);
+const kneeLeadJ=joint(0.066,suitDarkMat), kneeTrailJ=joint(0.066,suitDarkMat);
+const elbowLeadJ=joint(0.048,suitMat), elbowTrailJ=joint(0.048,suitMat);
+const shoulderLeadJ=joint(0.075,suitMat,1,1.1,1), shoulderTrailJ=joint(0.075,suitMat,1,1.1,1);
+const hipLeadJ=joint(0.085,suitMat), hipTrailJ=joint(0.085,suitMat);
+const neckSeg=segment(0.045,0.05,skinMat);
+
+/* torso group: local +Y along the spine, +Z is chest facing.
+   Pelvis, abdomen, elliptical vest chest, zip, belt, shoulder bar. */
+export const torsoGroup=new THREE.Group(); boardGroup.add(torsoGroup);
+function torsoPart(geo:THREE.BufferGeometry,material:THREE.Material,
+                   x:number,y:number,z:number,sx=1,sy=1,sz=1){
+  const m=new THREE.Mesh(geo,material);
+  m.position.set(x,y,z); m.scale.set(sx,sy,sz); m.castShadow=true;
+  torsoGroup.add(m); return m;
+}
+torsoPart(new THREE.SphereGeometry(0.155,14,11),suitMat,0,0.03,0,1.18,0.82,0.88);      /* pelvis */
+torsoPart(new THREE.CylinderGeometry(0.145,0.13,0.07,12),accentMat,0,0.13,0,1.15,1,0.85); /* belt */
+torsoPart(new THREE.CylinderGeometry(0.15,0.132,0.24,12),suitDarkMat,0,0.26,0,1.18,1,0.82); /* abdomen */
+torsoPart(new THREE.SphereGeometry(0.165,16,12),accentMat,0,0.43,0.005,1.28,1.12,0.86);  /* vest chest */
+torsoPart(new THREE.BoxGeometry(0.035,0.30,0.02),suitDarkMat,0,0.42,0.145);               /* zip */
+torsoPart(new THREE.BoxGeometry(0.30,0.055,0.10),accentMat,0,0.545,0);                    /* shoulder bar */
+torsoPart(new THREE.SphereGeometry(0.13,12,10),accentMat,0,0.30,-0.055,1.3,1.25,0.75);    /* vest back */
+
+/* head group: local +Z is where the rider looks */
+export const headGroup=new THREE.Group(); headGroup.rotation.order='YXZ';
+boardGroup.add(headGroup);
+function headPart(geo:THREE.BufferGeometry,material:THREE.Material,
+                  x:number,y:number,z:number,sx=1,sy=1,sz=1){
+  const m=new THREE.Mesh(geo,material);
+  m.position.set(x,y,z); m.scale.set(sx,sy,sz); m.castShadow=true;
+  headGroup.add(m); return m;
+}
+headPart(new THREE.SphereGeometry(0.115,16,13),skinMat,0,0,0,0.92,1.08,0.98);        /* skull */
+headPart(new THREE.SphereGeometry(0.085,12,10),skinMat,0,-0.075,0.035,0.9,0.8,0.9);  /* jaw */
+headPart(new THREE.SphereGeometry(0.028,8,7),skinMat,0,-0.02,0.115,0.8,1.1,1);       /* nose */
+headPart(new THREE.SphereGeometry(0.032,8,7),skinMat,-0.105,-0.01,0,0.45,1,0.7);     /* ears */
+headPart(new THREE.SphereGeometry(0.032,8,7),skinMat,0.105,-0.01,0,0.45,1,0.7);
+headPart(new THREE.SphereGeometry(0.118,14,10),hairMat,0,0.025,-0.028,0.96,1.02,0.96); /* hair */
+export const capGroup=new THREE.Group(); headGroup.add(capGroup);
+const capDome=new THREE.Mesh(
+  new THREE.SphereGeometry(0.126,16,9,0,Math.PI*2,0,Math.PI*0.52),accentMat);
+capDome.position.y=0.028; capDome.castShadow=true; capGroup.add(capDome);
+const capBrimMesh=new THREE.Mesh(new THREE.CylinderGeometry(0.105,0.115,0.018,14),accentMat);
+capBrimMesh.position.set(0,0.055,0.135); capBrimMesh.scale.set(1,1,1.25);
+capBrimMesh.castShadow=true; capGroup.add(capBrimMesh);
+headPart(new THREE.BoxGeometry(0.17,0.045,0.03),shadeMat,0,0.015,0.105);             /* sunglasses */
+headPart(new THREE.BoxGeometry(0.20,0.018,0.02),shadeMat,0,0.03,0.02);               /* strap */
+
+/* hands: palm + fingers + thumb, oriented along the forearm */
+function makeHand(side:1|-1){
+  const g=new THREE.Group();
+  const palm=new THREE.Mesh(new THREE.SphereGeometry(0.048,10,8),skinMat);
+  palm.scale.set(0.85,0.55,1.25); palm.castShadow=true; g.add(palm);
+  const fingers=new THREE.Mesh(new THREE.BoxGeometry(0.062,0.026,0.085),skinMat);
+  fingers.position.set(0,-0.004,0.085); fingers.castShadow=true; g.add(fingers);
+  const thumb=new THREE.Mesh(new THREE.SphereGeometry(0.02,8,6),skinMat);
+  thumb.position.set(side*0.045,0,0.035); thumb.scale.set(0.8,0.7,1.6); g.add(thumb);
+  boardGroup.add(g); return g;
+}
+const handLead=makeHand(1), handTrail=makeHand(-1);
+function poseHand(g:THREE.Group,elbow:Vec,wrist:Vec){
+  place(g,wrist);
+  _va.set(wrist.x-elbow.x,wrist.y-elbow.y,wrist.z-elbow.z).normalize();
+  g.quaternion.setFromUnitVectors(_za.set(0,0,1),_va);
+}
+
+/* booties: sole, upper, toe, ankle cuff; local +Z is toe direction */
+function makeFoot(){
+  const g=new THREE.Group();
+  const sole=new THREE.Mesh(new THREE.BoxGeometry(0.105,0.032,0.27),bootieMat);
+  sole.position.set(0,-0.115,0.035); sole.castShadow=true; g.add(sole);
+  const upper=new THREE.Mesh(new THREE.SphereGeometry(0.062,11,9),bootieMat);
+  upper.position.set(0,-0.085,0.02); upper.scale.set(0.88,0.72,2.0);
+  upper.castShadow=true; g.add(upper);
+  const toe=new THREE.Mesh(new THREE.SphereGeometry(0.052,10,8),accentMat);
+  toe.position.set(0,-0.095,0.145); toe.scale.set(0.95,0.7,1); g.add(toe);
+  const cuff=new THREE.Mesh(new THREE.CylinderGeometry(0.052,0.058,0.11,10),suitDarkMat);
+  cuff.position.set(0,-0.01,-0.03); cuff.castShadow=true; g.add(cuff);
+  boardGroup.add(g); return g;
+}
+const footLead=makeFoot(), footTrail=makeFoot();
+
+export let lastPose:Pose|null=null;
+export function poseRider(inp:PoseInput){
+  const p=computePose(inp);
+  lastPose=p;
+  setSegment(thighLead,p.hipLead,p.kneeLead);
+  setSegment(shinLead,p.kneeLead,p.ankleLead);
+  setSegment(thighTrail,p.hipTrail,p.kneeTrail);
+  setSegment(shinTrail,p.kneeTrail,p.ankleTrail);
+  setSegment(upperArmLead,p.shoulderLead,p.elbowLead);
+  setSegment(forearmLead,p.elbowLead,p.wristLead);
+  setSegment(upperArmTrail,p.shoulderTrail,p.elbowTrail);
+  setSegment(forearmTrail,p.elbowTrail,p.wristTrail);
+  setSegment(neckSeg,p.shoulderC,p.head);
+  place(kneeLeadJ,p.kneeLead); place(kneeTrailJ,p.kneeTrail);
+  place(elbowLeadJ,p.elbowLead); place(elbowTrailJ,p.elbowTrail);
+  place(shoulderLeadJ,p.shoulderLead); place(shoulderTrailJ,p.shoulderTrail);
+  place(hipLeadJ,p.hipLead); place(hipTrailJ,p.hipTrail);
+  poseHand(handLead,p.elbowLead,p.wristLead);
+  poseHand(handTrail,p.elbowTrail,p.wristTrail);
+  place(footLead,p.ankleLead); footLead.rotation.set(0,p.footYawLead,0);
+  place(footTrail,p.ankleTrail); footTrail.rotation.set(0,p.footYawTrail,0);
+  /* torso basis: X shoulder axis, Y spine, Z chest facing */
+  _ya.set(p.spineDir.x,p.spineDir.y,p.spineDir.z);
+  _xa.set(p.shoulderAxis.x,p.shoulderAxis.y,p.shoulderAxis.z);
+  _xa.addScaledVector(_ya,-_xa.dot(_ya)).normalize();
+  _za.crossVectors(_xa,_ya).normalize();
+  _m4.makeBasis(_xa,_ya,_za);
+  torsoGroup.quaternion.setFromRotationMatrix(_m4);
+  place(torsoGroup,p.hipC);
+  torsoGroup.scale.set(1,Math.max(0.7,p.spineLen/0.55),1);
+  place(headGroup,p.head);
+  headGroup.rotation.y=p.headYaw;
+  headGroup.rotation.x=p.headPitch;
+  headGroup.rotation.z=-Math.sin(inp.rollDeg*Math.PI/180)*0.18;
+  /* crash: the cap comes off and tumbles back */
+  capGroup.position.set(0,p.capFly*0.35,-p.capFly*0.55);
+  capGroup.rotation.x=-p.capFly*2.4;
+  capGroup.rotation.z=p.capFly*1.2;
+}
+/** Eyes camera sits just behind/above the head: hide the head so it
+ *  never clips, keep the torso in the bottom of frame connecting the
+ *  arms and legs (hiding it left floating limbs), with hands, feet
+ *  and board tip as body reference. */
+export function setRiderEyesMode(eyes:boolean){
+  headGroup.visible=!eyes;
+  neckSeg.visible=!eyes; /* no headless neck stump in first person */
+}
+setSuit(currentSuitIdx);
 
 /* blob shadow on water */
 export const blobShadow=new THREE.Mesh(new THREE.CircleGeometry(0.78,24).rotateX(-Math.PI/2),

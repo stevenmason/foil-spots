@@ -49,6 +49,8 @@ npm run preview  # serve the production build
 | `game/src/input.ts` | Joystick, hold buttons, camera swivel, keyboard |
 | `game/src/run-control.ts` | Start/menu/pause flow |
 | `game/src/audio.ts` | Synthesised wind/pump/splash audio |
+| `game/src/pose.ts` | Procedural rider pose maths (two-bone IK, pure) |
+| `game/src/suits.ts` | Wetsuit colourways |
 | `game/src/render/` | Scene, ocean shader, scenery, rider, spray, camera |
 | `game/src/ui/` | Menu, HUD, camera controls |
 | `game/src/main.ts` | Game loop, adaptive quality, debug handle (`window.__foil`) |
@@ -65,6 +67,12 @@ npm run preview  # serve the production build
   into a persistent currency. Speed/glide/turn upgrade tracks (5 levels,
   150–1400 pts) each carry a physical tradeoff. Lifetime stats and run
   summary in the menu/crash card.
-- Planned next (tracked separately): island discovery, rider model, new
-  areas including a storm island, motor/parawing, ghost/leaderboards,
-  polish.
+- Rider (task 3, 27 Dec 2026): articulated procedural model (no external
+  assets) — tapered limbs with joint spheres, elliptical vest torso,
+  head with cap/sunglasses, hands and booties, posed by two-bone IK in
+  `pose.ts` so limb lengths never stretch. Poses for pump dip/drive,
+  carving (lean + inside-hand reach), air, stall shudder/windmill,
+  menu idle and crash flail (cap comes off). Six wetsuit colourways in
+  the menu, persisted; Eyes camera hides only the head.
+- Planned next (tracked separately): new areas including a storm
+  island, motor/parawing, ghost/leaderboards, polish.

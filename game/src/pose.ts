@@ -1,0 +1,181 @@
+/* Procedural rider pose — pure maths, no Three.js, unit tested.
+   Board-local space: nose is +Z, up is +Y, rider's right rail is -X
+   (so +X is the left rail). The rider stands in a surf stance: lead
+   foot forward, chest turned part-way toward the right rail, head
+   looking up the board. Joint positions come from two-bone IK, so limb
+   lengths stay anatomically constant in every pose — pumping, carving,
+   air, stall and crash only move the targets, never stretch the body. */
+
+export interface Vec{x:number;y:number;z:number}
+export function vec(x=0,y=0,z=0):Vec{return {x,y,z};}
+function add(a:Vec,b:Vec):Vec{return vec(a.x+b.x,a.y+b.y,a.z+b.z);}
+function sub(a:Vec,b:Vec):Vec{return vec(a.x-b.x,a.y-b.y,a.z-b.z);}
+function scale(a:Vec,s:number):Vec{return vec(a.x*s,a.y*s,a.z*s);}
+function dot(a:Vec,b:Vec):number{return a.x*b.x+a.y*b.y+a.z*b.z;}
+function cross(a:Vec,b:Vec):Vec{
+  return vec(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);
+}
+function len(a:Vec):number{return Math.hypot(a.x,a.y,a.z);}
+function norm(a:Vec):Vec{const l=len(a)||1;return scale(a,1/l);}
+function clamp(v:number,a:number,b:number):number{return v<a?a:(v>b?b:v);}
+
+/* Human proportions (m) for a ~1.78 m rider. */
+export const PROPORTIONS={
+  thigh:0.44, shin:0.44, upperArm:0.30, forearm:0.27,
+  hipHalfWidth:0.105, shoulderHalfWidth:0.21,
+  spine:0.55, neck:0.10, headCentre:0.16, headRadius:0.115,
+  hipHeight:0.93, ankleHeight:0.14,
+};
+
+/** Middle joint of a two-bone chain a->joint->b with bone lengths
+ *  l1/l2, bent toward poleDir. Distance is clamped inside reach so the
+ *  joint is always well defined. */
+export function twoBoneIK(a:Vec,b:Vec,l1:number,l2:number,poleDir:Vec):Vec{
+  const ab=sub(b,a);
+  const d=clamp(len(ab),Math.abs(l1-l2)+0.01,l1+l2-0.005);
+  const dir=norm(ab);
+  const along=(l1*l1-l2*l2+d*d)/(2*d);
+  const h=Math.sqrt(Math.max(0,l1*l1-along*along));
+  /* pole direction with the along-chain component removed */
+  let pole=sub(poleDir,scale(dir,dot(poleDir,dir)));
+  if(len(pole)<1e-4)pole=cross(dir,vec(0,0,1));
+  pole=norm(pole);
+  return add(add(a,scale(dir,along)),scale(pole,h));
+}
+
+export interface PoseInput{
+  mode:string;            /* 'menu' | 'riding' | 'crashed' */
+  crouch:number;          /* 0 tall … 1 deep pump crouch */
+  rollDeg:number;         /* board bank; + = turning right (inside = -X) */
+  armSwing:number;        /* -1 dip … +1 drive, synced to the pump */
+  pumpPhase:number;       /* -1 idle, 0..1 through a pump stroke */
+  air:number;             /* 0 on water … 1 fully airborne */
+  stallLevel:number;      /* 0, 1 warning, 2 about to stall */
+  crashT:number;          /* seconds since crash (mode 'crashed') */
+  t:number;               /* sim time, for idle/shudder motion */
+  reducedMotion?:boolean;
+}
+export interface Pose{
+  hipC:Vec; hipLead:Vec; hipTrail:Vec;
+  kneeLead:Vec; kneeTrail:Vec; ankleLead:Vec; ankleTrail:Vec;
+  shoulderC:Vec; shoulderLead:Vec; shoulderTrail:Vec;
+  elbowLead:Vec; elbowTrail:Vec; wristLead:Vec; wristTrail:Vec;
+  neck:Vec; head:Vec; headYaw:number; headPitch:number;
+  hipAxis:Vec; shoulderAxis:Vec; facing:Vec; spineDir:Vec; spineLen:number;
+  footYawLead:number; footYawTrail:number; capFly:number; crashK:number;
+}
+
+/* shoulder/hip axis for a chest turned `yaw` from facing the nose toward
+   the right rail (-X); facing is the matching chest direction. */
+function axisFor(yaw:number):Vec{return vec(Math.cos(yaw),0,Math.sin(yaw));}
+function facingFor(yaw:number):Vec{return vec(-Math.sin(yaw),0,Math.cos(yaw));}
+
+export function computePose(inp:PoseInput):Pose{
+  const P=PROPORTIONS;
+  const menu=inp.mode==='menu';
+  const crashK=inp.mode==='crashed'?clamp(inp.crashT/0.9,0,1):0;
+  const air=clamp(inp.air,0,1);
+  const stall=clamp(inp.stallLevel,0,2);
+  const rollRad=inp.rollDeg*Math.PI/180;
+  /* inside of the carve: turning right (roll>0) leans toward -X */
+  const insideX=-Math.sin(rollRad);
+  let crouch=clamp(inp.crouch,0,1)+air*0.14+stall*0.07;
+  if(menu)crouch=Math.min(crouch,0.35);
+  crouch=clamp(crouch,0,1);
+  const t=inp.t;
+  const shudder=(stall>0&&!inp.reducedMotion)
+    ?Math.sin(t*(stall===2?47:31))*(stall===2?0.014:0.008):0;
+  const breathe=menu?Math.sin(t*1.6)*0.008:0;
+  const sway=menu?Math.sin(t*0.7)*0.02:0;
+
+  /* --- pelvis --- */
+  const hipC=vec(
+    insideX*0.14+sway+shudder+crashK*0.55,
+    P.hipHeight-crouch*0.33+air*0.02+breathe-crashK*0.48,
+    -0.02-crouch*0.09+air*0.03-crashK*0.38);
+  const hipYaw=0.52-rollRad*0.22-crashK*0.5;
+  const hipAxis=axisFor(hipYaw);
+  const hipLead=add(hipC,scale(hipAxis,P.hipHalfWidth));
+  const hipTrail=add(hipC,scale(hipAxis,-P.hipHalfWidth));
+
+  /* --- shoulders: hinge forward in the crouch, lean further into the
+         carve than the hips, recline and twist away in a crash --- */
+  const shoulderC=vec(
+    hipC.x+insideX*0.20+shudder*1.6,
+    hipC.y+P.spine-crouch*0.08+breathe-crashK*0.16,
+    hipC.z+0.12+crouch*0.11+air*0.02-crashK*0.34);
+  const shoulderYaw=(menu?0.34:0.40)-rollRad*0.38-crashK*0.7
+    +(inp.pumpPhase>=0?Math.sin(inp.pumpPhase*Math.PI*2)*0.08:0);
+  const shoulderAxis=axisFor(shoulderYaw);
+  const facing=facingFor(shoulderYaw);
+  const shoulderLead=add(shoulderC,scale(shoulderAxis,P.shoulderHalfWidth));
+  const shoulderTrail=add(shoulderC,scale(shoulderAxis,-P.shoulderHalfWidth));
+  const spineDir=norm(sub(shoulderC,hipC));
+  const spineLen=len(sub(shoulderC,hipC));
+
+  /* --- feet stay planted on the deck (until a crash throws them off) --- */
+  const ankleLead=vec(0.02+crashK*0.30,P.ankleHeight+crashK*0.28,0.32-crashK*0.22);
+  const ankleTrail=vec(-0.02+crashK*0.42,P.ankleHeight+crashK*0.16,-0.42-crashK*0.10);
+  const kneePoleLead=vec(facing.x*0.5+0.25,-0.15,1);
+  const kneePoleTrail=vec(facing.x*0.5-0.25,-0.15,1);
+  const kneeLead=twoBoneIK(hipLead,ankleLead,P.thigh,P.shin,kneePoleLead);
+  const kneeTrail=twoBoneIK(hipTrail,ankleTrail,P.thigh,P.shin,kneePoleTrail);
+
+  /* --- hands: balance pose, then pump swing, carve reach, air, stall
+         windmill, idle relaxation and crash flail layered on top --- */
+  const swing=clamp(inp.armSwing,-1,1);
+  const windmill=stall>0&&!inp.reducedMotion?Math.sin(t*13)*0.16*stall/2:0;
+  function handTarget(side:1|-1):Vec{
+    /* side +1 = lead arm (forward shoulder), -1 = trail arm */
+    const out=0.44+air*0.06+stall*0.03+crashK*0.08;
+    let p=add(shoulderC,scale(shoulderAxis,side*out));
+    p=add(p,scale(facing,side>0?0.16:-0.08));
+    p.z+=side>0?0.14:-0.16;                    /* lead hand reaches up-board */
+    p.y+=side>0?-0.30:-0.20;                   /* trail hand rides higher */
+    /* pump: both arms drive down/back on the dip, sweep up/forward on
+       the drive, lead and trail slightly out of phase like real pumping */
+    p.y+=swing*0.15+(side>0?swing*0.04:-swing*0.04);
+    p.z+=swing*0.13;
+    /* carve: inside hand drops toward the water, outside hand lifts.
+       Lead arm is on the +X (left-rail) side, so a right turn
+       (roll>0) lifts the lead hand and drops the trail hand. */
+    p.y+=side*Math.sin(rollRad)*0.24;
+    p.z+=Math.abs(Math.sin(rollRad))*0.08;
+    p.y+=air*0.46;                             /* air: arms up */
+    p.y+=side*windmill;                        /* stall: windmill */
+    if(menu)p.y-=0.14;                         /* idle: relaxed low */
+    if(crashK>0){                              /* crash: flail up */
+      p.y+=crashK*0.82+(inp.reducedMotion?0:Math.sin(t*17+side*2.1)*0.14*crashK);
+      p.x+=crashK*0.25; p.z-=crashK*0.20;
+    }
+    return p;
+  }
+  /* keep hand targets inside arm reach so IK never stretches a forearm */
+  function clampReach(shoulder:Vec,hand:Vec):Vec{
+    const max=P.upperArm+P.forearm-0.02, d=len(sub(hand,shoulder));
+    return d<=max?hand:add(shoulder,scale(sub(hand,shoulder),max/d));
+  }
+  const wristLead=clampReach(shoulderLead,handTarget(1));
+  const wristTrail=clampReach(shoulderTrail,handTarget(-1));
+  const elbowPoleLead=vec(shoulderAxis.x*0.6,-1,-0.55);
+  const elbowPoleTrail=vec(-shoulderAxis.x*0.6,-1,-0.55);
+  const elbowLead=twoBoneIK(shoulderLead,wristLead,P.upperArm,P.forearm,elbowPoleLead);
+  const elbowTrail=twoBoneIK(shoulderTrail,wristTrail,P.upperArm,P.forearm,elbowPoleTrail);
+
+  /* --- head: looks up the board, into the carve; drops in a stall,
+         lifts in the air, thrown back in a crash, wanders at idle --- */
+  const neck=add(shoulderC,scale(spineDir,P.neck));
+  const head=add(add(neck,scale(spineDir,P.headCentre)),scale(facing,0.02));
+  const lookX=menu?Math.sin(t*0.45)*0.55:insideX*0.45;
+  const headYaw=Math.atan2(lookX,1);
+  const headPitch=menu?0.06:0.20+stall*0.09-air*0.24-crashK*0.55;
+
+  return {
+    hipC,hipLead,hipTrail,kneeLead,kneeTrail,ankleLead,ankleTrail,
+    shoulderC,shoulderLead,shoulderTrail,elbowLead,elbowTrail,
+    wristLead,wristTrail,neck,head,headYaw,headPitch,
+    hipAxis,shoulderAxis,facing,spineDir,spineLen,
+    footYawLead:Math.atan2(-0.72,0.50),footYawTrail:Math.atan2(-0.85,0.30),
+    capFly:crashK,crashK,
+  };
+}
