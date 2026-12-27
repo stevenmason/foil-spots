@@ -6,7 +6,7 @@ import { FAR_SNAP, OCEAN_SNAP, farOcean, farOceanMat, ocean, oceanUniforms, sync
 import { blobShadow, boardGroup, buildFoilVisual, currentSuitIdx, headGroup, lastPose, poseRider, riderGroup, setRiderEyesMode, updateGearVisual, wingGroup } from './render/rider';
 import { pumpArmSwing } from './pose';
 import { camera, curPR, renderer, scene, setCurPR, sky, sun } from './render/scene';
-import { buoys, clouds, flagGroup, setReefBuoySide, updateAreaVisibility, updateGateHighlight,
+import { buoys, clouds, flagGroup, setReefBuoySide, updateAreaVisibility, updateGateHighlight, updateParadise,
   updateIslandVisibility, windFlags } from './render/scenery';
 import { updateWeather, weatherW } from './render/weather';
 import { PROGRESS_KEY, areaUnlocked, progress, syncProgressFromStorage } from './progress';
@@ -257,6 +257,7 @@ function animate(now){
     updateIslandVisibility(S.pos.x,S.pos.z,progress.discovered);
     updateAreaVisibility(S.pos.x,S.pos.z,areaUnlocked);
     updateGateHighlight(S.gateIdx%6);
+    updateParadise(S.simTime);
     updateWeather(S.paused?0:dt);
     updateCamera(S.paused?0:dt);
     updateHUD();

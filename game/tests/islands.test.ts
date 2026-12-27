@@ -18,23 +18,31 @@ describe('islands', () => {
     expect(d('whaleback')).toBeGreaterThan(d('mako-rock') + 300);
     expect(d('storm-island')).toBeGreaterThan(1800);
     expect(islandById('storm-island')!.storm).toBe(true);
-    expect(ISLANDS).toHaveLength(6);
+    expect(d('foil-paradise')).toBeGreaterThan(d('storm-island'));
+    expect(islandById('foil-paradise')!.paradise).toBe(true);
+    expect(islandById('foil-paradise')!.reward).toBe(3000);
+    expect(ISLANDS).toHaveLength(7);
     /* no island sits in the home reef/lagoon play area */
     for (const isl of ISLANDS) expect(Math.hypot(isl.x, isl.z)).toBeGreaterThan(400);
   });
 
-  it('layout follows the swell: five down-swell left/right, storm up-swell', () => {
+  it('layout follows the swell: five down-swell left/right, storm+paradise up-swell', () => {
     /* default swell travels toward -Z: down-swell islands have z<0,
        scattered both sides so cutting left or right both work */
-    const down = ISLANDS.filter(i => !i.storm);
+    const down = ISLANDS.filter(i => !i.storm && !i.paradise);
     expect(down).toHaveLength(5);
     for (const isl of down) expect(isl.z).toBeLessThan(0);
     expect(down.some(i => i.x < -300)).toBe(true);  /* left cuts */
     expect(down.some(i => i.x > 300)).toBe(true);   /* right cuts */
-    /* storm is the cross/up-swell final: far +Z, offset in x */
+    /* storm + paradise far up-swell (+Z), opposite sides so the
+       reversed swell offers a long cut either way */
     const storm = islandById('storm-island')!;
+    const paradise = islandById('foil-paradise')!;
     expect(storm.z).toBeGreaterThan(1200);
     expect(Math.abs(storm.x)).toBeGreaterThan(600);
+    expect(paradise.z).toBeGreaterThan(1400);
+    expect(paradise.x).toBeLessThan(-1000);
+    expect(Math.sign(paradise.x)).not.toBe(Math.sign(storm.x));
     /* islands do not overlap each other */
     for (let i = 0; i < ISLANDS.length; i++)
       for (let j = i + 1; j < ISLANDS.length; j++) {
@@ -44,17 +52,25 @@ describe('islands', () => {
   });
 
   it('swell flip unlocks at second-to-last island; auto-reverse only helps', () => {
-    expect(swellFlipUnlocked(4)).toBe(false);
-    expect(swellFlipUnlocked(5)).toBe(true);
+    expect(swellFlipUnlocked(5)).toBe(false);
     expect(swellFlipUnlocked(6)).toBe(true);
-    const fiveDown = ISLANDS.filter(i => !i.storm).map(i => i.id);
-    expect(remainingIsland(fiveDown)!.id).toBe('storm-island');
-    expect(shouldAutoReverseSwell(fiveDown)).toBe(true);
-    /* storm ground out early: final island is down-swell, no auto-flip */
-    const stormEarly = ['storm-island', 'tui-cay', 'koru-isle', 'mako-rock', 'paua-bay'];
-    expect(remainingIsland(stormEarly)!.id).toBe('whaleback');
-    expect(shouldAutoReverseSwell(stormEarly)).toBe(false);
-    expect(shouldAutoReverseSwell(fiveDown.slice(0, 4))).toBe(false);
+    expect(swellFlipUnlocked(7)).toBe(true);
+    /* normal route: five down-swell + Storm -> Paradise remains */
+    const sixNormal = ['tui-cay', 'koru-isle', 'mako-rock', 'paua-bay',
+      'whaleback', 'storm-island'];
+    expect(remainingIsland(sixNormal)!.id).toBe('foil-paradise');
+    expect(shouldAutoReverseSwell(sixNormal)).toBe(true);
+    /* Paradise found before Storm: reversal still helps Storm */
+    const paradiseEarly = ['tui-cay', 'koru-isle', 'mako-rock', 'paua-bay',
+      'whaleback', 'foil-paradise'];
+    expect(remainingIsland(paradiseEarly)!.id).toBe('storm-island');
+    expect(shouldAutoReverseSwell(paradiseEarly)).toBe(true);
+    /* both far islands ground out early: final is down-swell, no flip */
+    const farEarly = ['storm-island', 'foil-paradise', 'tui-cay',
+      'koru-isle', 'mako-rock', 'paua-bay'];
+    expect(remainingIsland(farEarly)!.id).toBe('whaleback');
+    expect(shouldAutoReverseSwell(farEarly)).toBe(false);
+    expect(shouldAutoReverseSwell(sixNormal.slice(0, 5))).toBe(false);
     expect(remainingIsland(ISLANDS.map(i => i.id))).toBeNull();
   });
 

@@ -33,6 +33,13 @@ export function windAt(w:AreaWeights,out:WindVec):WindVec{
   mix(LAKE_WIND,w.lake);
   mix(HARBOUR_WIND,w.harbour);
   mix(STORM_WIND,w.storm);
+  /* paradise: the same swell-following breeze, eased right down —
+     glassy faces, just enough air for the parawing to breathe */
+  if(w.paradise>0){
+    const t=Math.max(0,Math.min(1,w.paradise*1.35));
+    const k=0.9*t*t*(3-2*t);
+    vx+=(SET.dx*4.2-vx)*k; vz+=(SET.dz*4.2-vz)*k;
+  }
   const sp=Math.hypot(vx,vz);
   out.speed=sp;
   out.dx=sp>0.01?vx/sp:SET.dx;

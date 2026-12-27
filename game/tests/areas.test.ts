@@ -19,8 +19,8 @@ function waveStats(x: number, z: number) {
 }
 
 describe('areas', () => {
-  it('four areas, clear of home and each other', () => {
-    expect(AREAS).toHaveLength(4);
+  it('five areas, clear of home and each other', () => {
+    expect(AREAS).toHaveLength(5);
     for (const a of AREAS) expect(Math.hypot(a.x, a.z)).toBeGreaterThan(600);
     for (let i = 0; i < AREAS.length; i++)
       for (let j = i + 1; j < AREAS.length; j++) {
@@ -30,9 +30,9 @@ describe('areas', () => {
   });
 
   it('weights are 1 at centres, 0 at home, smooth at edges', () => {
-    const w = { storm: 0, sunset: 0, harbour: 0, lake: 0 };
+    const w = { storm: 0, sunset: 0, harbour: 0, lake: 0, paradise: 0 };
     areaWeights(0, 60, w);
-    expect(w.storm + w.sunset + w.harbour + w.lake).toBeLessThan(0.01);
+    expect(w.storm + w.sunset + w.harbour + w.lake + w.paradise).toBeLessThan(0.01);
     for (const a of AREAS) expect(zoneWeight(a, a.x, a.z)).toBe(1);
     const sunset = areaById('sunset-reef')!;
     const edge = zoneWeight(sunset, sunset.x + sunset.r, sunset.z);
@@ -48,6 +48,8 @@ describe('areas', () => {
     expect(areaScoreMult(-720, 180)).toBeCloseTo(1.5, 2);
     expect(areaScoreMult(760, 720)).toBeCloseTo(1.3, 2);
     expect(areaScoreMult(-180, 980)).toBeCloseTo(1.0, 2);
+    expect(areaScoreMult(-1450, 1750)).toBeCloseTo(1.8, 2);
+    expect(dominantArea(-1450, 1750)?.area.id).toBe('foil-paradise');
     expect(dominantArea(-720, 180)?.area.id).toBe('sunset-reef');
     expect(dominantArea(0, 60)).toBeNull();
   });
@@ -58,6 +60,7 @@ describe('areas', () => {
     expect(isAreaDiscoveredAt(lake, lake.x, lake.z)).toBe(true);
     const near = nearestUndiscoveredArea([], 0, 60)!;
     expect(near.area.id).not.toBe('storm-island');
+    expect(near.area.id).not.toBe('foil-paradise');
     const after = nearestUndiscoveredArea(
       ['sunset-reef', 'harbour', 'lake'], 0, 60);
     expect(after).toBeNull();
@@ -82,7 +85,8 @@ describe('area wave field (CPU side of the CPU/GPU match)', () => {
     const sunset = waveStats(-720, 190);
     const harbour = waveStats(760, 720);
     const lake = waveStats(-180, 980);
-    console.log('wave stats', { home, storm, sunset, harbour, lake });
+    const paradise = waveStats(-1450, 1750);
+    console.log('wave stats', { home, storm, sunset, harbour, lake, paradise });
     expect(storm.range).toBeGreaterThan(home.range * 1.7);
     expect(storm.rms).toBeGreaterThan(home.rms * 1.6);
     expect(sunset.range).toBeGreaterThan(home.range * 1.25);
@@ -90,6 +94,10 @@ describe('area wave field (CPU side of the CPU/GPU match)', () => {
     expect(harbour.range).toBeGreaterThan(0.7);      /* but real bumps */
     expect(lake.range).toBeLessThan(0.45);            /* flat pump water */
     expect(lake.rms).toBeLessThan(home.rms * 0.25);
+    /* paradise: big long clean waves — well above home, below storm */
+    expect(paradise.range).toBeGreaterThan(home.range * 1.35);
+    expect(paradise.rms).toBeGreaterThan(home.rms * 1.3);
+    expect(paradise.rms).toBeLessThan(storm.rms);
   });
 
   it('home reef still shoals and lagoon still collapses; north ocean no longer flat', () => {
@@ -103,6 +111,10 @@ describe('area wave field (CPU side of the CPU/GPU match)', () => {
     const storm = breakFactor(1250, 1550, {} as any);
     expect(storm.storm).toBeGreaterThan(0.9);
     expect(storm.white).toBeGreaterThan(0.35);
+    const paradise = breakFactor(-1450, 1750, {} as any);
+    expect(paradise.paradise).toBeGreaterThan(0.9);
+    expect(paradise.areaAmp).toBeGreaterThan(1.2);   /* big */
+    expect(paradise.white).toBeLessThan(storm.white); /* but clean */
   });
 
   it('sunset reef shows whitewater (not scaled by the home peak)', () => {
@@ -119,6 +131,8 @@ describe('area wave field (CPU side of the CPU/GPU match)', () => {
     expect(areaById('lake')!.start.preview).toBe('water'); /* past dock end */
     expect(areaById('sunset-reef')!.start.preview).toBe('water');
     expect(areaById('storm-island')!.start.preview).toBe('water');
+    expect(areaById('foil-paradise')!.start.preview).toBe('water');
+    expect(areaById('foil-paradise')!.start.label).toBe('Rainbow drop-in');
   });
 
   it('continuous multiplier at a zone edge is below the advertised max', () => {

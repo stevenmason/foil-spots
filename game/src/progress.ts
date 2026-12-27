@@ -227,7 +227,8 @@ export function discoverArea(id:string):number{
 }
 /** Is an area start unlocked? Storm needs its island discovered. */
 export function areaUnlocked(id:string):boolean{
-  return id==='storm-island'?progress.discovered.includes(id)
+  return (id==='storm-island'||id==='foil-paradise')
+    ?progress.discovered.includes(id)
     :progress.areas.includes(id);
 }
 

@@ -38,10 +38,10 @@ export const fill=new THREE.DirectionalLight(0x9fd8ff,0.5); fill.position.set(70
 export const sky=new THREE.Mesh(new THREE.SphereGeometry(2400,24,14),new THREE.ShaderMaterial({
   side:THREE.BackSide,depthWrite:false,fog:false,
   uniforms:{sunDir:{value:new THREE.Vector3(-0.45,0.62,0.3).normalize()},
-    uStorm:{value:0},uSunset:{value:0}},
+    uStorm:{value:0},uSunset:{value:0},uParadise:{value:0}},
   vertexShader:'varying vec3 vDir; void main(){ vDir=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
   fragmentShader:[
-   'varying vec3 vDir; uniform vec3 sunDir; uniform float uStorm; uniform float uSunset;',
+   'varying vec3 vDir; uniform vec3 sunDir; uniform float uStorm; uniform float uSunset; uniform float uParadise;',
    'void main(){',
    ' float h=clamp(vDir.y,-0.08,1.0);',
    ' vec3 horizon=vec3(0.78,0.93,0.97);',
@@ -59,6 +59,12 @@ export const sky=new THREE.Mesh(new THREE.SphereGeometry(2400,24,14),new THREE.S
    /* storm: slate sky, sun smothered */
    ' vec3 stormCol=mix(vec3(0.42,0.48,0.55),vec3(0.16,0.20,0.27),smoothstep(0.0,0.6,h));',
    ' col=mix(col,stormCol,uStorm*0.92);',
+   /* paradise: clearer, warmer, lovelier — pale gold horizon into
+      deep clean blue, sun glow a touch stronger */
+   ' vec3 paradiseCol=mix(vec3(0.92,0.97,0.94),vec3(0.36,0.78,0.96),smoothstep(0.0,0.24,h));',
+   ' paradiseCol=mix(paradiseCol,vec3(0.10,0.48,0.88),smoothstep(0.22,0.75,h));',
+   ' paradiseCol+=vec3(1.0,0.82,0.50)*pow(s,24.0)*0.30;',
+   ' col=mix(col,paradiseCol,uParadise*0.9);',
    ' gl_FragColor=vec4(col,1.0); }'].join('\n')
 }));
 scene.add(sky);

@@ -5,14 +5,16 @@
    carries you there. Storm Island is the exception — far south-east,
    cross/up-swell, the hardest expedition in the game, visible from
    home as a dark landmark under its own cloud. Discovering the
-   second-to-last island (5 of 6) reverses the swell (see waves.ts),
-   turning the final up-swell island into a down-swell run; after
-   that the direction is a persisted menu toggle. Distances are
-   centre-to-centre from home (0,0): ring 1 ~570 m, ring 2 ~1.15 km,
-   ring 3 ~1.6 km, storm ~2.0 km. */
+   second-to-last island (6 of 7) reverses the swell (see waves.ts),
+   turning the final island — Foil Paradise, far south-west under a
+   rainbow — into a down-swell run; after that the direction is a
+   persisted menu toggle. Distances are centre-to-centre from home
+   (0,0): ring 1 ~570 m, ring 2 ~1.15 km, ring 3 ~1.6 km,
+   storm ~2.0 km, paradise ~2.3 km. */
 export interface IslandDef{
   id:string; name:string; x:number; z:number; r:number; peak:number;
   seed:number; ring:number; reward:number; blurb:string; storm?:boolean;
+  paradise?:boolean;
 }
 export const ISLANDS:IslandDef[]=[
   {id:'tui-cay',name:'Tui Cay',x:430,z:-380,r:44,peak:12,seed:4.1,ring:1,reward:250,
@@ -27,7 +29,13 @@ export const ISLANDS:IslandDef[]=[
    blurb:'A long low back of an island on the eastern horizon, across the swell.'},
   {id:'storm-island',name:'Storm Island',x:1250,z:1550,r:175,peak:125,seed:9.1,ring:3,
    reward:2000,storm:true,
-   blurb:'The dark peak under its own cloud, far up-swell south-east. Massive waves live here — easiest once the swell turns.'},
+   blurb:'The dark peak under its own cloud, far up-swell south-east. Massive waves live here — discovering it turns the swell.'},
+  /* the final island: beyond the reversal, a reward not a boss fight.
+     South-west so the reversed swell carries you across to it on a
+     long cut; big clean long-period faces, dolphins, a rainbow. */
+  {id:'foil-paradise',name:'Foil Paradise',x:-1450,z:1750,r:95,peak:24,seed:11.7,ring:4,
+   reward:3000,paradise:true,
+   blurb:'🌈 The final island: big, long, clean waves under a rainbow, dolphins in the bay and points ×1.8. You earned this.'},
 ];
 export const ISLAND_IDS=ISLANDS.map(function(i){return i.id;});
 export function islandById(id:string|null|undefined):IslandDef|null{
@@ -76,7 +84,7 @@ export function maxUpgradeTier(discoveredCount:number):number{
   return Math.min(5,2+Math.max(0,discoveredCount));
 }
 
-/** Swell reversal unlocks at the second-to-last island (5 of 6):
+/** Swell reversal unlocks at the second-to-last island (6 of 7):
  *  late enough to be an endgame event, early enough to use it for
  *  the final island and the ride home. */
 export function swellFlipUnlocked(discoveredCount:number):boolean{
@@ -86,11 +94,11 @@ export function swellFlipUnlocked(discoveredCount:number):boolean{
 export function remainingIsland(discovered:string[]):IslandDef|null{
   return ISLANDS.find(function(i){return !discovered.includes(i.id);})||null;
 }
-/** Auto-reverse on the 5th discovery only when it actually helps:
- *  the final island sits up-swell (z>0, Storm Island on the normal
- *  route). A rider who ground out Storm early keeps the default
- *  swell for their final down-swell island and just gains the menu
- *  toggle — auto-flipping would make their last island harder. */
+/** Auto-reverse on the 6th discovery only when it actually helps:
+ *  the final island sits up-swell (z>0 — Foil Paradise on the normal
+ *  route, Storm Island if Paradise was found first). A rider whose
+ *  final island is down-swell keeps the default swell and just gains
+ *  the menu toggle — auto-flipping would make their last island harder. */
 export function shouldAutoReverseSwell(discovered:string[]):boolean{
   if(discovered.length!==ISLANDS.length-1)return false;
   const last=remainingIsland(discovered);

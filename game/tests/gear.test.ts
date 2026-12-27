@@ -13,7 +13,7 @@ import {
   POINTS, accrue, awardStyle, checkSpeedTier, createRunScore, detectStyle,
 } from '../src/scoring';
 
-const W = { storm: 0, sunset: 0, harbour: 0, lake: 0 };
+const W = { storm: 0, sunset: 0, harbour: 0, lake: 0, paradise: 0 };
 
 describe('wind field', () => {
   it('home wind travels with the swell, harbour bends SE, lake calms', () => {
@@ -29,6 +29,11 @@ describe('wind field', () => {
     expect(lake.speed).toBeLessThan(3.5);
     const storm = windAt({ ...W, storm: 1 }, { dx: 0, dz: 0, speed: 0 });
     expect(storm.speed).toBeGreaterThan(11);
+    /* paradise: lovely light breeze, still following the swell */
+    const paradise = windAt({ ...W, paradise: 1 }, { dx: 0, dz: 0, speed: 0 });
+    expect(paradise.speed).toBeGreaterThan(3.5);
+    expect(paradise.speed).toBeLessThan(5.5);
+    expect(paradise.dz).toBeLessThan(-0.9);
     /* zone edge veers smoothly, never snaps */
     const edge = windAt({ ...W, harbour: 0.5 }, { dx: 0, dz: 0, speed: 0 });
     /* opposing winds veer through east with a speed dip at the

@@ -195,7 +195,7 @@ export function selectStart(type){
 export function renderSwellBox(){
   const box=document.getElementById('swellBox');
   if(!box)return;
-  const unlocked=swellFlipUnlocked(progress.discovered.length);
+  const unlocked=swellFlipUnlocked(progress.discovered.length)||progress.swellReversed;
   if(!unlocked){
     box.innerHTML='<p class="shopNote">🌊 Swell runs toward the down-swell islands. '+
       'Discover '+(ISLANDS.length-1)+' islands to reverse it for the final run.</p>';
@@ -204,7 +204,7 @@ export function renderSwellBox(){
   box.innerHTML='<div class="groupLabel">Swell direction</div>'+
     '<div class="segRow two" role="group" aria-label="Swell direction">'+
     '<button data-swell="default" aria-pressed="'+(!progress.swellReversed)+'">🌊 Toward the islands</button>'+
-    '<button data-swell="reversed" aria-pressed="'+progress.swellReversed+'">⛈ Toward Storm Island</button></div>';
+    '<button data-swell="reversed" aria-pressed="'+progress.swellReversed+'">🌈 Toward Paradise</button></div>';
   box.querySelectorAll('button').forEach(function(btn){
     const rev=(btn as HTMLElement).dataset.swell==='reversed';
     btn.classList.toggle('on',rev===progress.swellReversed);
@@ -213,7 +213,7 @@ export function renderSwellBox(){
       initAudio();tone(523,0.2,0.08,'sine');tone(392,0.3,0.08,'sine',0.12);
       setSwellReversed(rev);
       setSwellTarget(rev,S.pos.x,S.pos.z);
-      showFeedback(rev?'🌊 Swell reversing — toward Storm Island':'🌊 Swell reversing — toward the islands','#7dd3fc');
+      showFeedback(rev?'🌊 Swell reversing — toward Paradise':'🌊 Swell reversing — toward the islands','#7dd3fc');
       renderSwellBox();renderIslands();
       if(S.mode==='menu')placePreview();
     });
@@ -231,7 +231,7 @@ export function renderIslands(){
       const row=document.createElement('div');row.className='islandRow';
       const homeD=Math.round(Math.hypot(isl.x,isl.z)/50)*50;
       row.innerHTML='<div class="iInfo'+(known?'':' iUnknown')+'"><b>'+
-        (known?(isl.storm?'⛈ ':'🏝 ')+isl.name:'??? undiscovered land')+'</b><span>'+
+        (known?(isl.paradise?'🌈 ':isl.storm?'⛈ ':'🏝 ')+isl.name:'??? undiscovered land')+'</b><span>'+
         (known?isl.blurb:'Ring '+isl.ring+' · about '+(homeD>=1000?(homeD/1000).toFixed(1)+' km':homeD+' m')+' from home · +'+isl.reward+' pts')+
         '</span></div>';
       if(known){
@@ -261,8 +261,8 @@ export function renderIslands(){
         g.beginPath();g.arc(cx,cy,r*scale,0,Math.PI*2);g.stroke();
       }
       g.setLineDash([]);
-      /* swell direction arrow through home: up-map = toward the
-         down-swell islands (default), down-map = reversed to Storm */
+      /* swell direction arrow: up-map = toward the down-swell
+         islands (default), down-map = reversed toward Paradise */
       const dirZ=progress.swellReversed?1:-1;
       const ax=44;
       g.strokeStyle='rgba(56,189,248,.85)';g.lineWidth=3;
@@ -282,14 +282,15 @@ export function renderIslands(){
       };
       dot(0,0,9,'#22c55e','Home',6,true);
       for(const area of AREAS){
-        if(area.id!=='storm-island'&&areaUnlocked(area.id))
+        if(area.id!=='storm-island'&&area.id!=='foil-paradise'&&areaUnlocked(area.id))
           dot(area.x,area.z,9,'#38bdf8',area.icon+' '+area.name);
       }
       for(const isl of ISLANDS){
         const known=progress.discovered.includes(isl.id);
         if(known){
           const off:Record<string,number>={'tui-cay':-10,'koru-isle':-16,'mako-rock':14,'whaleback':20};
-          dot(isl.x,isl.z,isl.storm?13:8,isl.storm?'#ef4444':'#ffd23f',isl.name,off[isl.id]||0);
+          dot(isl.x,isl.z,isl.storm?13:isl.paradise?11:8,
+            isl.storm?'#ef4444':isl.paradise?'#f472b6':'#ffd23f',isl.name,off[isl.id]||0);
         }
         else if(isl.storm)dot(isl.x,isl.z,11,'rgba(239,68,68,.75)','⛈ ?');
         /* undiscovered land is not plotted: rings only, go find it */
@@ -316,6 +317,8 @@ export function renderAreas(){
       (known?area.blurb
             :(area.id==='storm-island'
               ?'Discover Storm Island to unlock its storm swell'
+              :area.id==='foil-paradise'
+              ?'Something lovely lies beyond the second-to-last island…'
               :'About '+(homeD>=1000?(homeD/1000).toFixed(1)+' km':homeD+' m')+
                ' from home · +'+area.reward+' pts'))+
       '</span></div>';

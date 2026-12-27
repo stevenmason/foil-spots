@@ -12,7 +12,8 @@
 import { areaWeights } from './areas';
 /* shoal = how strongly each component grows/steepens over the reef break.
    mask = area-only component: 0 everywhere, 1 storm swell, 2 harbour
-   wind chop (scaled by that area's weight, identical in the shader). */
+   wind chop, 3 paradise long swell (scaled by that area's weight,
+   identical in the shader). */
 export const WAVES: any =[
  {dx:-0.14,dz:-0.990,len:58,amp:0.92,q:0.40,env:0.88,c:6.2,shoal:1.00},
  {dx: 0.10,dz:-0.995,len:35,amp:0.36,q:0.36,env:0.78,c:5.7,shoal:0.85},
@@ -21,7 +22,11 @@ export const WAVES: any =[
  /* storm-only long swell: massive faces at Storm Island */
  {dx:-0.20,dz:-0.980,len:88,amp:0.72,q:0.38,env:0.55,c:7.4,shoal:0,mask:1},
  /* harbour-only wind bumps travelling downwind (south-east) */
- {dx: 0.66,dz: 0.75,len:24,amp:0.30,q:0.34,env:0.15,c:5.2,shoal:0,mask:2}
+ {dx: 0.66,dz: 0.75,len:24,amp:0.30,q:0.34,env:0.15,c:5.2,shoal:0,mask:2},
+ /* paradise-only long swell: big, clean, consistent (low env so sets
+    barely modulate it), long period so faces run forever. Rotates
+    with the reversal like the rest of the swell. */
+ {dx:-0.12,dz:-0.993,len:115,amp:0.80,q:0.30,env:0.30,c:6.8,shoal:0,mask:3}
 ];
 WAVES.forEach(function(w){ if(w.mask===undefined)w.mask=0; });
 WAVES.forEach(function(w){
@@ -60,7 +65,7 @@ export const BOMB: any ={groupLen:380,gain:0.38,power:7,phase:40};
 /* ---- swell direction + the reversal event ----
    Default swell travels toward -Z (offshore south -> home reef ->
    the five down-swell islands). Discovering the second-to-last
-   island reverses it 180° so the final up-swell island (Storm)
+   island reverses it 180° so the final island (Foil Paradise)
    becomes a down-swell run; afterwards it's a persisted menu
    toggle. The turn is not a snap: direction rotates over ~6 s
    (through cross-swell) and every component's phase offset is
@@ -180,17 +185,19 @@ export function breakFactor(x,z,out){
   /* ---- areas (identical maths in the ocean vertex shader) ----
      storm: much bigger + steeper, whitewater everywhere;
      sunset: bigger + steeper reef faces; harbour: swell knocked down
-     so the wind bumps (masked component) are the ride; lake: flat. */
+     so the wind bumps (masked component) are the ride; lake: flat;
+     paradise: bigger but SMOOTHER (steep eased down, whitewater low)
+     so the long masked swell reads clean, not stormy. */
   areaWeights(x,z,out);
   /* areaAmp applies to every unmasked component (via maskScale), unlike
      amp above which is shoal-weighted — the lake must flatten even the
      low-shoal chop, and storm swell must grow the whole spectrum */
-  out.areaAmp=(1+out.storm*0.70+out.sunset*0.38)*(1-out.harbour*0.55)*(1-out.lake*0.93);
-  steep*= (1+out.storm*0.52+out.sunset*0.34)*(1-out.lake*0.45);
+  out.areaAmp=(1+out.storm*0.70+out.sunset*0.38+out.paradise*0.30)*(1-out.harbour*0.55)*(1-out.lake*0.93);
+  steep*= (1+out.storm*0.52+out.sunset*0.34)*(1-out.lake*0.45)*(1-out.paradise*0.12);
   /* sunset whitewater scales with the sunset weight itself: `peak`
      is the HOME reef peak factor (~0 at x=-720), so sunset*peak was
      always ~0 and Sunset Reef never showed broken water */
-  white=Math.min(1,white+out.storm*0.45+out.sunset*0.22);
+  white=Math.min(1,white+out.storm*0.45+out.sunset*0.22+out.paradise*0.08);
   out.amp=amp; out.steep=steep;
   out.peak=peak; out.shoal=shoal; out.fall=fall;
   out.zone=shoal*(1-fall);            /* on the reef band */
@@ -199,12 +206,13 @@ export function breakFactor(x,z,out){
   return out;
 }
 export const _brk={amp:1,steep:1,peak:0,shoal:0,fall:0,zone:0,peakZone:0,white:0,
-  storm:0,sunset:0,harbour:0,lake:0,areaAmp:1};
+  storm:0,sunset:0,harbour:0,lake:0,paradise:0,areaAmp:1};
 
 /** Area-masked component scale: storm swell / harbour chop only exist
  *  inside their area weights. Mirrored in the vertex shader. */
 export function maskScale(w:any,brk:any):number{
-  return w.mask===1?brk.storm:(w.mask===2?brk.harbour:brk.areaAmp);
+  return w.mask===1?brk.storm:(w.mask===2?brk.harbour:
+         (w.mask===3?brk.paradise:brk.areaAmp));
 }
 /* CPU wave sampling: invert the Gerstner horizontal displacement (fixed-point,
    3 iterations) so height matches the displaced surface the shader draws.

@@ -4,10 +4,10 @@
    (waves.ts + ocean shader, identical maths), weather, scoring
    multiplier and discovery all read the same weights, so what you see
    is what you ride and what you are paid for.
-   Storm Island's area is tied to the island of the same name in
-   islands.ts (discovering the island unlocks the area start); the
-   other three are discovered by riding into them. */
-export type AreaId='storm-island'|'sunset-reef'|'harbour'|'lake';
+   Storm Island and Foil Paradise areas are tied to the islands of
+   the same name in islands.ts (discovering the island unlocks the
+   area start); the other three are discovered by riding into them. */
+export type AreaId='storm-island'|'sunset-reef'|'harbour'|'lake'|'foil-paradise';
 export interface AreaDef{
   id:AreaId; name:string; icon:string; x:number; z:number; r:number;
   scoreMult:number; reward:number; blurb:string;
@@ -40,14 +40,23 @@ export const AREAS:AreaDef[]=[
    scoreMult:1.0,reward:400,
    blurb:'Flat water inside the hills. Dock-start and pump the buoy gates in order.',
    start:{x:-180,z:855,heading:0,kind:'dock',label:'Lake dock',preview:'water'}},
+  /* centre matches the island: far south-west, the post-reversal
+     reward. Start authored for the DEFAULT swell (drop in south-west
+     of the island, ride north-east); run-control rotates it 180°
+     when reversed, so the Rainbow drop-in then faces south-west
+     down the long clean faces past the island. */
+  {id:'foil-paradise',name:'Foil Paradise',icon:'🌈',x:-1450,z:1750,r:560,
+   scoreMult:1.8,reward:0,
+   blurb:'Big, long, clean waves in lovely weather under a rainbow, dolphins jumping in the bay. Points ×1.8.',
+   start:{x:-1600,z:2050,heading:Math.atan2(0.45,-0.89),kind:'dropin',label:'Rainbow drop-in',preview:'water'}},
 ];
 export const AREA_IDS=AREAS.map(function(a){return a.id;});
 /** Areas discovered by riding in (storm unlocks with its island). */
-export const DISCOVERABLE_AREAS=AREAS.filter(function(a){return a.id!=='storm-island';});
+export const DISCOVERABLE_AREAS=AREAS.filter(function(a){return a.id!=='storm-island'&&a.id!=='foil-paradise';});
 export function areaById(id:string|null|undefined):AreaDef|null{
   return AREAS.find(function(a){return a.id===id;})||null;
 }
-export interface AreaWeights{storm:number;sunset:number;harbour:number;lake:number}
+export interface AreaWeights{storm:number;sunset:number;harbour:number;lake:number;paradise:number}
 export function smooth01(t:number):number{
   t=t<0?0:(t>1?1:t);return t*t*(3-2*t);
 }
@@ -61,14 +70,16 @@ export function areaWeights(x:number,z:number,out:AreaWeights):AreaWeights{
   out.sunset=zoneWeight(AREAS[1],x,z);
   out.harbour=zoneWeight(AREAS[2],x,z);
   out.lake=zoneWeight(AREAS[3],x,z);
+  out.paradise=zoneWeight(AREAS[4],x,z);
   return out;
 }
-export const _areaW:AreaWeights={storm:0,sunset:0,harbour:0,lake:0};
+export const _areaW:AreaWeights={storm:0,sunset:0,harbour:0,lake:0,paradise:0};
 /** Continuous scoring multiplier at a point (1 at home). */
 export function areaScoreMult(x:number,z:number):number{
   const w=areaWeights(x,z,_areaW);
   return 1+w.storm*(AREAS[0].scoreMult-1)+w.sunset*(AREAS[1].scoreMult-1)
-           +w.harbour*(AREAS[2].scoreMult-1)+w.lake*(AREAS[3].scoreMult-1);
+           +w.harbour*(AREAS[2].scoreMult-1)+w.lake*(AREAS[3].scoreMult-1)
+           +w.paradise*(AREAS[4].scoreMult-1);
 }
 /** Dominant area at a point, or null in open/home water. */
 export function dominantArea(x:number,z:number):{area:AreaDef;weight:number}|null{

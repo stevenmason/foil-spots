@@ -308,7 +308,7 @@ export function stepRiding(dt){
   S.wasBomb=nowBomb;
   /* ---- areas: scoring multiplier, discovery, gates, downwind ----
      Weights come from breakFactor (same field the shader draws). */
-  S.areaW={storm:_brk.storm,sunset:_brk.sunset,harbour:_brk.harbour,lake:_brk.lake};
+  S.areaW={storm:_brk.storm,sunset:_brk.sunset,harbour:_brk.harbour,lake:_brk.lake,paradise:_brk.paradise};
   S.score.areaMult=areaScoreMult(S.pos.x,S.pos.z);
   S.areaMsgCooldown=Math.max(0,S.areaMsgCooldown-dt);
   const dom=dominantArea(S.pos.x,S.pos.z);
@@ -573,7 +573,7 @@ export function stepRiding(dt){
         }
         /* first discovery sets the dock checkpoint (menu-selectable);
            later ones never hijack the chosen checkpoint/start */
-        showFeedback((isl.storm?'⛈ ':'🏝 ')+isl.name+' discovered! +'+reward+
+        showFeedback((isl.paradise?'🌈 ':isl.storm?'⛈ ':'🏝 ')+isl.name+' discovered! +'+reward+
           ' pts · tier '+maxUpgradeTier(progress.discovered.length)+' unlocked'+
           (hadCheckpoint?'':' · dock checkpoint in menu')+swellMsg,'#ffd23f');
         tone(659,0.2,0.09,'sine');tone(880,0.22,0.09,'sine',0.12);tone(1319,0.3,0.08,'sine',0.24);

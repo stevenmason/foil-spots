@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { scene } from './scene';
-import { BREAK } from '../waves';
+import { BREAK, waveHeight } from '../waves';
 import { ISLANDS, dockPoint, islandTerrain, type IslandDef } from '../islands';
 import { AREAS, HARBOUR_HEADLANDS, LAKE_GATES, LAKE_RING, SUNSET_ISLET,
   areaTerrain, type AreaDef } from '../areas';
@@ -17,10 +17,12 @@ export function islandHeight(x,z){
   return -2.2+ (ISLAND.peak+2.2)*Math.pow(t,1.55)
        + Math.sin(Math.atan2(z,x)*5+1.3)*1.1*t;
 }
-export function buildIsland(cx,cz,r,peak,seed,storm?:boolean){
+export function buildIsland(cx,cz,r,peak,seed,storm?:boolean,paradise?:boolean){
   const seg=44,rings=16,pos=[],col=[],idx=[];
-  const sand=new THREE.Color(storm?0x6b6259:0xf6d38a),grass=new THREE.Color(storm?0x3d4a42:0x2fbf5a),
-      grass2=new THREE.Color(storm?0x232b33:0x1e9e4a),rock=new THREE.Color(storm?0x2e343c:0x8a7f72),
+  const sand=new THREE.Color(storm?0x6b6259:paradise?0xfbe8b8:0xf6d38a),
+      grass=new THREE.Color(storm?0x3d4a42:paradise?0x34d977:0x2fbf5a),
+      grass2=new THREE.Color(storm?0x232b33:paradise?0x12b76a:0x1e9e4a),
+      rock=new THREE.Color(storm?0x2e343c:0x8a7f72),
       cTmp=new THREE.Color();
   for(let j=0;j<=rings;j++){
     const rr=r*1.28*j/rings;
@@ -217,8 +219,8 @@ function nameLabel(isl:IslandDef){
   const g=c.getContext('2d') as CanvasRenderingContext2D;
   g.font='900 52px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';
   g.shadowColor='rgba(0,30,50,.85)';g.shadowBlur=12;
-  g.fillStyle=isl.storm?'#fda4af':'#ffffff';
-  g.fillText((isl.storm?'⛈ ':'🏝 ')+isl.name,256,50);
+  g.fillStyle=isl.paradise?'#fde68a':isl.storm?'#fda4af':'#ffffff';
+  g.fillText((isl.paradise?'🌈 ':isl.storm?'⛈ ':'🏝 ')+isl.name,256,50);
   const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;
   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));
   const w=Math.max(46,isl.r*1.15);
@@ -254,9 +256,9 @@ export const islandGroups:Record<string,THREE.Group>={};
 export const islandLabels:Record<string,THREE.Sprite>={};
 for(const isl of ISLANDS){
   const g=new THREE.Group();
-  g.add(buildIsland(isl.x,isl.z,isl.r,isl.peak,isl.seed,isl.storm));
+  g.add(buildIsland(isl.x,isl.z,isl.r,isl.peak,isl.seed,isl.storm,isl.paradise));
   if(!isl.storm){
-    for(let i=0;i<7;i++){
+    for(let i=0;i<(isl.paradise?14:7);i++){
       const a=isl.seed+i*2.4,rr=isl.r*(0.35+((i*37)%10)/22);
       const px=isl.x+Math.cos(a)*rr,pz=isl.z+Math.sin(a)*rr;
       const gy=islandTerrain(isl,px,pz);
@@ -290,7 +292,7 @@ for(const isl of ISLANDS){
 export function updateIslandVisibility(x:number,z:number,discovered:string[]){
   for(const isl of ISLANDS){
     const d=Math.hypot(x-isl.x,z-isl.z);
-    islandGroups[isl.id].visible=!!isl.storm||d<760;
+    islandGroups[isl.id].visible=!!isl.storm||d<(isl.paradise?950:760);
     islandLabels[isl.id].visible=discovered.includes(isl.id)&&d<950;
   }
 }
@@ -307,7 +309,7 @@ function areaLabel(area:AreaDef){
   const g=c.getContext('2d') as CanvasRenderingContext2D;
   g.font='900 50px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';
   g.shadowColor='rgba(0,30,50,.85)';g.shadowBlur=12;
-  g.fillStyle=area.id==='storm-island'?'#fda4af':'#ffffff';
+  g.fillStyle=area.id==='foil-paradise'?'#fde68a':area.id==='storm-island'?'#fda4af':'#ffffff';
   g.fillText(area.icon+' '+area.name,320,50);
   const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;
   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));
@@ -522,6 +524,116 @@ export function updateGateHighlight(nextIdx:number){
   areaGroups['storm-island']=g;scene.add(g);
 })();
 
+
+/* --- Foil Paradise: rainbow, dolphins, flowers, bay buoys ---
+   The reward island. Rainbow arcs over the island (double arc,
+   fog-free so it beckons once discovered); a pod of dolphins leaps
+   in the bay on looping arcs, bobbing on the same wave field. */
+export const rainbowGroup=new THREE.Group();
+(function(){
+  const pc=AREAS[4];
+  const bands=[0xef4444,0xf97316,0xfacc15,0x22c55e,0x38bdf8,0x818cf8,0xe879f9];
+  const arc=function(radius:number,tube:number,opacity:number,reverse:boolean){
+    bands.forEach(function(color,i){
+      const mat=new THREE.MeshBasicMaterial({color:color,transparent:true,
+        opacity:opacity,side:THREE.DoubleSide,fog:false,depthWrite:false});
+      const band=new THREE.Mesh(
+        new THREE.TorusGeometry(radius+(reverse?-i:i)*tube*1.55,tube,8,64,Math.PI),mat);
+      rainbowGroup.add(band);
+    });
+  };
+  arc(250,6.5,0.5,false);
+  arc(315,5,0.22,true); /* fainter outer double-rainbow, colours flipped */
+  rainbowGroup.position.set(pc.x,-6,pc.z);
+  /* arc plane faces home (north-east), so the approach ride sees it */
+  rainbowGroup.rotation.y=Math.atan2(0.64,-0.77);
+  rainbowGroup.visible=false;
+  scene.add(rainbowGroup);
+})();
+interface Dolphin{g:THREE.Group;splash:THREE.Mesh;cx:number;cz:number;
+  radius:number;a0:number;orbit:number;period:number;phase:number}
+export const dolphins:Dolphin[]=[];
+function buildDolphin(scale:number){
+  const g=new THREE.Group();
+  const top=mat(0x5b8db8,0.45),belly=mat(0xf1f8fc,0.5);
+  const body=new THREE.Mesh(new THREE.SphereGeometry(0.55,14,10),top);
+  body.scale.set(0.72,0.78,2.6);body.castShadow=true;g.add(body);
+  const underside=new THREE.Mesh(new THREE.SphereGeometry(0.5,14,10),belly);
+  underside.scale.set(0.66,0.66,2.45);underside.position.y=-0.14;g.add(underside);
+  const snout=new THREE.Mesh(new THREE.ConeGeometry(0.2,0.85,10),top);
+  snout.rotation.x=Math.PI/2;snout.position.set(0,-0.05,1.65);g.add(snout);
+  const dorsal=new THREE.Mesh(new THREE.ConeGeometry(0.34,0.85,4),top);
+  dorsal.scale.set(0.22,1,1);dorsal.rotation.x=-0.5;
+  dorsal.position.set(0,0.62,-0.15);g.add(dorsal);
+  for(const sd of [-1,1]){
+    const fin=new THREE.Mesh(new THREE.ConeGeometry(0.3,1.05,4),top);
+    fin.scale.set(0.2,1,1);
+    fin.rotation.z=sd*1.15;fin.rotation.x=0.35;
+    fin.position.set(sd*0.55,-0.3,0.55);g.add(fin);
+    const fluke=new THREE.Mesh(new THREE.ConeGeometry(0.42,1.15,4),top);
+    fluke.scale.set(1,0.18,1);
+    fluke.rotation.z=sd*1.35;
+    fluke.position.set(sd*0.5,0.08,-1.72);g.add(fluke);
+  }
+  g.scale.setScalar(scale);
+  return g;
+}
+(function(){
+  const g=new THREE.Group();
+  const pc=AREAS[4];
+  /* flower dots on the slopes + turquoise/pink bay buoys */
+  const flowerColors=[0xf472b6,0xfacc15,0xfb923c,0xe879f9,0xffffff];
+  const isl=ISLANDS[ISLANDS.length-1];
+  for(let i=0;i<46;i++){
+    const a=i*2.39996,rr=isl.r*(0.3+((i*37)%10)/17);
+    const px=isl.x+Math.cos(a)*rr,pz=isl.z+Math.sin(a)*rr;
+    const gy=islandTerrain(isl,px,pz);
+    if(gy<0.7)continue;
+    const f=new THREE.Mesh(new THREE.SphereGeometry(0.42,8,6),
+      mat(flowerColors[i%flowerColors.length],0.6));
+    f.position.set(px,gy+0.35,pz);g.add(f);
+  }
+  g.add(markerBuoy(pc.x+150,pc.z+120,0x2dd4bf,1.15));
+  g.add(markerBuoy(pc.x-40,pc.z+215,0xf472b6,1.0));
+  g.add(markerBuoy(pc.x+235,pc.z-60,0x2dd4bf,1.0));
+  /* dolphin pod leaping around the bay, north-east of the island */
+  const splashMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,
+    opacity:0,depthWrite:false});
+  for(let i=0;i<6;i++){
+    const d=buildDolphin(1.15+((i*29)%10)/22);
+    const splash=new THREE.Mesh(new THREE.TorusGeometry(1.6,0.22,6,20),
+      splashMat.clone());
+    splash.rotation.x=Math.PI/2;
+    g.add(d);g.add(splash);
+    dolphins.push({g:d,splash:splash,
+      cx:pc.x+120+((i*53)%90)-45,cz:pc.z-150+((i*71)%110)-55,
+      radius:26+((i*37)%30),a0:i*1.13,orbit:0.10+((i*17)%10)/160,
+      period:3.6+((i*23)%10)/6,phase:i*0.37});
+  }
+  areaGroups['foil-paradise']=g;scene.add(g);
+})();
+/** Animate the pod: looping leap arcs over the live wave surface,
+ *  splash ring where each dolphin leaves/enters. Cheap: six models. */
+export function updateParadise(t:number){
+  for(const d of dolphins){
+    const a=d.a0+t*d.orbit;
+    const x=d.cx+Math.cos(a)*d.radius,z=d.cz+Math.sin(a)*d.radius;
+    const u=((t/d.period+d.phase)%1+1)%1;
+    const leap=u<0.45?Math.sin(Math.PI*u/0.45):0;
+    const y=waveHeight(x,z,t)-0.55+leap*3.1;
+    d.g.position.set(x,y,z);
+    /* heading tangent to the orbit; pitch follows the leap arc */
+    d.g.rotation.y=Math.atan2(-Math.sin(a),Math.cos(a))+Math.PI/2;
+    d.g.rotation.x=u<0.45?-Math.cos(Math.PI*u/0.45)*0.85:0.15;
+    const splashK=u<0.08?1-u/0.08:(u>0.37&&u<0.5?1-Math.abs(u-0.45)/0.05:0);
+    const sm=d.splash.material as THREE.MeshBasicMaterial;
+    sm.opacity=Math.max(0,splashK)*0.75;
+    d.splash.position.set(x,waveHeight(x,z,t)+0.12,z);
+    const sc=1+Math.max(0,splashK)*1.6;
+    d.splash.scale.set(sc,sc,1);
+  }
+}
+
 for(const area of AREAS){
   const label=areaLabel(area);
   areaLabels[area.id]=label;
@@ -534,5 +646,7 @@ export function updateAreaVisibility(x:number,z:number,unlocked:(id:string)=>boo
     const d=Math.hypot(x-area.x,z-area.z);
     if(areaGroups[area.id])areaGroups[area.id].visible=d<area.r+650;
     areaLabels[area.id].visible=unlocked(area.id)&&d<1050;
+    if(area.id==='foil-paradise')
+      rainbowGroup.visible=unlocked(area.id)&&d<2100;
   }
 }

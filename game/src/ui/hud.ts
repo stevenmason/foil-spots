@@ -101,7 +101,7 @@ export function updateHUD(){
   const near=(nearArea&&(!nearIsl||nearArea.dist<nearIsl.dist))
     ?{dist:nearArea.dist,bearing:nearArea.bearing,label:'??? area',id:nearArea.area.id}
     :(nearIsl?{dist:nearIsl.dist,bearing:nearIsl.bearing,
-        label:nearIsl.island.storm?'⛈ Storm Island':'??? land',id:nearIsl.island.id}:null);
+        label:nearIsl.island.paradise?'🌈 Foil Paradise':nearIsl.island.storm?'⛈ Storm Island':'??? land',id:nearIsl.island.id}:null);
   el.compass.classList.toggle('hidden',!near);
   if(near){
     let rel=near.bearing-S.heading;

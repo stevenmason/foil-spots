@@ -1,5 +1,5 @@
-// Swell-reversal QA: seed 4 down-swell islands discovered, discover
-// the 5th (Whaleback) -> swell auto-reverses toward Storm Island,
+// Swell-reversal QA: seed 5 down-swell islands discovered, discover
+// the 6th (Storm Island) -> swell auto-reverses toward Foil Paradise,
 // persists across reload (applied instantly at boot), menu toggle
 // flips it back. Phone + desktop.
 // Usage: npm run build && npx vite preview --port 4173 & node game/scripts/swell-qa.mjs
@@ -20,7 +20,7 @@ async function run(name, viewport, isMobile) {
     if (!localStorage.getItem('foil-game:progress-v1')) {
       localStorage.setItem('foil-game:progress-v1', JSON.stringify({
         points: 5000, upgrades: { speed: 0, glide: 0, turn: 0, motor: 0, parawing: 0 },
-        stats: {}, discovered: ['tui-cay', 'koru-isle', 'mako-rock', 'paua-bay'],
+        stats: {}, discovered: ['tui-cay', 'koru-isle', 'mako-rock', 'paua-bay', 'whaleback'],
         checkpoint: 'tui-cay', areas: [], swellReversed: false,
       }));
     }
@@ -32,8 +32,8 @@ async function run(name, viewport, isMobile) {
   const before = { swellReversed: st.swellReversed, swellAngle: +st.swellAngle.toFixed(2) };
   await page.click('#goBtn');
   await page.waitForTimeout(1200);
-  /* approach Whaleback (1550,-350) inside discovery radius, in water */
-  await page.evaluate(() => window.__foil.teleport(1400, -350, Math.atan2(1, 0)));
+  /* approach Storm Island (1250,1550) inside discovery radius, in water */
+  await page.evaluate(() => window.__foil.teleport(1250, 1290, Math.atan2(0, 1)));
   await page.waitForTimeout(6000); /* headless sim runs slow; turn is ~6 s sim */
   st = await page.evaluate(() => window.__foil.state());
   const feedback = await page.evaluate(() => document.getElementById('feedback').textContent);
@@ -69,7 +69,7 @@ async function run(name, viewport, isMobile) {
     toggledBack, overflow, errors }));
   await ctx.close();
   if (errors.length || overflow > 0 || before.swellReversed
-      || !afterFifth.discovered.includes('whaleback') || !afterFifth.swellReversed
+      || !afterFifth.discovered.includes('storm-island') || !afterFifth.swellReversed
       || afterFifth.swellAngle < 0.03
       || !persisted.swellReversed || !persisted.progressReversed
       || Math.abs(persisted.swellAngle - Math.PI) > 0.05

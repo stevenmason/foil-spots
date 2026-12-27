@@ -30,7 +30,7 @@ export const S: any = {
   breakMsgCooldown:0, bigWaveCooldown:0, wasOnWave:false,
   bomb:0, bombMsgCooldown:0, wasBomb:false,
   score:createRunScore(), lastBank:null, previewOnWater:false,
-  areaW:{storm:0,sunset:0,harbour:0,lake:0},currentAreaId:null,areaMsgCooldown:0,
+  areaW:{storm:0,sunset:0,harbour:0,lake:0,paradise:0},currentAreaId:null,areaMsgCooldown:0,
   gateIdx:0,downwindAcc:0,
   /* gear: ONE motor boost + ONE parawing deploy per run. Timers
      count down the active seconds; used flags ration them. */

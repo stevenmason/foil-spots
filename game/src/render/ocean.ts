@@ -19,8 +19,8 @@ export const oceanUniforms: Record<string,{value:any}> = {
   uTime:{value:0},
   uWaves:{value:wu.dirKamp},
   uWave2:{value:wu.omQ},
-  uMask:{value:wu.masks}, /* per-component area mask: 0/1 storm/2 harbour */
-  /* area zones x,z,r — mirrors AREAS in areas.ts (storm,sunset,harbour,lake) */
+  uMask:{value:wu.masks}, /* per-component area mask: 0/1 storm/2 harbour/3 paradise */
+  /* area zones x,z,r — mirrors AREAS in areas.ts (storm,sunset,harbour,lake,paradise) */
   uAreas:{value:AREAS.map(function(a){return new THREE.Vector4(a.x,a.z,a.r,0);})},
   /* set envelope: dx,dz,kg,cg and lull,peak,power,phase — mirrors SET in JS */
   uSet:{value:new THREE.Vector4(SET.dx,SET.dz,SET.kg,SET.cg)},
@@ -63,17 +63,17 @@ export function syncOceanSwell(){
 }
 export const oceanVertexShader=[
    'uniform float uTime;',
-   'uniform vec4 uWaves[6];',   /* dx,dz,k,amp */
-   'uniform vec4 uWave2[6];',   /* omega,q,env,shoal */
-   'uniform float uMask[6];',
-   'uniform vec4 uAreas[4];',   /* area x,z,r,- */
+   'uniform vec4 uWaves[7];',   /* dx,dz,k,amp */
+   'uniform vec4 uWave2[7];',   /* omega,q,env,shoal */
+   'uniform float uMask[7];',
+   'uniform vec4 uAreas[5];',   /* area x,z,r,- */
    'uniform vec4 uSet;',        /* dx,dz,kg,cg */
    'uniform vec4 uSet2;',       /* lull,peak,power,phase */
    'uniform vec4 uBomb;',       /* kg,gain,power,phase */
    'uniform vec4 uBreakA;',     /* zOff,zReef,zFallTop,zFallBot */
    'uniform vec4 uBreakB;',     /* peakAx,peakBx,peakW,peakB */
    'uniform vec4 uBreakC;',     /* shelfX,shelfW,shelfAmp,swellSign */
-   'uniform float uPhase[6];',  /* per-component phase offset */
+   'uniform float uPhase[7];',  /* per-component phase offset */
    'uniform vec2 uSkirtCenter;', /* near-ocean centre xz (far layer only) */
    'uniform float uSkirtHalf;',  /* near-ocean half size */
    'uniform float uSkirtDepth;', /* 0 = near layer; >0 sinks under it */
@@ -81,6 +81,7 @@ export const oceanVertexShader=[
    'varying float vAmp; varying float vPeakZone; varying float vWhite;',
    'varying float vJac; varying vec3 vReef;', /* Jacobian + shoal,fall,peak */
    'varying vec4 vArea;', /* storm,sunset,harbour,lake weights */
+   'varying float vParadise;',
    'float s01(float t){ t=clamp(t,0.0,1.0); return t*t*(3.0-2.0*t); }',
    /* gradient (d/dx, d/dz) of an area zone weight s01((r-d)/(0.45r)) */
    'vec2 zoneGrad(vec2 p,vec4 area){ vec2 rel=p-area.xy;',
@@ -139,9 +140,11 @@ export const oceanVertexShader=[
    '   float ad=length(p.xz-uAreas[ai].xy);',
    '   areaW[ai]=s01((uAreas[ai].z-ad)/(uAreas[ai].z*0.45));',
    ' }',
-   ' float areaAmp=(1.0+areaW.x*0.70+areaW.y*0.38)*(1.0-areaW.z*0.55)*(1.0-areaW.w*0.93);',
-   ' steepMult*=(1.0+areaW.x*0.52+areaW.y*0.34)*(1.0-areaW.w*0.45);',
-   ' vArea=areaW;',
+   ' float pd=length(p.xz-uAreas[4].xy);',
+   ' float paradiseW=s01((uAreas[4].z-pd)/(uAreas[4].z*0.45));',
+   ' float areaAmp=(1.0+areaW.x*0.70+areaW.y*0.38+paradiseW*0.30)*(1.0-areaW.z*0.55)*(1.0-areaW.w*0.93);',
+   ' steepMult*=(1.0+areaW.x*0.52+areaW.y*0.34)*(1.0-areaW.w*0.45)*(1.0-paradiseW*0.12);',
+   ' vArea=areaW; vParadise=paradiseW;',
    /* gradients of the area weights and of areaAmp (product rule), so
       normals tilt where waves grow into storm/sunset or die into the
       lake/harbour instead of only where the phase term tilts them */
@@ -149,9 +152,10 @@ export const oceanVertexShader=[
    ' vec2 dSunsetW=zoneGrad(p.xz,uAreas[1]);',
    ' vec2 dHarbourW=zoneGrad(p.xz,uAreas[2]);',
    ' vec2 dLakeW=zoneGrad(p.xz,uAreas[3]);',
-   ' vec2 dAreaAmp=(0.70*dStormW+0.38*dSunsetW)*(1.0-areaW.z*0.55)*(1.0-areaW.w*0.93)',
-   '   +(1.0+areaW.x*0.70+areaW.y*0.38)*(-0.55*dHarbourW)*(1.0-areaW.w*0.93)',
-   '   +(1.0+areaW.x*0.70+areaW.y*0.38)*(1.0-areaW.z*0.55)*(-0.93*dLakeW);',
+   ' vec2 dParadiseW=zoneGrad(p.xz,uAreas[4]);',
+   ' vec2 dAreaAmp=(0.70*dStormW+0.38*dSunsetW+0.30*dParadiseW)*(1.0-areaW.z*0.55)*(1.0-areaW.w*0.93)',
+   '   +(1.0+areaW.x*0.70+areaW.y*0.38+paradiseW*0.30)*(-0.55*dHarbourW)*(1.0-areaW.w*0.93)',
+   '   +(1.0+areaW.x*0.70+areaW.y*0.38+paradiseW*0.30)*(1.0-areaW.z*0.55)*(-0.93*dLakeW);',
    /* full gradient of ampMult=lagoon*(1+shoal*ampGain*gainFade):
       lagoon/gainFade move with fall, ampGain with peak, shoal with
       both reefLocal (x) and the reef band (z) */
@@ -162,15 +166,15 @@ export const oceanVertexShader=[
    ' float dAmpDz=(-0.52*dFallDz)*ampInner',
    '   +lagoon*(dShoalDz*ampGain*gainFade+shoal*ampGain*(-0.65*dFallDz));',
    ' float dhx=0.0; float dhz=0.0; float h=0.0; float envSin=0.0; float shoalSin=0.0;',
-   ' float mSin0=0.0; float mSin1=0.0; float mSin2=0.0;',
+   ' float mSin0=0.0; float mSin1=0.0; float mSin2=0.0; float mSin3=0.0;',
    /* Gerstner Jacobian accumulators: where horizontal displacement pinches
       the surface (det -> low) the crest is compressing and about to foam */
    ' float jxx=0.0; float jxz=0.0; float jzz=0.0;',
-   ' for(int i=0;i<6;i++){',
+   ' for(int i=0;i<7;i++){',
    '   vec2 d=uWaves[i].xy; float k=uWaves[i].z; float a=uWaves[i].w;',
    '   float om=uWave2[i].x; float q=uWave2[i].y; float ew=uWave2[i].z; float sw=uWave2[i].w;',
    '   float es=1.0-ew+ew*env;',
-   '   float mScale=uMask[i]<0.5?areaAmp:(uMask[i]<1.5?areaW.x:areaW.z);',
+   '   float mScale=uMask[i]<0.5?areaAmp:(uMask[i]<1.5?areaW.x:(uMask[i]<2.5?areaW.z:paradiseW));',
    '   float shoalFactor=1.0+(ampMult-1.0)*sw;',
    '   float scale=es*shoalFactor*mScale;',
    '   float qe=q*(1.0+(steepMult-1.0)*sw);',
@@ -191,20 +195,21 @@ export const oceanVertexShader=[
    '   float mCoeff=a*es*shoalFactor*s;',
    '   if(uMask[i]<0.5)mSin0+=mCoeff;',
    '   else if(uMask[i]<1.5)mSin1+=mCoeff;',
-   '   else mSin2+=mCoeff;',
+   '   else if(uMask[i]<2.5)mSin2+=mCoeff;',
+   '   else mSin3+=mCoeff;',
    ' }',
    /* envelope + shoaling + area gradients tilt the surface where a set
       is growing/fading, where the wave stands up over the reef, and
       where area weights scale the whole spectrum */
    ' dhx+=envSin*dEds*uSet.x+shoalSin*dAmpDx',
-   '     +mSin0*dAreaAmp.x+mSin1*dStormW.x+mSin2*dHarbourW.x;',
+   '     +mSin0*dAreaAmp.x+mSin1*dStormW.x+mSin2*dHarbourW.x+mSin3*dParadiseW.x;',
    ' dhz+=envSin*dEds*uSet.y+shoalSin*dAmpDz',
-   '     +mSin0*dAreaAmp.y+mSin1*dStormW.y+mSin2*dHarbourW.y;',
+   '     +mSin0*dAreaAmp.y+mSin1*dStormW.y+mSin2*dHarbourW.y+mSin3*dParadiseW.y;',
    ' vH=h; vEnv=env; vSteep=length(vec2(dhx,dhz));',
    ' vAmp=ampMult; vPeakZone=shoal*(1.0-fall)*peak;',
    /* sunset term scales with the sunset weight, not the home-reef
       `peak` factor (~0 at Sunset Reef) — matches breakFactor() */
-   ' vWhite=min(1.0,4.0*fall*(1.0-fall)*(0.22+0.78*peak)+areaW.x*0.45+areaW.y*0.22);',
+   ' vWhite=min(1.0,4.0*fall*(1.0-fall)*(0.22+0.78*peak)+areaW.x*0.45+areaW.y*0.22+paradiseW*0.08);',
    ' vJac=(1.0+jxx)*(1.0+jzz)-jxz*jxz;',
    ' vReef=vec3(shoal,fall,peak);',
    ' vNormal=normalize(vec3(-dhx,1.0,-dhz));',
@@ -225,7 +230,7 @@ export const oceanFragmentShader=[
    'uniform vec4 uSet;',
    'varying vec3 vWorld; varying vec3 vNormal; varying float vH; varying float vSteep; varying float vEnv;',
    'varying float vAmp; varying float vPeakZone; varying float vWhite;',
-   'varying float vJac; varying vec3 vReef; varying vec4 vArea;',
+   'varying float vJac; varying vec3 vReef; varying vec4 vArea; varying float vParadise;',
    'float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }',
    'float vnoise(vec2 p){ vec2 i=floor(p); vec2 f=fract(p); f=f*f*(3.0-2.0*f);',
    ' return mix(mix(hash(i),hash(i+vec2(1.0,0.0)),f.x),',
@@ -266,6 +271,7 @@ export const oceanFragmentShader=[
    ' depth=min(depth,clamp((length(p-vec2(-980.0,-760.0))-40.0)*0.28,0.0,17.0));',
    ' depth=min(depth,clamp((length(p-vec2(1550.0,-350.0))-48.0)*0.28,0.0,17.0));',
    ' depth=min(depth,clamp((length(p-vec2(1250.0,1550.0))-108.0)*0.28,0.0,17.0));',
+   ' depth=min(depth,clamp((length(p-vec2(-1450.0,1750.0))-58.0)*0.28,0.0,17.0));',
    /* area shores: sunset islet, harbour headlands, lake ring */
    ' depth=min(depth,clamp((length(p-vec2(-790.0,95.0))-24.0)*0.28,0.0,17.0));',
    ' depth=min(depth,clamp((length(p-vec2(560.0,880.0))-68.0)*0.28,0.0,17.0));',
@@ -411,11 +417,13 @@ export const oceanFragmentShader=[
    ' float flowN=vnoise(vec2(dot(vWorld.xz,crestDir)*2.3,dot(vWorld.xz,uSet.xy)*0.16-uTime*(0.5+uSpeedK*2.2)));',
    ' col=mix(col,vec3(0.85,0.97,1.0),smoothstep(0.76,0.96,flowN)*uSpeedK*0.08);',
    /* area water character: storm slate-dark, sunset warm-lit,
-      harbour green-brown, lake pale and glassy */
+      harbour green-brown, lake pale and glassy, paradise clear
+      turquoise with a golden warmth */
    ' col=mix(col,col*vec3(0.55,0.62,0.70),vArea.x*0.75);',
    ' col=mix(col,col*vec3(1.18,0.92,0.78)+vec3(0.10,0.04,0.0),vArea.y*0.55);',
    ' col=mix(col,vec3(0.10,0.42,0.38),vArea.z*0.35);',
    ' col=mix(col,vec3(0.35,0.72,0.74),vArea.w*0.45);',
+   ' col=mix(col,col*vec3(0.82,1.12,1.10)+vec3(0.05,0.06,0.0),vParadise*0.55);',
    ' float fogF=1.0-exp(-uFogDensity*uFogDensity*dist*dist);',
    ' col=mix(col,uFogColor,clamp(fogF,0.0,1.0));',
    ' gl_FragColor=vec4(col,1.0);',
