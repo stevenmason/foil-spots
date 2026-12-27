@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PROPORTIONS, computePose, pumpArmSwing, twoBoneIK, vec, type PoseInput, type Vec } from '../src/pose';
+import { PROPORTIONS, bodyLeanDeg, carveCommit, computePose, pumpArmSwing, twoBoneIK, vec, type PoseInput, type Vec } from '../src/pose';
 import { SUITS, suitByIdx } from '../src/suits';
 
 const base: PoseInput = {
@@ -46,21 +46,122 @@ describe('rider pose (IK proportions)', () => {
     expect(d(vec(0, 1, 0), j)).toBeCloseTo(0.44, 3);
   });
 
-  it('body leans INTO the carve, both ways', () => {
-    /* roll>0 = turning right, inside is -X: shoulders shift -X,
-       inside (trail) hand drops, outside (lead) hand lifts */
-    const right = computePose({ ...base, rollDeg: 38 });
-    const left = computePose({ ...base, rollDeg: -38 });
+  it('normal turns counter-lean: mass stays over the board, both ways', () => {
+    /* Board-local x toward the outside rail is the counter-lean: the
+       board banks under the rider while hips/torso stay over it.
+       World x (board roll applied) is what "mass over board" means. */
+    const worldX = (p: ReturnType<typeof computePose>, rollDeg: number, v: Vec) => {
+      const r = rollDeg * Math.PI / 180;
+      return v.x * Math.cos(r) - v.y * Math.sin(r);
+    };
+    for (const roll of [20, -20]) {
+      const p = computePose({ ...base, rollDeg: roll });
+      const inside = roll > 0 ? -1 : 1;
+      /* hips shifted toward the OUTSIDE rail in board-local space */
+      expect(p.hipC.x * inside).toBeLessThan(-0.08);
+      expect(p.shoulderC.x * inside).toBeLessThan(p.hipC.x * inside);
+      /* but in the world the mass is still near the board centreline,
+         leaning only a fraction of the board bank */
+      expect(Math.abs(worldX(p, roll, p.hipC))).toBeLessThan(0.16);
+      expect(Math.abs(worldX(p, roll, p.shoulderC))).toBeLessThan(0.24);
+      expect(Math.abs(p.bodyLeanDeg)).toBeLessThan(Math.abs(roll) * 0.5);
+      expect(p.carveCommit).toBe(0);
+      /* head stabilises against the bank */
+      expect(Math.sign(p.headRoll)).toBe(-Math.sign(roll));
+      expect(Math.abs(p.headRoll)).toBeGreaterThan(0.1);
+    }
+    /* a hint of arm balance, not a windmill: inside hand a touch low */
+    const right = computePose({ ...base, rollDeg: 20 });
     const flat = computePose(base);
-    expect(right.shoulderC.x).toBeLessThan(flat.shoulderC.x - 0.1);
-    expect(left.shoulderC.x).toBeGreaterThan(flat.shoulderC.x + 0.1);
-    expect(right.wristTrail.y).toBeLessThan(flat.wristTrail.y - 0.08);
-    expect(right.wristLead.y).toBeGreaterThan(flat.wristLead.y + 0.08);
-    expect(left.wristLead.y).toBeLessThan(flat.wristLead.y - 0.08);
-    expect(left.wristTrail.y).toBeGreaterThan(flat.wristTrail.y + 0.08);
+    expect(right.wristTrail.y).toBeLessThan(flat.wristTrail.y - 0.01);
+    expect(right.wristLead.y).toBeGreaterThan(flat.wristLead.y + 0.01);
+    expect(Math.abs(right.wristTrail.y - flat.wristTrail.y)).toBeLessThan(0.07);
     /* head looks into the turn */
     expect(right.headYaw).toBeLessThan(0);
-    expect(left.headYaw).toBeGreaterThan(0);
+    expect(computePose({ ...base, rollDeg: -20 }).headYaw).toBeGreaterThan(0);
+  });
+
+  it('only big carves throw the weight into the turn', () => {
+    expect(carveCommit(20)).toBe(0);
+    expect(carveCommit(44)).toBe(1);
+    expect(bodyLeanDeg(20)).toBeCloseTo(7.6, 1);
+    expect(bodyLeanDeg(44)).toBeCloseTo(44, 1);
+    expect(bodyLeanDeg(-44)).toBeCloseTo(-44, 1);
+    /* lean fraction rises monotonically with bank */
+    let prev = 0;
+    for (let roll = 0; roll <= 50; roll += 2) {
+      const frac = roll === 0 ? 0.38 : bodyLeanDeg(roll) / roll;
+      expect(frac).toBeGreaterThanOrEqual(prev - 1e-9);
+      prev = frac;
+    }
+    const worldX = (rollDeg: number, v: Vec) => {
+      const r = rollDeg * Math.PI / 180;
+      return v.x * Math.cos(r) - v.y * Math.sin(r);
+    };
+    const big = computePose({ ...base, rollDeg: 44 });
+    const bigLeft = computePose({ ...base, rollDeg: -44 });
+    /* shoulders well inside the board centreline in the world */
+    expect(worldX(44, big.shoulderC)).toBeLessThan(-0.6);
+    expect(worldX(-44, bigLeft.shoulderC)).toBeGreaterThan(0.6);
+    expect(big.carveCommit).toBe(1);
+    /* inside hand drops clearly only now */
+    const flat = computePose(base);
+    expect(big.wristTrail.y).toBeLessThan(flat.wristTrail.y - 0.06);
+    expect(big.wristLead.y).toBeGreaterThan(flat.wristLead.y + 0.06);
+  });
+
+  it('arms stay natural: soft elbows, no IK flips across sweeps', () => {
+    const poses = [
+      computePose(base),
+      computePose({ ...base, air: 1 }),
+      computePose({ ...base, mode: 'menu', t: 1 }),
+      computePose({ ...base, mode: 'crashed', crashT: 0.9, t: 1 }),
+      computePose({ ...base, rollDeg: 44 }),
+      computePose({ ...base, rollDeg: -44 }),
+    ];
+    for (const p of poses) {
+      /* wrist never at full lock-out nor jammed into the shoulder */
+      for (const [sh, wr] of [[p.shoulderLead, p.wristLead], [p.shoulderTrail, p.wristTrail]] as const) {
+        expect(d(sh, wr)).toBeLessThan(PROPORTIONS.upperArm + PROPORTIONS.forearm - 0.04);
+        expect(d(sh, wr)).toBeGreaterThan(0.3);
+      }
+      /* elbows point down/back: below the shoulder-wrist midpoint */
+      expect(p.elbowLead.y).toBeLessThan((p.shoulderLead.y + p.wristLead.y) / 2 + 0.05);
+      expect(p.elbowTrail.y).toBeLessThan((p.shoulderTrail.y + p.wristTrail.y) / 2 + 0.05);
+    }
+    /* continuity: sweeping roll and pump swing in small steps must
+       never snap an elbow/wrist to a new branch (the funny flip) */
+    let prev = computePose({ ...base, rollDeg: -50 });
+    for (let roll = -49; roll <= 50; roll += 1) {
+      const p = computePose({ ...base, rollDeg: roll });
+      expect(d(p.elbowLead, prev.elbowLead)).toBeLessThan(0.07);
+      expect(d(p.elbowTrail, prev.elbowTrail)).toBeLessThan(0.07);
+      expect(d(p.wristLead, prev.wristLead)).toBeLessThan(0.07);
+      prev = p;
+    }
+    prev = computePose({ ...base, armSwing: -1, pumpPhase: 0 });
+    for (let i = 1; i <= 20; i++) {
+      const phase = i / 20;
+      const p = computePose({ ...base, armSwing: pumpArmSwing(phase), pumpPhase: phase });
+      expect(d(p.elbowLead, prev.elbowLead)).toBeLessThan(0.09);
+      expect(d(p.elbowTrail, prev.elbowTrail)).toBeLessThan(0.09);
+      prev = p;
+    }
+    /* no windmill outside a stall: hands are time-invariant riding */
+    const a = computePose({ ...base, t: 0 });
+    const b = computePose({ ...base, t: 0.24 });
+    expect(d(a.wristLead, b.wristLead)).toBeCloseTo(0, 6);
+    const s1 = computePose({ ...base, stallLevel: 2, t: 0 });
+    const s2 = computePose({ ...base, stallLevel: 2, t: 0.24 });
+    expect(d(s1.wristLead, s2.wristLead)).toBeGreaterThan(0.05);
+  });
+
+  it('pump counter-swing: arms oppose around the common drive', () => {
+    const early = computePose({ ...base, armSwing: 0, pumpPhase: 0.25 });
+    const late = computePose({ ...base, armSwing: 0, pumpPhase: 0.75 });
+    /* lead-minus-trail hand height flips sign through the stroke */
+    expect(early.wristLead.y - early.wristTrail.y)
+      .toBeGreaterThan(late.wristLead.y - late.wristTrail.y + 0.08);
   });
 
   it('pump dip crouches low with arms down, drive extends up/forward', () => {

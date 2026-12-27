@@ -19,13 +19,30 @@ function len(a:Vec):number{return Math.hypot(a.x,a.y,a.z);}
 function norm(a:Vec):Vec{const l=len(a)||1;return scale(a,1/l);}
 function clamp(v:number,a:number,b:number):number{return v<a?a:(v>b?b:v);}
 
-/* Human proportions (m) for a ~1.78 m rider. */
+/* Human proportions (m) for a ~1.78 m rider: head ~1/7.7 of height,
+   shoulder joints 0.40 m apart, hips 0.20 m, wrist at mid-thigh. */
 export const PROPORTIONS={
-  thigh:0.44, shin:0.44, upperArm:0.30, forearm:0.27,
-  hipHalfWidth:0.105, shoulderHalfWidth:0.21,
-  spine:0.55, neck:0.10, headCentre:0.16, headRadius:0.115,
-  hipHeight:0.93, ankleHeight:0.14,
+  thigh:0.435, shin:0.435, upperArm:0.295, forearm:0.265,
+  hipHalfWidth:0.10, shoulderHalfWidth:0.20,
+  spine:0.54, neck:0.09, headCentre:0.15, headRadius:0.11,
+  hipHeight:0.92, ankleHeight:0.14,
 };
+
+/** How committed a carve is, 0..1: nothing below ~27° of board bank,
+ *  fully committed by ~44° (the biggest foil's maxRoll). Pure. */
+export function carveCommit(rollDeg:number):number{
+  const t=clamp((Math.abs(rollDeg)-27)/17,0,1);
+  return t*t*(3-2*t);
+}
+/** Signed body inclination (deg from vertical, same sign convention as
+ *  rollDeg) for a given board bank. In a normal turn the rider
+ *  counter-leans — hips and torso stay mostly over the board while the
+ *  board/mast banks under them (angulation), so the body only takes
+ *  ~38% of the board's roll. Only a big, committed carve throws the
+ *  mass into the turn, taking the body to the full bank angle. Pure. */
+export function bodyLeanDeg(rollDeg:number):number{
+  return rollDeg*(0.38+0.62*carveCommit(rollDeg));
+}
 
 /** Middle joint of a two-bone chain a->joint->b with bone lengths
  *  l1/l2, bent toward poleDir. Distance is clamped inside reach so the
@@ -72,6 +89,9 @@ export interface Pose{
   neck:Vec; head:Vec; headYaw:number; headPitch:number;
   hipAxis:Vec; shoulderAxis:Vec; facing:Vec; spineDir:Vec; spineLen:number;
   footYawLead:number; footYawTrail:number; capFly:number; crashK:number;
+  /* lean diagnostics: signed body inclination vs board bank, carve
+     commitment 0..1, and head roll that stabilises the gaze */
+  bodyLeanDeg:number; carveCommit:number; headRoll:number;
 }
 
 /* shoulder/hip axis for a chest turned `yaw` from facing the nose toward
@@ -97,23 +117,42 @@ export function computePose(inp:PoseInput):Pose{
   const breathe=menu?Math.sin(t*1.6)*0.008:0;
   const sway=menu?Math.sin(t*0.7)*0.02:0;
 
+  /* --- lean: counter-lean in normal turns, commit in big carves ---
+     Pose coordinates are board-local and the whole boardGroup rolls by
+     rollDeg, so a body that stayed world-vertical would sit at local
+     lateral offset +y*tan(roll) (toward the OUTSIDE rail). The body
+     instead inclines by bodyLeanDeg in the world: local offset is
+     y*tan(roll-bodyLean), toward the outside — hips/torso counter-lean
+     against the board, mass over the board. As commitment rises past
+     ~27° the difference closes and the shoulders additionally dive
+     toward the inside, throwing weight into the carve. */
+  const commit=carveCommit(inp.rollDeg);
+  const leanDeg=bodyLeanDeg(inp.rollDeg);
+  const counterRad=rollRad-leanDeg*Math.PI/180; /* signed, outside + */
+  const counterTan=Math.tan(clamp(counterRad,-0.42,0.42));
+
   /* --- pelvis --- */
+  const hipY=P.hipHeight-crouch*0.33+air*0.02+breathe-crashK*0.48;
   const hipC=vec(
-    insideX*0.14+sway+shudder+crashK*0.55,
-    P.hipHeight-crouch*0.33+air*0.02+breathe-crashK*0.48,
+    counterTan*hipY+insideX*commit*commit*0.05+sway+shudder+crashK*0.55,
+    hipY,
     -0.02-crouch*0.09+air*0.03-crashK*0.38);
-  const hipYaw=0.52-rollRad*0.22-crashK*0.5;
+  const hipYaw=0.52-Math.sin(rollRad)*0.16-crashK*0.5;
   const hipAxis=axisFor(hipYaw);
   const hipLead=add(hipC,scale(hipAxis,P.hipHalfWidth));
   const hipTrail=add(hipC,scale(hipAxis,-P.hipHalfWidth));
 
-  /* --- shoulders: hinge forward in the crouch, lean further into the
-         carve than the hips, recline and twist away in a crash --- */
+  /* --- shoulders: hinge forward in the crouch, counter-lean with the
+         hips (spine stays over the board), dive inside only when the
+         carve is committed, recline and twist away in a crash --- */
+  const shoulderY=hipC.y+P.spine-crouch*0.08+breathe-crashK*0.16;
   const shoulderC=vec(
-    hipC.x+insideX*0.20+shudder*1.6,
-    hipC.y+P.spine-crouch*0.08+breathe-crashK*0.16,
+    hipC.x+counterTan*(shoulderY-hipC.y)+insideX*commit*commit*0.11
+      +shudder*1.6,
+    shoulderY,
     hipC.z+0.12+crouch*0.11+air*0.02-crashK*0.34);
-  const shoulderYaw=(menu?0.34:0.40)-rollRad*0.38-crashK*0.7
+  const shoulderYaw=(menu?0.34:0.40)-Math.sin(rollRad)*0.20
+    -Math.sign(rollRad)*commit*0.10-crashK*0.7
     +(inp.pumpPhase>=0?Math.sin(inp.pumpPhase*Math.PI*2)*0.08:0);
   const shoulderAxis=axisFor(shoulderYaw);
   const facing=facingFor(shoulderYaw);
@@ -125,49 +164,74 @@ export function computePose(inp:PoseInput):Pose{
   /* --- feet stay planted on the deck (until a crash throws them off) --- */
   const ankleLead=vec(0.02+crashK*0.30,P.ankleHeight+crashK*0.28,0.32-crashK*0.22);
   const ankleTrail=vec(-0.02+crashK*0.42,P.ankleHeight+crashK*0.16,-0.42-crashK*0.10);
-  const kneePoleLead=vec(facing.x*0.5+0.25,-0.15,1);
-  const kneePoleTrail=vec(facing.x*0.5-0.25,-0.15,1);
+  /* knees track over the toes (foot yaw direction), blended with the
+     chest facing so they never splay or cave across the stance */
+  const kneePoleLead=vec(facing.x*0.30-0.45,-0.12,facing.z*0.30+0.55);
+  const kneePoleTrail=vec(facing.x*0.30-0.55,-0.12,facing.z*0.30+0.38);
   const kneeLead=twoBoneIK(hipLead,ankleLead,P.thigh,P.shin,kneePoleLead);
   const kneeTrail=twoBoneIK(hipTrail,ankleTrail,P.thigh,P.shin,kneePoleTrail);
 
   /* --- hands: balance pose, then pump swing, carve reach, air, stall
          windmill, idle relaxation and crash flail layered on top --- */
   const swing=clamp(inp.armSwing,-1,1);
-  const windmill=stall>0&&!inp.reducedMotion?Math.sin(t*13)*0.16*stall/2:0;
+  /* windmill is a stall-only panic move; everywhere else the arms stay
+     in a natural balance pose with a gentle counter-swing */
+  const windmill=stall>0&&!inp.reducedMotion?Math.sin(t*13)*0.13*stall/2:0;
+  const windmillZ=stall>0&&!inp.reducedMotion?Math.cos(t*13)*0.07*stall/2:0;
+  /* torso-twist counter-swing through a pump stroke: lead and trail
+     arms oppose each other around the common drive, like a runner's */
+  const counter=inp.pumpPhase>=0?Math.sin(inp.pumpPhase*Math.PI*2)*0.055:0;
   function handTarget(side:1|-1):Vec{
-    /* side +1 = lead arm (forward shoulder), -1 = trail arm */
-    const out=0.44+air*0.06+stall*0.03+crashK*0.08;
+    /* side +1 = lead arm (forward shoulder), -1 = trail arm.
+       Hands ride below shoulder height, elbows soft — not the old
+       near-straight T-pose reach that flipped elbows. */
+    const out=0.40+air*0.04+stall*0.02+crashK*0.08-(menu?0.03:0);
     let p=add(shoulderC,scale(shoulderAxis,side*out));
-    p=add(p,scale(facing,side>0?0.16:-0.08));
-    p.z+=side>0?0.14:-0.16;                    /* lead hand reaches up-board */
-    p.y+=side>0?-0.30:-0.20;                   /* trail hand rides higher */
+    p=add(p,scale(facing,side>0?0.13:-0.10));
+    p.z+=side>0?0.10:-0.13;                    /* lead hand reaches up-board */
+    p.y+=side>0?-0.34:-0.26;                   /* trail hand rides higher */
     /* pump: both arms drive down/back on the dip, sweep up/forward on
-       the drive, lead and trail slightly out of phase like real pumping */
-    p.y+=swing*0.15+(side>0?swing*0.04:-swing*0.04);
-    p.z+=swing*0.13;
-    /* carve: inside hand drops toward the water, outside hand lifts.
-       Lead arm is on the +X (left-rail) side, so a right turn
-       (roll>0) lifts the lead hand and drops the trail hand. */
-    p.y+=side*Math.sin(rollRad)*0.24;
-    p.z+=Math.abs(Math.sin(rollRad))*0.08;
-    p.y+=air*0.46;                             /* air: arms up */
-    p.y+=side*windmill;                        /* stall: windmill */
-    if(menu)p.y-=0.14;                         /* idle: relaxed low */
+       the drive, with the counter-swing layered against the twist */
+    p.y+=swing*0.12+side*counter+side*swing*0.02;
+    p.z+=swing*0.135-side*counter*0.8-side*swing*0.03;
+    /* carve: a hint of inside-hand drop / outside-hand lift in normal
+       turns, growing only with commitment; inside hand reaches
+       forward, outside hand trails back — balance, not windmill */
+    const carveAmp=0.07+0.10*commit;
+    p.y+=side*Math.sin(rollRad)*carveAmp;
+    const insideHand=-side*Math.sign(Math.sin(rollRad)||1);
+    p.z+=insideHand*Math.abs(Math.sin(rollRad))*(0.05+0.09*commit);
+    p.x+=insideX*commit*commit*0.07;           /* mass thrown in, hands follow */
+    p.y+=air*0.38;                             /* air: arms up, elbows still bent */
+    p.z+=air*0.04;
+    p.y+=side*windmill;                        /* stall only: windmill */
+    p.z+=side*windmillZ;
+    if(menu)p.y-=0.12;                         /* idle: relaxed low */
     if(crashK>0){                              /* crash: flail up */
       p.y+=crashK*0.82+(inp.reducedMotion?0:Math.sin(t*17+side*2.1)*0.14*crashK);
       p.x+=crashK*0.25; p.z-=crashK*0.20;
     }
     return p;
   }
-  /* keep hand targets inside arm reach so IK never stretches a forearm */
+  /* keep hand targets inside a comfortable arm reach: never so far
+     the elbow locks straight (and flips), never so close the IK
+     elbow shoots out sideways */
   function clampReach(shoulder:Vec,hand:Vec):Vec{
-    const max=P.upperArm+P.forearm-0.02, d=len(sub(hand,shoulder));
-    return d<=max?hand:add(shoulder,scale(sub(hand,shoulder),max/d));
+    const max=P.upperArm+P.forearm-0.055, min=0.32;
+    const d=len(sub(hand,shoulder));
+    if(d>max)return add(shoulder,scale(sub(hand,shoulder),max/d));
+    if(d<min&&d>1e-4)return add(shoulder,scale(sub(hand,shoulder),min/d));
+    return hand;
   }
   const wristLead=clampReach(shoulderLead,handTarget(1));
   const wristTrail=clampReach(shoulderTrail,handTarget(-1));
-  const elbowPoleLead=vec(shoulderAxis.x*0.6,-1,-0.55);
-  const elbowPoleTrail=vec(-shoulderAxis.x*0.6,-1,-0.55);
+  /* elbow poles: down, back and out along the shoulder axis — the
+     full axis (not just its x) so the pole tracks the chest twist
+     and the elbow bend plane never snaps through a flip */
+  const elbowPoleLead=vec(shoulderAxis.x*0.55-facing.x*0.65,-1,
+                          shoulderAxis.z*0.55-facing.z*0.65);
+  const elbowPoleTrail=vec(-shoulderAxis.x*0.55-facing.x*0.65,-1,
+                           -shoulderAxis.z*0.55-facing.z*0.65);
   const elbowLead=twoBoneIK(shoulderLead,wristLead,P.upperArm,P.forearm,elbowPoleLead);
   const elbowTrail=twoBoneIK(shoulderTrail,wristTrail,P.upperArm,P.forearm,elbowPoleTrail);
 
@@ -186,5 +250,9 @@ export function computePose(inp:PoseInput):Pose{
     hipAxis,shoulderAxis,facing,spineDir,spineLen,
     footYawLead:Math.atan2(-0.72,0.50),footYawTrail:Math.atan2(-0.85,0.30),
     capFly:crashK,crashK,
+    bodyLeanDeg:leanDeg,carveCommit:commit,
+    /* head stabilises against the board bank: local roll cancels most
+       of the counter-lean difference so the gaze stays near level */
+    headRoll:-counterRad*0.85,
   };
 }
