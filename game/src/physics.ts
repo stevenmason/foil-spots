@@ -17,6 +17,7 @@ import { SET, WAVES, _brk, bombPulse, breakFactor, setEnvelope, setSwellTarget, 
 import { capLift, heightAssistDeg, pitchInputDeg, pumpLiftBoost as pumpLiftBoostAt,
   pumpPitchOscDeg, speedTrimDeg, submersionFactor, sweetClearance } from './height';
 import { difficultyAt, totalUpgradeLevels } from './difficulty';
+import { turnBlend, turnHeightDrop, yawVelocity } from './turn';
 import { isGearPowered, motorBoostSeconds, motorThrust, parawingDrive,
   parawingDuration, parawingTurnFactor, parawingUpwindDrag, poweredFactor, windAt } from './gear';
 
@@ -174,8 +175,8 @@ export function stepRiding(dt){
   const rIn=rollInput();
   if(Math.abs(rIn)>0.55)S.hasCarved=true;
   /* progressive bank: gentle at first, commits hard as you hold it */
-  const shaped=Math.sign(rIn)*Math.pow(Math.abs(rIn),1.35);
-  const rollTarget=shaped*f.maxRoll*parawingTurnFactor(S.wingK); /* wing up: steer, don't carve */
+  const turn=turnBlend(rIn,f.maxRoll,f.yawRate,speedH,parawingTurnFactor(S.wingK));
+  const rollTarget=turn.rollTargetDeg;
   const spring=rollSpring(f.rollRate,rIn); /* foil + Turn upgrades set response */
   S.rollVel+=((rollTarget-S.roll)*spring.stiffness-S.rollVel*spring.damping)*dt;
   S.roll=clamp(S.roll+S.rollVel*dt,-64,64);
@@ -205,7 +206,7 @@ export function stepRiding(dt){
   const pIn=pitchInput();
   /* on a steep reef face the water falls away under the board, so ride a
      touch lower and assist harder or the foil breaches at speed */
-  const sweet=sweetClearance(S.onWave,pIn);
+  const sweet=sweetClearance(S.onWave,pIn)-turnHeightDrop(turn.turnLoad,S.roll);
   const heightAssist=heightAssistDeg(S.clearance,S.clearanceVel,sweet,
     S.onWave,pIn,speedH,f.stallSpeed);
   const speedTrim=speedTrimDeg(speedH);
@@ -521,8 +522,13 @@ export function stepRiding(dt){
     const velHeading=Math.atan2(S.vel.x,S.vel.z);
     S.heading=lerpAngle(S.heading,velHeading,Math.min(1,dt*2.6));
   }
-  const yawRate=G*Math.tan(rollR)/Math.max(speedH,3);
-  S.heading-=yawRate*dt*0.10*(f.maxRoll/38);
+  /* front-foot yaw: rotate velocity+heading; lean lift adds carve.
+     Only while foil engaged, scaled by submersion. */
+  const yawStep=turn.yawRateRad*dt*clamp(submersion,0,1);
+  if(yawStep!==0&&speedH>1.4){
+    const yv=yawVelocity(S.vel.x,S.vel.z,yawStep);
+    S.vel.x=yv.x;S.vel.z=yv.z;S.heading+=yawStep;
+  }
 
   /* stats */
   if(S.clearance>0.12&&submersion>0.35)S.foilTime+=dt;

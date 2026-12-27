@@ -155,9 +155,10 @@ describe('progress / upgrades', () => {
     const glide = effectiveFoil(base, { speed: 0, glide: 5, turn: 0, stamina: 0, motor: 0, parawing: 0 });
     expect(glide.ar).toBeGreaterThan(base.ar);
     expect(glide.stallSpeed).toBeLessThan(base.stallSpeed);
-    expect(glide.maxRoll).toBeLessThan(base.maxRoll);
+    expect(glide.yawRate).toBeLessThan(base.yawRate);
     const turn = effectiveFoil(base, { speed: 0, glide: 0, turn: 5, stamina: 0, motor: 0, parawing: 0 });
-    expect(turn.maxRoll).toBeGreaterThan(base.maxRoll);
+    expect(turn.maxRoll).toBe(base.maxRoll);
+    expect(turn.yawRate).toBeGreaterThan(base.yawRate);
     expect(turn.rollRate).toBeGreaterThan(base.rollRate);
     expect(turn.cd0).toBeGreaterThan(base.cd0);
   });

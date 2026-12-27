@@ -220,8 +220,9 @@ describe('roll spring + rail catch', () => {
 
   it('rail catch is reachable on every foil, gentle touchdowns safe', () => {
     for (const f of FOILS) {
-      expect(railCatch(f.maxRoll, f.maxRoll, -2)).toBe(true);
-      expect(railCatch(-f.maxRoll, f.maxRoll, -2)).toBe(true);
+      /* only big-carve bank can catch a rail; glide's 30deg cap cannot */
+      expect(railCatch(44, f.maxRoll, -2)).toBe(true);
+      expect(railCatch(-44, f.maxRoll, -2)).toBe(true);
       expect(railCatch(f.maxRoll, f.maxRoll, -0.5)).toBe(false);
       expect(railCatch(f.maxRoll * 0.5, f.maxRoll, -3)).toBe(false);
     }

@@ -34,7 +34,7 @@ export const UPGRADE_INFO:Record<UpgradeId,{name:string;icon:string;gain:string;
     tradeoff:'Smaller wing — stall speed rises'},
   glide:{name:'Glide',icon:'🪽',gain:'Higher aspect + more lift — pumps and waves carry further',
     tradeoff:'Stiffer wing — max bank falls'},
-  turn:{name:'Turn',icon:'↩️',gain:'More bank, faster roll response, a touch more lift',
+  turn:{name:'Turn',icon:'↩️',gain:'Tighter yaw turns, faster roll response, a touch more lift',
     tradeoff:'Draggier setup — top speed bleeds sooner'},
   stamina:{name:'Pump Stamina',icon:'🦵',gain:'Bigger tank, cheaper pumps, faster recovery — pump further between waves',
     tradeoff:'Heavier setup — each pump drives a touch less'},
@@ -217,7 +217,7 @@ export function effectiveFoil(base:Foil,up:Upgrades):Foil{
   f.pumpInterval*=Math.pow(0.99,s);
   f.area*=Math.pow(0.987,s)*Math.pow(1.018,g)*Math.pow(1.008,t);
   f.ar*=Math.pow(1.06,g);
-  f.maxRoll*=Math.pow(0.98,g)*Math.pow(1.035,t);
+  f.yawRate*=Math.pow(0.96,g)*Math.pow(1.09,t); /* turn upgrade = yaw, not bank */
   f.rollRate*=Math.pow(1.06,t);
   f.pumpThrust*=Math.pow(1.015,g);
   /* pump stamina: tank +10/level, pump cost and regen scale;
