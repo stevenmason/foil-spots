@@ -1,9 +1,9 @@
 import { audio, tone } from './audio';
 import { controlMode, input, pitchInput, rollInput, setControlMode } from './input';
-import { DEG, _slope, crash, doPump, pumpPhase, stepCrashed, stepRiding } from './physics';
+import { DEG, _slope, crash, doPump, pumpPhase, setMotorHeld, stepCrashed, stepRiding, toggleParawing } from './physics';
 import { speedK, updateCamera } from './render/camera';
 import { FAR_SNAP, OCEAN_SNAP, farOcean, farOceanMat, ocean, oceanUniforms } from './render/ocean';
-import { blobShadow, boardGroup, buildFoilVisual, currentSuitIdx, headGroup, lastPose, poseRider, riderGroup, setRiderEyesMode } from './render/rider';
+import { blobShadow, boardGroup, buildFoilVisual, currentSuitIdx, headGroup, lastPose, poseRider, riderGroup, setRiderEyesMode, updateGearVisual, wingGroup } from './render/rider';
 import { pumpArmSwing } from './pose';
 import { camera, curPR, renderer, scene, setCurPR, sky, sun } from './render/scene';
 import { buoys, clouds, flagGroup, updateAreaVisibility, updateGateHighlight,
@@ -235,6 +235,7 @@ function animate(now){
     const bs=1+hgt*0.22; blobShadow.scale.set(bs,1,bs*1.5);
     blobShadow.rotation.y=S.heading;
     updateStreaks(S.paused?0:dt);
+    updateGearVisual(t,S.wingK,S.motorOn&&!S.paused,S.paused?0:dt);
     /* water flow detail + stall desaturation: colour drains as lift dies */
     oceanUniforms.uSpeedK.value=S.mode==='riding'?clamp((S.speed-6)/7,0,1):0;
     const desatTarget=S.mode==='riding'?(S.stallLevel===2?0.45:(S.stallLevel===1?0.78:1)):1;
@@ -291,11 +292,20 @@ requestAnimationFrame(animate);
       buoysTotal:buoys.length,buoyUpdates:buoyUpdates,buoyLastFrame:buoyLastFrame,
       flagYaw:windFlags.length?windFlags[0].rotation.y:null,
       cloudX:clouds.length?clouds[0].position.x:null,
-      discoveredThisRun:(S.discoveredThisRun||[]).slice()};
+      discoveredThisRun:(S.discoveredThisRun||[]).slice(),
+      battery:S.battery,motorOn:!!S.motorOn,motorHeld:!!S.motorHeld,
+      wingUp:!!S.wingUp,wingK:S.wingK,wingVisible:wingGroup.visible,
+      wind:{...S.wind},windRel:S.windRel,powered:!!S.score.powered,
+      rescuesUsed:S.rescuesUsed,motorRescues:S.score.motorRescues,
+      parawingTime:S.score.parawingTime,
+      upgrades:{...progress.upgrades}};
   },
-  start:startRun,pump:doPump,crash:crash,
+  start:startRun,pump:doPump,crash:crash,toggleParawing:toggleParawing,setMotorHeld:setMotorHeld,
   pose:function(){return lastPose?JSON.parse(JSON.stringify(lastPose)):null;},
   progress:function(){return JSON.parse(JSON.stringify(progress));},setControlMode:setControlMode,
+  /* QA: drop to stall speed touching the water (rescue path) */
+  forceStall:function(){S.vel.set(Math.sin(S.heading)*1.2,-0.5,Math.cos(S.heading)*1.2);
+    S.pos.y=waveHeight(S.pos.x,S.pos.z,S.simTime)+0.02;S.touchTime=1;S.runTime=Math.max(S.runTime,3);},
   teleport:function(x,z,heading){S.pos.set(x,waveHeight(x,z,S.simTime)+0.78,z);
     if(heading!=null){S.heading=heading;S.camHeading=heading;}
     S.vel.set(Math.sin(S.heading)*7.4,0,Math.cos(S.heading)*7.4);},

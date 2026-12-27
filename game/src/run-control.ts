@@ -11,6 +11,7 @@ import { setEnvelope, waveHeight, waveSlope } from './waves';
 import { dockPoint, islandById } from './islands';
 import { areaById, areaScoreMult } from './areas';
 import { areaUnlocked, progress } from './progress';
+import { motorCapacity } from './gear';
 import { recordBest } from './prefs';
 
 /* ============================== RUN CONTROL ============================== */
@@ -92,6 +93,9 @@ export function startRun(){
   S.inBreak=false;S.breakMsgCooldown=0;S.bigWaveCooldown=0;S.wasOnWave=false;
   S.bomb=0;S.bombMsgCooldown=0;S.wasBomb=false;S.discoveredThisRun=[];S.shallowCooldown=0;
   S.gateIdx=0;S.downwindAcc=0;S.currentAreaId=null;S.areaMsgCooldown=0;
+  S.battery=motorCapacity(progress.upgrades.motor); /* full charge each start */
+  S.motorHeld=false;S.motorOn=false;S.rescuesUsed=0;S.rescueGrace=0;
+  S.wingUp=false;S.wingK=0;S.wingCooldown=0;S.gearMsgCooldown=0;
   const cp=checkpointIsland();
   const area=startArea();
   if(area){
@@ -169,7 +173,7 @@ export function startRun(){
 export function toMenu(){
   bankCurrentRun();
   renderProgress();
-  S.mode='menu'; S.paused=false;
+  S.mode='menu'; S.paused=false; S.motorHeld=false; S.motorOn=false; S.wingUp=false; S.wingK=0;
   S.camYawOff=0; S.camPitchOff=0; setCamDrag(null); joyReset();
   S.lookYaw=0; S.lookPitch=0; S.camBlendT=1;
   buildFoilVisual(foil());

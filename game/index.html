@@ -25,6 +25,7 @@
   <div id="homeTag" class="plate hidden"><span id="homeArrow">⬆</span><span id="homeDist">Island</span></div>
   <div id="compassTag" class="plate hidden"><span id="compassArrow">⬆</span><span id="compassText">🧭 ???</span></div>
   <div id="areaTag" class="plate hidden"><span id="areaText">🌅 Sunset Reef · ×1.5</span></div>
+  <div id="gearTag" class="plate hidden"><span id="gearText">💨 wind</span></div>
   <div id="hudRight">
     <div id="foilTag" class="plate"><span id="foilName">Mid</span><span id="swellTag">Swell</span><span id="heightTag">▲ 0.0 m</span></div>
     <div id="sysBtns">
@@ -64,11 +65,16 @@
   <div id="meters" class="plate">
     <div class="meterRow"><label>Pump</label><div class="meter"><div class="meterFill" id="staminaFill"></div></div></div>
     <div class="meterRow"><label>Lift</label><div class="meter"><div class="meterFill" id="liftFill"></div><div class="meterTick" style="left:50%"></div></div></div>
+    <div class="meterRow hidden" id="batteryRow"><label>Battery</label><div class="meter"><div class="meterFill" id="batteryFill"></div></div></div>
   </div>
   <div class="cluster">
     <div class="pitchCol hidden" id="pitchCol">
       <button class="pitchBtn" id="pitchUpBtn" aria-label="Nose up, climb">▲</button>
       <button class="pitchBtn" id="pitchDownBtn" aria-label="Nose down, descend">▼</button>
+    </div>
+    <div id="gearCol">
+      <button id="wingBtn" class="gearBtn" aria-label="Deploy or stow parawing (F)" aria-pressed="false" title="Parawing deploy/stow (F)">🪂<span>WING</span></button>
+      <button id="motorBtn" class="gearBtn" aria-label="Hold for motor thrust (M)" aria-pressed="false" title="Hold: motor thrust (M)">🔋<span>MOTOR</span></button>
     </div>
     <button id="pumpBtn" aria-label="Pump">PUMP<span id="beatRing"></span></button>
   </div>
@@ -91,7 +97,7 @@
     <div id="bestLine" class="hidden"></div>
     <div class="groupLabel" id="shopLabel">Upgrades · <span id="pointsBal">0 pts</span></div>
     <div id="shopRow"></div>
-    <p class="shopNote">Earn points for time, distance, wave links, pocket carves, big turns, air, perfect pumps and stall saves. Style chains build a combo multiplier.</p>
+    <p class="shopNote">Earn points for time, distance, wave links, pocket carves, big turns, air, perfect pumps and stall saves. Style chains build a combo multiplier. Motor + parawing unlock at level 1.</p>
     <details id="islandsBox"><summary>Islands &amp; map · <span id="islandCount">0/6 discovered</span></summary>
     <canvas id="islandMap" width="520" height="340" aria-label="Map of discovered islands"></canvas>
     <div id="islandList"></div>
@@ -100,7 +106,7 @@
     <div id="areaList"></div>
     <p class="shopNote">Ride into a new area to discover it and unlock its start. Sunset Reef and Harbour pay bonus points, the Lake has a buoy-gate pump course, and Storm Island (discover the island first) pays ×2.2 in massive storm swell.</p></details>
     <details id="statsBox"><summary>Your stats</summary><div id="statsGrid"></div></details>
-    <details id="howto"><summary>How to play</summary><div class="howtoBody"><b>Left thumb on the stick:</b> push sideways to carve (further = harder), up to climb, down to drop. <b>Drag the scene</b> with another finger to swivel / look around — let go and it eases back. <b>Camera top-right (or C):</b> Chase reads the wave best; Board sits low so board, mast and waterline stay in frame; Eyes is first-person — board tip below you, mast-height gauge at the right (green = sweet spot). Pause for Calm comfort if Eyes swims. Tap <b>PUMP</b> / Space in rhythm — the yellow ring shows the beat. 🕹️ top-right swaps the stick for ◀ ▶ ▲ ▼ buttons; A·D / W·S work too. 🧭 compass (top) points to the nearest undiscovered island or area — foil far out to find land, unlock upgrade tiers, dock checkpoints and new areas (Sunset Reef, Harbour Downwind, Lake Pump Course, and Storm Island's storm swell). Bright emerald faces carry you; the tag up top calls <b>On the face</b>, <b>Set</b>, <b>Big set</b> or <b>Lull</b>. Biggest, steepest waves are at the tall orange buoys in a set; the smaller orange buoys mark the reef shoulders, and a Big set lifts the whole ocean for ~20 s. Lift meter below the white tick = sinking.</div></details>
+    <details id="howto"><summary>How to play</summary><div class="howtoBody"><b>Left thumb on the stick:</b> push sideways to carve (further = harder), up to climb, down to drop. <b>Drag the scene</b> with another finger to swivel / look around — let go and it eases back. <b>Camera top-right (or C):</b> Chase reads the wave best; Board sits low so board, mast and waterline stay in frame; Eyes is first-person — board tip below you, mast-height gauge at the right (green = sweet spot). Pause for Calm comfort if Eyes swims. Tap <b>PUMP</b> / Space in rhythm — the yellow ring shows the beat. 🕹️ top-right swaps the stick for ◀ ▶ ▲ ▼ buttons; A·D / W·S work too. 🧭 compass (top) points to the nearest undiscovered island or area — foil far out to find land, unlock upgrade tiers, dock checkpoints and new areas (Sunset Reef, Harbour Downwind, Lake Pump Course, and Storm Island's storm swell). Bright emerald faces carry you; the tag up top calls <b>On the face</b>, <b>Set</b>, <b>Big set</b> or <b>Lull</b>. Biggest, steepest waves are at the tall orange buoys in a set; the smaller orange buoys mark the reef shoulders, and a Big set lifts the whole ocean for ~20 s. Lift meter below the white tick = sinking. <b>Gear (buy in Upgrades):</b> hold <b>MOTOR</b> / M for battery thrust — it also auto-rescues a stall as a second life, and recharges on wave faces. Tap <b>WING</b> / F to deploy the parawing for free downwind speed (watch the wind arrow top-left: green = behind you); it barely turns and drags upwind, so stow it to surf and to pump back out. Powered riding earns ¼ points — gear is for reaching waves and islands, not farming.</div></details>
     <a id="backLink" href="../">← Foil Spots</a>
   </div>
 </div>

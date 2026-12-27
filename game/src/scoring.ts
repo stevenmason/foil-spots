@@ -8,6 +8,7 @@ export interface RunScore{
   combo:number; comboTimer:number; bestCombo:number;
   links:number; pocketCarves:number; bigTurns:number; jumps:number; airTime:number;
   gates:number; downwindBonuses:number; areaMult:number;
+  motorRescues:number; parawingTime:number; powered:boolean;
   perfectPumps:number; stallSaves:number; speedTier:number; banked:boolean;
   /* detectors */
   carveTime:number; carveHeading:number; pocketTime:number; pocketCooldown:number;
@@ -18,7 +19,7 @@ export function createRunScore():RunScore{
   return {score:0,timePts:0,distPts:0,stylePts:0,speedPts:0,
     combo:0,comboTimer:0,bestCombo:0,
     links:0,pocketCarves:0,bigTurns:0,jumps:0,airTime:0,gates:0,downwindBonuses:0,areaMult:1,
-    perfectPumps:0,stallSaves:0,speedTier:0,banked:false,
+    perfectPumps:0,stallSaves:0,speedTier:0,banked:false,motorRescues:0,parawingTime:0,powered:false,
     carveTime:0,carveHeading:0,pocketTime:0,pocketCooldown:0,
     bigTurnCooldown:0,bigTurnArmed:true,
     airEpisode:0,airPeak:0,wasAirborne:false};
@@ -30,18 +31,25 @@ export const SPEED_TIERS=[{kn:14,pts:25},{kn:17,pts:50},{kn:20,pts:90},
 export function comboMultiplier(combo:number):number{
   return 1+0.2*Math.min(combo,8); /* x1.0 … x2.6 */
 }
-/** Award a style event: combo multiplier applies, combo grows + refreshes. */
-export function awardStyle(rs:RunScore,base:number):number{
-  const pts=Math.round(base*comboMultiplier(rs.combo)*rs.areaMult);
+/** Award a style event: combo multiplier applies, combo grows + refreshes.
+ *  While gear is driving (motor thrust / parawing up) style pays the
+ *  powered fraction and the combo neither grows nor refreshes — gear
+ *  is transport, not a combo engine. `factor` overrides for callers
+ *  that already know (gates/downwind under power). */
+export function awardStyle(rs:RunScore,base:number,factor?:number):number{
+  const f=factor??(rs.powered?0.25:1);
+  const pts=Math.round(base*comboMultiplier(rs.combo)*rs.areaMult*f);
   rs.score+=pts; rs.stylePts+=pts;
-  rs.combo=Math.min(rs.combo+1,12);
-  rs.bestCombo=Math.max(rs.bestCombo,rs.combo);
-  rs.comboTimer=7;
+  if(f>=1){
+    rs.combo=Math.min(rs.combo+1,12);
+    rs.bestCombo=Math.max(rs.bestCombo,rs.combo);
+    rs.comboTimer=7;
+  }
   return pts;
 }
-export function accrue(rs:RunScore,dt:number,speed:number,onFoil:boolean){
-  if(onFoil){const p=POINTS.perSecond*dt*rs.areaMult;rs.score+=p;rs.timePts+=p;}
-  const d=POINTS.perMetre*speed*dt*rs.areaMult; rs.score+=d; rs.distPts+=d;
+export function accrue(rs:RunScore,dt:number,speed:number,onFoil:boolean,factor=1){
+  if(onFoil){const p=POINTS.perSecond*dt*rs.areaMult*factor;rs.score+=p;rs.timePts+=p;}
+  const d=POINTS.perMetre*speed*dt*rs.areaMult*factor; rs.score+=d; rs.distPts+=d;
   if(rs.comboTimer>0){rs.comboTimer-=dt;if(rs.comboTimer<=0)rs.combo=0;}
 }
 /** Consume (without paying) every tier the launch speed already meets.
@@ -55,6 +63,9 @@ export function primeSpeedTiers(rs:RunScore,launchKn:number):void{
 /** Top-speed milestone tiers, each paid once per run, area multiplier
  *  applied like every other point source. Returns pts or 0. */
 export function checkSpeedTier(rs:RunScore,speedKn:number):number{
+  /* powered speed earns no tier — and does not consume it either:
+     reach it again unpowered and it still pays */
+  if(rs.powered)return 0;
   let base=0;
   while(rs.speedTier<SPEED_TIERS.length&&speedKn>=SPEED_TIERS[rs.speedTier].kn){
     base+=SPEED_TIERS[rs.speedTier].pts; rs.speedTier++;
@@ -71,6 +82,11 @@ function wrapPi(a:number){while(a>Math.PI)a-=Math.PI*2;while(a<-Math.PI)a+=Math.
  *  Awards points and returns events fired this step for feedback. */
 export function detectStyle(rs:RunScore,s:StyleSample):StyleEvent[]{
   const events:StyleEvent[]=[];
+  /* style under power is not style: detectors freeze (no counts, no
+     combo) while the motor/wing is driving. Cooldowns still tick via
+     the normal path below on the next unpowered step. */
+  if(rs.powered){rs.pocketTime=0;rs.carveTime=0;rs.wasAirborne=false;
+    rs.airEpisode=0;rs.airPeak=0;return events;}
   const banked=Math.abs(s.roll)>22;
   /* detector cooldowns tick here, with the sample dt, so the detector is
      self-contained regardless of accrue() call order */
@@ -130,7 +146,8 @@ export function bankRun(rs:RunScore,totals:RunTotals):BankResult|null{
   st.runs++; st.foilTime+=totals.foilTime; st.distance+=totals.distance;
   st.links+=rs.links; st.pocketCarves+=rs.pocketCarves; st.bigTurns+=rs.bigTurns;
   st.jumps+=rs.jumps; st.airTime+=rs.airTime; st.perfectPumps+=rs.perfectPumps;
-  st.stallSaves+=rs.stallSaves; st.topSpeed=Math.max(st.topSpeed,totals.topSpeed);
+  st.stallSaves+=rs.stallSaves;
+  st.motorRescues+=rs.motorRescues; st.parawingTime+=rs.parawingTime; st.topSpeed=Math.max(st.topSpeed,totals.topSpeed);
   st.pointsEarned+=points; st.bestScore=Math.max(st.bestScore,points);
   saveProgress();
   return {points,balance:progress.points,isBestScore};

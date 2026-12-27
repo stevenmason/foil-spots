@@ -4,15 +4,21 @@ import { AREA_IDS, areaById } from './areas';
 
 /* Persistent progression: points currency, upgrade levels, lifetime stats.
    Local only; every storage access guarded like prefs. */
-export type UpgradeId='speed'|'glide'|'turn';
-export interface Upgrades{speed:number;glide:number;turn:number}
+export type UpgradeId='speed'|'glide'|'turn'|'motor'|'parawing';
+export const UPGRADE_IDS:UpgradeId[]=['speed','glide','turn','motor','parawing'];
+export interface Upgrades{speed:number;glide:number;turn:number;motor:number;parawing:number}
 export interface LifetimeStats{runs:number;foilTime:number;distance:number;links:number;
   pocketCarves:number;bigTurns:number;jumps:number;airTime:number;perfectPumps:number;
-  stallSaves:number;topSpeed:number;pointsEarned:number;bestScore:number}
+  stallSaves:number;topSpeed:number;pointsEarned:number;bestScore:number;
+  motorRescues:number;parawingTime:number}
 export interface Progress{points:number;upgrades:Upgrades;stats:LifetimeStats;
   discovered:string[];checkpoint:string|null;areas:string[]}
 export const MAX_LEVEL=5;
 export const UPGRADE_COSTS=[150,300,550,900,1400];
+/* gear unlocks cost more than foil tweaks: level 1 IS the equipment */
+export const UPGRADE_COSTS_BY_ID:Record<UpgradeId,number[]>={
+  speed:UPGRADE_COSTS,glide:UPGRADE_COSTS,turn:UPGRADE_COSTS,
+  motor:[400,700,1100,1600,2300],parawing:[350,650,1000,1500,2200]};
 export const UPGRADE_INFO:Record<UpgradeId,{name:string;icon:string;gain:string;tradeoff:string}>={
   speed:{name:'Speed',icon:'⚡',gain:'Less foil + mast drag, quicker pump cadence',
     tradeoff:'Smaller wing — stall speed rises'},
@@ -20,10 +26,14 @@ export const UPGRADE_INFO:Record<UpgradeId,{name:string;icon:string;gain:string;
     tradeoff:'Stiffer wing — max bank falls'},
   turn:{name:'Turn',icon:'↩️',gain:'More bank, faster roll response, a touch more lift',
     tradeoff:'Draggier setup — top speed bleeds sooner'},
+  motor:{name:'Motor',icon:'🔋',gain:'Hold MOTOR for thrust; auto-rescues a stall (second life). Bigger battery + thrust per level, recharges on wave faces',
+    tradeoff:'Motor pod drag on the mast; powered riding earns ¼ points'},
+  parawing:{name:'Parawing',icon:'🪂',gain:'Tap WING to deploy: free downwind speed, faster per level — cross the harbour, reach far islands',
+    tradeoff:'Barely turns while up and drags upwind — stow it to surf; wing riding earns ¼ points'},
 };
-export const DEFAULT_PROGRESS:Progress={points:0,upgrades:{speed:0,glide:0,turn:0},
+export const DEFAULT_PROGRESS:Progress={points:0,upgrades:{speed:0,glide:0,turn:0,motor:0,parawing:0},
   stats:{runs:0,foilTime:0,distance:0,links:0,pocketCarves:0,bigTurns:0,jumps:0,
-    airTime:0,perfectPumps:0,stallSaves:0,topSpeed:0,pointsEarned:0,bestScore:0},discovered:[],checkpoint:null,areas:[]};
+    airTime:0,perfectPumps:0,stallSaves:0,topSpeed:0,pointsEarned:0,bestScore:0,motorRescues:0,parawingTime:0},discovered:[],checkpoint:null,areas:[]};
 export const PROGRESS_KEY='foil-game:progress-v1';
 const KEY=PROGRESS_KEY;
 function num(v:unknown,max=1e12):number{
@@ -38,7 +48,7 @@ export function parseProgress(raw:string|null):Progress{
   try{
     const v=JSON.parse(raw);
     out.points=Math.floor(num(v.points));
-    if(v.upgrades)for(const k of ['speed','glide','turn'] as UpgradeId[])
+    if(v.upgrades)for(const k of UPGRADE_IDS)
       out.upgrades[k]=level(v.upgrades[k]);
     if(v.stats)for(const k of Object.keys(out.stats) as (keyof LifetimeStats)[])
       out.stats[k]=num(v.stats[k]);
@@ -75,7 +85,7 @@ function assignProgress(dst:Progress,src:Progress){
 export function mergeProgress(base:Progress,local:Progress,incoming:Progress):Progress{
   const out=cloneProgress(incoming);
   out.points=Math.max(0,Math.floor(incoming.points+(local.points-base.points)));
-  for(const k of ['speed','glide','turn'] as UpgradeId[])
+  for(const k of UPGRADE_IDS)
     out.upgrades[k]=Math.max(0,Math.min(MAX_LEVEL,
       incoming.upgrades[k]+(local.upgrades[k]-base.upgrades[k])));
   for(const k of Object.keys(out.stats) as (keyof LifetimeStats)[]){
@@ -122,7 +132,7 @@ export function saveProgress(){
 }
 export function upgradeCost(id:UpgradeId):number|null{
   const lv=progress.upgrades[id];
-  return lv>=MAX_LEVEL?null:UPGRADE_COSTS[lv];
+  return lv>=MAX_LEVEL?null:UPGRADE_COSTS_BY_ID[id][lv];
 }
 export function buyUpgrade(id:UpgradeId):boolean{
   refreshProgress();
@@ -149,6 +159,9 @@ export function effectiveFoil(base:Foil,up:Upgrades):Foil{
   f.maxRoll*=Math.pow(0.98,g)*Math.pow(1.04,t);
   f.rollRate*=Math.pow(1.08,t);
   f.pumpThrust*=Math.pow(1.02,g);
+  /* gear weight/drag: motor pod on the mast, stowed wing on the back */
+  f.mastDrag*=1+0.035*up.motor;
+  f.cd0*=1+0.012*up.parawing;
   f.bars.speed=Math.min(100,base.bars.speed+s*8-t*2);
   f.bars.glide=Math.min(100,base.bars.glide+g*8-s*2);
   f.bars.turn=Math.min(100,base.bars.turn+t*8-g*3);
@@ -158,7 +171,7 @@ export function effectiveFoil(base:Foil,up:Upgrades):Foil{
 let cacheKey='',cacheFoil:Foil|null=null;
 export function foilWithUpgrades(idx:number):Foil{
   const u=progress.upgrades;
-  const key=idx+':'+u.speed+','+u.glide+','+u.turn;
+  const key=idx+':'+u.speed+','+u.glide+','+u.turn+','+u.motor+','+u.parawing;
   if(key!==cacheKey){cacheKey=key;cacheFoil=effectiveFoil(FOILS[idx],u);}
   return cacheFoil as Foil;
 }

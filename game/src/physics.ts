@@ -13,6 +13,8 @@ import { fmtDist, fmtTime, renderRunSummary, showFeedback, syncBestLine } from '
 import { recordBest } from './prefs';
 import { POINTS, accrue, awardStyle, bankRun, checkSpeedTier, detectStyle } from './scoring';
 import { SET, WAVES, _brk, bombPulse, breakFactor, setEnvelope, waveHeight, waveSlope, waveVelocity } from './waves';
+import { batteryRecharge, maxRescues, motorCapacity, motorThrust, parawingDrive,
+  parawingTurnFactor, parawingUpwindDrag, poweredFactor, rescueCost, windAt } from './gear';
 
 /* ============================== PHYSICS ============================== */
 export const _fwd=new THREE.Vector3(),_right=new THREE.Vector3(),_f3=new THREE.Vector3(),
@@ -47,6 +49,57 @@ export function doPump(){
   else if(quality<0.45&&S.pumpCount>2)showFeedback(dt<f.pumpInterval?'Too fast — find the rhythm':'Too slow — keep the beat','#fde68a');
 }
 
+/* ---- gear controls (task 5) ---- */
+export function setMotorHeld(v:boolean){
+  if(v&&progress.upgrades.motor<=0){
+    if(S.gearMsgCooldown<=0){showFeedback('No motor yet — buy one in Upgrades 🔋','#fde68a');S.gearMsgCooldown=4;}
+    S.motorHeld=false;return;
+  }
+  S.motorHeld=v;
+}
+export function toggleParawing(){
+  if(S.mode!=='riding'||S.paused)return;
+  initAudio();
+  if(progress.upgrades.parawing<=0){
+    if(S.gearMsgCooldown<=0){showFeedback('No parawing yet — buy one in Upgrades 🪂','#fde68a');S.gearMsgCooldown=4;}
+    return;
+  }
+  if(S.wingCooldown>0)return;
+  S.wingCooldown=0.7;
+  S.wingUp=!S.wingUp;
+  if(S.wingUp){
+    const rel=S.windRel;
+    showFeedback(rel>0.35?'Parawing up — running downwind 🪂':
+      (rel<-0.35?'Parawing up — wind is ahead, it will drag!':'Parawing up 🪂'),
+      rel<-0.35?'#fca5a5':'#7dd3fc');
+    tone(587,0.16,0.07,'sine');tone(880,0.18,0.06,'sine',0.08);
+  }else{
+    showFeedback('Parawing stowed — surf mode','#a3e635');
+    tone(880,0.12,0.06,'sine');tone(587,0.14,0.06,'sine',0.07);
+  }
+}
+/** Motor second life: a stall that would end the run instead spends
+ *  battery, resets the combo and relaunches at safe speed. Rationed
+ *  by charge + per-run cap; beaching/pearling/slamming still crash. */
+function tryMotorRescue(f):boolean{
+  const lv=progress.upgrades.motor;
+  if(lv<=0||S.rescuesUsed>=maxRescues(lv)||S.battery<rescueCost(lv))return false;
+  S.battery-=rescueCost(lv);
+  S.rescuesUsed++; S.score.motorRescues++;
+  S.score.combo=0; S.score.comboTimer=0;
+  S.rescueGrace=3;
+  const sp=f.stallSpeed*1.32;
+  S.vel.set(Math.sin(S.heading)*sp,0.4,Math.cos(S.heading)*sp);
+  S.pos.y=waveHeight(S.pos.x,S.pos.z,S.simTime)+0.78;
+  S.touchTime=0; S.stallLevel=0;
+  S.stamina=Math.max(S.stamina,45);
+  showFeedback('🔋 Motor rescue — second life! ('+
+    (maxRescues(lv)-S.rescuesUsed)+' left)','#ffd23f');
+  tone(392,0.18,0.09,'triangle');tone(587,0.2,0.09,'triangle',0.1);tone(784,0.24,0.08,'sine',0.2);
+  noiseBurst(0.5,600,1600,0.2);
+  return true;
+}
+
 export function stepRiding(dt){
   const f=foil(), t=S.simTime;
   S.runTime+=dt;
@@ -73,7 +126,7 @@ export function stepRiding(dt){
   if(Math.abs(rIn)>0.55)S.hasCarved=true;
   /* progressive bank: gentle at first, commits hard as you hold it */
   const shaped=Math.sign(rIn)*Math.pow(Math.abs(rIn),1.35);
-  const rollTarget=shaped*f.maxRoll;
+  const rollTarget=shaped*f.maxRoll*parawingTurnFactor(S.wingK); /* wing up: steer, don't carve */
   const rollStiff=9+Math.abs(rIn)*15;
   S.rollVel+=((rollTarget-S.roll)*rollStiff-S.rollVel*(5.2+Math.abs(rIn)*1.8))*dt;
   S.roll=clamp(S.roll+S.rollVel*dt,-64,64);
@@ -252,7 +305,7 @@ export function stepRiding(dt){
     if(!progress.areas.includes(area.id)&&isAreaDiscoveredAt(area,S.pos.x,S.pos.z)){
       const reward=discoverArea(area.id);
       if(reward>0){ /* 0 = another tab discovered it first */
-        S.stamina=100;
+        S.stamina=100;S.battery=motorCapacity(progress.upgrades.motor);
         showFeedback(area.icon+' '+area.name+' discovered! +'+reward+
           ' pts · start unlocked','#ffd23f');
         tone(659,0.2,0.09,'sine');tone(880,0.22,0.09,'sine',0.12);tone(1319,0.3,0.08,'sine',0.24);
@@ -352,6 +405,45 @@ export function stepRiding(dt){
     _acc.x+=STORM_WIND.dx*push;_acc.z+=STORM_WIND.dz*push;
     _acc.x+=Math.sin(t*1.7)*0.22*_brk.storm; /* lateral gust shove */
   }
+  /* ---- gear drive: wind field, motor thrust, parawing ---- */
+  S.gearMsgCooldown=Math.max(0,S.gearMsgCooldown-dt);
+  S.wingCooldown=Math.max(0,S.wingCooldown-dt);
+  S.rescueGrace=Math.max(0,S.rescueGrace-dt);
+  windAt(S.areaW,S.wind);
+  S.windRel=_fwd.x*S.wind.dx+_fwd.z*S.wind.dz;
+  /* deploy/stow animation ~0.8 s; drive and turn penalty follow it */
+  S.wingK=clamp(S.wingK+(S.wingUp?dt/0.8:-dt/0.55),0,1);
+  if(S.wingK>0.5)S.score.parawingTime+=dt;
+  const motorLv=progress.upgrades.motor, wingLv=progress.upgrades.parawing;
+  S.motorOn=!!(S.motorHeld&&motorLv>0&&S.battery>0&&submersion>0.2);
+  if(S.motorHeld&&motorLv>0&&S.battery<=0&&S.gearMsgCooldown<=0){
+    showFeedback('Battery flat — ride a face to recharge 🔋','#fca5a5');
+    S.gearMsgCooldown=5;
+  }
+  if(S.motorOn){
+    const thrust=motorThrust(motorLv,speedH);
+    _acc.x+=_fwd.x*thrust; _acc.z+=_fwd.z*thrust;
+    S.battery=Math.max(0,S.battery-dt);
+    if(Math.random()<0.6)
+      emitSpray(S.pos.x-_fwd.x*0.8,waterYBoard+0.1,S.pos.z-_fwd.z*0.8,
+        -S.vel.x*0.4,1.2,-S.vel.z*0.4,2,0.35,0.5);
+  }
+  if(S.wingK>0&&wingLv>0){
+    const drive=parawingDrive(wingLv,S.wind,S.vel.x,S.vel.z,_fwd.x,_fwd.z,S.wingK);
+    _acc.x+=_fwd.x*drive; _acc.z+=_fwd.z*drive;
+    /* wing lift unweights the foil a little downwind */
+    _acc.y+=0.38*S.wingK*clamp(S.wind.speed/9,0,1)*clamp(S.windRel+0.4,0,1);
+    const upDrag=parawingUpwindDrag(wingLv,S.wind,_fwd.x,_fwd.z,S.wingK);
+    if(upDrag>0&&speedH>0.1){
+      _acc.x-=S.vel.x/speedH*upDrag*speedH*speedH;
+      _acc.z-=S.vel.z/speedH*upDrag*speedH*speedH;
+    }
+  }
+  /* battery recharges on wave faces only — no resting refill */
+  if(motorLv>0&&!S.motorOn)
+    S.battery=Math.min(motorCapacity(motorLv),
+      S.battery+batteryRecharge(S.onWave,speedH,f.stallSpeed)*dt);
+  S.score.powered=poweredFactor(S.motorOn||S.rescueGrace>0,S.wingK)<1;
   /* integrate */
   S.vel.addScaledVector(_acc,dt);
   /* lateral grip: foil resists sideways slip */
@@ -376,7 +468,8 @@ export function stepRiding(dt){
   S.topSpeed=Math.max(S.topSpeed,speedH);
   if(S.clearance>0.35&&submersion<0.15)S.airTime+=dt; else S.airTime=0;
   /* scoring: steady time/distance, style detectors, speed milestones */
-  accrue(S.score,dt,speedH,S.clearance>0.12&&submersion>0.35);
+  accrue(S.score,dt,speedH,S.clearance>0.12&&submersion>0.35,
+    poweredFactor(S.motorOn||S.rescueGrace>0,S.wingK));
   const styleEvents=detectStyle(S.score,{dt:dt,roll:S.roll,onWave:S.onWave,
     heading:S.heading,clearance:S.clearance,submersion:submersion});
   for(const ev of styleEvents){
@@ -441,7 +534,7 @@ export function stepRiding(dt){
       const hadCheckpoint=!!progress.checkpoint;
       const reward=discoverIsland(isl.id);
       if(reward>0){ /* 0 = another tab discovered it first */
-        S.stamina=100;
+        S.stamina=100;S.battery=motorCapacity(progress.upgrades.motor);
         /* first discovery sets the dock checkpoint (menu-selectable);
            later ones never hijack the chosen checkpoint/start */
         showFeedback((isl.storm?'⛈ ':'🏝 ')+isl.name+' discovered! +'+reward+
@@ -461,8 +554,10 @@ export function stepRiding(dt){
     return crash('Caught a rail','Banked too far at touchdown and the board tripped over its rail.');
   if(touching&&S.vel.y<-5.4)
     return crash('Slammed down','You breached, fell out of the sky and landed flat. Keep the foil deeper in the water.');
-  if(S.runTime>2&&S.touchTime>((t-S.lastPumpAt)<1.1?0.95:0.55)&&speedH<f.stallSpeed*0.92)
+  if(S.runTime>2&&S.touchTime>((t-S.lastPumpAt)<1.1?0.95:0.55)&&speedH<f.stallSpeed*0.92){
+    if(tryMotorRescue(f))return;
     return crash('Stalled off foil','Speed dropped below the '+f.name+' foil\'s stall speed ('+(f.stallSpeed*1.944).toFixed(1)+' kn) and the lift gave up. Pump earlier, or catch a steeper face.');
+  }
   const islH=terrainHeight(S.pos.x,S.pos.z);
   if(islH>S.pos.y-0.15){
     const near=ISLANDS.find(function(i){return Math.hypot(S.pos.x-i.x,S.pos.z-i.z)<i.r*1.3;});
@@ -486,6 +581,7 @@ export function stepRiding(dt){
 export function crash(title,reason){
   if(S.mode!=='riding')return;
   S.mode='crashed'; S.crashTimer=0; S.crashShown=false;
+  S.motorHeld=false; S.motorOn=false; S.wingUp=false;
   S.crashTitle=title; S.crashReason=reason;
   S.shake=REDUCED?0:0.55;
   const wy=waveHeight(S.pos.x,S.pos.z,S.simTime);

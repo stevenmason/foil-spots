@@ -45,7 +45,7 @@ describe('multi-tab progress merge', () => {
     const base = prog({ points: 1000 });
     /* this tab changed nothing; other tab spent 150 on speed 1 */
     const local = prog({ points: 1000 });
-    const incoming = prog({ points: 850, upgrades: { speed: 1, glide: 0, turn: 0 } });
+    const incoming = prog({ points: 850, upgrades: { speed: 1, glide: 0, turn: 0, motor: 0, parawing: 0 } });
     const merged = mergeProgress(base, local, incoming);
     expect(merged.points).toBe(850);
     expect(merged.upgrades.speed).toBe(1);
@@ -53,8 +53,8 @@ describe('multi-tab progress merge', () => {
 
   it('both tabs buying applies both purchases and both costs', () => {
     const base = prog({ points: 1000 });
-    const local = prog({ points: 850, upgrades: { speed: 1, glide: 0, turn: 0 } });
-    const incoming = prog({ points: 850, upgrades: { speed: 1, glide: 0, turn: 0 } });
+    const local = prog({ points: 850, upgrades: { speed: 1, glide: 0, turn: 0, motor: 0, parawing: 0 } });
+    const incoming = prog({ points: 850, upgrades: { speed: 1, glide: 0, turn: 0, motor: 0, parawing: 0 } });
     const merged = mergeProgress(base, local, incoming);
     expect(merged.points).toBe(700);
     expect(merged.upgrades.speed).toBe(2);
@@ -91,7 +91,7 @@ describe('multi-tab progress merge', () => {
   it('no other-tab write merges to exactly local state', () => {
     const base = prog({ points: 500, discovered: ['tui-cay'], checkpoint: 'tui-cay' });
     const local = prog({ points: 640, discovered: ['tui-cay', 'koru-isle'],
-      checkpoint: 'tui-cay', upgrades: { speed: 0, glide: 1, turn: 0 } });
+      checkpoint: 'tui-cay', upgrades: { speed: 0, glide: 1, turn: 0, motor: 0, parawing: 0 } });
     const merged = mergeProgress(base, local, base);
     expect(merged.points).toBe(640);
     expect(merged.upgrades.glide).toBe(1);

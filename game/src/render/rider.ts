@@ -4,6 +4,7 @@ import { mat } from './scenery';
 import { computePose, type Pose, type PoseInput, type Vec } from '../pose';
 import { suitByIdx } from '../suits';
 import { prefs } from '../prefs';
+import { progress } from '../progress';
 
 /* ============================== RIDER ============================== */
 export const riderGroup=new THREE.Group();       /* position + heading */
@@ -57,6 +58,82 @@ export function buildFoilVisual(f){
   const tail=wingMesh(f.wingSpan*0.42,f.wingChord*0.62,0x1c2733);
   tail.position.set(0,-0.86,-0.48); foilGroup.add(tail);
   board.material.color.set(f.color);
+  /* motor pod on the mast (task 5): visible once bought, prop spins
+     under thrust. Rebuilt with the foil so buying shows immediately. */
+  motorProp=null;
+  if(progress.upgrades.motor>0){
+    const pod=new THREE.Mesh(new THREE.CapsuleGeometry(0.055,0.30,4,10),
+      new THREE.MeshStandardMaterial({color:0xf59e0b,roughness:0.35,metalness:0.3}));
+    pod.rotation.x=Math.PI/2; pod.position.set(0,-0.62,-0.30);
+    pod.castShadow=true; foilGroup.add(pod);
+    const prop=new THREE.Group(); prop.position.set(0,-0.62,-0.52);
+    for(let i=0;i<3;i++){
+      const blade=new THREE.Mesh(new THREE.BoxGeometry(0.035,0.34,0.012),carbonMat);
+      blade.rotation.z=i*Math.PI*2/3; prop.add(blade);
+    }
+    foilGroup.add(prop); motorProp=prop;
+  }
+}
+export let motorProp:THREE.Group|null=null;
+
+/* parawing canopy + lines (task 5): an arc wing flown ahead/above,
+   scaled in by the deploy animation. Lines run to the rider's hands
+   area; exact hand tracking would fight the pose system for little
+   visual gain at chase distance. */
+export const wingGroup=new THREE.Group(); boardGroup.add(wingGroup);
+const canopyMat=new THREE.MeshStandardMaterial({color:0xff5a4e,roughness:0.5,
+  side:THREE.DoubleSide,transparent:true,opacity:0.96});
+/* arc band extruded along Z: reads as a parawing canopy from chase */
+function canopyMesh(mat:THREE.Material,rOut:number,rIn:number,depth:number){
+  const shape=new THREE.Shape();
+  shape.absarc(0,0,rOut,Math.PI*0.12,Math.PI*0.88,false);
+  shape.absarc(0,0,rIn,Math.PI*0.88,Math.PI*0.12,true);
+  shape.closePath();
+  const g=new THREE.ExtrudeGeometry(shape,{depth:depth,bevelEnabled:true,
+    bevelThickness:0.03,bevelSize:0.03,bevelSegments:1,curveSegments:24});
+  const m=new THREE.Mesh(g,mat);
+  m.scale.set(1,0.52,1);
+  m.position.set(0,1.55,0.95);
+  m.rotation.x=-0.18;
+  m.castShadow=true;
+  return m;
+}
+const canopy=canopyMesh(canopyMat,2.15,1.88,0.72);
+wingGroup.add(canopy);
+const canopyStripe=canopyMesh(
+  new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.5,side:THREE.DoubleSide}),
+  2.02,1.96,0.74);
+wingGroup.add(canopyStripe);
+(function(){
+  const pts:number[]=[];
+  const handL=new THREE.Vector3(-0.28,1.15,0.25),handR=new THREE.Vector3(0.28,1.15,0.25);
+  for(let i=0;i<=8;i++){
+    const a=-1+i/4; /* -1..1 across the span */
+    const ang=Math.PI*(0.5-a*0.38);
+    const top=new THREE.Vector3(Math.cos(ang)*2.0,
+      1.55+Math.sin(ang)*2.0*0.52,1.30);
+    const hand=a<0?handL:handR;
+    pts.push(top.x,top.y,top.z,hand.x,hand.y,hand.z);
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));
+  const lines=new THREE.LineSegments(g,
+    new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:0.65}));
+  wingGroup.add(lines);
+})();
+wingGroup.visible=false;
+/** Per-frame gear visuals: canopy scale/sway by deploy amount, prop
+ *  spin under thrust. Called from main with sim time. */
+export function updateGearVisual(t:number,wingK:number,motorOn:boolean,dt:number){
+  wingGroup.visible=wingK>0.02;
+  if(wingGroup.visible){
+    const k=0.25+0.75*wingK;
+    wingGroup.scale.set(k,k,k);
+    wingGroup.position.y=Math.sin(t*1.7)*0.07*wingK-(1-wingK)*1.4;
+    wingGroup.rotation.z=Math.sin(t*1.3)*0.05*wingK;
+    canopyMat.color.copy(accentMat.color);
+  }
+  if(motorProp&&motorOn)motorProp.rotation.z+=dt*55;
 }
 
 /* ================= articulated rider =================

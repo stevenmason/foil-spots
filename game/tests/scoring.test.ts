@@ -149,14 +149,14 @@ describe('progress / upgrades', () => {
 
   it('every upgrade gain carries a physical tradeoff', () => {
     const base = FOILS[1];
-    const speed = effectiveFoil(base, { speed: 5, glide: 0, turn: 0 });
+    const speed = effectiveFoil(base, { speed: 5, glide: 0, turn: 0, motor: 0, parawing: 0 });
     expect(speed.cd0).toBeLessThan(base.cd0);
     expect(speed.stallSpeed).toBeGreaterThan(base.stallSpeed);
-    const glide = effectiveFoil(base, { speed: 0, glide: 5, turn: 0 });
+    const glide = effectiveFoil(base, { speed: 0, glide: 5, turn: 0, motor: 0, parawing: 0 });
     expect(glide.ar).toBeGreaterThan(base.ar);
     expect(glide.stallSpeed).toBeLessThan(base.stallSpeed);
     expect(glide.maxRoll).toBeLessThan(base.maxRoll);
-    const turn = effectiveFoil(base, { speed: 0, glide: 0, turn: 5 });
+    const turn = effectiveFoil(base, { speed: 0, glide: 0, turn: 5, motor: 0, parawing: 0 });
     expect(turn.maxRoll).toBeGreaterThan(base.maxRoll);
     expect(turn.rollRate).toBeGreaterThan(base.rollRate);
     expect(turn.cd0).toBeGreaterThan(base.cd0);

@@ -31,7 +31,12 @@ export const S: any = {
   bomb:0, bombMsgCooldown:0, wasBomb:false,
   score:createRunScore(), lastBank:null, previewOnWater:false,
   areaW:{storm:0,sunset:0,harbour:0,lake:0},currentAreaId:null,areaMsgCooldown:0,
-  gateIdx:0,downwindAcc:0
+  gateIdx:0,downwindAcc:0,
+  /* gear (task 5): battery in seconds of full thrust, motor hold,
+     parawing deploy animation 0..1, rescue bookkeeping, live wind */
+  battery:0,motorHeld:false,motorOn:false,rescuesUsed:0,rescueGrace:0,
+  wingUp:false,wingK:0,wingCooldown:0,gearMsgCooldown:0,
+  wind:{dx:-0.14,dz:-0.99,speed:7},windRel:0
 };
 export function foil(){return foilWithUpgrades(S.foilIdx);}
 export function wrapPi(a){while(a>Math.PI)a-=Math.PI*2;while(a<-Math.PI)a+=Math.PI*2;return a;}
