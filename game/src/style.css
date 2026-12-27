@@ -479,3 +479,8 @@
     #infoStack{max-width:min(54vw,220px)}
     #stats{max-width:calc(100vw - 182px)}
   }
+  /* adversarial QA: long compass/area rows overflowed the narrow
+     info plate at 320 (area text 81px past the plate edge) — wrap
+     inside the plate instead of spilling over the water */
+  #infoStack .infoRow{white-space:normal;line-height:1.25}
+  .infoRow>span{min-width:0}
