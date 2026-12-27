@@ -119,7 +119,10 @@ export function startRun(){
   S.runTime=0;S.foilTime=0;S.distance=0;S.topSpeed=0;
   S.touchTime=0;S.airTime=0;S.stallLevel=0;S.pitchVel=0;S.rollVel=0;S.roll=0;
   S.carveLoad=0;S.prevRollIn=0;S.pumpBoost=1;S.promptStep=0;S.hasCarved=false;
-  if(!S.tutorialActive)S.tutorialActive=prefs.prompts&&!prefs.tutorialDone;
+  /* prompts are Guided-only: plain Start is prompt-free even for a
+     fresh rider (the banner offers Guided start). startTutorial
+     sets tutorialActive before calling startRun; Go-again after a
+     guided crash keeps it, quitting to menu clears it. */
   S.prevClearance=0.8;S.clearanceVel=0;S.savedTimer=0;
   S.linkArmed=false;S.linkCooldown=0;S.linkCount=0;S.setState='';S.setMsgCooldown=0;
   S.carvePeakSpeed=0;S.onWave=0;S.faceSlope=0;S.shoalAmp=1;S.peakZone=0;
@@ -128,7 +131,7 @@ export function startRun(){
   S.gateIdx=0;S.downwindAcc=0;S.currentAreaId=null;S.areaMsgCooldown=0;
   /* one boost + one wing deploy, refreshed each run */
   S.motorUsed=false;S.motorBoostT=0;S.motorOn=false;
-  S.wingUsed=false;S.wingUp=false;S.wingK=0;S.wingTimeLeft=0;S.gearMsgCooldown=0;
+  S.wingUsed=false;S.wingUp=false;S.wingK=0;S.wingTimeLeft=0;S.gearMsgCooldown=0;S.wasPowered=false;
   /* record this run; race the stored ghost for the same start +
      swell direction (if the player has ghosts on) */
   const ctx=ghostContext(S.startType,progress.checkpoint,progress.swellReversed);
@@ -213,6 +216,7 @@ export function startRun(){
 }
 export function toMenu(){
   bankCurrentRun();
+  S.tutorialActive=false; /* plain Start from here is prompt-free */
   renderProgress();
   S.mode='menu'; S.paused=false; S.motorBoostT=0; S.motorOn=false; S.wingUp=false; S.wingK=0; S.wingTimeLeft=0;
   S.camYawOff=0; S.camPitchOff=0; setCamDrag(null); joyReset();

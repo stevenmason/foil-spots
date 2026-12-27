@@ -35,7 +35,7 @@ export const S: any = {
   /* gear: ONE motor boost + ONE parawing deploy per run. Timers
      count down the active seconds; used flags ration them. */
   motorUsed:false,motorBoostT:0,motorOn:false,
-  wingUsed:false,wingUp:false,wingK:0,wingTimeLeft:0,gearMsgCooldown:0,
+  wingUsed:false,wingUp:false,wingK:0,wingTimeLeft:0,gearMsgCooldown:0,wasPowered:false,
   wind:{dx:-0.14,dz:-0.99,speed:7},windRel:0,
   /* best-run ghost for this start (records.ts); null = none yet */
   ghost:null,ghostScoreDelta:null,lastRecord:null,tutorialActive:false

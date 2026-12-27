@@ -5,7 +5,7 @@ import { SUITS, suitCss } from '../suits';
 import { placePreview, setPaused, startRun, toMenu } from '../run-control';
 import { S, foil } from '../state';
 import { prefs, savePrefs } from '../prefs';
-import { MAX_LEVEL, UPGRADE_INFO, areaUnlocked, buyUpgrade, foilWithUpgrades, progress, setCheckpoint, setSwellReversed, upgradeCost, type UpgradeId } from '../progress';
+import { MAX_LEVEL, UPGRADE_INFO, areaUnlocked, buyUpgrade, foilWithUpgrades, progress, progressSaveFailed, setCheckpoint, setSwellReversed, upgradeCost, type UpgradeId } from '../progress';
 import { AREAS } from '../areas';
 import { ISLANDS, maxUpgradeTier, swellFlipUnlocked } from '../islands';
 import { setSwellTarget } from '../waves';
@@ -156,7 +156,8 @@ export function renderRunSummary(){
     (bank&&bank.isBestScore?' <span class="bestTag">★ best score</span>':'')+
     (S.lastRecord&&S.lastRecord.rank?' <span class="bestTag">🏆 #'+S.lastRecord.rank+' local</span>':'')+
     (S.lastRecord&&S.lastRecord.newGhost?' <span class="bestTag">👻 new ghost</span>':'')+
-    '<span class="bankLine">Banked · balance '+progress.points.toLocaleString()+' pts</span>';
+    '<span class="bankLine">Banked · balance '+progress.points.toLocaleString()+' pts'+
+    (progressSaveFailed()?' · ⚠ not saved — storage full':'')+'</span>';
   const bd=document.getElementById('scoreBreakdown');
   if(bd)bd.innerHTML=
     '<span>Time +'+Math.floor(rs.timePts)+'</span><span>Distance +'+Math.floor(rs.distPts)+'</span>'+
@@ -362,8 +363,23 @@ document.getElementById('goBtn').addEventListener('click',startRun);
   });
 })();
 document.getElementById('againBtn').addEventListener('click',startRun);
-document.getElementById('changeBtn').addEventListener('click',toMenu);
+document.getElementById('changeBtn').addEventListener('click',function(){
+  /* "Upgrades" must land on the shop, not the top of a long menu */
+  toMenu();
+  requestAnimationFrame(function(){
+    const card=document.querySelector('#menuOverlay .card') as HTMLElement|null;
+    const shop=document.getElementById('shopLabel');
+    if(card&&shop){
+      card.scrollTop+=shop.getBoundingClientRect().top-
+        card.getBoundingClientRect().top-64;
+      shop.focus({preventScroll:true});
+    }
+  });
+});
 document.getElementById('resumeBtn').addEventListener('click',function(){setPaused(false);});
+document.getElementById('pauseRestartBtn').addEventListener('click',function(){
+  initAudio(); startRun(); /* banks the paused run, fresh start */
+});
 document.getElementById('quitBtn').addEventListener('click',toMenu);
 document.getElementById('pauseBtn').addEventListener('click',function(){initAudio();setPaused(!S.paused);});
 document.getElementById('resetBtn').addEventListener('click',function(){
@@ -436,3 +452,18 @@ export function syncBestLine(){
 }
 syncBestLine();
 renderProgress();
+/* storage-full surface: progress/records saves dispatch these when
+   persisting fails even after evicting ghosts (see progress.ts) */
+(function(){
+  const warn=document.getElementById('saveWarn');
+  if(!warn)return;
+  window.addEventListener('foil:save-failed',function(){
+    warn.textContent='⚠ Couldn\'t save — device storage is full. '+
+      'Points and records may not survive a reload.';
+    warn.classList.remove('hidden');
+    showFeedback('⚠ Storage full — progress not saved','#fca5a5');
+  });
+  window.addEventListener('foil:save-ok',function(){
+    warn.classList.add('hidden');
+  });
+})();

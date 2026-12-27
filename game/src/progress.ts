@@ -1,6 +1,7 @@
 import { FOILS, WEIGHT, RHO, type Foil } from './config';
 import { ISLAND_IDS, islandById, maxUpgradeTier } from './islands';
 import { AREA_IDS, areaById } from './areas';
+import { defaultStorage, evictStoredGhosts, type StorageLike } from './records';
 
 /* Persistent progression: points currency, upgrade levels, lifetime stats.
    Local only; every storage access guarded like prefs. */
@@ -133,14 +134,55 @@ function refreshProgress(){
     if(raw)syncProgressFromStorage(raw);
   }catch{/* private mode */}
 }
-export function saveProgress(){
+let saveFailed=false;
+/** True when the last progress save could not be persisted even
+ *  after evicting ghosts — the UI warns instead of silently
+ *  losing points/upgrades on reload. */
+export function progressSaveFailed():boolean{return saveFailed;}
+function surfaceSave(ok:boolean){
   try{
-    const raw=localStorage.getItem(KEY);
-    if(raw)assignProgress(progress,
-      mergeProgress(lastSaved,progress,parseProgress(raw)));
-    localStorage.setItem(KEY,JSON.stringify(progress));
+    if(typeof window!=='undefined')
+      window.dispatchEvent(new CustomEvent(
+        ok?'foil:save-ok':'foil:save-failed',{detail:{what:'progress'}}));
+  }catch{/* no window (tests) */}
+}
+/** Persist progress. On quota failure, evict stored ghosts (the
+ *  leaderboard and progress outrank them) and retry once. Returns
+ *  success; failure is surfaced via progressSaveFailed() + event,
+ *  and lastSaved is kept so the delta retries on the next save. */
+export function saveProgress(
+    store:StorageLike|null=defaultStorage()):boolean{
+  if(!store){
+    if(!saveFailed){saveFailed=true;surfaceSave(false);}
+    return false;
+  }
+  const write=(merge:boolean)=>{
+    if(merge){
+      const raw=store.getItem(KEY);
+      if(raw)assignProgress(progress,
+        mergeProgress(lastSaved,progress,parseProgress(raw)));
+    }
+    store.setItem(KEY,JSON.stringify(progress));
     lastSaved=cloneProgress(progress);
-  }catch{/* private mode: keep lastSaved so the delta is not lost */}
+  };
+  try{
+    write(true);
+  }catch{
+    /* storage full (usually ghosts): free them and retry once.
+       Retry writes the already-merged state WITHOUT merging again,
+       or the delta since lastSaved would apply twice. */
+    if(!evictStoredGhosts(store)){
+      if(!saveFailed){saveFailed=true;surfaceSave(false);}
+      return false;
+    }
+    try{write(false);}
+    catch{
+      if(!saveFailed){saveFailed=true;surfaceSave(false);}
+      return false;
+    }
+  }
+  if(saveFailed){saveFailed=false;surfaceSave(true);}
+  return true;
 }
 export function upgradeCost(id:UpgradeId):number|null{
   const lv=progress.upgrades[id];

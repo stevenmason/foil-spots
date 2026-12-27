@@ -103,7 +103,10 @@ export function parawingDrive(level:number,wind:WindVec,velX:number,velZ:number,
   const efficiency=Math.max(0,Math.min(1,(dot+0.25)/1.25));
   const cap=wind.speed*parawingSpeedFactor(level);
   const headroom=Math.max(0,Math.min(1,(cap-speedAlong)/2.5));
-  return Math.min(1.9,0.16*along*(0.75+0.11*level))
+  /* x1.6 review pass: the wing felt like a suggestion, not an
+     extra life — drive (cap included) scaled so a deploy visibly
+     hauls you back up to speed inside its ~10 s */
+  return Math.min(3.04,0.256*along*(0.75+0.11*level))
     *efficiency*deployK*headroom;
 }
 /** Roll authority while the wing is up: you steer a parawing, you

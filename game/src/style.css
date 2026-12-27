@@ -479,3 +479,80 @@
     #infoStack{max-width:min(54vw,220px)}
     #stats{max-width:calc(100vw - 182px)}
   }
+
+  /* ---------- review fixes 27 Dec (batch: shop/sticky/pause/targets) ----------
+     Appended last on purpose: several rules above re-declare the same
+     selectors at the same specificity (e.g. the gear section's
+     #shopRow 3-column rule silently overrode the mobile 1-column
+     rule, so phones got 3 cramped shop columns). These win. */
+  /* mobile shop: 2 compact columns (1 at very narrow) */
+  @media (max-width:560px){
+    #shopRow{grid-template-columns:1fr 1fr;gap:7px}
+    .shopCard{flex-direction:column;flex-wrap:nowrap;align-items:stretch;padding:9px}
+    .shopCard b{flex:none;font-size:13.5px}
+    .pips{flex:none}
+    .shopGain,.shopTrade{flex-basis:auto;font-size:10.5px}
+    .buyBtn{flex-basis:auto;margin-top:auto}
+  }
+  @media (max-width:340px){
+    #shopRow{grid-template-columns:1fr}
+    .shopCard{flex-direction:row;flex-wrap:wrap;align-items:center}
+    .shopCard b{flex:1}.pips{flex:1}
+    .shopGain,.shopTrade{flex-basis:100%}
+    .buyBtn{flex-basis:100%}
+  }
+  /* Start stays visible on short screens: sticky to the card's
+     bottom edge until its natural position scrolls into view, then
+     it sits in flow (320px / landscape menus open with Start
+     reachable instead of below the fold) */
+  #goBtn{position:sticky;bottom:8px;z-index:3;
+    box-shadow:0 10px 26px rgba(14,165,198,.55),0 4px 18px rgba(0,25,45,.6)}
+  /* pause is a modal: scrim dims + blocks the scene, riding chrome
+     (controls, prompt, skip, stall, feedback) hides under it */
+  #pauseOverlay{background:rgba(2,26,42,.58);
+    backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
+    pointer-events:auto}
+  body.paused #controls,body.paused #prompt,body.paused #tutorialSkip,
+  body.paused #stall,body.paused #feedback,body.paused #mastGauge{
+    visibility:hidden}
+  .btnRow.three{grid-template-columns:1.3fr 1fr 0.8fr}
+  /* tutorial prompt: slim bar, not a billboard */
+  #prompt{padding:6px 14px;font-size:13px;border-radius:999px;
+    width:max-content;max-width:min(94vw,520px);
+    bottom:calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 196px)}
+  #tutorialSkip{min-height:44px;padding:6px 16px;
+    bottom:calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 146px)}
+  @media (max-width:560px){
+    #prompt{font-size:12px;padding:5px 12px;
+      bottom:calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 204px)}
+    #tutorialSkip{
+      bottom:calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 154px)}
+  }
+  /* records summary matches the other menu sections */
+  #recordsBox{margin-top:11px;font-size:12.5px}
+  #recordsBox summary{cursor:pointer;font-weight:800;color:#ffd23f}
+  #recordsCount{color:#a3e635}
+  #saveWarn{margin-top:9px;padding:9px 12px;border-radius:12px;
+    background:rgba(239,68,68,.18);border:1.5px solid rgba(248,113,113,.7);
+    font-size:12.5px;font-weight:700;line-height:1.35;text-align:center}
+  #shopLabel:focus{outline:none}
+  #shopLabel:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+  /* tap targets >=44px where the layout allows */
+  .overlay details>summary{min-height:44px;display:flex;align-items:center}
+  .buyBtn,.dockBtn,#tutorialStart{min-height:44px}
+  .segRow button{min-height:44px}
+  #backLink{min-height:44px;display:inline-flex;align-items:center;padding:8px 6px}
+  .settingRow input[type="range"]{height:44px}
+  #camSeg button{min-height:44px}
+  @media (max-width:560px){
+    #sysBtns button{width:44px;height:44px;min-width:44px;min-height:44px}
+    #stats{max-width:calc(100vw - 208px)}
+    #camSeg button{min-height:44px;padding:5px 8px}
+  }
+  @media (max-width:380px){
+    #stats{max-width:calc(100vw - 204px)}
+    #stats .stat:nth-child(2){display:none} /* time: score+speed fit 320 */
+  }
+  @media (max-width:340px){
+    body[data-controls="buttons"] .pitchBtn{width:44px;height:44px}
+  }

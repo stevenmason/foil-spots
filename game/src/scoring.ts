@@ -34,13 +34,18 @@ export function comboMultiplier(combo:number):number{
 /** Award a style event: combo multiplier applies, combo grows + refreshes.
  *  While gear is driving (motor boost / parawing up) style pays 0
  *  and the combo is frozen — neither grows, refreshes nor decays.
- *  The save is the reward, not a combo engine. */
-export function awardStyle(rs:RunScore,base:number,factor?:number):number{
+ *  The save is the reward, not a combo engine.
+ *  `refreshCombo:false` (perfect pumps, stall saves): points still
+ *  take the current multiplier, but the chain neither grows nor
+ *  refreshes — rhythm taps and recoveries must not keep a combo
+ *  alive on their own; links/carves/turns/air do that. */
+export function awardStyle(rs:RunScore,base:number,factor?:number,
+    opts?:{refreshCombo?:boolean}):number{
   const f=factor??(rs.powered?0:1);
   if(f<=0)return 0;
   const pts=Math.round(base*comboMultiplier(rs.combo)*rs.areaMult*f);
   rs.score+=pts; rs.stylePts+=pts;
-  if(f>=1){
+  if(f>=1&&opts?.refreshCombo!==false){
     rs.combo=Math.min(rs.combo+1,12);
     rs.bestCombo=Math.max(rs.bestCombo,rs.combo);
     rs.comboTimer=7;

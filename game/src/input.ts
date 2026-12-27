@@ -154,9 +154,23 @@ document.getElementById('stickBtn').addEventListener('click',function(){
     ?'Stick: sideways carve, up/down climb/drop'
     :'Buttons: hold ◀ ▶ to carve, ▲ ▼ pitch','#bae6fd');
 });
-/* keyboard */
+/* keyboard. Focus guard: form controls, summaries and buttons own
+   their native keys — arrows must move a volume slider (not carve),
+   Space must toggle a <summary> / press the focused button (not
+   also pump/start), and typing keys must not fire gear. Other
+   game keys still work with a button focused (clicking mute
+   mid-run must not kill A/D), and startRun blurs focus anyway. */
 window.addEventListener('keydown',function(e){
   const k=e.key.toLowerCase();
+  const t=e.target as HTMLElement|null;
+  if(t&&t.closest){
+    if(t.closest('input,textarea,select,[contenteditable]')){
+      if(k==='escape')t.blur();
+      return;
+    }
+    if(t.closest('summary'))return; /* Space/Enter toggles natively */
+    if(t.closest('button')&&(k===' '||k==='enter'))return;
+  }
   if([' ','arrowleft','arrowright','arrowup','arrowdown'].indexOf(k)>=0)e.preventDefault();
   if(e.repeat)return;
   initAudio();

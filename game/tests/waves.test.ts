@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FOILS } from '../src/config';
-import { SET, WAVES, bombPulse, breakFactor, setEnvelope, setSwellTarget, swellDir, swellSign, updateSwellTransition, waveHeight, waveSlope } from '../src/waves';
+import { BOMB, SET, WAVES, bombPulse, breakFactor, reefLocality, setEnvelope, setSwellTarget, swellDir, swellSign, updateSwellTransition, waveHeight, waveSlope, wrapPhase } from '../src/waves';
 
 describe('foil config', () => {
   it('stall speeds match the tuned prototype (surf < mid < glide)', () => {
@@ -105,5 +105,40 @@ describe('swell reversal', () => {
     expect(swellSign()).toBe(1);
     const peak = breakFactor(-34, 100, {} as any);
     expect(peak.amp).toBeGreaterThan(breakFactor(-34, -100, {} as any).amp);
+  });
+});
+
+describe('lagoon locality is 2D', () => {
+  it('full strength on the reef band, gone far north/south on the x~5 strip', () => {
+    setSwellTarget(false, 0, 0, true);
+    expect(reefLocality(5, 30)).toBeGreaterThan(0.99);   /* lagoon */
+    expect(reefLocality(5, 205)).toBeGreaterThan(0.99);  /* reef edge */
+    expect(reefLocality(5, -600)).toBeLessThan(0.01);    /* far north */
+    expect(reefLocality(5, 900)).toBeLessThan(0.01);     /* far south */
+    /* the collapse itself no longer flattens the northern strip */
+    const lagoon = breakFactor(10, 30, {} as any);
+    const north = breakFactor(5, -600, {} as any);
+    expect(lagoon.fall).toBeGreaterThan(0.9);
+    expect(north.fall).toBeLessThan(0.01);
+    expect(north.amp).toBeGreaterThan(0.95);
+    /* reversed swell mirrors the band; locality still bounds it */
+    setSwellTarget(true, 0, 0, true);
+    expect(breakFactor(10, -30, {} as any).fall).toBeGreaterThan(0.9);
+    expect(breakFactor(5, 600, {} as any).fall).toBeLessThan(0.01);
+    setSwellTarget(false, 0, 0, true);
+  });
+
+  it('phases stay wrapped through repeated reversals far from origin', () => {
+    expect(wrapPhase(0.9, 140)).toBeCloseTo(0.9);
+    expect(wrapPhase(140.9, 140)).toBeCloseTo(0.9);
+    expect(wrapPhase(-200, 380)).toBeCloseTo(180);
+    for (let i = 0; i < 12; i++) {
+      setSwellTarget(i % 2 === 0, 1500, -1700, true);
+      expect(Math.abs(SET.phase)).toBeLessThanOrEqual(SET.groupLen / 2);
+      expect(Math.abs(BOMB.phase)).toBeLessThanOrEqual(BOMB.groupLen / 2);
+      for (const w of WAVES)
+        expect(Math.abs(w.phaseOff)).toBeLessThanOrEqual(Math.PI + 1e-9);
+    }
+    setSwellTarget(false, 0, 0, true);
   });
 });

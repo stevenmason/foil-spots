@@ -103,7 +103,8 @@
     <button id="goBtn">▶&nbsp; Start foiling</button>
     <button id="fsBtn" class="ghostBtn hidden" style="width:100%;margin-top:8px">⛶&nbsp; Fullscreen — hide browser bars</button>
     <div id="bestLine" class="hidden"></div>
-    <div class="groupLabel" id="shopLabel">Upgrades · <span id="pointsBal">0 pts</span></div>
+    <div id="saveWarn" class="hidden" role="alert"></div>
+    <div class="groupLabel" id="shopLabel" tabindex="-1">Upgrades · <span id="pointsBal">0 pts</span></div>
     <div id="shopRow"></div>
     <p class="shopNote">Earn points for time, distance, wave links, pocket carves, big turns, air, perfect pumps and stall saves. Style chains build a combo multiplier. Motor + parawing unlock at level 1.</p>
     <details id="islandsBox"><summary>Islands &amp; map · <span id="islandCount">0/7 discovered</span></summary>
@@ -180,8 +181,9 @@
     <div class="settingRow"><label for="pauseMusicVol">🎵 Music</label><input id="pauseMusicVol" type="range" min="0" max="100" step="1"><output id="pauseMusicVolOut"></output></div>
     <div class="settingRow"><label for="pauseSfxVol">🌊 Effects</label><input id="pauseSfxVol" type="range" min="0" max="100" step="1"><output id="pauseSfxVolOut"></output></div>
     <p id="comfortDesc">Dynamic: FOV widens with speed, horizon rolls with the board. Calm: gentler FOV change, levelled horizon, no shake — try it in Eyes if it swims.</p>
-    <div class="btnRow">
+    <div class="btnRow three">
       <button class="primaryBtn" id="resumeBtn">▶&nbsp; Resume</button>
+      <button class="ghostBtn" id="pauseRestartBtn">↻&nbsp; Restart</button>
       <button class="ghostBtn" id="quitBtn">Menu</button>
     </div>
   </div>

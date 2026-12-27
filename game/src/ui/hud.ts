@@ -151,7 +151,7 @@ export function updateHUD(){
      Replay/skip live in Settings; stall warning always wins. */
   let promptText='';
   const skip=document.getElementById('tutorialSkip');
-  if(S.mode==='riding'&&S.tutorialActive&&prefs.prompts&&S.stallLevel<2){
+  if(S.mode==='riding'&&!S.paused&&S.tutorialActive&&prefs.prompts&&S.stallLevel<2){
     const step=tutorialStep({pumpCount:S.pumpCount,hasCarved:S.hasCarved,
       onWave:S.onWave,runTime:S.runTime,startType:S.startType,
       controlMode:controlMode,stallLevel:S.stallLevel});

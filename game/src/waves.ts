@@ -80,17 +80,30 @@ function rotateDir(bx:number,bz:number,angle:number,out:{dx:number;dz:number}){
   out.dx=bx*c-bz*sn; out.dz=bx*sn+bz*c;
 }
 const _rot={dx:0,dz:0};
+/* Wrap a phase into [-period/2, period/2). Every reversal step adds
+   up to ~2x the rider's distance from origin to the raw phases;
+   unwrapped they grow without bound over repeated toggles and
+   float32 shader uniforms lose the fractional part that positions
+   the sets. Wrapping by the exact period changes nothing sampled:
+   wave phaseOff is radians (2pi), SET/BOMB phase is metres along
+   the swell inside kg*(...+phase), so their periods are the group
+   lengths. */
+export function wrapPhase(v:number,period:number):number{
+  return v-period*Math.round(v/period);
+}
 function applySwellAngle(angle:number,riderX:number,riderZ:number){
   for(const w of WAVES){
     if(w.mask===2)continue;
     rotateDir(w.bx,w.bz,angle,_rot);
-    w.phaseOff-=w.k*((_rot.dx-w.dx)*riderX+(_rot.dz-w.dz)*riderZ);
+    w.phaseOff=wrapPhase(
+      w.phaseOff-w.k*((_rot.dx-w.dx)*riderX+(_rot.dz-w.dz)*riderZ),
+      Math.PI*2);
     w.dx=_rot.dx; w.dz=_rot.dz;
   }
   rotateDir(SET.bx,SET.bz,angle,_rot);
   const ddx=_rot.dx-SET.dx,ddz=_rot.dz-SET.dz;
-  SET.phase-=ddx*riderX+ddz*riderZ;
-  BOMB.phase-=ddx*riderX+ddz*riderZ;
+  SET.phase=wrapPhase(SET.phase-(ddx*riderX+ddz*riderZ),SET.groupLen);
+  BOMB.phase=wrapPhase(BOMB.phase-(ddx*riderX+ddz*riderZ),BOMB.groupLen);
   SET.dx=_rot.dx; SET.dz=_rot.dz;
   swellDir.angle=angle;
 }
@@ -162,11 +175,19 @@ export const BREAK: any ={zOff:205,zReef:100,zFallTop:84,zFallBot:58,peakAx:-34,
            peakW:28,peakB:0.92,shelfX:5,shelfW:125,shelfAmp:0.13};
 export function smooth01(t){t=clamp01(t);return t*t*(3-2*t);}
 export function clamp01(t){return t<0?0:(t>1?1:t);}
+/* 2D locality of the home reef/lagoon: Gaussian across the frontage
+   (x), full strength along the reef band, then a Gaussian falloff
+   beyond |z|=230 m (the band ends at 205). The old gate was x-only,
+   so the lagoon collapse ran in an infinite strip at x~5 — the
+   whole northern ocean on that line (and the far south when the
+   swell reversed) was flattened. Identical maths + gradient in the
+   ocean vertex shader. */
+export function reefLocality(x:number,z:number):number{
+  const az=Math.max(Math.abs(z)-230,0);
+  return Math.exp(-Math.pow((x-BREAK.shelfX)/240,2)-Math.pow(az/120,2));
+}
 export function breakFactor(x,z,out){
-  /* the home reef/lagoon is local to home: without this gate the lagoon
-     collapse applied to every point north of z=58, flattening the whole
-     northern ocean (and Storm Island with it) */
-  const local=Math.exp(-Math.pow((x-BREAK.shelfX)/240,2));
+  const local=reefLocality(x,z);
   /* u = offshore-positive coordinate: mirrors the whole reef band to
      the north shore when the swell is reversed */
   const u=swellSign()*z;

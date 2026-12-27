@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { haptic, initAudio, noiseBurst, tone } from './audio';
-import { G, MASS, RHO, WEIGHT } from './config';
+import { G, MASS, RHO, WEIGHT, railCatch, rollSpring } from './config';
 import { pitchInput, rollInput } from './input';
 import { DOCK, terrainHeight } from './render/scenery';
 import { ISLANDS, isDiscoveredAt, maxUpgradeTier, remainingIsland, shouldAutoReverseSwell, swellFlipUnlocked } from './islands';
@@ -11,7 +11,7 @@ import { emitSpray } from './render/spray';
 import { REDUCED, S, clamp, foil, lerpAngle } from './state';
 import { fmtDist, fmtTime, renderRunSummary, showFeedback, syncBestLine } from './ui/menu';
 import { recordBest } from './prefs';
-import { POINTS, accrue, awardStyle, bankRun, checkSpeedTier, detectStyle } from './scoring';
+import { POINTS, accrue, awardStyle, bankRun, checkSpeedTier, detectStyle, primeSpeedTiers } from './scoring';
 import { finishRecording } from './records';
 import { SET, WAVES, _brk, bombPulse, breakFactor, setEnvelope, setSwellTarget, waveHeight, waveSlope, waveVelocity } from './waves';
 import { isGearPowered, motorBoostSeconds, motorThrust, parawingDrive,
@@ -35,18 +35,24 @@ export function doPump(){
   if(S.pumpCount===0||dt>2.2)quality=0.85;
   else quality=clamp(1-Math.abs(dt-f.pumpInterval)/f.pumpInterval*0.85,0.30,1);
   const tired=S.stamina<10;
-  if(tired)quality*=0.45;
+  /* cooked legs barely drive: 0.45 still pumped out of most stalls,
+     so stamina never really bit (review pass) */
+  if(tired)quality*=0.25;
   const lastChance=S.stallLevel===2&&!tired;
   if(lastChance)quality=Math.max(quality,0.9);
   S.pumpBoost=(quality>0.93?1.18:1)*(lastChance?1.4:1);
-  if(quality>0.93&&!isGearPowered(S.motorBoostT,S.wingUp,S.wingK)){S.score.perfectPumps++;awardStyle(S.score,POINTS.perfectPump);S.pumpFlash=0.35;tone(988,0.14,0.07,'sine');tone(1319,0.18,0.06,'sine',0.07);haptic(18);}
+  /* a "perfect" pump only counts on foil at speed: rhythm-tapping
+     while sunk/stalled used to farm the award + combo refresh */
+  const perfect=quality>0.93&&S.clearance>0.12&&S.submersion>0.35&&
+    Math.hypot(S.vel.x,S.vel.z)>=f.stallSpeed;
+  if(perfect&&!isGearPowered(S.motorBoostT,S.wingUp,S.wingK)){S.score.perfectPumps++;awardStyle(S.score,POINTS.perfectPump,undefined,{refreshCombo:false});S.pumpFlash=0.35;tone(988,0.14,0.07,'sine');tone(1319,0.18,0.06,'sine',0.07);haptic(18);}
   S.pumpQuality=quality;
   S.pumpT=0; S.lastPumpAt=now; S.pumpCount++;
   S.stamina=Math.max(0,S.stamina-4.3);
   noiseBurst(0.32,900,240,0.10+0.13*quality);
   if(tired)showFeedback('Legs cooked — glide to recover','#fca5a5');
   else if(lastChance)showFeedback('Last chance — drive!','#fda4af');
-  else if(quality>0.93)showFeedback('Perfect pump!','#a3e635');
+  else if(perfect)showFeedback('Perfect pump!','#a3e635');
   else if(quality<0.45&&S.pumpCount>2)showFeedback(dt<f.pumpInterval?'Too fast — find the rhythm':'Too slow — keep the beat','#fde68a');
 }
 
@@ -147,8 +153,8 @@ export function stepRiding(dt){
   /* progressive bank: gentle at first, commits hard as you hold it */
   const shaped=Math.sign(rIn)*Math.pow(Math.abs(rIn),1.35);
   const rollTarget=shaped*f.maxRoll*parawingTurnFactor(S.wingK); /* wing up: steer, don't carve */
-  const rollStiff=9+Math.abs(rIn)*15;
-  S.rollVel+=((rollTarget-S.roll)*rollStiff-S.rollVel*(5.2+Math.abs(rIn)*1.8))*dt;
+  const spring=rollSpring(f.rollRate,rIn); /* foil + Turn upgrades set response */
+  S.rollVel+=((rollTarget-S.roll)*spring.stiffness-S.rollVel*spring.damping)*dt;
   S.roll=clamp(S.roll+S.rollVel*dt,-64,64);
   /* carve load builds in a committed turn, releases as a slingshot */
   const loadTarget=clamp(Math.abs(S.roll)/f.maxRoll,0,1.2)*clamp(speedH/8,0,1.15);
@@ -465,6 +471,12 @@ export function stepRiding(dt){
     }
   }
   S.score.powered=isGearPowered(S.motorBoostT,S.wingUp,S.wingK);
+  /* gear just ended: tiers the powered speed already meets are
+     primed away, or coasting out of a boost/wing at 24 kn paid
+     every milestone the gear earned on the first unpowered step */
+  if(S.wasPowered&&!S.score.powered)
+    primeSpeedTiers(S.score,Math.hypot(S.vel.x,S.vel.z)*1.944);
+  S.wasPowered=S.score.powered;
   /* integrate */
   S.vel.addScaledVector(_acc,dt);
   /* lateral grip: foil resists sideways slip */
@@ -544,7 +556,7 @@ export function stepRiding(dt){
   }
   if(S.stallLevel===2&&prevStall<2&&!REDUCED)S.shake=Math.min(0.4,S.shake+0.18);
   if(prevStall===2&&S.stallLevel===0&&ratio>1.5&&S.savedTimer<=0&&!S.score.powered){
-    S.score.stallSaves++; awardStyle(S.score,POINTS.stallSave); showFeedback('Saved it! +points','#a3e635'); tone(784,0.16,0.08,'sine'); S.savedTimer=6;
+    S.score.stallSaves++; awardStyle(S.score,POINTS.stallSave,undefined,{refreshCombo:false}); showFeedback('Saved it! +points','#a3e635'); tone(784,0.16,0.08,'sine'); S.savedTimer=6;
   }
   S.savedTimer=Math.max(0,S.savedTimer-dt);
   S.pumpFlash=Math.max(0,S.pumpFlash-dt);
@@ -588,8 +600,8 @@ export function stepRiding(dt){
   const noseX=S.pos.x+_fwd.x*0.95,noseZ=S.pos.z+_fwd.z*0.95;
   if(touching&&S.pitch<-5&&noseY<waveHeight(noseX,noseZ,t)-0.16)
     return crash('Pearled it','The nose dug in and stopped you dead. Ease off the front foot as you drop in.');
-  if(touching&&Math.abs(S.roll)>57)
-    return crash('Caught a rail','Banked too far at touchdown and the board tripped over its rail.');
+  if(touching&&railCatch(S.roll,f.maxRoll,S.vel.y))
+    return crash('Caught a rail','Banked hard at touchdown and the board tripped over its rail. Level off before you land.');
   if(touching&&S.vel.y<-5.4)
     return crash('Slammed down','You breached, fell out of the sky and landed flat. Keep the foil deeper in the water.');
   if(S.runTime>2&&S.touchTime>((t-S.lastPumpAt)<1.1?0.95:0.55)&&speedH<f.stallSpeed*0.92){

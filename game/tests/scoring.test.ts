@@ -162,3 +162,34 @@ describe('progress / upgrades', () => {
     expect(turn.cd0).toBeGreaterThan(base.cd0);
   });
 });
+
+describe('combo refresh rules + gear-end tier priming', () => {
+  it('perfect-pump/stall-save style awards pay but do not grow/refresh combo', () => {
+    const rs = createRunScore();
+    awardStyle(rs, POINTS.link); /* combo 1, timer 7 */
+    rs.comboTimer = 2;
+    const pts = awardStyle(rs, POINTS.perfectPump, undefined,
+      { refreshCombo: false });
+    expect(pts).toBe(Math.round(POINTS.perfectPump * 1.2)); /* multiplier applies */
+    expect(rs.combo).toBe(1);
+    expect(rs.comboTimer).toBe(2); /* not refreshed */
+    awardStyle(rs, POINTS.stallSave, undefined, { refreshCombo: false });
+    expect(rs.combo).toBe(1);
+    expect(rs.comboTimer).toBe(2);
+    /* ordinary style still grows + refreshes */
+    awardStyle(rs, POINTS.link);
+    expect(rs.combo).toBe(2);
+    expect(rs.comboTimer).toBe(7);
+  });
+
+  it('tiers met under power are primed away when gear ends', () => {
+    const rs = createRunScore();
+    primeSpeedTiers(rs, 7.4 * 1.944); /* launch */
+    rs.powered = true;
+    expect(checkSpeedTier(rs, 24)).toBe(0); /* boost to 24 kn pays nothing */
+    rs.powered = false;
+    primeSpeedTiers(rs, 24); /* gear-end priming at coast speed */
+    expect(checkSpeedTier(rs, 24)).toBe(0); /* no coast-out payout */
+    expect(checkSpeedTier(rs, 26.5)).toBe(200); /* genuinely faster pays */
+  });
+});

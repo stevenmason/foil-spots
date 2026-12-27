@@ -22,3 +22,24 @@ export const FOILS = [
   bars:{turn:42,glide:95,speed:92}}
 ] as Foil[];
 FOILS.forEach(function(f){ f.stallSpeed=Math.sqrt(2*WEIGHT/(RHO*f.area*f.clMax)); });
+
+/** Roll spring from the foil's rollRate: omega (rad/s) scales with
+ *  rollRate and input commitment, damping ratio eases as input
+ *  grows. Calibrated so the Mid (rollRate 2.1) keeps its tuned feel
+ *  (stiffness ~11 gentle / ~25 full, was 9/24) while Surf rolls
+ *  quicker, Glide lazier, and Turn upgrades actually quicken the
+ *  response they advertise — rollRate used to be display-only. */
+export function rollSpring(rollRate:number,input:number):
+    {stiffness:number;damping:number}{
+  const a=Math.min(1,Math.abs(input));
+  const omega=rollRate*(1.55+0.85*a);
+  return {stiffness:omega*omega,damping:2*(0.82-0.12*a)*omega};
+}
+/** Caught rail: a hard banked touchdown. The old fixed 57° could
+ *  never happen — roll targets cap at maxRoll (30-44°) and the
+ *  spring overshoots only a few percent. Near-full bank plus a
+ *  real downward landing speed is reachable on every foil, while
+ *  a gentle banked touchdown (carve bottom turn) stays safe. */
+export function railCatch(rollDeg:number,maxRoll:number,velY:number):boolean{
+  return Math.abs(rollDeg)>=maxRoll*0.95&&velY<-1.6;
+}

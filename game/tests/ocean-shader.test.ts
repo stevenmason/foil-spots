@@ -8,8 +8,8 @@ import src from '../src/render/ocean.ts?raw';
 
 describe('ocean shader gradient terms', () => {
   it('shoal/fall gradients carry reefLocal and its x derivative', () => {
-    expect(src).toContain('dShoalDz=reefLocal*6.0*tShoal');
-    expect(src).toContain('dFallDz=reefLocal*6.0*tFall');
+    expect(src).toContain('dShoalDz=sShoal*dReefLocalDz+reefLocal*6.0*tShoal');
+    expect(src).toContain('dFallDz=sFall*dReefLocalDz+reefLocal*6.0*tFall');
     expect(src).toContain('dReefLocalDx=reefLocal*');
     expect(src).toContain('dShoalDx=sShoal*dReefLocalDx');
     expect(src).toContain('dFallDx=sFall*dReefLocalDx');
@@ -37,8 +37,8 @@ describe('ocean shader swell reversal terms', () => {
     expect(src).toContain('uniform float uPhase[7];');
     expect(src).toContain('float ph=k*dot(d,p.xz)-om*uTime+uPhase[i];');
     expect(src).toContain('float reefU=uBreakC.w*p.z;');
-    expect(src).toContain('dShoalDz=reefLocal*6.0*tShoal*(1.0-tShoal)*(-uBreakC.w/');
-    expect(src).toContain('dFallDz=reefLocal*6.0*tFall*(1.0-tFall)*(-uBreakC.w/');
+    expect(src).toContain('dShoalDz=sShoal*dReefLocalDz+reefLocal*6.0*tShoal*(1.0-tShoal)*(-uBreakC.w/');
+    expect(src).toContain('dFallDz=sFall*dReefLocalDz+reefLocal*6.0*tFall*(1.0-tFall)*(-uBreakC.w/');
     expect(src).toContain('export function syncOceanSwell()');
   });
 });
@@ -51,5 +51,17 @@ describe('ocean shader paradise terms', () => {
     expect(src).toContain('mSin3*dParadiseW.x');
     expect(src).toContain('vec2(-1450.0,1750.0)');
     expect(src).toContain('vParadise*0.55');
+  });
+});
+
+describe('ocean swell sync + lagoon locality', () => {
+  it('syncOceanSwell pushes envelope phases, not just directions', () => {
+    expect(src).toContain('oceanUniforms.uSet2.value.w=SET.phase');
+    expect(src).toContain('oceanUniforms.uBomb.value.w=BOMB.phase');
+  });
+  it('reef locality is 2D in the shader, gradient included', () => {
+    expect(src).toContain('reefAz=max(abs(p.z)-230.0,0.0)');
+    expect(src).toContain('dReefLocalDz=reefLocal*');
+    expect(src).toContain('max(abs(p.y)-230.0,0.0)'); /* seabed local */
   });
 });

@@ -5,7 +5,7 @@ import {
   parawingTurnFactor, parawingUpwindDrag, poweredFactor, windAt,
 } from '../src/gear';
 import { HARBOUR_WIND } from '../src/areas';
-import { FOILS } from '../src/config';
+import { FOILS, railCatch, rollSpring } from '../src/config';
 import {
   UPGRADE_COSTS_BY_ID, effectiveFoil, parseProgress,
 } from '../src/progress';
@@ -80,7 +80,8 @@ describe('parawing: one extra-life deploy per run', () => {
   });
   it('drives downwind, nothing upwind, fades at target speed', () => {
     const down = parawingDrive(1, wind, 3 * 0.66, 3 * 0.75, 0.66, 0.75, 1);
-    expect(down).toBeGreaterThan(0.5);
+    expect(down).toBeGreaterThan(1.35); /* x1.6 review pass: was ~0.89 */
+    expect(down).toBeLessThan(1.55);
     const up = parawingDrive(1, wind, 0, 0, -0.66, -0.75, 1);
     expect(up).toBe(0);
     const cross = parawingDrive(1, wind, 0, 0, -0.75, 0.66, 1);
@@ -199,5 +200,30 @@ describe('gear shop / progress', () => {
     expect(motor.mastDrag).toBeGreaterThan(base.mastDrag);
     const wing = effectiveFoil(base, { ...none, parawing: 5 });
     expect(wing.cd0).toBeGreaterThan(base.cd0);
+  });
+});
+
+describe('roll spring + rail catch', () => {
+  it('rollRate wires into stiffness: surf > mid > glide, turn upgrades quicken', () => {
+    const s = FOILS.map((f) => rollSpring(f.rollRate, 1).stiffness);
+    expect(s[0]).toBeGreaterThan(s[1]);
+    expect(s[1]).toBeGreaterThan(s[2]);
+    /* Mid keeps its tuned feel (was stiffness 24 at full input) */
+    expect(s[1]).toBeGreaterThan(22);
+    expect(s[1]).toBeLessThan(28);
+    expect(rollSpring(2.1 * Math.pow(1.08, 5), 1).stiffness)
+      .toBeGreaterThan(s[1] * 1.8);
+    /* gentle input is softer than committed input */
+    expect(rollSpring(2.1, 0).stiffness)
+      .toBeLessThan(rollSpring(2.1, 1).stiffness);
+  });
+
+  it('rail catch is reachable on every foil, gentle touchdowns safe', () => {
+    for (const f of FOILS) {
+      expect(railCatch(f.maxRoll, f.maxRoll, -2)).toBe(true);
+      expect(railCatch(-f.maxRoll, f.maxRoll, -2)).toBe(true);
+      expect(railCatch(f.maxRoll, f.maxRoll, -0.5)).toBe(false);
+      expect(railCatch(f.maxRoll * 0.5, f.maxRoll, -3)).toBe(false);
+    }
   });
 });

@@ -59,6 +59,11 @@ export function syncOceanSwell(){
   }
   oceanUniforms.uSet.value.x=SET.dx;
   oceanUniforms.uSet.value.y=SET.dz;
+  /* envelope phases move during the reversal (continuity at the
+     rider) — without these the shader's set/bomb bands sat at the
+     pre-turn phase while CPU sampling used the new one */
+  oceanUniforms.uSet2.value.w=SET.phase;
+  oceanUniforms.uBomb.value.w=BOMB.phase;
   oceanUniforms.uBreakC.value.w=swellSign();
 }
 export const oceanVertexShader=[
@@ -107,19 +112,24 @@ export const oceanVertexShader=[
       shoal/fall are s01(t)*reefLocal, so their gradients carry reefLocal
       (z terms) and d(reefLocal)/dx (x terms) — both were missing, which
       tilted normals as if the reef extended infinitely sideways. */
-   ' float reefLocal=exp(-pow((p.x-uBreakC.x)/240.0,2.0));',
+   /* 2D locality, identical to reefLocality() in waves.ts: full
+      along the reef band (|z|<=230), Gaussian falloff beyond, so
+      the lagoon collapse is a place, not an infinite x~5 strip */
+   ' float reefAz=max(abs(p.z)-230.0,0.0);',
+   ' float reefLocal=exp(-pow((p.x-uBreakC.x)/240.0,2.0)-pow(reefAz/120.0,2.0));',
    ' float dReefLocalDx=reefLocal*(-2.0*(p.x-uBreakC.x)/(240.0*240.0));',
+   ' float dReefLocalDz=reefLocal*(-2.0*reefAz/(120.0*120.0))*sign(p.z);',
    ' float reefU=uBreakC.w*p.z;', /* offshore-positive, mirrors with swell */
    ' float tShoal=clamp((uBreakA.x-reefU)/(uBreakA.x-uBreakA.y),0.0,1.0);',
    ' float sShoal=s01(tShoal);',
    ' float shoal=sShoal*reefLocal;',
    ' float dShoalDx=sShoal*dReefLocalDx;',
-   ' float dShoalDz=reefLocal*6.0*tShoal*(1.0-tShoal)*(-uBreakC.w/(uBreakA.x-uBreakA.y));',
+   ' float dShoalDz=sShoal*dReefLocalDz+reefLocal*6.0*tShoal*(1.0-tShoal)*(-uBreakC.w/(uBreakA.x-uBreakA.y));',
    ' float tFall=clamp((uBreakA.z-reefU)/(uBreakA.z-uBreakA.w),0.0,1.0);',
    ' float sFall=s01(tFall);',
    ' float fall=sFall*reefLocal;',
    ' float dFallDx=sFall*dReefLocalDx;',
-   ' float dFallDz=reefLocal*6.0*tFall*(1.0-tFall)*(-uBreakC.w/(uBreakA.z-uBreakA.w));',
+   ' float dFallDz=sFall*dReefLocalDz+reefLocal*6.0*tFall*(1.0-tFall)*(-uBreakC.w/(uBreakA.z-uBreakA.w));',
    ' float lagoon=1.0-0.52*fall;',
    ' float ga=exp(-pow((p.x-uBreakB.x)/uBreakB.z,2.0));',
    ' float gb=uBreakB.w*exp(-pow((p.x-uBreakB.y)/uBreakB.z,2.0));',
@@ -258,7 +268,8 @@ export const oceanFragmentShader=[
    'float seabedDepth(vec2 p){',
    ' float depth=17.0;',
    ' float shoal=vReef.x; float fall=vReef.y; float peak=vReef.z;',
-   ' float local=exp(-pow((p.x-5.0)/185.0,2.0));',
+   ' float local=exp(-pow((p.x-5.0)/185.0,2.0)',
+   '                -pow(max(abs(p.y)-230.0,0.0)/120.0,2.0));',
    ' float reefDepth=mix(8.0,3.1,peak);',
    ' depth=mix(depth,reefDepth,shoal*(1.0-fall)*local);',
    ' float lagoonMask=local*smoothstep(-110.0,0.0,p.y);',

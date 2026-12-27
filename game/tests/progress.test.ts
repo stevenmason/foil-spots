@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DEFAULT_PROGRESS, discoverIsland, mergeProgress, progress, setCheckpoint,
-  type Progress,
+  DEFAULT_PROGRESS, discoverIsland, mergeProgress, progress,
+  progressSaveFailed, saveProgress, setCheckpoint, type Progress,
 } from '../src/progress';
+import { RECORDS_KEY, records, type StorageLike } from '../src/records';
 
 function prog(patch: Partial<Progress>): Progress {
   const base: Progress = JSON.parse(JSON.stringify(DEFAULT_PROGRESS));
@@ -97,5 +98,45 @@ describe('multi-tab progress merge', () => {
     expect(merged.upgrades.glide).toBe(1);
     expect(merged.discovered).toContain('koru-isle');
     expect(merged.checkpoint).toBe('tui-cay');
+  });
+});
+
+describe('progress save under quota pressure', () => {
+  function fakeStore(limit:number){
+    const map=new Map<string,string>();
+    const store:StorageLike={
+      getItem:(k)=>map.get(k)??null,
+      setItem:(k,v)=>{
+        let total=v.length;
+        for(const [kk,vv] of map)if(kk!==k)total+=vv.length;
+        if(total>limit)throw new Error('quota');
+        map.set(k,v);
+      },
+      removeItem:(k)=>{map.delete(k);},
+    };
+    return {map,store};
+  }
+  it('evicts stored ghosts and retries instead of losing progress', () => {
+    const {map,store}=fakeStore(6000);
+    const ghost={context:'dock|std',label:'Dock',score:100,foilTime:60,
+      distance:800,date:1,
+      samples:Array.from({length:300},(_,i)=>[i*0.1,i,1,-i,3.1,10,2,i])};
+    map.set(RECORDS_KEY,JSON.stringify(
+      {leaderboard:[],ghosts:{'dock|std':ghost}}));
+    records.ghosts={'dock|std':ghost as never};
+    expect(saveProgress(store)).toBe(true);
+    expect(progressSaveFailed()).toBe(false);
+    const savedRecords=JSON.parse(map.get(RECORDS_KEY) as string);
+    expect(savedRecords.ghosts).toEqual({}); /* ghosts evicted */
+    expect(records.ghosts).toEqual({});
+    expect(map.has('foil-game:progress-v1')).toBe(true);
+  });
+  it('surfaces failure when storage cannot fit progress at all', () => {
+    const {store}=fakeStore(10);
+    expect(saveProgress(store)).toBe(false);
+    expect(progressSaveFailed()).toBe(true);
+    const roomy=fakeStore(1_000_000);
+    expect(saveProgress(roomy.store)).toBe(true);
+    expect(progressSaveFailed()).toBe(false); /* recovers + clears */
   });
 });

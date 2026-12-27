@@ -20,6 +20,56 @@ export interface RunRecord{id:string;score:number;foilTime:number;distance:numbe
   bigTurns:number;jumps:number;date:number}
 export interface Records{leaderboard:RunRecord[];ghosts:Record<string,GhostData>}
 export const DEFAULT_RECORDS:Records={leaderboard:[],ghosts:{}};
+/* Ghost storage budget. Contexts multiply (dock/surf/checkpoints/
+   areas x swell direction ~28) and a 10 min ghost serialises to
+   ~250 KB, so unbounded ghosts blow the ~5 MB localStorage quota
+   and then EVERY save (progress included) starts failing. Cap the
+   total and prune the lowest-scoring ghosts first. */
+export const MAX_GHOSTS=16;
+export const MAX_GHOST_BYTES=1_200_000;
+/** Serialised-size estimate (chars ~ bytes): a rounded sample is
+ *  ~40 chars; 46 keeps the estimate safely above the real string. */
+export function ghostBytes(g:GhostData):number{
+  return 160+g.samples.length*46;
+}
+export function ghostsBytes(ghosts:Record<string,GhostData>):number{
+  return Object.values(ghosts).reduce((s,g)=>s+ghostBytes(g),0);
+}
+/** Prune to the count + byte budget, lowest score (then oldest)
+ *  first. `protect` (the ghost just recorded) is evicted last.
+ *  Pure: returns a new record, input untouched. */
+export function pruneGhosts(ghosts:Record<string,GhostData>,
+    protect?:string,budget=MAX_GHOST_BYTES,maxCount=MAX_GHOSTS):
+    Record<string,GhostData>{
+  const out={...ghosts};
+  const evictable=()=>Object.keys(out)
+    .filter(k=>k!==protect)
+    .sort((a,b)=>out[a].score-out[b].score||out[a].date-out[b].date);
+  while(Object.keys(out).length>maxCount||ghostsBytes(out)>budget){
+    const cand=evictable();
+    if(cand.length){delete out[cand[0]];continue;}
+    if(protect&&out[protect]&&ghostsBytes(out)>budget){
+      delete out[protect]; /* single ghost over budget: cannot keep */
+    }
+    break;
+  }
+  return out;
+}
+export interface StorageLike{
+  getItem(k:string):string|null;
+  setItem(k:string,v:string):void;
+  removeItem(k:string):void;
+}
+export function defaultStorage():StorageLike|null{
+  try{return localStorage;}catch{return null;}
+}
+function surfaceSaveFailure(what:string){
+  try{
+    if(typeof window!=='undefined')
+      window.dispatchEvent(new CustomEvent('foil:save-failed',
+        {detail:{what}}));
+  }catch{/* no window (tests) */}
+}
 
 function num(v:unknown,max=1e9):number{
   return typeof v==='number'&&Number.isFinite(v)&&v>0?Math.min(v,max):0;
@@ -80,6 +130,9 @@ export function parseRecords(raw:string|null):Records{
         const g=parseGhost(v.ghosts[k]);
         if(g&&g.context===k)out.ghosts[k]=g;
       }
+    /* legacy stores may already be over budget: shrink on load so
+       the next save writes the pruned set */
+    out.ghosts=pruneGhosts(out.ghosts);
   }catch{/* corrupt records: defaults */}
   return out;
 }
@@ -105,7 +158,7 @@ export function mergeRecords(a:Records,b:Records):Records{
   const ghosts:Record<string,GhostData>={...a.ghosts};
   for(const k of Object.keys(b.ghosts))
     if(!ghosts[k]||b.ghosts[k].score>ghosts[k].score)ghosts[k]=b.ghosts[k];
-  return {leaderboard:board,ghosts};
+  return {leaderboard:board,ghosts:pruneGhosts(ghosts)};
 }
 export const records:Records=(()=>{
   try{return parseRecords(localStorage.getItem(RECORDS_KEY));}
@@ -114,12 +167,51 @@ export const records:Records=(()=>{
 function assignRecords(src:Records){
   records.leaderboard=src.leaderboard; records.ghosts=src.ghosts;
 }
-export function saveRecords(){
+/** Save, shrinking under quota pressure: merge, prune to budget,
+ *  then evict lowest-scoring ghosts one at a time and retry, and
+ *  finally save the leaderboard alone. Returns whether anything
+ *  was persisted; failure is surfaced (menu warning), not silent. */
+export function saveRecords(store:StorageLike|null=defaultStorage()):boolean{
+  if(!store){surfaceSaveFailure('records');return false;}
   try{
-    const raw=localStorage.getItem(RECORDS_KEY);
+    const raw=store.getItem(RECORDS_KEY);
     if(raw)assignRecords(mergeRecords(records,parseRecords(raw)));
-    localStorage.setItem(RECORDS_KEY,JSON.stringify(records));
-  }catch{/* private mode / quota: records live for the session */}
+  }catch{/* unreadable storage: still try the write below */}
+  records.ghosts=pruneGhosts(records.ghosts);
+  for(;;){
+    try{
+      store.setItem(RECORDS_KEY,JSON.stringify(records));
+      return true;
+    }catch{
+      const keys=Object.keys(records.ghosts)
+        .sort((a,b)=>records.ghosts[a].score-records.ghosts[b].score||
+                     records.ghosts[a].date-records.ghosts[b].date);
+      if(!keys.length){surfaceSaveFailure('records');return false;}
+      delete records.ghosts[keys[0]]; /* evict lowest, retry smaller */
+    }
+  }
+}
+/** Free space for a higher-priority save (progress): drop every
+ *  stored ghost, keep the leaderboard. In-memory ghosts go too, so
+ *  the session never races a ghost storage no longer holds.
+ *  Returns true when space was actually freed. */
+export function evictStoredGhosts(
+    store:StorageLike|null=defaultStorage()):boolean{
+  if(!store)return false;
+  let stored:Records;
+  try{stored=parseRecords(store.getItem(RECORDS_KEY));}
+  catch{return false;}
+  if(!Object.keys(stored.ghosts).length&&
+     !Object.keys(records.ghosts).length)return false;
+  records.ghosts={};
+  try{
+    store.setItem(RECORDS_KEY,
+      JSON.stringify({leaderboard:stored.leaderboard,ghosts:{}}));
+    return true;
+  }catch{
+    try{store.removeItem(RECORDS_KEY);return true;}
+    catch{return false;}
+  }
 }
 export function syncRecordsFromStorage(raw:string|null):boolean{
   if(!raw)return false;
@@ -160,7 +252,7 @@ export function recordSample(t:number,x:number,y:number,z:number,
 export interface FinishMeta{score:number;foilTime:number;distance:number;
   topSpeed:number;foil:string;links:number;pocketCarves:number;
   bigTurns:number;jumps:number}
-export interface FinishResult{rank:number;newGhost:boolean;ghostScore:number}
+export interface FinishResult{rank:number;newGhost:boolean;ghostScore:number;saved:boolean}
 /** Finish the recorded run: leaderboard entry + ghost replacement if
  *  it beat the stored ghost for this start. Idempotent per run, and
  *  trivial/short runs (restart spam) record nothing. */
@@ -168,7 +260,7 @@ export function finishRecording(meta:FinishMeta):FinishResult|null{
   if(!recorder||recorder.finalized)return null;
   recorder.finalized=true;
   const score=Math.floor(meta.score);
-  if(score<=0||meta.foilTime<3)return {rank:0,newGhost:false,ghostScore:0};
+  if(score<=0||meta.foilTime<3)return {rank:0,newGhost:false,ghostScore:0,saved:true};
   const rec:RunRecord={id:Date.now().toString(36)+'-'+Math.floor(Math.random()*1e6).toString(36),
     score,foilTime:meta.foilTime,distance:meta.distance,topSpeed:meta.topSpeed,
     foil:meta.foil,start:recorder.label,links:meta.links,
@@ -184,8 +276,10 @@ export function finishRecording(meta:FinishMeta):FinishResult|null{
       samples:recorder.samples};
     newGhost=true;
   }
-  saveRecords();
-  return {rank:ins.rank,newGhost,
+  records.ghosts=pruneGhosts(records.ghosts,recorder.context);
+  if(newGhost&&!records.ghosts[recorder.context])newGhost=false;
+  const saved=saveRecords();
+  return {rank:ins.rank,newGhost,saved,
     ghostScore:records.ghosts[recorder.context]?.score||0};
 }
 /* ---------- ghost playback ---------- */
