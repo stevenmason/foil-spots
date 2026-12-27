@@ -15,9 +15,23 @@ await page.click('#suitRow .suitBtn:nth-child(5)');
 await page.click('#surfStart');await page.click('#goBtn');await page.waitForTimeout(1800);
 for(let i=0;i<3;i++){await page.evaluate(()=>window.__foil.pump());await page.waitForTimeout(650);}
 await page.evaluate(()=>window.__foil.setCamMode('eyes'));
-await page.waitForFunction(()=>window.__foil.state().fov>79,null,{timeout:30000});await page.waitForTimeout(600);
+await page.waitForFunction(()=>window.__foil.state().fov>83,null,{timeout:30000});await page.waitForTimeout(600);
 console.log('eyes',JSON.stringify(await page.evaluate(()=>window.__foil.state())),'errors',errors);
 await page.screenshot({path:'game/qa/eyes-phone-390.png'});
+// stall warning: pill must sit under the info stack, centre clear
+await page.evaluate(()=>{const s=document.getElementById('stall');
+  const hold=()=>{if(s.textContent!=='Speed fading — pump soon')
+      s.textContent='Speed fading — pump soon';
+    if(s.className!=='show')s.className='show';};
+  window.__stallQa=new MutationObserver(hold);
+  window.__stallQa.observe(s,{childList:true,attributes:true});hold();});
+await page.waitForTimeout(300);
+console.log('stall pill',JSON.stringify(await page.evaluate(()=>{
+  const r=document.getElementById('stall').getBoundingClientRect();
+  return {x:r.x,y:r.y,w:r.width,h:r.height};})));
+await page.screenshot({path:'game/qa/eyes-phone-390-stall.png'});
+await page.evaluate(()=>{window.__stallQa.disconnect();
+  document.getElementById('stall').className='';});
 // pump mid-stroke in eyes
 await page.evaluate(()=>window.__foil.pump());await page.waitForTimeout(350);
 await page.screenshot({path:'game/qa/eyes-phone-390-pump.png'});

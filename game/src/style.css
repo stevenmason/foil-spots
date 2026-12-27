@@ -866,3 +866,23 @@ body[data-mode="menu"] #hud{display:none}
 .overlay .card .btnRow{background:transparent}
 /* crash labels survive the <=380 HUD label-drop rule */
 #crashStats .stat span{display:block}
+
+/* Eyes framing (Steven screenshot 28 Dec): the stall pill sat dead
+   centre over the water ahead — the one place Eyes needs clear.
+   It now sits left, under the info stack, in the HUD band; the
+   centre of frame belongs to the wave. Danger pulse kept. */
+#stall{left:10px;right:auto;transform:scale(.92);transform-origin:left center;
+  text-align:left}
+#stall.show{transform:scale(1)}
+#stall.danger{animation:stallPulseL .45s infinite alternate}
+@keyframes stallPulseL{from{transform:scale(1)}to{transform:scale(1.06)}}
+@media (max-width:560px){
+  /* clear of a 3-4 row info stack, still in the top quarter */
+  #stall{top:calc(env(safe-area-inset-top,0px) + 168px);bottom:auto;
+    max-width:min(78vw,320px);font-size:15px;padding:7px 14px}
+}
+@media (max-height:500px){
+  /* landscape keeps its right-aligned spot under the camera seg */
+  #stall{top:calc(env(safe-area-inset-top,0px) + 108px);left:auto;right:10px;
+    transform-origin:right center}
+}
