@@ -7,6 +7,7 @@
    Storm Island and Foil Paradise areas are tied to the islands of
    the same name in islands.ts (discovering the island unlocks the
    area start); the other three are discovered by riding into them. */
+import { bearingTo } from './navigation';
 export type AreaId='storm-island'|'sunset-reef'|'harbour'|'lake'|'foil-paradise';
 export interface AreaDef{
   id:AreaId; name:string; icon:string; x:number; z:number; r:number;
@@ -104,7 +105,7 @@ export function nearestUndiscoveredArea(discovered:string[],x:number,z:number):
     if(d<bestD){bestD=d;best=a;}
   }
   if(!best)return null;
-  return {area:best,dist:bestD,bearing:Math.atan2(best.x-x,best.z-z)};
+  return {area:best,dist:bestD,bearing:bearingTo(best.x-x,best.z-z)};
 }
 /* Harbour wind: blows toward the south-east down the channel. Exposed
    as data so the later parawing task can read the same wind field. */

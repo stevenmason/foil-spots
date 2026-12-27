@@ -8,6 +8,17 @@ import { waveHeight } from '../waves';
 
 /* ============================== CAMERA + LOOP ============================== */
 export const camPos=new THREE.Vector3(24,10,86),_desired=new THREE.Vector3(),_look=new THREE.Vector3();
+const _fwd=new THREE.Vector3();
+/* Where the camera is actually looking, in heading convention.
+   HUD navigation arrows are screen-relative (see navigation.ts),
+   so they read this — chase lag, finger swivel, Board/Eyes
+   look-around and camera blends all stay truthful instead of the
+   arrow silently meaning rider-relative while you look sideways. */
+function recordViewHeading(){
+  camera.getWorldDirection(_fwd);
+  if(Math.hypot(_fwd.x,_fwd.z)>1e-6)
+    S.viewHeading=Math.atan2(_fwd.x,_fwd.z);
+}
 export const blendFromPos=new THREE.Vector3(),blendFromQuat=new THREE.Quaternion();
 /* Speed feel without the HUD, in every mode: speedK 0..1 drives FOV,
    spray, wind streaks, water flow, audio pitch, vignette, vibration. */
@@ -39,6 +50,7 @@ export function updateCamera(dt){
     _look.set(S.pos.x,S.pos.y+1.2,S.pos.z);
     camera.lookAt(_look);
     setFov(58,dt);
+    recordViewHeading();
     return;
   }
   const calm=calmCam(), sk=speedK();
@@ -95,6 +107,7 @@ export function updateCamera(dt){
     /* wider than chase: portrait phones need the vertical spread to
        hold horizon, board tip and feet in one frame */
     setFov(calm?78+sk*3:80+sk*8+S.onWave*2,dt);
+    recordViewHeading();
     return;
   }
 
@@ -129,6 +142,7 @@ export function updateCamera(dt){
     camera.rotateZ(-S.roll*DEG*(calm?0.20:0.52));
     applyCamBlend(dt);
     setFov(calm?66+sk*3:65+sk*9+S.onWave*2,dt);
+    recordViewHeading();
     return;
   }
 
@@ -188,4 +202,5 @@ export function updateCamera(dt){
   camera.rotateZ(-S.roll*DEG*(calm?0.08:0.20)*chaseK);
   applyCamBlend(dt);
   setFov(calm?60+sk*4:58+clamp(S.speed-5,0,8.5)*2.1+ow*3,dt);
+  recordViewHeading();
 }

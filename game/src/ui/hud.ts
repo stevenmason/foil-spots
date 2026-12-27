@@ -10,6 +10,7 @@ import { motorBtn, wingBtn } from '../input';
 import { prefs, savePrefs } from '../prefs';
 import { tutorialStep } from '../tutorial';
 import { showFeedback } from './menu';
+import { arrowRotationDeg, bearingTo } from '../navigation';
 
 /* ============================== HUD ============================== */
 export const el: any = {
@@ -70,18 +71,18 @@ export function updateHUD(){
       (S.inBreak?'#fda4af':(bigSet?'#38bdf8':
       (S.env>0.92?'#7dd3fc':(S.env<0.68?'#fde68a':'#a5f3fc'))));
   }
-  /* island pointer once far out: open ocean has no landmarks, and the
-     soft-boundary hint alone leaves riders unsure which way home is */
+  /* home pointer once far out: open ocean has no landmarks, and the
+     soft-boundary hint alone leaves riders unsure which way home is.
+     Screen-relative arrow (navigation.ts): up = ahead on screen,
+     right = right of frame, down = behind the camera. */
   const homeD=Math.hypot(S.pos.x,S.pos.z);
   const showHome=S.mode==='riding'&&homeD>170;
   el.home.classList.toggle('hidden',!showHome);
   if(showHome){
-    const bearing=Math.atan2(-S.pos.x,-S.pos.z);
-    let rel=bearing-S.heading;
-    while(rel>Math.PI)rel-=Math.PI*2; while(rel<-Math.PI)rel+=Math.PI*2;
-    el.homeArrow.style.transform='rotate('+(rel*180/Math.PI)+'deg)';
-    el.homeDist.textContent='Island '+fmtDist(homeD);
-  }
+    S.homeArrowDeg=arrowRotationDeg(bearingTo(-S.pos.x,-S.pos.z),S.viewHeading);
+    el.homeArrow.style.transform='rotate('+S.homeArrowDeg+'deg)';
+    el.homeDist.textContent='🏠 Home · '+fmtDist(homeD);
+  }else S.homeArrowDeg=null;
   /* current area tag: name + points multiplier (and harbour wind) */
   const dom=S.mode==='riding'?dominantArea(S.pos.x,S.pos.z):null;
   el.area.classList.toggle('hidden',!dom);
@@ -107,14 +108,13 @@ export function updateHUD(){
         label:nearIsl.island.paradise?'🌈 Foil Paradise':nearIsl.island.storm?'⛈ Storm Island':'??? land',id:nearIsl.island.id}:null);
   el.compass.classList.toggle('hidden',!near);
   if(near){
-    let rel=near.bearing-S.heading;
-    while(rel>Math.PI)rel-=Math.PI*2; while(rel<-Math.PI)rel+=Math.PI*2;
-    el.compassArrow.style.transform='rotate('+(rel*180/Math.PI)+'deg)';
+    S.compassArrowDeg=arrowRotationDeg(near.bearing,S.viewHeading);
+    el.compassArrow.style.transform='rotate('+S.compassArrowDeg+'deg)';
     const dTxt=near.dist>900?(near.dist/1000).toFixed(1)+' km':
       Math.round(near.dist/50)*50+' m';
     el.compassText.textContent='🧭 '+near.label+' · '+dTxt;
     S.compassDist=near.dist;S.compassId=near.id;
-  }else{S.compassDist=null;S.compassId=null;}
+  }else{S.compassDist=null;S.compassId=null;S.compassArrowDeg=null;}
   /* gear: one-shot button states + wind readout. Buttons show
      locked (dim) until bought, count down while active, and grey
      out once spent — the one-use ration reads at a glance. */

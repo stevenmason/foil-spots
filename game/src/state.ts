@@ -10,7 +10,8 @@ export const S: any = {
   mode:'menu', paused:false, foilIdx:prefs.foilIdx, startType:prefs.startType,
   suitIdx:prefs.suitIdx,
   pos:new THREE.Vector3(DOCK.x,DOCK.deckY+0.12,DOCK.z1+1.6),
-  vel:new THREE.Vector3(), heading:0, camHeading:0,
+  vel:new THREE.Vector3(), heading:0, camHeading:0, viewHeading:0,
+  compassArrowDeg:null, homeArrowDeg:null,
   camYawOff:0, camPitchOff:0, camReturnDelay:0,
   /* camera mode: chase (default) / board / eyes. Persisted across visits; comfort calms FOV kick + horizon roll. */
   camMode:prefs.camMode, comfort:prefs.comfort,

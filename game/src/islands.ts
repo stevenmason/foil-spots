@@ -11,6 +11,7 @@
    persisted menu toggle. Distances are centre-to-centre from home
    (0,0): ring 1 ~570 m, ring 2 ~1.15 km, ring 3 ~1.6 km,
    storm ~2.0 km, paradise ~2.3 km. */
+import { bearingTo } from './navigation';
 export interface IslandDef{
   id:string; name:string; x:number; z:number; r:number; peak:number;
   seed:number; ring:number; reward:number; blurb:string; storm?:boolean;
@@ -76,7 +77,7 @@ export function nearestUndiscovered(discovered:string[],x:number,z:number):
     if(d<bestD){bestD=d;best=isl;}
   }
   if(!best)return null;
-  return {island:best,dist:bestD,bearing:Math.atan2(best.x-x,best.z-z)};
+  return {island:best,dist:bestD,bearing:bearingTo(best.x-x,best.z-z)};
 }
 /** Upgrade tiers unlocked by discoveries: tiers 1–2 are open to everyone,
  *  each discovered island opens the next tier (3 islands → all 5). */

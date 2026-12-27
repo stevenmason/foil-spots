@@ -323,6 +323,7 @@ requestAnimationFrame(animate);
       areaMult:S.score.areaMult,gateIdx:S.gateIdx,gates:S.score.gates,
       weather:{...weatherW},
       compassId:S.compassId||null,compassDist:S.compassDist||null,
+      viewHeading:S.viewHeading,compassArrowDeg:S.compassArrowDeg,homeArrowDeg:S.homeArrowDeg,
       suitIdx:currentSuitIdx,headVisible:headGroup.visible,
       previewOnWater:!!S.previewOnWater,scoreBanked:!!S.score.banked,
       speedTier:S.score.speedTier,speedPts:S.score.speedPts,
