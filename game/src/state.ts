@@ -29,7 +29,9 @@ export const S: any = {
   onWave:0, faceSlope:0, shoalAmp:1, peakZone:0, inBreak:false,
   breakMsgCooldown:0, bigWaveCooldown:0, wasOnWave:false,
   bomb:0, bombMsgCooldown:0, wasBomb:false,
-  score:createRunScore(), lastBank:null
+  score:createRunScore(), lastBank:null,
+  areaW:{storm:0,sunset:0,harbour:0,lake:0},currentAreaId:null,areaMsgCooldown:0,
+  gateIdx:0,downwindAcc:0
 };
 export function foil(){return foilWithUpgrades(S.foilIdx);}
 export function wrapPi(a){while(a>Math.PI)a-=Math.PI*2;while(a<-Math.PI)a+=Math.PI*2;return a;}

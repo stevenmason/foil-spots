@@ -7,6 +7,7 @@ export interface RunScore{
   score:number; timePts:number; distPts:number; stylePts:number; speedPts:number;
   combo:number; comboTimer:number; bestCombo:number;
   links:number; pocketCarves:number; bigTurns:number; jumps:number; airTime:number;
+  gates:number; downwindBonuses:number; areaMult:number;
   perfectPumps:number; stallSaves:number; speedTier:number; banked:boolean;
   /* detectors */
   carveTime:number; carveHeading:number; pocketTime:number; pocketCooldown:number;
@@ -15,13 +16,13 @@ export interface RunScore{
 export function createRunScore():RunScore{
   return {score:0,timePts:0,distPts:0,stylePts:0,speedPts:0,
     combo:0,comboTimer:0,bestCombo:0,
-    links:0,pocketCarves:0,bigTurns:0,jumps:0,airTime:0,
+    links:0,pocketCarves:0,bigTurns:0,jumps:0,airTime:0,gates:0,downwindBonuses:0,areaMult:1,
     perfectPumps:0,stallSaves:0,speedTier:0,banked:false,
     carveTime:0,carveHeading:0,pocketTime:0,pocketCooldown:0,
     airEpisode:0,airPeak:0,wasAirborne:false};
 }
 export const POINTS={perSecond:2,perMetre:0.04,link:50,pocketCarve:40,bigTurn:60,
-  jumpBase:35,perfectPump:10,stallSave:75};
+  jumpBase:35,perfectPump:10,stallSave:75,gate:60,downwind:50};
 export const SPEED_TIERS=[{kn:14,pts:25},{kn:17,pts:50},{kn:20,pts:90},
   {kn:23,pts:140},{kn:26,pts:200}];
 export function comboMultiplier(combo:number):number{
@@ -29,7 +30,7 @@ export function comboMultiplier(combo:number):number{
 }
 /** Award a style event: combo multiplier applies, combo grows + refreshes. */
 export function awardStyle(rs:RunScore,base:number):number{
-  const pts=Math.round(base*comboMultiplier(rs.combo));
+  const pts=Math.round(base*comboMultiplier(rs.combo)*rs.areaMult);
   rs.score+=pts; rs.stylePts+=pts;
   rs.combo=Math.min(rs.combo+1,12);
   rs.bestCombo=Math.max(rs.bestCombo,rs.combo);
@@ -37,8 +38,8 @@ export function awardStyle(rs:RunScore,base:number):number{
   return pts;
 }
 export function accrue(rs:RunScore,dt:number,speed:number,onFoil:boolean){
-  if(onFoil){const p=POINTS.perSecond*dt;rs.score+=p;rs.timePts+=p;}
-  const d=POINTS.perMetre*speed*dt; rs.score+=d; rs.distPts+=d;
+  if(onFoil){const p=POINTS.perSecond*dt*rs.areaMult;rs.score+=p;rs.timePts+=p;}
+  const d=POINTS.perMetre*speed*dt*rs.areaMult; rs.score+=d; rs.distPts+=d;
   if(rs.comboTimer>0){rs.comboTimer-=dt;if(rs.comboTimer<=0)rs.combo=0;}
   rs.pocketCooldown=Math.max(0,rs.pocketCooldown-dt);
 }

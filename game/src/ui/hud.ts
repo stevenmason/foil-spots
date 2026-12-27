@@ -4,6 +4,7 @@ import { calmCam } from './camera-controls';
 import { fmtDist, fmtTime } from './menu';
 import { comboMultiplier } from '../scoring';
 import { nearestUndiscovered } from '../islands';
+import { HARBOUR_WIND, dominantArea, nearestUndiscoveredArea } from '../areas';
 import { progress } from '../progress';
 
 /* ============================== HUD ============================== */
@@ -23,7 +24,8 @@ export const el: any = {
   homeDist:document.getElementById('homeDist'),
   score:document.getElementById('scoreVal'),combo:document.getElementById('comboVal'),
   compass:document.getElementById('compassTag'),compassArrow:document.getElementById('compassArrow'),
-  compassText:document.getElementById('compassText')
+  compassText:document.getElementById('compassText'),
+  area:document.getElementById('areaTag'),areaText:document.getElementById('areaText')
 };
 export let lastSwellText='';
 export function updateHUD(){
@@ -73,9 +75,24 @@ export function updateHUD(){
     el.homeArrow.style.transform='rotate('+(rel*180/Math.PI)+'deg)';
     el.homeDist.textContent='Island '+fmtDist(homeD);
   }
-  /* compass hint: nearest undiscovered island, name hidden until found;
-     distance rounded so it guides without turning into a GPS */
-  const near=S.mode==='riding'?nearestUndiscovered(progress.discovered,S.pos.x,S.pos.z):null;
+  /* current area tag: name + points multiplier (and harbour wind) */
+  const dom=S.mode==='riding'?dominantArea(S.pos.x,S.pos.z):null;
+  el.area.classList.toggle('hidden',!dom);
+  if(dom){
+    let txt=dom.area.icon+' '+dom.area.name+' · ×'+dom.area.scoreMult.toFixed(1);
+    if(dom.area.id==='harbour')
+      txt+=' · 💨 '+(HARBOUR_WIND.speed*1.944).toFixed(0)+' kn';
+    if(dom.area.id==='lake')txt+=' · gate '+((S.gateIdx%6)+1)+'/6';
+    el.areaText.textContent=txt;
+  }
+  /* compass hint: nearest undiscovered island OR area, name hidden
+     until found; distance rounded so it guides without a GPS */
+  const nearIsl=S.mode==='riding'?nearestUndiscovered(progress.discovered,S.pos.x,S.pos.z):null;
+  const nearArea=S.mode==='riding'?nearestUndiscoveredArea(progress.areas,S.pos.x,S.pos.z):null;
+  const near=(nearArea&&(!nearIsl||nearArea.dist<nearIsl.dist))
+    ?{dist:nearArea.dist,bearing:nearArea.bearing,label:'??? area',id:nearArea.area.id}
+    :(nearIsl?{dist:nearIsl.dist,bearing:nearIsl.bearing,
+        label:nearIsl.island.storm?'⛈ Storm Island':'??? land',id:nearIsl.island.id}:null);
   el.compass.classList.toggle('hidden',!near);
   if(near){
     let rel=near.bearing-S.heading;
@@ -83,8 +100,8 @@ export function updateHUD(){
     el.compassArrow.style.transform='rotate('+(rel*180/Math.PI)+'deg)';
     const dTxt=near.dist>900?(near.dist/1000).toFixed(1)+' km':
       Math.round(near.dist/50)*50+' m';
-    el.compassText.textContent='🧭 '+(near.island.storm?'⛈ Storm Island':'??? land')+' · '+dTxt;
-    S.compassDist=near.dist;S.compassId=near.island.id;
+    el.compassText.textContent='🧭 '+near.label+' · '+dTxt;
+    S.compassDist=near.dist;S.compassId=near.id;
   }else{S.compassDist=null;S.compassId=null;}
   el.stamina.style.width=S.stamina+'%';
   el.stamina.className='meterFill'+(S.stamina<25?' low':'');

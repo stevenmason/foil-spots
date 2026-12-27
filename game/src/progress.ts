@@ -1,5 +1,6 @@
 import { FOILS, WEIGHT, RHO, type Foil } from './config';
 import { ISLAND_IDS, islandById, maxUpgradeTier } from './islands';
+import { AREA_IDS, areaById } from './areas';
 
 /* Persistent progression: points currency, upgrade levels, lifetime stats.
    Local only; every storage access guarded like prefs. */
@@ -9,7 +10,7 @@ export interface LifetimeStats{runs:number;foilTime:number;distance:number;links
   pocketCarves:number;bigTurns:number;jumps:number;airTime:number;perfectPumps:number;
   stallSaves:number;topSpeed:number;pointsEarned:number;bestScore:number}
 export interface Progress{points:number;upgrades:Upgrades;stats:LifetimeStats;
-  discovered:string[];checkpoint:string|null}
+  discovered:string[];checkpoint:string|null;areas:string[]}
 export const MAX_LEVEL=5;
 export const UPGRADE_COSTS=[150,300,550,900,1400];
 export const UPGRADE_INFO:Record<UpgradeId,{name:string;icon:string;gain:string;tradeoff:string}>={
@@ -22,7 +23,7 @@ export const UPGRADE_INFO:Record<UpgradeId,{name:string;icon:string;gain:string;
 };
 export const DEFAULT_PROGRESS:Progress={points:0,upgrades:{speed:0,glide:0,turn:0},
   stats:{runs:0,foilTime:0,distance:0,links:0,pocketCarves:0,bigTurns:0,jumps:0,
-    airTime:0,perfectPumps:0,stallSaves:0,topSpeed:0,pointsEarned:0,bestScore:0},discovered:[],checkpoint:null};
+    airTime:0,perfectPumps:0,stallSaves:0,topSpeed:0,pointsEarned:0,bestScore:0},discovered:[],checkpoint:null,areas:[]};
 const KEY='foil-game:progress-v1';
 function num(v:unknown,max=1e12):number{
   return typeof v==='number'&&Number.isFinite(v)&&v>0?Math.min(v,max):0;
@@ -46,6 +47,9 @@ export function parseProgress(raw:string|null):Progress{
         (id:unknown):id is string=>typeof id==='string'&&ISLAND_IDS.includes(id)))];
     out.checkpoint=typeof v.checkpoint==='string'&&out.discovered.includes(v.checkpoint)
       ?v.checkpoint:null;
+    if(Array.isArray(v.areas))
+      out.areas=[...new Set<string>(v.areas.filter(
+        (id:unknown):id is string=>typeof id==='string'&&AREA_IDS.includes(id as never)))];
   }catch{/* corrupt progress: defaults */}
   return out;
 }
@@ -113,4 +117,21 @@ export function discoverIsland(id:string):number{
 export function setCheckpoint(id:string|null){
   progress.checkpoint=id&&progress.discovered.includes(id)?id:null;
   saveProgress();
+}
+
+/** Record an area discovery: pays the reward once, persists immediately.
+ *  Storm Island's area unlocks through its island, not here. */
+export function discoverArea(id:string):number{
+  const area=areaById(id);
+  if(!area||progress.areas.includes(id))return 0;
+  progress.areas.push(id);
+  progress.points+=area.reward;
+  progress.stats.pointsEarned+=area.reward;
+  saveProgress();
+  return area.reward;
+}
+/** Is an area start unlocked? Storm needs its island discovered. */
+export function areaUnlocked(id:string):boolean{
+  return id==='storm-island'?progress.discovered.includes(id)
+    :progress.areas.includes(id);
 }

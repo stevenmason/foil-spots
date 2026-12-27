@@ -4,7 +4,9 @@ import { G, MASS, RHO, WEIGHT } from './config';
 import { pitchInput, rollInput } from './input';
 import { DOCK, terrainHeight } from './render/scenery';
 import { ISLANDS, isDiscoveredAt, maxUpgradeTier } from './islands';
-import { discoverIsland, progress } from './progress';
+import { discoverArea, discoverIsland, progress } from './progress';
+import { DISCOVERABLE_AREAS, GATE_RADIUS, HARBOUR_WIND, LAKE_GATES, STORM_WIND,
+  areaScoreMult, dominantArea, isAreaDiscoveredAt } from './areas';
 import { emitSpray } from './render/spray';
 import { REDUCED, S, clamp, foil, lerpAngle } from './state';
 import { fmtDist, fmtTime, renderRunSummary, showFeedback, syncBestLine } from './ui/menu';
@@ -232,6 +234,53 @@ export function stepRiding(dt){
     S.bombMsgCooldown=45;
   }
   S.wasBomb=nowBomb;
+  /* ---- areas: scoring multiplier, discovery, gates, downwind ----
+     Weights come from breakFactor (same field the shader draws). */
+  S.areaW={storm:_brk.storm,sunset:_brk.sunset,harbour:_brk.harbour,lake:_brk.lake};
+  S.score.areaMult=areaScoreMult(S.pos.x,S.pos.z);
+  S.areaMsgCooldown=Math.max(0,S.areaMsgCooldown-dt);
+  const dom=dominantArea(S.pos.x,S.pos.z);
+  const domId=dom&&dom.weight>0.5?dom.area.id:null;
+  if(domId&&domId!==S.currentAreaId&&S.runTime>2&&S.areaMsgCooldown<=0){
+    showFeedback(dom!.area.icon+' '+dom!.area.name+' — points ×'+
+      dom!.area.scoreMult.toFixed(1),'#fde68a');
+    S.areaMsgCooldown=20;
+  }
+  S.currentAreaId=domId;
+  for(const area of DISCOVERABLE_AREAS){
+    if(!progress.areas.includes(area.id)&&isAreaDiscoveredAt(area,S.pos.x,S.pos.z)){
+      const reward=discoverArea(area.id);
+      S.stamina=100;
+      showFeedback(area.icon+' '+area.name+' discovered! +'+reward+
+        ' pts · start unlocked','#ffd23f');
+      tone(659,0.2,0.09,'sine');tone(880,0.22,0.09,'sine',0.12);tone(1319,0.3,0.08,'sine',0.24);
+      S.discoveredThisRun=(S.discoveredThisRun||[]).concat(area.name);
+    }
+  }
+  /* lake pump course gates, in order */
+  if(_brk.lake>0.3&&speedH>2){
+    const gate=LAKE_GATES[S.gateIdx%LAKE_GATES.length];
+    if(Math.hypot(S.pos.x-gate.x,S.pos.z-gate.z)<GATE_RADIUS){
+      S.gateIdx++;S.score.gates++;
+      awardStyle(S.score,POINTS.gate);
+      const n=((S.gateIdx-1)%LAKE_GATES.length)+1;
+      showFeedback('Gate '+n+'/'+LAKE_GATES.length+'! +points'+
+        (n===LAKE_GATES.length?' · course complete — go again!':''),'#a3e635');
+      tone(880,0.14,0.07,'sine');tone(1175,0.16,0.06,'sine',0.08);
+      S.stamina=Math.min(100,S.stamina+7);
+    }
+  }
+  /* harbour downwind: distance made good with the wind pays out */
+  if(_brk.harbour>0.4){
+    const along=S.vel.x*HARBOUR_WIND.dx+S.vel.z*HARBOUR_WIND.dz;
+    if(along>0)S.downwindAcc+=along*dt*_brk.harbour;
+    if(S.downwindAcc>=250){
+      S.downwindAcc-=250;S.score.downwindBonuses++;
+      awardStyle(S.score,POINTS.downwind);
+      showFeedback('250 m downwind! +points','#7dd3fc');
+      tone(784,0.14,0.06,'sine');
+    }
+  }
   /* board water contact: buoyancy spring + planing + spray drag */
   const touching=S.clearance<0.06;
   if(touching){
@@ -284,6 +333,21 @@ export function stepRiding(dt){
     const tailN=1+Math.round(S.onWave*clamp(S.faceSlope/0.16,0,1.4)*3);
     emitSpray(foilX,waterYFoil+0.14,foilZ,
       -S.vel.x*0.32,1.5+speedH*0.13+S.faceSlope*4,-S.vel.z*0.32,tailN,0.35,0.55);
+  }
+  /* wind push: harbour breeze and storm gusts shove the rider downwind
+     (the same wind field the parawing will read later). Force fades as
+     rider speed approaches wind speed, and brakes a headwind ride. */
+  if(_brk.harbour>0.03){
+    const along=S.vel.x*HARBOUR_WIND.dx+S.vel.z*HARBOUR_WIND.dz;
+    const push=_brk.harbour*clamp(HARBOUR_WIND.speed-along,-3,HARBOUR_WIND.speed)*0.085;
+    _acc.x+=HARBOUR_WIND.dx*push;_acc.z+=HARBOUR_WIND.dz*push;
+  }
+  if(_brk.storm>0.03){
+    const gust=0.65+0.35*Math.sin(t*0.9)+0.25*Math.sin(t*2.7+1.3);
+    const along=S.vel.x*STORM_WIND.dx+S.vel.z*STORM_WIND.dz;
+    const push=_brk.storm*clamp(STORM_WIND.speed*gust-along,-4,STORM_WIND.speed)*0.06;
+    _acc.x+=STORM_WIND.dx*push;_acc.z+=STORM_WIND.dz*push;
+    _acc.x+=Math.sin(t*1.7)*0.22*_brk.storm; /* lateral gust shove */
   }
   /* integrate */
   S.vel.addScaledVector(_acc,dt);

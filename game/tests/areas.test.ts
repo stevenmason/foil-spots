@@ -1,0 +1,138 @@
+import { describe, expect, it } from 'vitest';
+import {
+  AREAS, LAKE_GATES, areaById, areaScoreMult, areaTerrain, areaWeights,
+  dominantArea, isAreaDiscoveredAt, nearestUndiscoveredArea, zoneWeight,
+} from '../src/areas';
+import { breakFactor, waveHeight } from '../src/waves';
+import { awardStyle, accrue, createRunScore, POINTS } from '../src/scoring';
+import { parseProgress } from '../src/progress';
+
+function waveStats(x: number, z: number) {
+  let mn = Infinity, mx = -Infinity, sum = 0, n = 0;
+  for (let t = 0; t < 240; t += 2)
+    for (let dx = -60; dx <= 60; dx += 20)
+      for (let dz = -60; dz <= 60; dz += 20) {
+        const h = waveHeight(x + dx, z + dz, t);
+        mn = Math.min(mn, h); mx = Math.max(mx, h); sum += h * h; n++;
+      }
+  return { range: mx - mn, rms: Math.sqrt(sum / n) };
+}
+
+describe('areas', () => {
+  it('four areas, clear of home and each other', () => {
+    expect(AREAS).toHaveLength(4);
+    for (const a of AREAS) expect(Math.hypot(a.x, a.z)).toBeGreaterThan(600);
+    for (let i = 0; i < AREAS.length; i++)
+      for (let j = i + 1; j < AREAS.length; j++) {
+        const d = Math.hypot(AREAS[i].x - AREAS[j].x, AREAS[i].z - AREAS[j].z);
+        expect(d).toBeGreaterThan(AREAS[i].r + AREAS[j].r - 250);
+      }
+  });
+
+  it('weights are 1 at centres, 0 at home, smooth at edges', () => {
+    const w = { storm: 0, sunset: 0, harbour: 0, lake: 0 };
+    areaWeights(0, 60, w);
+    expect(w.storm + w.sunset + w.harbour + w.lake).toBeLessThan(0.01);
+    for (const a of AREAS) expect(zoneWeight(a, a.x, a.z)).toBe(1);
+    const sunset = areaById('sunset-reef')!;
+    const edge = zoneWeight(sunset, sunset.x + sunset.r, sunset.z);
+    const mid = zoneWeight(sunset, sunset.x + sunset.r * 0.78, sunset.z);
+    expect(edge).toBe(0);
+    expect(mid).toBeGreaterThan(0.2);
+    expect(mid).toBeLessThan(0.8);
+  });
+
+  it('score multiplier matches the advertised area bonus', () => {
+    expect(areaScoreMult(0, 60)).toBeCloseTo(1, 2);
+    expect(areaScoreMult(-1250, -1450)).toBeCloseTo(2.2, 2);
+    expect(areaScoreMult(-720, 180)).toBeCloseTo(1.5, 2);
+    expect(areaScoreMult(760, 720)).toBeCloseTo(1.3, 2);
+    expect(areaScoreMult(-180, 980)).toBeCloseTo(1.0, 2);
+    expect(dominantArea(-720, 180)?.area.id).toBe('sunset-reef');
+    expect(dominantArea(0, 60)).toBeNull();
+  });
+
+  it('discovery and compass skip known areas and storm', () => {
+    const lake = areaById('lake')!;
+    expect(isAreaDiscoveredAt(lake, 0, 60)).toBe(false);
+    expect(isAreaDiscoveredAt(lake, lake.x, lake.z)).toBe(true);
+    const near = nearestUndiscoveredArea([], 0, 60)!;
+    expect(near.area.id).not.toBe('storm-island');
+    const after = nearestUndiscoveredArea(
+      ['sunset-reef', 'harbour', 'lake'], 0, 60);
+    expect(after).toBeNull();
+  });
+
+  it('area terrain: islet/headlands/hills up, docks and course in water', () => {
+    expect(areaTerrain(-790, 95)).toBeGreaterThan(2);      /* sunset islet */
+    expect(areaTerrain(560, 880)).toBeGreaterThan(5);      /* harbour headland */
+    expect(areaTerrain(980, 560)).toBeGreaterThan(5);
+    expect(areaTerrain(-180, 980 + 265)).toBeGreaterThan(5); /* lake hill ring S */
+    expect(areaTerrain(-180, 980 - 265)).toBeLessThan(1);  /* north gap open */
+    expect(areaTerrain(-180, 855)).toBeLessThan(0.2);      /* lake dock */
+    for (const g of LAKE_GATES) expect(areaTerrain(g.x, g.z)).toBeLessThan(0.2);
+    expect(areaTerrain(585, 545)).toBeLessThan(0.4);       /* harbour start */
+  });
+});
+
+describe('area wave field (CPU side of the CPU/GPU match)', () => {
+  it('storm swell is massive, sunset bigger, harbour bumps, lake flat', () => {
+    const home = waveStats(0, 320);          /* open ocean south of home */
+    const storm = waveStats(-1040, -1190);   /* storm drop-in */
+    const sunset = waveStats(-720, 190);
+    const harbour = waveStats(760, 720);
+    const lake = waveStats(-180, 980);
+    console.log('wave stats', { home, storm, sunset, harbour, lake });
+    expect(storm.range).toBeGreaterThan(home.range * 1.7);
+    expect(storm.rms).toBeGreaterThan(home.rms * 1.6);
+    expect(sunset.range).toBeGreaterThan(home.range * 1.25);
+    expect(harbour.rms).toBeLessThan(home.rms);       /* knocked-down swell */
+    expect(harbour.range).toBeGreaterThan(0.7);      /* but real bumps */
+    expect(lake.range).toBeLessThan(0.45);            /* flat pump water */
+    expect(lake.rms).toBeLessThan(home.rms * 0.25);
+  });
+
+  it('home reef still shoals and lagoon still collapses; north ocean no longer flat', () => {
+    const peak = breakFactor(-34, 100, {} as any);
+    const offshore = breakFactor(-34, 260, {} as any);
+    const lagoon = breakFactor(10, 30, {} as any);
+    const north = breakFactor(-300, -400, {} as any);
+    expect(peak.amp).toBeGreaterThan(offshore.amp);
+    expect(lagoon.amp).toBeLessThan(peak.amp);
+    expect(north.amp).toBeGreaterThan(0.85);
+    const storm = breakFactor(-1040, -1190, {} as any);
+    expect(storm.storm).toBeGreaterThan(0.9);
+    expect(storm.white).toBeGreaterThan(0.35);
+  });
+
+  it('heights stay finite across all areas', () => {
+    for (const a of AREAS)
+      for (let t = 0; t < 120; t += 11) {
+        const h = waveHeight(a.x, a.z, t);
+        expect(Number.isFinite(h)).toBe(true);
+        expect(Math.abs(h)).toBeLessThan(4.5);
+      }
+  });
+});
+
+describe('area scoring + progress', () => {
+  it('area multiplier scales style and accrual', () => {
+    const rs = createRunScore();
+    const homePts = awardStyle(rs, POINTS.link);
+    const rs2 = createRunScore();
+    rs2.areaMult = 2.2;
+    expect(awardStyle(rs2, POINTS.link)).toBe(Math.round(homePts * 2.2));
+    const a = createRunScore(); accrue(a, 10, 7, true);
+    const b = createRunScore(); b.areaMult = 1.5; accrue(b, 10, 7, true);
+    expect(b.score).toBeCloseTo(a.score * 1.5, 5);
+  });
+
+  it('progress parses area discoveries and rejects junk', () => {
+    const p = parseProgress(JSON.stringify({
+      areas: ['lake', 'lake', 'atlantis', 3],
+    }));
+    expect(p.areas).toEqual(['lake']);
+    expect(parseProgress('junk').areas).toEqual([]);
+    expect(parseProgress(null).areas).toEqual([]);
+  });
+});

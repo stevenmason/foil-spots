@@ -5,7 +5,10 @@ import { speedK, updateCamera } from './render/camera';
 import { FAR_SNAP, OCEAN_SNAP, farOcean, farOceanMat, ocean, oceanUniforms } from './render/ocean';
 import { blobShadow, boardGroup, buildFoilVisual, currentSuitIdx, lastPose, poseRider, riderGroup } from './render/rider';
 import { camera, curPR, renderer, scene, setCurPR, sky, sun } from './render/scene';
-import { buoys, clouds, flagGroup, updateIslandVisibility } from './render/scenery';
+import { buoys, clouds, flagGroup, updateAreaVisibility, updateGateHighlight,
+  updateIslandVisibility, windFlags } from './render/scenery';
+import { updateWeather, weatherW } from './render/weather';
+import { areaUnlocked } from './progress';
 import { streaks, updateSpray, updateStreaks } from './render/spray';
 import { placePreview, startRun } from './run-control';
 import { REDUCED, S, clamp, foil } from './state';
@@ -82,7 +85,8 @@ function animate(now){
       }
       /* wind audio follows speed */
       if(audio.ctx&&audio.windGain&&!audio.muted){
-        const target=S.mode==='riding'?clamp((S.speed-2.5)/11,0,1)*0.16+S.onWave*0.055:0.015;
+        const target=(S.mode==='riding'?clamp((S.speed-2.5)/11,0,1)*0.16+S.onWave*0.055:0.015)
+          +weatherW.storm*0.13+weatherW.harbour*0.045; /* storm/harbour wind roar */
         audio.windGain.gain.setTargetAtTime(target,audio.ctx.currentTime,0.12);
         const stallDrop=S.stallLevel===2?0.55:(S.stallLevel===1?0.8:1);
         /* water rush rises on the face — you can hear the pocket */
@@ -115,6 +119,8 @@ function animate(now){
       b.g.rotation.x=_slope.z*0.8; b.g.rotation.z=-_slope.x*0.8;
     }
     flagGroup.rotation.y=Math.sin(t*1.9)*0.35-0.5;
+    for(let i=0;i<windFlags.length;i++)
+      windFlags[i].rotation.y+=Math.sin(t*3.1+i*1.7)*0.0016;
     for(let i=0;i<clouds.length;i++){
       clouds[i].position.x+=dt*1.1;
       if(clouds[i].position.x>760)clouds[i].position.x=-760;
@@ -187,6 +193,9 @@ function animate(now){
         'saturate('+S.desat.toFixed(2)+') contrast('+(0.94+0.06*S.desat).toFixed(2)+')';
     }
     updateIslandVisibility(S.pos.x,S.pos.z,progress.discovered);
+    updateAreaVisibility(S.pos.x,S.pos.z,areaUnlocked);
+    updateGateHighlight(S.gateIdx%6);
+    updateWeather(S.paused?0:dt);
     updateCamera(S.paused?0:dt);
     updateHUD();
     renderer.render(scene,camera);
@@ -220,6 +229,9 @@ requestAnimationFrame(animate);
       pixelRatio:curPR,waterDetail:oceanUniforms.uDetail.value,frameMs:quality.ema,
       camX:camera.position.x,camY:camera.position.y,camZ:camera.position.z,
       discovered:progress.discovered.slice(),checkpoint:progress.checkpoint,
+      areas:progress.areas.slice(),areaW:{...S.areaW},currentArea:S.currentAreaId,
+      areaMult:S.score.areaMult,gateIdx:S.gateIdx,gates:S.score.gates,
+      weather:{...weatherW},
       compassId:S.compassId||null,compassDist:S.compassDist||null,
       suitIdx:currentSuitIdx,
       discoveredThisRun:(S.discoveredThisRun||[]).slice()};

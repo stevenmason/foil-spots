@@ -9,15 +9,28 @@ import { renderProgress, showFeedback } from './ui/menu';
 import { bankRun, createRunScore } from './scoring';
 import { setEnvelope, waveHeight, waveSlope } from './waves';
 import { dockPoint, islandById } from './islands';
-import { progress } from './progress';
+import { areaById } from './areas';
+import { areaUnlocked, progress } from './progress';
 
 /* ============================== RUN CONTROL ============================== */
 export function checkpointIsland(){
   return S.startType==='checkpoint'?islandById(progress.checkpoint):null;
 }
+/** Selected area start, or null. Locked areas fall back to home dock. */
+export function startArea(){
+  if(!S.startType.startsWith('area:'))return null;
+  const area=areaById(S.startType.slice(5));
+  return area&&areaUnlocked(area.id)?area:null;
+}
 export function placePreview(){
   const cp=checkpointIsland();
-  if(cp){
+  const area=startArea();
+  if(area){
+    S.pos.set(area.start.x,1.27,area.start.z);
+    S.heading=area.start.heading;S.pitch=0;S.roll=0;
+    if(area.start.kind==='dropin')
+      S.pos.y=waveHeight(S.pos.x,S.pos.z,S.simTime)+0.14;
+  }else if(cp){
     const dp=dockPoint(cp);
     S.pos.set(dp.x,1.27,dp.z);S.heading=dp.heading;S.pitch=0;S.roll=0;
   }else if(S.startType==='dock'){
@@ -53,8 +66,34 @@ export function startRun(){
   S.carvePeakSpeed=0;S.onWave=0;S.faceSlope=0;S.shoalAmp=1;S.peakZone=0;
   S.inBreak=false;S.breakMsgCooldown=0;S.bigWaveCooldown=0;S.wasOnWave=false;
   S.bomb=0;S.bombMsgCooldown=0;S.wasBomb=false;S.discoveredThisRun=[];S.shallowCooldown=0;
+  S.gateIdx=0;S.downwindAcc=0;S.currentAreaId=null;S.areaMsgCooldown=0;
   const cp=checkpointIsland();
-  if(cp){
+  const area=startArea();
+  if(area){
+    const st=area.start;
+    S.heading=st.heading;
+    if(st.kind==='dropin'){
+      /* find a descending face along the ride line, like the surf start */
+      const dirx=Math.sin(st.heading),dirz=Math.cos(st.heading);
+      let bestS=0,bestScore=1e9;
+      for(let s=-55;s<=25;s+=2){
+        const px=st.x+dirx*s,pz=st.z+dirz*s;
+        waveSlope(px,pz,S.simTime,_slope);
+        const score=(_slope.x*dirx+_slope.z*dirz)-0.04*setEnvelope(px,pz,S.simTime);
+        if(score<bestScore){bestScore=score;bestS=s;}
+      }
+      S.pos.set(st.x+dirx*bestS,0,st.z+dirz*bestS);
+      S.pos.y=waveHeight(S.pos.x,S.pos.z,S.simTime)+0.85;
+      S.vel.set(dirx*7.4,-0.4,dirz*7.4);
+      S.pitch=f.trimPitch+1;
+    }else{
+      S.pos.set(st.x,0,st.z);
+      S.pos.y=waveHeight(S.pos.x,S.pos.z,S.simTime)+0.78;
+      S.vel.set(Math.sin(st.heading)*7.4,0,Math.cos(st.heading)*7.4);
+      S.pitch=f.trimPitch+0.5;
+    }
+    showFeedback(area.icon+' '+area.name+' — points ×'+area.scoreMult.toFixed(1),'#fde68a');
+  }else if(cp){
     const dp=dockPoint(cp);
     S.pos.set(dp.x+Math.sin(dp.heading)*4,0,dp.z+Math.cos(dp.heading)*4);
     S.pos.y=waveHeight(S.pos.x,S.pos.z,S.simTime)+0.78;

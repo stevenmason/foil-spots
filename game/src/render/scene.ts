@@ -37,10 +37,11 @@ export const fill=new THREE.DirectionalLight(0x9fd8ff,0.5); fill.position.set(70
 /* sky dome */
 export const sky=new THREE.Mesh(new THREE.SphereGeometry(2400,24,14),new THREE.ShaderMaterial({
   side:THREE.BackSide,depthWrite:false,fog:false,
-  uniforms:{sunDir:{value:new THREE.Vector3(-0.45,0.62,0.3).normalize()}},
+  uniforms:{sunDir:{value:new THREE.Vector3(-0.45,0.62,0.3).normalize()},
+    uStorm:{value:0},uSunset:{value:0}},
   vertexShader:'varying vec3 vDir; void main(){ vDir=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
   fragmentShader:[
-   'varying vec3 vDir; uniform vec3 sunDir;',
+   'varying vec3 vDir; uniform vec3 sunDir; uniform float uStorm; uniform float uSunset;',
    'void main(){',
    ' float h=clamp(vDir.y,-0.08,1.0);',
    ' vec3 horizon=vec3(0.78,0.93,0.97);',
@@ -51,6 +52,13 @@ export const sky=new THREE.Mesh(new THREE.SphereGeometry(2400,24,14),new THREE.S
    ' float s=max(dot(normalize(vDir),sunDir),0.0);',
    ' col+=vec3(1.0,0.85,0.55)*pow(s,240.0)*1.6;',
    ' col+=vec3(1.0,0.8,0.5)*pow(s,8.0)*0.16;',
+   /* sunset reef: warm horizon, amber sun glow */
+   ' vec3 sunsetCol=mix(vec3(0.99,0.62,0.38),vec3(0.45,0.42,0.72),smoothstep(0.0,0.55,h));',
+   ' sunsetCol+=vec3(1.0,0.55,0.25)*pow(s,24.0)*0.85;',
+   ' col=mix(col,sunsetCol,uSunset*0.85);',
+   /* storm: slate sky, sun smothered */
+   ' vec3 stormCol=mix(vec3(0.42,0.48,0.55),vec3(0.16,0.20,0.27),smoothstep(0.0,0.6,h));',
+   ' col=mix(col,stormCol,uStorm*0.92);',
    ' gl_FragColor=vec4(col,1.0); }'].join('\n')
 }));
 scene.add(sky);

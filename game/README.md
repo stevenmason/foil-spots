@@ -49,6 +49,8 @@ npm run preview  # serve the production build
 | `game/src/input.ts` | Joystick, hold buttons, camera swivel, keyboard |
 | `game/src/run-control.ts` | Start/menu/pause flow |
 | `game/src/audio.ts` | Synthesised wind/pump/splash audio |
+| `game/src/areas.ts` | Rideable areas: zones, weights, terrain, gates, wind |
+| `game/src/islands.ts` | Discoverable islands, docks, compass |
 | `game/src/pose.ts` | Procedural rider pose maths (two-bone IK, pure) |
 | `game/src/suits.ts` | Wetsuit colourways |
 | `game/src/render/` | Scene, ocean shader, scenery, rider, spray, camera |
@@ -74,5 +76,20 @@ npm run preview  # serve the production build
   carving (lean + inside-hand reach), air, stall shudder/windmill,
   menu idle and crash flail (cap comes off). Six wetsuit colourways in
   the menu, persisted; Eyes camera hides only the head.
-- Planned next (tracked separately): new areas including a storm
-  island, motor/parawing, ghost/leaderboards, polish.
+- Areas (task 4, 27 Dec 2026): Storm Island full area (massive steep
+  storm swell via an area-masked wave component, dark sky/fog, rain,
+  lightning/thunder, gust wind push, points ×2.2), Sunset Reef west
+  (bigger steeper faces, golden-hour light, ×1.5), Harbour Downwind
+  south-east (wind bumps travelling downwind, steady wind push,
+  downwind-distance bonuses, ×1.3; wind field exposed for the later
+  parawing task) and Lake Pump Course south (flat water in a hill
+  ring, dock start, six buoy gates in order). Areas are radial zones
+  whose weights drive wave amp/steep, weather, scoring and discovery
+  from one field — CPU and GPU maths identical. Sunset/harbour/lake
+  are discovered by riding in (+400 pts, start unlocked, persisted);
+  storm unlocks with its island. Compass points at the nearest
+  undiscovered island or area; menu Areas list + map dots; HUD area
+  tag shows name/multiplier. The home reef/lagoon wave factor is now
+  local to home (it previously flattened the whole northern ocean).
+- Planned next (tracked separately): motor/parawing, ghost/
+  leaderboards, polish.

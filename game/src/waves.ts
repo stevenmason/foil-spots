@@ -9,18 +9,26 @@
    6.2 m/s (12 kn) — inside the foils' cruise range — a face can actually be
    stayed with: trim across it and the pocket holds. Smaller components are
    slowed less, so the face shape stays coherent instead of morphing away. */
-/* shoal = how strongly each component grows/steepens over the reef break */
+import { areaWeights } from './areas';
+/* shoal = how strongly each component grows/steepens over the reef break.
+   mask = area-only component: 0 everywhere, 1 storm swell, 2 harbour
+   wind chop (scaled by that area's weight, identical in the shader). */
 export const WAVES: any =[
  {dx:-0.14,dz:-0.990,len:58,amp:0.92,q:0.40,env:0.88,c:6.2,shoal:1.00},
  {dx: 0.10,dz:-0.995,len:35,amp:0.36,q:0.36,env:0.78,c:5.7,shoal:0.85},
  {dx:-0.30,dz:-0.954,len:18,amp:0.15,q:0.30,env:0.46,c:4.9,shoal:0.55},
- {dx: 0.48,dz:-0.877,len: 9,amp:0.055,q:0.26,env:0.24,c:3.8,shoal:0.30}
+ {dx: 0.48,dz:-0.877,len: 9,amp:0.055,q:0.26,env:0.24,c:3.8,shoal:0.30,mask:0},
+ /* storm-only long swell: massive faces at Storm Island */
+ {dx:-0.20,dz:-0.980,len:88,amp:0.72,q:0.38,env:0.55,c:7.4,shoal:0,mask:1},
+ /* harbour-only wind bumps travelling downwind (south-east) */
+ {dx: 0.66,dz: 0.75,len:24,amp:0.30,q:0.34,env:0.15,c:5.2,shoal:0,mask:2}
 ];
+WAVES.forEach(function(w){ if(w.mask===undefined)w.mask=0; });
 WAVES.forEach(function(w){
   const m=Math.hypot(w.dx,w.dz); w.dx/=m; w.dz/=m;
   w.k=2*Math.PI/w.len; w.omega=w.k*w.c;
 });
-export const WAVE_AMP_SUM=WAVES.reduce(function(s,w){return s+w.amp;},0);
+export const WAVE_AMP_SUM=WAVES.reduce(function(s,w){return s+(w.mask?0:w.amp);},0);
 
 /* Sets and lulls: a wave-group envelope travelling at the group velocity
    (half the primary phase speed, as in deep water), so crests grow as they
@@ -92,8 +100,12 @@ export const BREAK: any ={zOff:205,zReef:100,zFallTop:84,zFallBot:58,peakAx:-34,
 export function smooth01(t){t=clamp01(t);return t*t*(3-2*t);}
 export function clamp01(t){return t<0?0:(t>1?1:t);}
 export function breakFactor(x,z,out){
-  const shoal=smooth01((BREAK.zOff-z)/(BREAK.zOff-BREAK.zReef));
-  const fall=smooth01((BREAK.zFallTop-z)/(BREAK.zFallTop-BREAK.zFallBot));
+  /* the home reef/lagoon is local to home: without this gate the lagoon
+     collapse applied to every point north of z=58, flattening the whole
+     northern ocean (and Storm Island with it) */
+  const local=Math.exp(-Math.pow((x-BREAK.shelfX)/240,2));
+  const shoal=smooth01((BREAK.zOff-z)/(BREAK.zOff-BREAK.zReef))*local;
+  const fall=smooth01((BREAK.zFallTop-z)/(BREAK.zFallTop-BREAK.zFallBot))*local;
   const lagoon=1-0.52*fall;
   const ga=Math.exp(-Math.pow((x-BREAK.peakAx)/BREAK.peakW,2));
   const gb=BREAK.peakB*Math.exp(-Math.pow((x-BREAK.peakBx)/BREAK.peakW,2));
@@ -101,16 +113,35 @@ export function breakFactor(x,z,out){
   const peak=1-(1-ga)*(1-gb)*(1-shelf);
   /* shoaling gain fades inside the fall: broken water dissipates, so the
      lagoon stays mellow even though the reef in front of it is bigger */
-  out.amp=lagoon*(1+shoal*(-0.02+0.46*peak)*(1-0.65*fall));
-  out.steep=1+shoal*(0.12+0.48*peak)*(1-0.55*fall);
+  const amp=lagoon*(1+shoal*(-0.02+0.46*peak)*(1-0.65*fall));
+  let steep=1+shoal*(0.12+0.48*peak)*(1-0.55*fall);
+  let white=4*fall*(1-fall)*(0.22+0.78*peak);
+  /* ---- areas (identical maths in the ocean vertex shader) ----
+     storm: much bigger + steeper, whitewater everywhere;
+     sunset: bigger + steeper reef faces; harbour: swell knocked down
+     so the wind bumps (masked component) are the ride; lake: flat. */
+  areaWeights(x,z,out);
+  /* areaAmp applies to every unmasked component (via maskScale), unlike
+     amp above which is shoal-weighted — the lake must flatten even the
+     low-shoal chop, and storm swell must grow the whole spectrum */
+  out.areaAmp=(1+out.storm*0.70+out.sunset*0.38)*(1-out.harbour*0.55)*(1-out.lake*0.93);
+  steep*= (1+out.storm*0.52+out.sunset*0.34)*(1-out.lake*0.45);
+  white=Math.min(1,white+out.storm*0.45+out.sunset*0.22*peak);
+  out.amp=amp; out.steep=steep;
   out.peak=peak; out.shoal=shoal; out.fall=fall;
   out.zone=shoal*(1-fall);            /* on the reef band */
   out.peakZone=out.zone*peak;         /* at a shallow peak */
-  out.white=4*fall*(1-fall)*(0.22+0.78*peak); /* broken whitewater inside */
+  out.white=white;                    /* broken whitewater */
   return out;
 }
-export const _brk={amp:1,steep:1,peak:0,shoal:0,fall:0,zone:0,peakZone:0,white:0};
+export const _brk={amp:1,steep:1,peak:0,shoal:0,fall:0,zone:0,peakZone:0,white:0,
+  storm:0,sunset:0,harbour:0,lake:0,areaAmp:1};
 
+/** Area-masked component scale: storm swell / harbour chop only exist
+ *  inside their area weights. Mirrored in the vertex shader. */
+export function maskScale(w:any,brk:any):number{
+  return w.mask===1?brk.storm:(w.mask===2?brk.harbour:brk.areaAmp);
+}
 /* CPU wave sampling: invert the Gerstner horizontal displacement (fixed-point,
    3 iterations) so height matches the displaced surface the shader draws.
    Amplitude of each component is scaled by mix(1, envelope, env) and by the
@@ -122,7 +153,7 @@ export function waveHeight(x,z,t){
     dx=0;dz=0;
     for(let j=0;j<WAVES.length;j++){w=WAVES[j];
       es=1-w.env+w.env*E;
-      scale=es*(1+(_brk.amp-1)*w.shoal);
+      scale=es*(1+(_brk.amp-1)*w.shoal)*maskScale(w,_brk);
       ph=w.k*(w.dx*ox+w.dz*oz)-w.omega*t;
       const c=w.q*(1+(_brk.steep-1)*w.shoal)*w.amp*scale*Math.cos(ph);
       dx+=w.dx*c; dz+=w.dz*c;
@@ -133,7 +164,7 @@ export function waveHeight(x,z,t){
   let h=0;
   for(i=0;i<WAVES.length;i++){w=WAVES[i];
     es=1-w.env+w.env*E;
-    scale=es*(1+(_brk.amp-1)*w.shoal);
+    scale=es*(1+(_brk.amp-1)*w.shoal)*maskScale(w,_brk);
     h+=w.amp*scale*Math.sin(w.k*(w.dx*ox+w.dz*oz)-w.omega*t);
   }
   return h;
@@ -150,7 +181,7 @@ export function waveVelocity(x,z,t,depth,out){
   const E=setEnvelope(x,z,t); breakFactor(x,z,_brk);
   const dEdt=-SET.cg*setEnvelopeDeriv(x,z,t); /* envelope sweeps past at cg */
   for(let i=0;i<WAVES.length;i++){const w=WAVES[i];
-    const scale=(1-w.env+w.env*E)*(1+(_brk.amp-1)*w.shoal);
+    const scale=(1-w.env+w.env*E)*(1+(_brk.amp-1)*w.shoal)*maskScale(w,_brk);
     const ph=w.k*(w.dx*x+w.dz*z)-w.omega*t;
     const att=Math.exp(Math.max(-2.5,w.k*depth));
     const uh=w.q*(1+(_brk.steep-1)*w.shoal)*w.amp*scale*w.omega*Math.sin(ph)*att;

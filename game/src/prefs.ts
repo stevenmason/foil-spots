@@ -2,6 +2,7 @@
    Every read/write is guarded: private mode / blocked storage must
    never break the game. */
 import { SUITS } from './suits';
+import { AREA_IDS } from './areas';
 const KEY='foil-game:prefs-v1';
 export interface Prefs{foilIdx:number;startType:string;camMode:string;comfort:string;
   controlMode:string;muted:boolean;bestTime:number;bestDist:number;suitIdx:number}
@@ -13,7 +14,9 @@ export function parsePrefs(raw:string|null):Prefs{
   try{
     const v=JSON.parse(raw);
     if(Number.isInteger(v.foilIdx)&&v.foilIdx>=0&&v.foilIdx<=2)out.foilIdx=v.foilIdx;
-    if(['dock','surf','checkpoint'].includes(v.startType))out.startType=v.startType;
+    if(['dock','surf','checkpoint'].includes(v.startType)||
+       (typeof v.startType==='string'&&v.startType.startsWith('area:')&&
+        AREA_IDS.includes(v.startType.slice(5) as never)))out.startType=v.startType;
     if(['chase','board','eyes'].includes(v.camMode))out.camMode=v.camMode;
     if(v.comfort==='calm'||v.comfort==='dynamic')out.comfort=v.comfort;
     if(v.controlMode==='joystick'||v.controlMode==='buttons')out.controlMode=v.controlMode;

@@ -5,7 +5,8 @@ import { SUITS, suitCss } from '../suits';
 import { placePreview, setPaused, startRun, toMenu } from '../run-control';
 import { S, foil } from '../state';
 import { prefs, savePrefs } from '../prefs';
-import { MAX_LEVEL, UPGRADE_INFO, buyUpgrade, foilWithUpgrades, progress, setCheckpoint, upgradeCost, type UpgradeId } from '../progress';
+import { MAX_LEVEL, UPGRADE_INFO, areaUnlocked, buyUpgrade, foilWithUpgrades, progress, setCheckpoint, upgradeCost, type UpgradeId } from '../progress';
+import { AREAS } from '../areas';
 import { ISLANDS, maxUpgradeTier } from '../islands';
 import { comboMultiplier } from '../scoring';
 
@@ -114,6 +115,7 @@ export function renderProgress(){
     });
   }
   renderIslands();
+  renderAreas();
   const grid=document.getElementById('statsGrid');
   if(grid){
     const st=progress.stats;
@@ -127,7 +129,8 @@ export function renderProgress(){
       ['Top speed',(st.topSpeed*1.944).toFixed(1)+' kn'],
       ['Points earned',Math.floor(st.pointsEarned).toLocaleString()],
       ['Points balance',progress.points.toLocaleString()],
-      ['Islands discovered',progress.discovered.length+'/'+ISLANDS.length]];
+      ['Islands discovered',progress.discovered.length+'/'+ISLANDS.length],
+      ['Areas unlocked',AREAS.filter(function(a){return areaUnlocked(a.id);}).length+'/'+AREAS.length]];
     grid.innerHTML=rows.map(function(r){
       return '<div class="statRow"><span>'+r[0]+'</span><b>'+r[1]+'</b></div>';}).join('');
   }
@@ -157,7 +160,8 @@ export function renderRunSummary(){
   if(counts){
     const items:[string,number][]=[['🌊 links',rs.links],['🌀 pocket carves',rs.pocketCarves],
       ['↩️ big turns',rs.bigTurns],['🕊️ air',rs.jumps],['🎯 perfect pumps',rs.perfectPumps],
-      ['🛟 stall saves',rs.stallSaves]];
+      ['🛟 stall saves',rs.stallSaves],['🚩 lake gates',rs.gates],
+      ['💨 downwind 250 m',rs.downwindBonuses]];
     const shown=items.filter(function(x){return x[1]>0;});
     const found=(S.discoveredThisRun||[]) as string[];
     counts.innerHTML=shown.map(function(x){
@@ -168,6 +172,7 @@ export function renderRunSummary(){
 }
 export function selectStart(type){
   if(type==='checkpoint'&&!progress.checkpoint)type='dock';
+  if(type.startsWith('area:')&&!areaUnlocked(type.slice(5)))type='dock';
   S.startType=type; savePrefs({startType:type});
   for(const t of ['dock','surf']){
     const el=document.getElementById(t+'Start');
@@ -175,6 +180,7 @@ export function selectStart(type){
     el.setAttribute('aria-pressed',type===t?'true':'false');
   }
   renderIslands();
+  renderAreas();
   if(S.mode==='menu')placePreview();
 }
 /** Discovered-island list + map. Undiscovered land shows as ??? with its
@@ -227,6 +233,10 @@ export function renderIslands(){
         g.fillStyle='#fff';g.fillText(label,cx+x*scale,cy+z*scale-r-6);
       };
       dot(0,0,9,'#22c55e','Home');
+      for(const area of AREAS){
+        if(area.id!=='storm-island'&&areaUnlocked(area.id))
+          dot(area.x,area.z,9,'#38bdf8',area.icon+' '+area.name);
+      }
       for(const isl of ISLANDS){
         const known=progress.discovered.includes(isl.id);
         if(known)dot(isl.x,isl.z,isl.storm?13:8,isl.storm?'#ef4444':'#ffd23f',isl.name);
@@ -234,6 +244,43 @@ export function renderIslands(){
         /* undiscovered land is not plotted: rings only, go find it */
       }
     }
+  }
+}
+/** Area list: discovered areas get a start button; undiscovered show
+ *  as ??? with rough distance — the compass leads you there. */
+export function renderAreas(){
+  const unlocked=AREAS.filter(function(a){return areaUnlocked(a.id);}).length;
+  const count=document.getElementById('areaCount');
+  if(count)count.textContent=unlocked+'/'+AREAS.length+' unlocked';
+  const list=document.getElementById('areaList');
+  if(!list)return;
+  list.innerHTML='';
+  for(const area of AREAS){
+    const known=areaUnlocked(area.id);
+    const row=document.createElement('div');row.className='islandRow';
+    const homeD=Math.round(Math.hypot(area.x,area.z)/50)*50;
+    row.innerHTML='<div class="iInfo'+(known?'':' iUnknown')+'"><b>'+
+      (known?area.icon+' '+area.name+' · ×'+area.scoreMult.toFixed(1)
+            :'??? undiscovered area')+'</b><span>'+
+      (known?area.blurb
+            :(area.id==='storm-island'
+              ?'Discover Storm Island to unlock its storm swell'
+              :'About '+(homeD>=1000?(homeD/1000).toFixed(1)+' km':homeD+' m')+
+               ' from home · +'+area.reward+' pts'))+
+      '</span></div>';
+    if(known){
+      const btn=document.createElement('button');
+      const active=S.startType==='area:'+area.id;
+      btn.className='dockBtn'+(active?' sel':'');
+      btn.textContent=active?'▶ Start: here':area.start.label;
+      btn.setAttribute('aria-pressed',active?'true':'false');
+      btn.addEventListener('click',function(){
+        initAudio();selectStart('area:'+area.id);
+        showFeedback('Start: '+area.name,'#a3e635');
+      });
+      row.appendChild(btn);
+    }
+    list.appendChild(row);
   }
 }
 document.getElementById('dockStart').addEventListener('click',function(){initAudio();selectStart('dock');});

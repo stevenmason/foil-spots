@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { scene } from './scene';
 import { BREAK } from '../waves';
 import { ISLANDS, dockPoint, islandTerrain, type IslandDef } from '../islands';
+import { AREAS, HARBOUR_HEADLANDS, LAKE_GATES, LAKE_RING, SUNSET_ISLET,
+  areaTerrain, type AreaDef } from '../areas';
 
 /* ============================== SCENERY ============================== */
 export function mat(color:number,rough?:number,flat?:boolean){
@@ -55,7 +57,7 @@ scene.add(buildIsland(ISLAND.x,ISLAND.z,ISLAND.r,ISLAND.peak,1.3));
 export function terrainHeight(x,z){
   let h=islandHeight(x,z);
   for(const isl of ISLANDS)h=Math.max(h,islandTerrain(isl,x,z));
-  return h;
+  return Math.max(h,areaTerrain(x,z));
 }
 
 /* palms */
@@ -280,5 +282,239 @@ export function updateIslandVisibility(x:number,z:number,discovered:string[]){
     const d=Math.hypot(x-isl.x,z-isl.z);
     islandGroups[isl.id].visible=!!isl.storm||d<760;
     islandLabels[isl.id].visible=discovered.includes(isl.id)&&d<950;
+  }
+}
+
+/* ================= areas: sunset reef / harbour / lake / storm props =================
+   Each area's props live in a group shown only when the rider is within
+   ~950 m (fog does the soft edge), so the extra geometry costs nothing
+   at home. Terrain collision matches areaTerrain() in areas.ts. */
+export const areaGroups:Record<string,THREE.Group>={};
+export const areaLabels:Record<string,THREE.Sprite>={};
+export const windFlags:THREE.Group[]=[];
+function areaLabel(area:AreaDef){
+  const c=document.createElement('canvas');c.width=640;c.height=96;
+  const g=c.getContext('2d') as CanvasRenderingContext2D;
+  g.font='900 50px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';
+  g.shadowColor='rgba(0,30,50,.85)';g.shadowBlur=12;
+  g.fillStyle=area.id==='storm-island'?'#fda4af':'#ffffff';
+  g.fillText(area.icon+' '+area.name,320,50);
+  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));
+  sp.scale.set(64,64*96/640,1);
+  sp.position.set(area.x,27,area.z);
+  sp.visible=false;
+  return sp;
+}
+function genericDock(x:number,z:number,heading:number,len:number){
+  const g=new THREE.Group();
+  const ux=Math.sin(heading),uz=Math.cos(heading);
+  const plankMat=mat(0xb07a4a,0.9),postMat=mat(0x6e4c2c,0.95);
+  for(let d=0;d<len;d+=2.1){
+    const plank=new THREE.Mesh(new THREE.BoxGeometry(3.4,0.14,1.95),plankMat);
+    plank.position.set(x+ux*d,1.15,z+uz*d);
+    plank.rotation.y=heading;plank.castShadow=true;plank.receiveShadow=true;g.add(plank);
+    if(Math.round(d)%6===0)for(const sd of [-1,1]){
+      const post=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.18,3.6,7),postMat);
+      post.position.set(x+ux*d+uz*sd*1.4,-0.4,z+uz*d-ux*sd*1.4);
+      g.add(post);
+    }
+  }
+  return g;
+}
+function markerBuoy(x:number,z:number,color:number,scale=1){
+  const g=new THREE.Group();
+  const body=new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.85,1.1,10),mat(color,0.5));
+  body.position.y=0.45;body.castShadow=true;g.add(body);
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,2.6,6),mat(0xffffff,0.5));
+  pole.position.y=2.0;g.add(pole);
+  const top=new THREE.Mesh(new THREE.SphereGeometry(0.42,12,10),mat(color,0.45));
+  top.position.y=3.45;top.castShadow=true;g.add(top);
+  g.scale.setScalar(scale);
+  g.position.set(x,0,z);
+  buoys.push({g:g,x:x,z:z});
+  return g;
+}
+function windFlag(x:number,y:number,z:number,heading:number,color:number){
+  const g=new THREE.Group();
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.06,4.6,6),mat(0xe8e8e8,0.5));
+  pole.position.y=2.3;pole.castShadow=true;g.add(pole);
+  const flag=new THREE.Mesh(new THREE.ConeGeometry(0.55,2.6,6),mat(color,0.6,true));
+  flag.rotation.z=-Math.PI/2; /* cone points +X locally */
+  flag.position.set(1.35,4.35,0);flag.castShadow=true;g.add(flag);
+  g.position.set(x,y,z);
+  g.rotation.y=heading-Math.PI/2; /* local +X -> wind heading */
+  windFlags.push(g);
+  return g;
+}
+
+/* --- Sunset Reef: low palm islet, peak buoys, warm rocks --- */
+(function(){
+  const g=new THREE.Group();
+  g.add(buildIsland(SUNSET_ISLET.x,SUNSET_ISLET.z,SUNSET_ISLET.r,SUNSET_ISLET.peak,3.7));
+  for(let i=0;i<6;i++){
+    const a=3.7+i*2.2,rr=SUNSET_ISLET.r*(0.35+((i*37)%10)/24);
+    const px=SUNSET_ISLET.x+Math.cos(a)*rr,pz=SUNSET_ISLET.z+Math.sin(a)*rr;
+    const gy=areaTerrain(px,pz);
+    if(gy>0.7)g.add(palm(px,pz,1.0,(i%3-1)*0.12,i*1.9,gy));
+  }
+  g.add(markerBuoy(-720,190,0xff6a00,1.15));
+  g.add(markerBuoy(-790,205,0xff6a00,0.8));
+  g.add(markerBuoy(-650,205,0xff6a00,0.8));
+  areaGroups['sunset-reef']=g;scene.add(g);
+})();
+
+/* --- Harbour: headlands, dock, containers + crane, boats, channel --- */
+(function(){
+  const g=new THREE.Group();
+  for(const hd of HARBOUR_HEADLANDS)
+    g.add(buildIsland(hd.x,hd.z,hd.r,hd.peak,hd.x*0.01));
+  g.add(genericDock(560,520,Math.atan2(0.66,0.75),34));
+  g.add(windFlag(560,1.15,520,Math.atan2(0.66,0.75),0x38bdf8));
+  g.add(windFlag(700,2,640,Math.atan2(0.66,0.75),0x38bdf8));
+  /* containers + crane on the north-east headland */
+  const contColors=[0xef4444,0x0ea5c6,0xf59e0b,0x22c55e,0x8b5cf6];
+  for(let i=0;i<8;i++){
+    const cx=930+(i%4)*14,cz=505+Math.floor(i/4)*9;
+    const box=new THREE.Mesh(new THREE.BoxGeometry(12,4.2,5),mat(contColors[i%5],0.7));
+    box.position.set(cx,areaTerrain(cx,cz)+2.1,cz);
+    box.rotation.y=0.7;box.castShadow=true;g.add(box);
+  }
+  const craneMat=mat(0xf59e0b,0.6);
+  const crane=new THREE.Group();
+  for(const sd of [-1,1]){
+    const leg=new THREE.Mesh(new THREE.BoxGeometry(1.4,26,1.4),craneMat);
+    leg.position.set(sd*8,13,0);leg.castShadow=true;crane.add(leg);
+  }
+  const boom=new THREE.Mesh(new THREE.BoxGeometry(34,1.6,1.6),craneMat);
+  boom.position.set(-6,26.5,0);boom.castShadow=true;crane.add(boom);
+  const cable=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,15,5),mat(0x334155,0.6));
+  cable.position.set(-19,18.5,0);crane.add(cable);
+  crane.position.set(905,areaTerrain(905,540),540);
+  crane.rotation.y=0.7;
+  g.add(crane);
+  /* moored boats bobbing in the channel margins */
+  const boatSpots=[[660,760,0.8],[850,640,2.4],[730,860,1.9],[900,760,0.3]];
+  for(const bs of boatSpots){
+    const boat=new THREE.Group();
+    const hull=new THREE.Mesh(new THREE.BoxGeometry(2.6,1.1,7.5),mat(0xf8fafc,0.55));
+    hull.position.y=0.45;hull.castShadow=true;boat.add(hull);
+    const stripe=new THREE.Mesh(new THREE.BoxGeometry(2.7,0.35,7.6),mat(0x0ea5c6,0.55));
+    stripe.position.y=0.85;boat.add(stripe);
+    const mast=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.09,8.5,6),mat(0xe8e8e8,0.5));
+    mast.position.y=4.6;mast.castShadow=true;boat.add(mast);
+    const sail=new THREE.Mesh(new THREE.ConeGeometry(1.7,6.5,4),mat(0xffffff,0.7,true));
+    sail.position.set(0,4.4,-1.1);sail.scale.set(0.18,1,1);boat.add(sail);
+    boat.position.set(bs[0],0,bs[1]);boat.rotation.y=bs[2];
+    buoys.push({g:boat,x:bs[0],z:bs[1]});
+    g.add(boat);
+  }
+  /* channel markers: green/red pairs down the downwind line */
+  for(let i=0;i<4;i++){
+    const cx=620+i*95,cz=580+i*108;
+    g.add(markerBuoy(cx-42,cz+37,0x22c55e,0.85));
+    g.add(markerBuoy(cx+42,cz-37,0xef4444,0.85));
+  }
+  areaGroups['harbour']=g;scene.add(g);
+})();
+
+/* --- Lake: hill ring, dock, hut, numbered-feel gate buoys --- */
+export const gateBuoyMats:THREE.MeshStandardMaterial[][]=[];
+(function(){
+  const g=new THREE.Group();
+  /* hill ring as a custom band mesh matching areaTerrain's ring */
+  const seg=72,pos:number[]=[],col:number[]=[],idx:number[]=[];
+  const grass=new THREE.Color(0x2f8f4e),grass2=new THREE.Color(0x1e6e3e),
+        sand=new THREE.Color(0xe8cf92),cTmp=new THREE.Color();
+  for(let j=0;j<=4;j++){
+    const rr=LAKE_RING.r-78+j*42;
+    for(let i=0;i<=seg;i++){
+      const a=i/seg*Math.PI*2;
+      const x=LAKE_RING.x+Math.cos(a)*rr,z=LAKE_RING.z+Math.sin(a)*rr;
+      const y=Math.max(areaTerrain(x,z),-2.4);
+      pos.push(x,y,z);
+      if(y<0.6)cTmp.copy(sand);
+      else cTmp.copy(grass).lerp(grass2,Math.min(1,y/LAKE_RING.peak));
+      col.push(cTmp.r,cTmp.g,cTmp.b);
+    }
+  }
+  for(let j=0;j<4;j++)for(let i=0;i<seg;i++){
+    const a0=j*(seg+1)+i,b0=a0+seg+1;
+    idx.push(a0,a0+1,b0,b0,a0+1,b0+1);
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+  geo.setIndex(idx);geo.computeVertexNormals();
+  const hills=new THREE.Mesh(geo,new THREE.MeshStandardMaterial(
+    {vertexColors:true,roughness:0.95,flatShading:true}));
+  hills.receiveShadow=true;hills.castShadow=true;
+  g.add(hills);
+  for(let i=0;i<10;i++){
+    const a=0.6+i*0.62;
+    const px=LAKE_RING.x+Math.cos(a)*(LAKE_RING.r-18),
+          pz=LAKE_RING.z+Math.sin(a)*(LAKE_RING.r-18);
+    const gy=areaTerrain(px,pz);
+    if(gy>1.2)g.add(palm(px,pz,1.05,(i%3-1)*0.08,i*2.3,gy));
+  }
+  g.add(genericDock(-180,818,0,30));
+  g.add(windFlag(-183,1.15,846,0,0xa3e635));
+  /* gates: buoy pairs either side of each course point */
+  LAKE_GATES.forEach(function(gate,gi){
+    const next=LAKE_GATES[(gi+1)%LAKE_GATES.length];
+    const dx=next.x-gate.x,dz=next.z-gate.z,dl=Math.hypot(dx,dz)||1;
+    const px=-dz/dl,pz=dx/dl;
+    const mats:THREE.MeshStandardMaterial[]=[];
+    for(const sd of [-1,1]){
+      const bx=gate.x+px*sd*11,bz=gate.z+pz*sd*11;
+      const bg=new THREE.Group();
+      const bodyMat=mat(0xffd23f,0.5);mats.push(bodyMat);
+      const body=new THREE.Mesh(new THREE.ConeGeometry(0.85,1.7,10),bodyMat);
+      body.position.y=0.6;body.castShadow=true;bg.add(body);
+      const band=new THREE.Mesh(new THREE.CylinderGeometry(0.62,0.75,0.4,10),mat(0xffffff,0.5));
+      band.position.y=0.28;bg.add(band);
+      bg.position.set(bx,0,bz);
+      buoys.push({g:bg,x:bx,z:bz});
+      g.add(bg);
+    }
+    gateBuoyMats.push(mats);
+  });
+  areaGroups['lake']=g;scene.add(g);
+})();
+/** Highlight the next lake gate (green), others yellow, cleared grey. */
+export function updateGateHighlight(nextIdx:number){
+  gateBuoyMats.forEach(function(mats,i){
+    const color=i===nextIdx?0x22c55e:(i<nextIdx?0x94a3b8:0xffd23f);
+    for(const m of mats)m.color.set(color);
+  });
+}
+
+/* --- Storm props: sea stacks + warning buoys around the island --- */
+(function(){
+  const g=new THREE.Group();
+  const stackMat=mat(0x2e343c,0.95,true);
+  const stacks=[[-1030,-1240,26],[-1480,-1230,34],[-1090,-1660,22],[-1460,-1640,30]];
+  for(const st of stacks){
+    const rock=new THREE.Mesh(new THREE.ConeGeometry(st[2]*0.55,st[2],7),stackMat);
+    rock.position.set(st[0],st[2]*0.28,st[1]);
+    rock.rotation.y=st[0]*0.01;rock.castShadow=true;g.add(rock);
+  }
+  g.add(markerBuoy(-1040,-1190,0xef4444,1.3));
+  g.add(markerBuoy(-1140,-1120,0xef4444,1.1));
+  areaGroups['storm-island']=g;scene.add(g);
+})();
+
+for(const area of AREAS){
+  const label=areaLabel(area);
+  areaLabels[area.id]=label;
+  scene.add(label);
+  if(areaGroups[area.id])areaGroups[area.id].visible=false;
+}
+/** Reveal area props as the rider nears them; labels once unlocked. */
+export function updateAreaVisibility(x:number,z:number,unlocked:(id:string)=>boolean){
+  for(const area of AREAS){
+    const d=Math.hypot(x-area.x,z-area.z);
+    if(areaGroups[area.id])areaGroups[area.id].visible=d<area.r+650;
+    areaLabels[area.id].visible=unlocked(area.id)&&d<1050;
   }
 }

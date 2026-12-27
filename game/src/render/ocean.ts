@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { FOG_COLOR, camera, scene } from './scene';
 import { BOMB, BREAK, SET, WAVES, WAVE_AMP_SUM } from '../waves';
+import { AREAS } from '../areas';
 
 /* ============================== OCEAN ============================== */
 export function waveUniforms(){
@@ -10,13 +11,17 @@ export function waveUniforms(){
   const arr2=[];
   for(let i=0;i<WAVES.length;i++){const w=WAVES[i];
     arr2.push(new THREE.Vector4(w.omega,w.q,w.env,w.shoal));}
-  return {dirKamp:arr,omQ:arr2};
+  const masks=WAVES.map(function(w){return w.mask;});
+  return {dirKamp:arr,omQ:arr2,masks:masks};
 }
 export const wu=waveUniforms();
 export const oceanUniforms: Record<string,{value:any}> = {
   uTime:{value:0},
   uWaves:{value:wu.dirKamp},
   uWave2:{value:wu.omQ},
+  uMask:{value:wu.masks}, /* per-component area mask: 0/1 storm/2 harbour */
+  /* area zones x,z,r — mirrors AREAS in areas.ts (storm,sunset,harbour,lake) */
+  uAreas:{value:AREAS.map(function(a){return new THREE.Vector4(a.x,a.z,a.r,0);})},
   /* set envelope: dx,dz,kg,cg and lull,peak,power,phase — mirrors SET in JS */
   uSet:{value:new THREE.Vector4(SET.dx,SET.dz,SET.kg,SET.cg)},
   uSet2:{value:new THREE.Vector4(SET.lull,SET.peak,SET.power,SET.phase)},
@@ -40,8 +45,10 @@ export const oceanUniforms: Record<string,{value:any}> = {
 };
 export const oceanVertexShader=[
    'uniform float uTime;',
-   'uniform vec4 uWaves[4];',   /* dx,dz,k,amp */
-   'uniform vec4 uWave2[4];',   /* omega,q,env,shoal */
+   'uniform vec4 uWaves[6];',   /* dx,dz,k,amp */
+   'uniform vec4 uWave2[6];',   /* omega,q,env,shoal */
+   'uniform float uMask[6];',
+   'uniform vec4 uAreas[4];',   /* area x,z,r,- */
    'uniform vec4 uSet;',        /* dx,dz,kg,cg */
    'uniform vec4 uSet2;',       /* lull,peak,power,phase */
    'uniform vec4 uBomb;',       /* kg,gain,power,phase */
@@ -54,6 +61,7 @@ export const oceanVertexShader=[
    'varying vec3 vWorld; varying vec3 vNormal; varying float vH; varying float vSteep; varying float vEnv;',
    'varying float vAmp; varying float vPeakZone; varying float vWhite;',
    'varying float vJac; varying vec3 vReef;', /* Jacobian + shoal,fall,peak */
+   'varying vec4 vArea;', /* storm,sunset,harbour,lake weights */
    'float s01(float t){ t=clamp(t,0.0,1.0); return t*t*(3.0-2.0*t); }',
    'void main(){',
    ' vec4 wp=modelMatrix*vec4(position,1.0);',
@@ -71,11 +79,12 @@ export const oceanVertexShader=[
    ' if(envRaw>1.26)dEds*=exp(-(envRaw-1.26)/0.22);',
    /* reef-break shoaling — identical maths to breakFactor() in JS, plus its
       spatial gradient so normals/steepness include the wave standing up */
+   ' float reefLocal=exp(-pow((p.x-uBreakC.x)/240.0,2.0));',
    ' float tShoal=clamp((uBreakA.x-p.z)/(uBreakA.x-uBreakA.y),0.0,1.0);',
-   ' float shoal=s01(tShoal);',
+   ' float shoal=s01(tShoal)*reefLocal;',
    ' float dShoalDz=6.0*tShoal*(1.0-tShoal)*(-1.0/(uBreakA.x-uBreakA.y));',
    ' float tFall=clamp((uBreakA.z-p.z)/(uBreakA.z-uBreakA.w),0.0,1.0);',
-   ' float fall=s01(tFall);',
+   ' float fall=s01(tFall)*reefLocal;',
    ' float dFallDz=6.0*tFall*(1.0-tFall)*(-1.0/(uBreakA.z-uBreakA.w));',
    ' float lagoon=1.0-0.52*fall;',
    ' float ga=exp(-pow((p.x-uBreakB.x)/uBreakB.z,2.0));',
@@ -91,6 +100,15 @@ export const oceanVertexShader=[
    ' float gainFade=1.0-0.65*fall;',
    ' float ampMult=lagoon*(1.0+shoal*ampGain*gainFade);',
    ' float steepMult=1.0+shoal*(0.12+0.48*peak)*(1.0-0.55*fall);',
+   /* area weights + multipliers — identical maths to breakFactor() */
+   ' vec4 areaW;',
+   ' for(int ai=0;ai<4;ai++){',
+   '   float ad=length(p.xz-uAreas[ai].xy);',
+   '   areaW[ai]=s01((uAreas[ai].z-ad)/(uAreas[ai].z*0.45));',
+   ' }',
+   ' float areaAmp=(1.0+areaW.x*0.70+areaW.y*0.38)*(1.0-areaW.z*0.55)*(1.0-areaW.w*0.93);',
+   ' steepMult*=(1.0+areaW.x*0.52+areaW.y*0.34)*(1.0-areaW.w*0.45);',
+   ' vArea=areaW;',
    ' float dAmpDx=lagoon*shoal*0.46*dPeakDx*gainFade;',
    ' float dAmpDz=(-0.52*dFallDz)*(1.0+shoal*ampGain*gainFade)',
    '             +lagoon*(dShoalDz*ampGain*gainFade',
@@ -99,11 +117,12 @@ export const oceanVertexShader=[
    /* Gerstner Jacobian accumulators: where horizontal displacement pinches
       the surface (det -> low) the crest is compressing and about to foam */
    ' float jxx=0.0; float jxz=0.0; float jzz=0.0;',
-   ' for(int i=0;i<4;i++){',
+   ' for(int i=0;i<6;i++){',
    '   vec2 d=uWaves[i].xy; float k=uWaves[i].z; float a=uWaves[i].w;',
    '   float om=uWave2[i].x; float q=uWave2[i].y; float ew=uWave2[i].z; float sw=uWave2[i].w;',
    '   float es=1.0-ew+ew*env;',
-   '   float scale=es*(1.0+(ampMult-1.0)*sw);',
+   '   float mScale=uMask[i]<0.5?areaAmp:(uMask[i]<1.5?areaW.x:areaW.z);',
+   '   float scale=es*(1.0+(ampMult-1.0)*sw)*mScale;',
    '   float qe=q*(1.0+(steepMult-1.0)*sw);',
    '   float ph=k*dot(d,p.xz)-om*uTime;',
    '   float s=sin(ph); float c=cos(ph);',
@@ -120,7 +139,7 @@ export const oceanVertexShader=[
    ' dhz+=envSin*dEds*uSet.y+shoalSin*dAmpDz;',
    ' vH=h; vEnv=env; vSteep=length(vec2(dhx,dhz));',
    ' vAmp=ampMult; vPeakZone=shoal*(1.0-fall)*peak;',
-   ' vWhite=4.0*fall*(1.0-fall)*(0.22+0.78*peak);',
+   ' vWhite=min(1.0,4.0*fall*(1.0-fall)*(0.22+0.78*peak)+areaW.x*0.45+areaW.y*0.22*peak);',
    ' vJac=(1.0+jxx)*(1.0+jzz)-jxz*jxz;',
    ' vReef=vec3(shoal,fall,peak);',
    ' vNormal=normalize(vec3(-dhx,1.0,-dhz));',
@@ -141,7 +160,7 @@ export const oceanFragmentShader=[
    'uniform vec4 uSet;',
    'varying vec3 vWorld; varying vec3 vNormal; varying float vH; varying float vSteep; varying float vEnv;',
    'varying float vAmp; varying float vPeakZone; varying float vWhite;',
-   'varying float vJac; varying vec3 vReef;',
+   'varying float vJac; varying vec3 vReef; varying vec4 vArea;',
    'float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }',
    'float vnoise(vec2 p){ vec2 i=floor(p); vec2 f=fract(p); f=f*f*(3.0-2.0*f);',
    ' return mix(mix(hash(i),hash(i+vec2(1.0,0.0)),f.x),',
@@ -179,6 +198,11 @@ export const oceanFragmentShader=[
    ' depth=min(depth,clamp((length(p-vec2(310.0,-210.0))-61.0)*0.28,0.0,17.0));',
    ' depth=min(depth,clamp((length(p-vec2(-340.0,230.0))-89.5)*0.28,0.0,17.0));',
    ' depth=min(depth,clamp((length(p-vec2(380.0,300.0))-67.3)*0.28,0.0,17.0));',
+   /* area shores: sunset islet, harbour headlands, lake ring */
+   ' depth=min(depth,clamp((length(p-vec2(-790.0,95.0))-24.0)*0.28,0.0,17.0));',
+   ' depth=min(depth,clamp((length(p-vec2(560.0,880.0))-68.0)*0.28,0.0,17.0));',
+   ' depth=min(depth,clamp((length(p-vec2(980.0,560.0))-76.0)*0.28,0.0,17.0));',
+   ' depth=min(depth,clamp((abs(length(p-vec2(-180.0,980.0))-265.0)-18.0)*0.28,0.0,17.0));',
    ' return depth; }',
    'void main(){',
    ' float hn=clamp(vH/uAmpSum*0.5+0.5,0.0,1.0);',
@@ -318,6 +342,12 @@ export const oceanFragmentShader=[
    /* speed flow: fine surface streaks stream past faster as pace builds */
    ' float flowN=vnoise(vec2(dot(vWorld.xz,crestDir)*2.3,dot(vWorld.xz,uSet.xy)*0.16-uTime*(0.5+uSpeedK*2.2)));',
    ' col=mix(col,vec3(0.85,0.97,1.0),smoothstep(0.76,0.96,flowN)*uSpeedK*0.08);',
+   /* area water character: storm slate-dark, sunset warm-lit,
+      harbour green-brown, lake pale and glassy */
+   ' col=mix(col,col*vec3(0.55,0.62,0.70),vArea.x*0.75);',
+   ' col=mix(col,col*vec3(1.18,0.92,0.78)+vec3(0.10,0.04,0.0),vArea.y*0.55);',
+   ' col=mix(col,vec3(0.10,0.42,0.38),vArea.z*0.35);',
+   ' col=mix(col,vec3(0.35,0.72,0.74),vArea.w*0.45);',
    ' float fogF=1.0-exp(-uFogDensity*uFogDensity*dist*dist);',
    ' col=mix(col,uFogColor,clamp(fogF,0.0,1.0));',
    ' gl_FragColor=vec4(col,1.0);',
