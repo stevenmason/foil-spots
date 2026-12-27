@@ -88,8 +88,21 @@
 
 <div class="overlay" id="menuOverlay">
   <div class="card">
-    <h1>Foiling <span class="accent">Physics</span> Prototype</h1>
-    <p class="sub">Real lift, drag &amp; stall on moving swell that arrives in sets with lulls between. Offshore waves stand up steep over a wide reef break — seek a set wave at an orange-buoy peak, carve it, then kick out before the whitewater. Every couple of minutes a bigger set rolls through everywhere, even off the reef.</p>
+    <div id="menuHead">
+      <div class="titleRow">
+        <h1>Foiling <span class="accent">Physics</span></h1>
+        <span id="pointsPill" title="Points balance — spend in Upgrades">⭐ <span id="pointsBal">0 pts</span></span>
+      </div>
+      <p class="sub">Real lift, drag &amp; stall on moving swell. Seek a set wave at an orange-buoy peak, carve it, then kick out before the whitewater.</p>
+      <div id="menuTabs" role="tablist" aria-label="Menu sections">
+        <button role="tab" data-tab="ride" class="on" aria-selected="true">Ride</button>
+        <button role="tab" data-tab="upgrades" aria-selected="false">Upgrades</button>
+        <button role="tab" data-tab="explore" aria-selected="false">Explore</button>
+        <button role="tab" data-tab="more" aria-selected="false">More</button>
+      </div>
+    </div>
+    <div id="saveWarn" class="hidden" role="alert"></div>
+    <section class="tabPanel" data-panel="ride" aria-label="Ride setup">
     <div class="groupLabel">Choose your foil</div>
     <div id="foilRow"></div>
     <div class="groupLabel">Wetsuit · <span id="suitName">Ocean / Coral</span></div>
@@ -100,14 +113,16 @@
       <button class="startCard" id="surfStart" aria-pressed="false"><b>🌊 Surf start</b><span>Drop in outside the west reef peak and feel it steepen under you.</span></button>
     </div>
     <div id="tutorialBanner" class="hidden"><b>👋 First ride?</b><span>Four quick prompts teach pump, carve and wave-linking.</span><button id="tutorialStart">Guided start</button></div>
-    <button id="goBtn">▶&nbsp; Start foiling</button>
-    <button id="fsBtn" class="ghostBtn hidden" style="width:100%;margin-top:8px">⛶&nbsp; Fullscreen — hide browser bars</button>
     <div id="bestLine" class="hidden"></div>
-    <div id="saveWarn" class="hidden" role="alert"></div>
-    <div class="groupLabel" id="shopLabel" tabindex="-1">Upgrades · <span id="pointsBal">0 pts</span></div>
+    <button id="fsBtn" class="ghostBtn hidden" style="width:100%;margin-top:8px">⛶&nbsp; Fullscreen — hide browser bars</button>
+    </section>
+    <section class="tabPanel hidden" data-panel="upgrades" aria-label="Upgrades">
+    <div class="groupLabel" id="shopLabel" tabindex="-1">Spend points · one clutch save each per run</div>
     <div id="shopRow"></div>
     <p class="shopNote">Earn points for time, distance, wave links, pocket carves, big turns, air, perfect pumps and stall saves. Style chains build a combo multiplier. Motor + parawing unlock at level 1.</p>
-    <details id="islandsBox"><summary>Islands &amp; map · <span id="islandCount">0/7 discovered</span></summary>
+    </section>
+    <section class="tabPanel hidden" data-panel="explore" aria-label="Islands and areas">
+    <details id="islandsBox" open><summary>Islands &amp; map · <span id="islandCount">0/7 discovered</span></summary>
     <canvas id="islandMap" width="520" height="340" aria-label="Map of discovered islands"></canvas>
     <div id="swellBox"></div>
     <div id="islandList"></div>
@@ -115,6 +130,8 @@
     <details id="areasBox"><summary>Areas · <span id="areaCount">0/5 unlocked</span></summary>
     <div id="areaList"></div>
     <p class="shopNote">Ride into a new area to discover it and unlock its start. Sunset Reef and Harbour pay bonus points, the Lake has a buoy-gate pump course, Storm Island (discover the island first) pays ×2.2 in massive storm swell, and 🌈 Foil Paradise pays ×1.8 on big clean waves.</p></details>
+    </section>
+    <section class="tabPanel hidden" data-panel="more" aria-label="Records, stats and settings">
     <details id="recordsBox"><summary>🏆 Leaderboard &amp; ghost · <span id="recordsCount">no runs yet</span></summary>
     <div id="leaderboard"></div>
     <div class="segRow two" role="group" aria-label="Ghost rider">
@@ -127,7 +144,7 @@
     <details id="settingsBox"><summary>⚙️ Settings</summary>
     <div class="settingRow"><label for="musicVol">🎵 Music</label><input id="musicVol" type="range" min="0" max="100" step="1"><output id="musicVolOut"></output></div>
     <div class="segRow two" role="group" aria-label="Music on or off"><button id="musicOn" aria-pressed="true">Music on</button><button id="musicOff" aria-pressed="false">Music off</button></div>
-    <div class="settingRow"><label for="sfxVol">🌊 Sound effects</label><input id="sfxVol" type="range" min="0" max="100" step="1"><output id="sfxVolOut"></output></div>
+    <div class="settingRow"><label for="sfxVol">🌊 Effects</label><input id="sfxVol" type="range" min="0" max="100" step="1"><output id="sfxVolOut"></output></div>
     <div class="groupLabel">Graphics</div>
     <div class="segRow" role="group" aria-label="Graphics quality"><button data-graphics="auto">Auto</button><button data-graphics="high">High</button><button data-graphics="battery">Battery</button></div>
     <p class="shopNote">Auto lowers resolution only if your phone can't hold frame rate. Battery caps resolution and water detail to save power.</p>
@@ -139,6 +156,10 @@
     </details>
     <details id="howto"><summary>How to play</summary><div class="howtoBody"><b>Left thumb on the stick:</b> push sideways to carve (further = harder), up to climb, down to drop. <b>Drag the scene</b> with another finger to swivel / look around — let go and it eases back. <b>Camera top-right (or C):</b> Chase reads the wave best; Board sits low so board, mast and waterline stay in frame; Eyes is first-person — board tip and feet below you, mast-height gauge at the right (green = sweet spot). Pause for Calm comfort if Eyes swims. Tap <b>PUMP</b> / Space in rhythm — the yellow ring shows the beat. 🕹️ top-right swaps the stick for ◀ ▶ ▲ ▼ buttons; A·D / W·S work too. 🧭 compass (top) points to the nearest undiscovered island or area, and 🏠 Home points back to the home island once you're far out — arrows are screen-relative: up = straight ahead, right = right of frame, down = behind you, and they follow the camera when you swivel/look around. Most islands are down-swell, so cut left/right across the faces to reach them; Storm Island sits far up-swell and is the hardest expedition. Discovering the second-to-last island reverses the swell (then it's a toggle in Islands &amp; map), turning the final island, 🌈 Foil Paradise — and the ride home — into a down-swell run. Bright emerald faces carry you; the tag up top calls <b>On the face</b>, <b>Set</b>, <b>Big set</b> or <b>Lull</b>. Biggest, steepest waves are at the tall orange buoys in a set; the smaller orange buoys mark the reef shoulders, and a Big set lifts the whole ocean for ~20 s. Lift meter below the white tick = sinking. <b>Gear (buy in Upgrades) — one clutch save each per run:</b> tap <b>WING</b> / F to spend your parawing extra life (~10 s): deployed slow it relaunches you downwind out of a stall or lull, deployed fast it's a downwind push (it drives downwind, so point that way first); it barely turns, drags upwind, then it's gone. Tap <b>MOTOR</b> / M for a single 4 s boost — catch the set, escape the shallows, link the wave. Nothing auto-saves you and there's no recharge: timing the one shot is the skill. Powered seconds earn 0 points and freeze your combo — gear saves runs, unpowered foiling earns. <b>Settings ⚙️</b> (menu): music/effects volume, graphics Auto/High/Battery, haptics, tutorial replay. Music is generated live and ducks in storms/pause. <b>Ghost:</b> your best run from each start replays as a translucent rider next time you launch there — beat it and the summary tags your new ghost. Top-10 local leaderboard is in the menu; nothing leaves this device. Out to sea fish schools jump now and then — and very rarely a shark fin circles you. It's harmless, but foil close past it for a near-miss bonus.</div></details>
     <a id="backLink" href="../">← Foil Spots</a>
+    </section>
+    <div id="menuFoot">
+      <button id="goBtn">▶&nbsp; Start foiling</button>
+    </div>
   </div>
 </div>
 
@@ -146,10 +167,12 @@
   <div class="card">
     <h1 id="crashTitle">Off foil!</h1>
     <p id="crashReason"></p>
-    <div id="crashBest" class="hidden"></div>
-    <div id="runScore"></div>
-    <div id="scoreBreakdown"></div>
-    <div id="runCounts"></div>
+    <div class="scorePanel">
+      <div id="crashBest" class="hidden"></div>
+      <div id="runScore"></div>
+      <div id="scoreBreakdown"></div>
+      <div id="runCounts"></div>
+    </div>
     <div id="crashStats">
       <div class="stat"><b id="cTime">0:00</b><span>on foil</span></div>
       <div class="stat"><b id="cDist">0 m</b><span>distance</span></div>
@@ -177,10 +200,10 @@
       <button data-comfort="calm" aria-pressed="false">Calm</button>
       <button data-comfort="dynamic" class="on" aria-pressed="true">Dynamic</button>
     </div>
+    <p id="comfortDesc">Dynamic: FOV widens with speed, horizon rolls with the board. Calm: gentler FOV change, levelled horizon, no shake — try it in Eyes if it swims.</p>
     <div class="groupLabel">Sound</div>
     <div class="settingRow"><label for="pauseMusicVol">🎵 Music</label><input id="pauseMusicVol" type="range" min="0" max="100" step="1"><output id="pauseMusicVolOut"></output></div>
     <div class="settingRow"><label for="pauseSfxVol">🌊 Effects</label><input id="pauseSfxVol" type="range" min="0" max="100" step="1"><output id="pauseSfxVolOut"></output></div>
-    <p id="comfortDesc">Dynamic: FOV widens with speed, horizon rolls with the board. Calm: gentler FOV change, levelled horizon, no shake — try it in Eyes if it swims.</p>
     <div class="btnRow three">
       <button class="primaryBtn" id="resumeBtn">▶&nbsp; Resume</button>
       <button class="ghostBtn" id="pauseRestartBtn">↻&nbsp; Restart</button>

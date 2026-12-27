@@ -363,18 +363,34 @@ document.getElementById('goBtn').addEventListener('click',startRun);
   });
 })();
 document.getElementById('againBtn').addEventListener('click',startRun);
-document.getElementById('changeBtn').addEventListener('click',function(){
-  /* "Upgrades" must land on the shop, not the top of a long menu */
-  toMenu();
-  requestAnimationFrame(function(){
-    const card=document.querySelector('#menuOverlay .card') as HTMLElement|null;
-    const shop=document.getElementById('shopLabel');
-    if(card&&shop){
-      card.scrollTop+=shop.getBoundingClientRect().top-
-        card.getBoundingClientRect().top-64;
-      shop.focus({preventScroll:true});
-    }
+/* menu tabs: Ride / Upgrades / Explore / More replace one long
+   scroll; header (tabs) and Start footer stay sticky in the card,
+   so starting is reachable from every tab */
+export function showMenuTab(name:string){
+  document.querySelectorAll('#menuTabs button').forEach(function(b){
+    const on=(b as HTMLElement).dataset.tab===name;
+    b.classList.toggle('on',on);
+    b.setAttribute('aria-selected',on?'true':'false');
   });
+  document.querySelectorAll('.tabPanel').forEach(function(panel){
+    panel.classList.toggle('hidden',
+      (panel as HTMLElement).dataset.panel!==name);
+  });
+  const card=document.querySelector('#menuOverlay .card') as HTMLElement|null;
+  if(card)card.scrollTop=0;
+}
+document.querySelectorAll('#menuTabs button').forEach(function(b){
+  b.addEventListener('click',function(){
+    initAudio();tone(660,0.06,0.04,'sine');
+    showMenuTab((b as HTMLElement).dataset.tab||'ride');
+  });
+});
+document.getElementById('changeBtn').addEventListener('click',function(){
+  /* "Upgrades" lands on the shop tab, not the top of the menu */
+  toMenu();
+  showMenuTab('upgrades');
+  const shop=document.getElementById('shopLabel');
+  if(shop)shop.focus({preventScroll:true});
 });
 document.getElementById('resumeBtn').addEventListener('click',function(){setPaused(false);});
 document.getElementById('pauseRestartBtn').addEventListener('click',function(){
