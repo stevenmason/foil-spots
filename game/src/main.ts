@@ -15,6 +15,15 @@ import { WAVES, bombPulse, breakFactor, setEnvelope, waveHeight, waveSlope } fro
 
 const errBox=document.getElementById('errBox') as HTMLElement;
 buildFoilVisual(foil());
+/* apply persisted camera/comfort/control choices to the chrome */
+setCamMode(S.camMode,false); setComfort(S.comfort); setControlMode(controlMode);
+/* WebGL context loss (GPU reset / too many contexts): say so plainly
+   instead of freezing on the last frame */
+renderer.domElement.addEventListener('webglcontextlost',function(e){
+  e.preventDefault();
+  errBox.style.display='block';
+  errBox.textContent='Graphics context lost — reload the page to keep foiling.';
+});
 document.getElementById('foilName').textContent=foil().name;
 placePreview();
 poseRider(0.25,0,0,0);
@@ -44,6 +53,13 @@ function animate(now){
     updateQuality(now);
     const dt=Math.min(0.05,(now-lastNow)/1000);
     lastNow=now;
+    document.body.dataset.mode=S.mode;
+    document.body.classList.toggle('paused',S.paused);
+    if(S.paused&&audio.ctx&&audio.windGain){
+      /* wind loop must not keep blowing under the pause card */
+      audio.windGain.gain.setTargetAtTime(0,audio.ctx.currentTime,0.08);
+      if(audio.speedGain)audio.speedGain.gain.setTargetAtTime(0,audio.ctx.currentTime,0.08);
+    }
     if(!S.paused){
       accumulator+=dt;
       let guard=0;

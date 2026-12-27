@@ -15,7 +15,9 @@ export const el: any = {
   mastGauge:document.getElementById('mastGauge'),
   mastMarker:document.getElementById('mastMarker'),
   mastVal:document.getElementById('mastVal'),
-  speedVignette:document.getElementById('speedVignette')
+  speedVignette:document.getElementById('speedVignette'),
+  home:document.getElementById('homeTag'),homeArrow:document.getElementById('homeArrow'),
+  homeDist:document.getElementById('homeDist')
 };
 export let lastSwellText='';
 export function updateHUD(){
@@ -48,6 +50,18 @@ export function updateHUD(){
     el.swell.style.color=onFace?'#6ee7b7':
       (S.inBreak?'#fda4af':(bigSet?'#38bdf8':
       (S.env>0.92?'#7dd3fc':(S.env<0.68?'#fde68a':'#a5f3fc'))));
+  }
+  /* island pointer once far out: open ocean has no landmarks, and the
+     soft-boundary hint alone leaves riders unsure which way home is */
+  const homeD=Math.hypot(S.pos.x,S.pos.z);
+  const showHome=S.mode==='riding'&&homeD>170;
+  el.home.classList.toggle('hidden',!showHome);
+  if(showHome){
+    const bearing=Math.atan2(-S.pos.x,-S.pos.z);
+    let rel=bearing-S.heading;
+    while(rel>Math.PI)rel-=Math.PI*2; while(rel<-Math.PI)rel+=Math.PI*2;
+    el.homeArrow.style.transform='rotate('+(rel*180/Math.PI)+'deg)';
+    el.homeDist.textContent='Island '+fmtDist(homeD);
   }
   el.stamina.style.width=S.stamina+'%';
   el.stamina.className='meterFill'+(S.stamina<25?' low':'');

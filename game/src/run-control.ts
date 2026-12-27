@@ -22,6 +22,9 @@ export function placePreview(){
   S.vel.set(0,0,0); S.camHeading=S.heading;
 }
 export function startRun(){
+  /* drop button focus: Space is pump/start, and a focused Go/Again button
+     would also fire click on keyup, restarting the run just started */
+  if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
   initAudio();
   const f=foil();
   S.stamina=100;S.pumpT=-1;S.pumpCount=0;S.lastPumpAt=-10;
@@ -89,4 +92,8 @@ export function setPaused(p){
   if(S.mode!=='riding')return;
   S.paused=p;
   document.getElementById('pauseOverlay').classList.toggle('hidden',!p);
+  const b=document.getElementById('pauseBtn');
+  b.textContent=p?'▶':'⏸';
+  b.setAttribute('aria-pressed',p?'true':'false');
+  b.setAttribute('aria-label',p?'Resume':'Pause');
 }

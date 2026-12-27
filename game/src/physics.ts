@@ -5,7 +5,8 @@ import { pitchInput, rollInput } from './input';
 import { DOCK, ISLAND, islandHeight } from './render/scenery';
 import { emitSpray } from './render/spray';
 import { REDUCED, S, clamp, foil, lerpAngle } from './state';
-import { fmtDist, fmtTime, showFeedback } from './ui/menu';
+import { fmtDist, fmtTime, showFeedback, syncBestLine } from './ui/menu';
+import { recordBest } from './prefs';
 import { SET, WAVES, _brk, bombPulse, breakFactor, setEnvelope, waveHeight, waveSlope, waveVelocity } from './waves';
 
 /* ============================== PHYSICS ============================== */
@@ -391,6 +392,10 @@ export function crash(title,reason){
   document.getElementById('cTime').textContent=fmtTime(S.foilTime);
   document.getElementById('cDist').textContent=fmtDist(S.distance);
   document.getElementById('cTop').textContent=(S.topSpeed*1.944).toFixed(1)+' kn';
+  const isBest=recordBest(S.foilTime,S.distance); syncBestLine();
+  const bestEl=document.getElementById('crashBest');
+  bestEl.textContent=isBest?'★ New best run!':'';
+  bestEl.classList.toggle('hidden',!isBest);
 }
 
 export function stepCrashed(dt){

@@ -5,6 +5,7 @@ import { setPaused, startRun } from './run-control';
 import { S, clamp, wrapPi } from './state';
 import { cycleCam } from './ui/camera-controls';
 import { foilRow, showFeedback } from './ui/menu';
+import { prefs, savePrefs } from './prefs';
 
 export const input:{rollBtn:number,pitchBtn:number,rollJoy:number,pitchJoy:number,keys:Record<string,boolean>}={rollBtn:0,pitchBtn:0,rollJoy:0,pitchJoy:0,keys:{}};
 export function rollInput(){
@@ -120,9 +121,9 @@ renderer.domElement.addEventListener('pointerup',endCamDrag);
 renderer.domElement.addEventListener('pointercancel',endCamDrag);
 
 /* ---- joystick / buttons toggle (fallback for anyone who prefers taps) ---- */
-export let controlMode='joystick';
+export let controlMode=prefs.controlMode;
 export function setControlMode(m){
-  controlMode=m;
+  controlMode=m; savePrefs({controlMode:m});
   const stick=m==='joystick';
   joyEl.classList.toggle('hidden',!stick);
   document.getElementById('carveCluster').classList.toggle('hidden',stick);
@@ -169,8 +170,15 @@ window.addEventListener('keyup',function(e){
   else if(k==='arrowup'||k==='w')input.keys.up=false;
   else if(k==='arrowdown'||k==='s')input.keys.down=false;
 });
+/* stuck-input guard: alt-tab / notification / browser chrome can eat the
+   keyup or pointerup, leaving a carve or pitch held forever */
+export function resetInputs(){
+  input.keys={}; input.rollBtn=0; input.pitchBtn=0; joyReset();
+  document.querySelectorAll('.held').forEach(el=>el.classList.remove('held'));
+}
+window.addEventListener('blur',resetInputs);
 document.addEventListener('visibilitychange',function(){
-  if(document.hidden&&S.mode==='riding'&&!S.paused)setPaused(true);
+  if(document.hidden){resetInputs();if(S.mode==='riding'&&!S.paused)setPaused(true);}
 });
 window.addEventListener('resize',function(){
   camera.aspect=window.innerWidth/window.innerHeight;

@@ -1,17 +1,17 @@
 import * as THREE from 'three';
 import { FOILS } from './config';
 import { DOCK } from './render/scenery';
+import { prefs } from './prefs';
 
 /* ============================== GAME STATE ============================== */
 export const REDUCED=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const S: any = {
-  mode:'menu', paused:false, foilIdx:1, startType:'dock',
+  mode:'menu', paused:false, foilIdx:prefs.foilIdx, startType:prefs.startType,
   pos:new THREE.Vector3(DOCK.x,DOCK.deckY+0.12,DOCK.z1+1.6),
   vel:new THREE.Vector3(), heading:0, camHeading:0,
   camYawOff:0, camPitchOff:0, camReturnDelay:0,
-  /* camera mode: chase (default) / board / eyes. Remembered across runs and
-     menu visits for the session; comfort calms FOV kick + horizon roll. */
-  camMode:'chase', comfort:'dynamic',
+  /* camera mode: chase (default) / board / eyes. Persisted across visits; comfort calms FOV kick + horizon roll. */
+  camMode:prefs.camMode, comfort:prefs.comfort,
   lookYaw:0, lookPitch:0, lookReturnDelay:0,
   camBlendT:1, crouch:0.3, dipY:0, boardHeading:0, desat:1, desatShown:1,
   pitch:0, roll:0, pitchVel:0, rollVel:0,

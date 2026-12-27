@@ -5,6 +5,7 @@ import { cap, capBrim, head, torso } from '../render/rider';
 import { camera } from '../render/scene';
 import { REDUCED, S } from '../state';
 import { showFeedback } from './menu';
+import { savePrefs } from '../prefs';
 
 /* ---- camera modes: Chase / Board / Eyes ----
    Chase is the default because it reads wave + mast height best. Board is
@@ -27,7 +28,7 @@ export function snapshotCamBlend(){
 export function setCamMode(mode:string,announce?:boolean){
   if(CAM_MODES.indexOf(mode)<0)mode='chase';
   const changed=mode!==S.camMode;
-  S.camMode=mode;
+  S.camMode=mode; savePrefs({camMode:mode});
   S.lookYaw=0; S.lookPitch=0; S.lookReturnDelay=0;
   S.camYawOff=0; S.camPitchOff=0; S.camReturnDelay=0; setCamDrag(null);
   S.boardHeading=S.heading;
@@ -53,7 +54,7 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-cam]'),function(b)
   });
 });
 export function setComfort(c){
-  S.comfort=c==='calm'?'calm':'dynamic';
+  S.comfort=c==='calm'?'calm':'dynamic'; savePrefs({comfort:S.comfort});
   Array.prototype.forEach.call(document.querySelectorAll('[data-comfort]'),function(b){
     const on=b.getAttribute('data-comfort')===S.comfort;
     b.classList.toggle('on',on);

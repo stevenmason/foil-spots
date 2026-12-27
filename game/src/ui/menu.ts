@@ -3,6 +3,7 @@ import { FOILS } from '../config';
 import { buildFoilVisual } from '../render/rider';
 import { placePreview, setPaused, startRun, toMenu } from '../run-control';
 import { S, foil } from '../state';
+import { prefs, savePrefs } from '../prefs';
 
 /* ============================== UI ============================== */
 export function fmtTime(s){
@@ -25,6 +26,7 @@ FOILS.forEach(function(f,i){
   const b=document.createElement('button');
   b.className='foilCard'+(i===S.foilIdx?' sel':'');
   b.setAttribute('aria-label','Choose '+f.name+' foil');
+  b.setAttribute('aria-pressed',i===S.foilIdx?'true':'false');
   const hex='#'+f.color.toString(16).padStart(6,'0');
   b.innerHTML='<span class="fname" style="color:'+hex+'">'+f.name+'</span>'+
     '<span class="fdesc">'+f.desc+'</span>'+
@@ -33,8 +35,8 @@ FOILS.forEach(function(f,i){
     }).join('')+
     '<span class="barRow"><span>stall</span><span style="text-transform:none;letter-spacing:0;opacity:.9">'+(f.stallSpeed*1.944).toFixed(1)+' kn</span></span>';
   b.addEventListener('click',function(){
-    S.foilIdx=i; initAudio(); tone(660,0.08,0.06,'sine');
-    Array.prototype.forEach.call(foilRow.children,function(c,j){c.classList.toggle('sel',j===i);});
+    S.foilIdx=i; savePrefs({foilIdx:i}); initAudio(); tone(660,0.08,0.06,'sine');
+    Array.prototype.forEach.call(foilRow.children,function(c,j){c.classList.toggle('sel',j===i);c.setAttribute('aria-pressed',j===i?'true':'false');});
     buildFoilVisual(foil());
     document.getElementById('foilName').textContent=foil().name;
     if(S.mode==='menu')placePreview();
@@ -42,9 +44,12 @@ FOILS.forEach(function(f,i){
   foilRow.appendChild(b);
 });
 export function selectStart(type){
-  S.startType=type;
-  document.getElementById('dockStart').classList.toggle('sel',type==='dock');
-  document.getElementById('surfStart').classList.toggle('sel',type==='surf');
+  S.startType=type; savePrefs({startType:type});
+  for(const t of ['dock','surf']){
+    const el=document.getElementById(t+'Start');
+    el.classList.toggle('sel',type===t);
+    el.setAttribute('aria-pressed',type===t?'true':'false');
+  }
   if(S.mode==='menu')placePreview();
 }
 document.getElementById('dockStart').addEventListener('click',function(){initAudio();selectStart('dock');});
@@ -59,8 +64,26 @@ document.getElementById('resetBtn').addEventListener('click',function(){
   initAudio();
   if(S.mode==='riding'||S.mode==='crashed')startRun();
 });
+export function syncMuteBtn(){
+  const b=document.getElementById('muteBtn');
+  b.textContent=audio.muted?'🔇':'🔊';
+  b.setAttribute('aria-pressed',audio.muted?'true':'false');
+  b.setAttribute('aria-label',audio.muted?'Sound off — tap to unmute':'Sound on — tap to mute');
+}
 document.getElementById('muteBtn').addEventListener('click',function(){
-  initAudio(); audio.muted=!audio.muted;
-  this.textContent=audio.muted?'🔇':'🔊';
+  initAudio(); audio.muted=!audio.muted; savePrefs({muted:audio.muted});
+  syncMuteBtn();
   if(audio.windGain)audio.windGain.gain.value=0;
 });
+syncMuteBtn();
+/* reflect persisted start choice + best run on the menu */
+selectStart(S.startType);
+export function syncBestLine(){
+  const el=document.getElementById('bestLine');
+  if(!el)return;
+  el.textContent=prefs.bestTime>0
+    ?'Best run: '+fmtTime(prefs.bestTime)+' on foil · '+fmtDist(prefs.bestDist)
+    :'';
+  el.classList.toggle('hidden',!(prefs.bestTime>0));
+}
+syncBestLine();

@@ -21,12 +21,13 @@
     <div class="stat"><b id="timeVal">0:00</b><span>on foil</span></div>
     <div class="stat"><b id="distVal">0 m</b><span>distance</span></div>
   </div>
+  <div id="homeTag" class="plate hidden"><span id="homeArrow">⬆</span><span id="homeDist">Island</span></div>
   <div id="hudRight">
     <div id="foilTag" class="plate"><span id="foilName">Mid</span><span id="swellTag">Swell</span><span id="heightTag">▲ 0.0 m</span></div>
     <div id="sysBtns">
       <button id="stickBtn" class="on" aria-pressed="true" aria-label="Joystick controls on — tap for carve buttons" title="Joystick / buttons">🕹️</button>
-      <button id="muteBtn" aria-label="Toggle sound">🔊</button>
-      <button id="pauseBtn" aria-label="Pause">⏸</button>
+      <button id="muteBtn" aria-label="Sound on — tap to mute" aria-pressed="false">🔊</button>
+      <button id="pauseBtn" aria-label="Pause" aria-pressed="false">⏸</button>
       <button id="resetBtn" aria-label="Restart run">↻</button>
     </div>
     <div id="camSeg" class="plate" role="group" aria-label="Camera mode">
@@ -78,11 +79,13 @@
     <div id="foilRow"></div>
     <div class="groupLabel">Start</div>
     <div id="startRow">
-      <button class="startCard sel" id="dockStart"><b>⚓ Dock start</b><span>Launch in the calm lagoon, pump out the channel to the reef peaks.</span></button>
-      <button class="startCard" id="surfStart"><b>🌊 Surf start</b><span>Drop in outside the west reef peak and feel it steepen under you.</span></button>
+      <button class="startCard sel" id="dockStart" aria-pressed="true"><b>⚓ Dock start</b><span>Launch in the calm lagoon, pump out the channel to the reef peaks.</span></button>
+      <button class="startCard" id="surfStart" aria-pressed="false"><b>🌊 Surf start</b><span>Drop in outside the west reef peak and feel it steepen under you.</span></button>
     </div>
     <button id="goBtn">▶&nbsp; Start foiling</button>
-    <div id="howto"><b>Left thumb on the stick:</b> push sideways to carve (further = harder), up to climb, down to drop. <b>Drag the scene</b> with another finger to swivel / look around — let go and it eases back. <b>Camera top-right (or C):</b> Chase reads the wave best; Board sits low so board, mast and waterline stay in frame; Eyes is first-person — board tip below you, mast-height gauge at the right (green = sweet spot). Pause for Calm comfort if Eyes swims. Tap <b>PUMP</b> / Space in rhythm — the yellow ring shows the beat. 🕹️ top-right swaps the stick for ◀ ▶ ▲ ▼ buttons; A·D / W·S work too. Bright emerald faces carry you; the tag up top calls <b>On the face</b>, <b>Set</b>, <b>Big set</b> or <b>Lull</b>. Biggest, steepest waves are at the tall orange buoys in a set; the smaller orange buoys mark the reef shoulders, and a Big set lifts the whole ocean for ~20 s. Lift meter below the white tick = sinking.</div>
+    <div id="bestLine" class="hidden"></div>
+    <details id="howto"><summary>How to play</summary><div class="howtoBody"><b>Left thumb on the stick:</b> push sideways to carve (further = harder), up to climb, down to drop. <b>Drag the scene</b> with another finger to swivel / look around — let go and it eases back. <b>Camera top-right (or C):</b> Chase reads the wave best; Board sits low so board, mast and waterline stay in frame; Eyes is first-person — board tip below you, mast-height gauge at the right (green = sweet spot). Pause for Calm comfort if Eyes swims. Tap <b>PUMP</b> / Space in rhythm — the yellow ring shows the beat. 🕹️ top-right swaps the stick for ◀ ▶ ▲ ▼ buttons; A·D / W·S work too. Bright emerald faces carry you; the tag up top calls <b>On the face</b>, <b>Set</b>, <b>Big set</b> or <b>Lull</b>. Biggest, steepest waves are at the tall orange buoys in a set; the smaller orange buoys mark the reef shoulders, and a Big set lifts the whole ocean for ~20 s. Lift meter below the white tick = sinking.</div></details>
+    <a id="backLink" href="../">← Foil Spots</a>
   </div>
 </div>
 
@@ -90,6 +93,7 @@
   <div class="card">
     <h1 id="crashTitle">Off foil!</h1>
     <p id="crashReason"></p>
+    <div id="crashBest" class="hidden"></div>
     <div id="crashStats">
       <div class="stat"><b id="cTime">0:00</b><span>on foil</span></div>
       <div class="stat"><b id="cDist">0 m</b><span>distance</span></div>

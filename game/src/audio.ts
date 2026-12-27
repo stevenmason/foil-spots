@@ -1,5 +1,6 @@
+import { prefs } from './prefs';
 /* ============================== AUDIO ============================== */
-export const audio: any ={ctx:null,muted:false,windGain:null,windFilter:null};
+export const audio: any ={ctx:null,muted:prefs.muted,windGain:null,windFilter:null};
 export function initAudio(){
   if(audio.ctx){if(audio.ctx.state==='suspended')audio.ctx.resume();return;}
   try{
