@@ -340,6 +340,22 @@ export function renderAreas(){
 document.getElementById('dockStart').addEventListener('click',function(){initAudio();selectStart('dock');});
 document.getElementById('surfStart').addEventListener('click',function(){initAudio();selectStart('surf');});
 document.getElementById('goBtn').addEventListener('click',startRun);
+/* fullscreen: browser chrome eats the top of the game on phones.
+   Offered in the menu only (never mid-run), hidden where unsupported
+   (iPhone Safari) or already fullscreen. */
+(function(){
+  const fsBtn=document.getElementById('fsBtn') as HTMLButtonElement|null;
+  if(!fsBtn||!document.documentElement.requestFullscreen)return;
+  const sync=function(){fsBtn.classList.toggle('hidden',!!document.fullscreenElement);};
+  sync(); document.addEventListener('fullscreenchange',sync);
+  fsBtn.addEventListener('click',function(){
+    const el=document.documentElement as any;
+    const req=el.requestFullscreen({navigationUI:'hide'}).catch(function(){
+      return el.requestFullscreen();
+    });
+    if(req&&req.catch)req.catch(function(){});
+  });
+})();
 document.getElementById('againBtn').addEventListener('click',startRun);
 document.getElementById('changeBtn').addEventListener('click',toMenu);
 document.getElementById('resumeBtn').addEventListener('click',function(){setPaused(false);});

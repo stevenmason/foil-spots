@@ -149,9 +149,9 @@ export function updateCamera(dt){
      offset eases toward the outside of a carve. */
   const ow=S.mode==='riding'?S.onWave:0;
   const owK=REDUCED?0.45:1;
-  const dist=9.6+clamp(S.speed-4.5,0,8.5)*0.55+Math.abs(S.roll)*0.045+ow*1.9*owK
+  const dist=8.1+clamp(S.speed-4.5,0,8.5)*0.38+Math.abs(S.roll)*0.04+ow*1.4*owK
           +Math.abs(S.camYawOff)*0.7+Math.max(0,S.camPitchOff)*0.35;
-  const height=2.9+clamp(S.speed-4.5,0,8.5)*0.20+Math.abs(S.roll)*0.012+ow*1.7*owK
+  const height=2.45+clamp(S.speed-4.5,0,8.5)*0.15+Math.abs(S.roll)*0.012+ow*1.35*owK
             +(S.inBreak?0.7:0)+S.camPitchOff;
   const rightX=-cf.z,rightZ=cf.x; /* rider's right when heading cf (nose +Z) */
   const side=(2.9-clamp(S.roll/38,-1,1)*3.4)*ow*owK*chaseK;
@@ -173,7 +173,7 @@ export function updateCamera(dt){
   const lookTurn=S.roll*DEG*2.2*chaseK;
   /* swivelled away from astern, keep the rider centred instead of
      looking up the track past them */
-  const lookAhead=(7.5-ow*4.2*owK)*chaseK;
+  const lookAhead=(6.4-ow*3.4*owK)*chaseK;
   _look.set(S.pos.x+cf.x*lookAhead-cf.z*lookTurn,
             S.pos.y+1.05+ow*0.35-clamp(S.camPitchOff,0,5)*0.10,
             S.pos.z+cf.z*lookAhead+cf.x*lookTurn);

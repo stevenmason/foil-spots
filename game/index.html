@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0a6e9e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="description" content="3D foiling game: real lift, drag and stall on moving swell, reef break, sets and lulls.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌊</text></svg>">
 <title>3D Foiling Physics Prototype</title>
@@ -22,12 +26,7 @@
     <div class="stat" id="distStat"><b id="distVal">0 m</b><span>distance</span></div>
     <div class="stat" id="scoreStat"><b id="scoreVal">0</b><span id="comboVal">points</span></div>
   </div>
-  <div id="homeTag" class="plate hidden"><span id="homeArrow">⬆</span><span id="homeDist">Island</span></div>
-  <div id="compassTag" class="plate hidden"><span id="compassArrow">⬆</span><span id="compassText">🧭 ???</span></div>
-  <div id="areaTag" class="plate hidden"><span id="areaText">🌅 Sunset Reef · ×1.5</span></div>
-  <div id="gearTag" class="plate hidden"><span id="gearText">💨 wind</span></div>
   <div id="hudRight">
-    <div id="foilTag" class="plate"><span id="foilName">Mid</span><span id="swellTag">Swell</span><span id="heightTag">▲ 0.0 m</span></div>
     <div id="sysBtns">
       <button id="stickBtn" class="on" aria-pressed="true" aria-label="Joystick controls on — tap for carve buttons" title="Joystick / buttons">🕹️</button>
       <button id="muteBtn" aria-label="Sound on — tap to mute" aria-pressed="false">🔊</button>
@@ -40,6 +39,14 @@
       <button data-cam="eyes" aria-pressed="false" title="First-person: rider's eyes, mast gauge at right (C to cycle)">Eyes</button>
     </div>
   </div>
+</div>
+
+<div id="infoStack" class="plate">
+  <div id="foilTag" class="infoRow"><span id="foilName">Mid</span><span id="swellTag">Swell</span><span id="heightTag">▲ 0.0 m</span></div>
+  <div id="compassTag" class="infoRow hidden"><span id="compassArrow">⬆</span><span id="compassText">🧭 ???</span></div>
+  <div id="homeTag" class="infoRow hidden"><span id="homeArrow">⬆</span><span id="homeDist">Island</span></div>
+  <div id="areaTag" class="infoRow hidden"><span id="areaText">🌅 Sunset Reef · ×1.5</span></div>
+  <div id="gearTag" class="infoRow hidden"><span id="gearText">💨 wind</span></div>
 </div>
 
 <div id="mastGauge" class="plate hidden" aria-hidden="true">
@@ -63,7 +70,7 @@
     <button class="carveBtn" id="rightBtn" aria-label="Carve right">▶</button>
   </div>
   <div id="meters" class="plate">
-    <div class="meterRow"><label>Pump</label><div class="meter"><div class="meterFill" id="staminaFill"></div></div></div>
+    <div class="meterRow"><label>Energy</label><div class="meter"><div class="meterFill" id="staminaFill"></div></div></div>
     <div class="meterRow"><label>Lift</label><div class="meter"><div class="meterFill" id="liftFill"></div><div class="meterTick" style="left:50%"></div></div></div>
   </div>
   <div class="cluster">
@@ -93,6 +100,7 @@
       <button class="startCard" id="surfStart" aria-pressed="false"><b>🌊 Surf start</b><span>Drop in outside the west reef peak and feel it steepen under you.</span></button>
     </div>
     <button id="goBtn">▶&nbsp; Start foiling</button>
+    <button id="fsBtn" class="ghostBtn hidden" style="width:100%;margin-top:8px">⛶&nbsp; Fullscreen — hide browser bars</button>
     <div id="bestLine" class="hidden"></div>
     <div class="groupLabel" id="shopLabel">Upgrades · <span id="pointsBal">0 pts</span></div>
     <div id="shopRow"></div>
