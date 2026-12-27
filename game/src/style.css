@@ -617,7 +617,7 @@ button:disabled{cursor:default;filter:none}
 #menuHead p.sub{margin:2px 0 10px;font-size:var(--fs-sm);color:var(--ink-dim)}
 #menuTabs{display:flex;gap:3px;padding:3px;border-radius:var(--r-md);
   background:rgba(0,20,36,.45);border:1px solid var(--line-soft)}
-#menuTabs button{flex:1;min-width:0;min-height:40px;padding:6px 2px;border:none;
+#menuTabs button{flex:1;min-width:0;min-height:var(--tap);padding:6px 2px;border:none;
   border-radius:var(--r-sm);background:transparent;font-size:var(--fs-sm);
   font-weight:800;color:var(--ink-dim);white-space:nowrap}
 #menuTabs button.on{background:var(--grad-go);color:var(--ink);
@@ -738,7 +738,7 @@ button:disabled{cursor:default;filter:none}
   #menuFoot{bottom:-10px;margin:var(--sp-3) -14px -10px;padding:8px 14px 10px}
   .titleRow h1{font-size:20px}
   #menuHead p.sub{font-size:var(--fs-xs);margin-bottom:8px}
-  #menuTabs button{font-size:12px;min-height:38px}
+  #menuTabs button{font-size:12px;min-height:var(--tap)}
   #pointsPill{padding:4px 9px;font-size:var(--fs-xs)}
   .groupLabel{margin-top:var(--sp-3)}
 }
@@ -752,7 +752,7 @@ button:disabled{cursor:default;filter:none}
   #menuHead p.sub{display:none}
   .titleRow h1{font-size:18px}
   #menuTabs{margin-top:6px}
-  #menuTabs button{min-height:36px}
+  #menuTabs button{min-height:40px}
   #menuFoot{padding-top:6px;padding-bottom:8px}
   #menuFoot #goBtn{padding:10px;font-size:16px}
 }
@@ -760,6 +760,13 @@ button:disabled{cursor:default;filter:none}
   button,.overlay details>summary::after{transition:none}
 }
 /* sticky header/footer must not cover scrolled-to/focused rows */
-#menuOverlay .card{scroll-padding-top:158px;scroll-padding-bottom:92px}
-@media (max-width:560px){#menuOverlay .card{scroll-padding-top:146px;scroll-padding-bottom:86px}}
-@media (max-height:500px){#menuOverlay .card{scroll-padding-top:112px;scroll-padding-bottom:76px}}
+#menuOverlay .card{scroll-padding-top:162px;scroll-padding-bottom:92px}
+@media (max-width:560px){#menuOverlay .card{scroll-padding-top:152px;scroll-padding-bottom:86px}}
+@media (max-height:500px){#menuOverlay .card{scroll-padding-top:116px;scroll-padding-bottom:76px}}
+/* wide screens: the centred card clears the top-right HUD, so the
+   reserved HUD band above it is wasted height — reclaim it and the
+   whole Ride tab (tutorial banner included) fits without scrolling */
+@media (min-width:1024px){
+  #menuOverlay{padding-top:12px}
+  #menuOverlay .card{max-height:calc(100dvh - 24px)}
+}

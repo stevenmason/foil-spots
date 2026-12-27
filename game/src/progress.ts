@@ -16,7 +16,7 @@ export interface Progress{points:number;upgrades:Upgrades;stats:LifetimeStats;
   discovered:string[];checkpoint:string|null;areas:string[];
   /* swell direction choice once the reversal unlocks (5 islands):
      false = default toward the down-swell islands, true = reversed
-     toward Storm Island. Persisted; toggled in the menu only. */
+     toward Foil Paradise. Persisted; toggled in the menu only. */
   swellReversed:boolean}
 export const MAX_LEVEL=5;
 /* Difficulty pass: level 1 stays cheap (a first upgrade inside the

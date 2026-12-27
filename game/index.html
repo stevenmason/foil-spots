@@ -8,9 +8,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="description" content="3D foiling game: real lift, drag and stall on moving swell, reef break, sets and lulls.">
+<meta name="description" content="3D foiling game: real lift, drag and stall on moving swell. Carve reef peaks, link waves, discover islands and upgrade your foil.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌊</text></svg>">
-<title>3D Foiling Physics Prototype</title>
+<title>Foiling Physics — 3D foil game</title>
 <link rel="stylesheet" href="/game/src/style.css">
 </head>
 <body>
@@ -54,8 +54,8 @@
   <div id="mastVal">0.7 m</div>
 </div>
 
-<div id="stall" role="status">⚠ STALL — PUMP!</div>
-<div id="feedback"></div>
+<div id="stall" role="status"></div>
+<div id="feedback" aria-live="polite" aria-atomic="true"></div>
 <div id="prompt" role="status"></div>
 <button id="tutorialSkip" class="hidden">Skip tutorial</button>
 
@@ -95,14 +95,14 @@
       </div>
       <p class="sub">Real lift, drag &amp; stall on moving swell. Seek a set wave at an orange-buoy peak, carve it, then kick out before the whitewater.</p>
       <div id="menuTabs" role="tablist" aria-label="Menu sections">
-        <button role="tab" data-tab="ride" class="on" aria-selected="true">Ride</button>
-        <button role="tab" data-tab="upgrades" aria-selected="false">Upgrades</button>
-        <button role="tab" data-tab="explore" aria-selected="false">Explore</button>
-        <button role="tab" data-tab="more" aria-selected="false">More</button>
+        <button role="tab" id="tab-ride" aria-controls="panel-ride" data-tab="ride" class="on" aria-selected="true">Ride</button>
+        <button role="tab" id="tab-upgrades" aria-controls="panel-upgrades" data-tab="upgrades" aria-selected="false">Upgrades</button>
+        <button role="tab" id="tab-explore" aria-controls="panel-explore" data-tab="explore" aria-selected="false">Explore</button>
+        <button role="tab" id="tab-more" aria-controls="panel-more" data-tab="more" aria-selected="false">More</button>
       </div>
     </div>
     <div id="saveWarn" class="hidden" role="alert"></div>
-    <section class="tabPanel" data-panel="ride" aria-label="Ride setup">
+    <section class="tabPanel" id="panel-ride" role="tabpanel" aria-labelledby="tab-ride" tabindex="0" data-panel="ride">
     <div class="groupLabel">Choose your foil</div>
     <div id="foilRow"></div>
     <div class="groupLabel">Wetsuit · <span id="suitName">Ocean / Coral</span></div>
@@ -116,13 +116,13 @@
     <div id="bestLine" class="hidden"></div>
     <button id="fsBtn" class="ghostBtn hidden" style="width:100%;margin-top:8px">⛶&nbsp; Fullscreen — hide browser bars</button>
     </section>
-    <section class="tabPanel hidden" data-panel="upgrades" aria-label="Upgrades">
+    <section class="tabPanel hidden" id="panel-upgrades" role="tabpanel" aria-labelledby="tab-upgrades" tabindex="0" data-panel="upgrades">
     <div class="groupLabel" id="shopLabel" tabindex="-1">Spend points · one clutch save each per run</div>
     <p class="shopNote" id="difficultyNote"></p>
     <div id="shopRow"></div>
     <p class="shopNote">Earn points for time, distance, wave links, pocket carves, big turns, air, perfect pumps and stall saves. Style chains build a combo multiplier. Motor + parawing unlock at level 1.</p>
     </section>
-    <section class="tabPanel hidden" data-panel="explore" aria-label="Islands and areas">
+    <section class="tabPanel hidden" id="panel-explore" role="tabpanel" aria-labelledby="tab-explore" tabindex="0" data-panel="explore">
     <details id="islandsBox" open><summary>Islands &amp; map · <span id="islandCount">0/7 discovered</span></summary>
     <canvas id="islandMap" width="520" height="340" aria-label="Map of discovered islands"></canvas>
     <div id="swellBox"></div>
@@ -132,7 +132,7 @@
     <div id="areaList"></div>
     <p class="shopNote">Ride into a new area to discover it and unlock its start. Sunset Reef and Harbour pay bonus points, the Lake has a buoy-gate pump course, Storm Island (discover the island first) pays ×2.2 in massive storm swell, and 🌈 Foil Paradise pays ×1.65 on big clean waves.</p></details>
     </section>
-    <section class="tabPanel hidden" data-panel="more" aria-label="Records, stats and settings">
+    <section class="tabPanel hidden" id="panel-more" role="tabpanel" aria-labelledby="tab-more" tabindex="0" data-panel="more">
     <details id="recordsBox"><summary>🏆 Leaderboard &amp; ghost · <span id="recordsCount">no runs yet</span></summary>
     <div id="leaderboard"></div>
     <div class="segRow two" role="group" aria-label="Ghost rider">

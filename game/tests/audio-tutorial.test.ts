@@ -32,5 +32,12 @@ describe('guided first ride', () => {
   it('surf start skips the pump step; buttons wording differs', () => {
     expect(tutorialStep({ ...base, startType: 'surf' }).text).toMatch(/stick/);
     expect(tutorialStep({ ...base, startType: 'surf', controlMode: 'buttons' }).text).toMatch(/◀/);
+    /* numbering stays contiguous: 1/3, 2/3, 3/3 — no phantom step 2 */
+    const surf = { ...base, startType: 'surf' };
+    expect(tutorialStep(surf)).toMatchObject({ index: 1, total: 3 });
+    expect(tutorialStep({ ...surf, hasCarved: true, runTime: 8 }))
+      .toMatchObject({ index: 2, total: 3 });
+    expect(tutorialStep({ ...surf, hasCarved: true, onWave: 1, runTime: 12 }))
+      .toMatchObject({ index: 3, total: 3 });
   });
 });

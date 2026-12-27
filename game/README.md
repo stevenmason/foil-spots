@@ -1,6 +1,6 @@
 # Foil Game
 
-3D foiling game prototype: real lift, drag and stall on moving Gerstner
+3D foiling game: real lift, drag and stall on moving Gerstner
 swell that arrives in sets with lulls, standing up steep over a reef break.
 Choose a surf / mid / glide foil, dock-start in the lagoon or drop in
 outside the reef peak, pump in rhythm, carve the pocket, link waves.
@@ -76,7 +76,10 @@ npm run preview  # serve the production build
   `pose.ts` so limb lengths never stretch. Poses for pump dip/drive,
   carving (lean + inside-hand reach), air, stall shudder/windmill,
   menu idle and crash flail (cap comes off). Six wetsuit colourways in
-  the menu, persisted; Eyes camera hides only the head.
+  the menu, persisted; Eyes camera hides head/torso/arms, keeping
+  legs, feet and board as the body reference. Normal carves
+  counter-lean (mass over the board); only big committed carves
+  throw the body into the turn.
 - Areas (task 4, 27 Dec 2026): Storm Island full area (massive steep
   storm swell via an area-masked wave component, dark sky/fog, rain,
   lightning/thunder, gust wind push, points ×2.2), Sunset Reef west
@@ -105,4 +108,9 @@ npm run preview  # serve the production build
   slightly bigger but ×1.8 → ×1.65 so it stays a reward, not a farm.
   Gear remains exactly one motor boost + one parawing deploy per run.
   Menu Upgrades tab labels the current challenge in plain words.
-- Planned next (tracked separately): ghost/leaderboards, polish.
+- Ghost/leaderboard/settings/tutorial/music/wildlife (tasks 7–8):
+  local top-10 leaderboard, best-run ghost per start, settings
+  (music/SFX volume, graphics Auto/High/Battery, haptics), guided
+  first ride, generated music, fish schools and a rare shark.
+  Menu is tabbed (Ride / Upgrades / Explore / More) on design
+  tokens, with sticky header and Start footer.

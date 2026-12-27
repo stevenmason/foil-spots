@@ -35,6 +35,9 @@ export const el: any = {
 };
 const motorLabel=motorBtn.querySelector('span');
 const wingLabel=wingBtn.querySelector('span');
+/* stall/prompt are role="status" live regions: only touch their text
+   when it changes, or assistive tech gets a mutation every frame */
+let lastStallText='',lastPromptText='';
 export let lastSwellText='';
 export function updateHUD(){
   const kn=S.speed*1.944;
@@ -142,11 +145,13 @@ export function updateHUD(){
   el.lift.className='meterFill'+(S.liftRatio<0.92?' weak':'');
   el.pumpBtn.classList.toggle('tired',S.stamina<staminaMax*(S.difficulty?S.difficulty.tiredFrac:0.10));
   if(S.mode==='riding'&&S.stallLevel>0){
-    el.stall.textContent=S.alpha>13?'⚠ NOSE TOO HIGH — STALLING':
+    const stallText=S.alpha>13?'⚠ NOSE TOO HIGH — STALLING':
       (S.stallLevel===2?'⚠ STALL — PUMP NOW!':'Speed fading — pump soon');
+    if(stallText!==lastStallText){lastStallText=stallText;el.stall.textContent=stallText;}
     el.stall.className='show'+(S.stallLevel===2?' danger':'');
     el.vignette.style.opacity=S.stallLevel===2?0.85:0.32;
   }else{
+    if(lastStallText){lastStallText='';el.stall.textContent='';}
     el.stall.className=''; el.vignette.style.opacity=0;
   }
   /* guided first ride: four steps, once — then prompts retire.
@@ -164,7 +169,7 @@ export function updateHUD(){
       if(banner)banner.classList.add('hidden');
     }else promptText='🎓 '+step.index+'/'+step.total+' · '+step.text;
   }
-  el.prompt.textContent=promptText;
+  if(promptText!==lastPromptText){lastPromptText=promptText;el.prompt.textContent=promptText;}
   el.prompt.className=promptText?'show':'';
   if(skip)skip.classList.toggle('hidden',!promptText);
   /* beat ring: shrinks onto the pump button at the ideal next tap */

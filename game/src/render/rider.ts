@@ -49,7 +49,19 @@ export function wingMesh(span,chord,color){
   return m;
 }
 export function buildFoilVisual(f){
-  while(foilGroup.children.length)foilGroup.remove(foilGroup.children[0]);
+  /* dispose the old foil's geometries/materials (shared carbonMat
+     excepted) — this runs on every foil pick, buy and menu return,
+     so undisposed GPU buffers would accumulate all session */
+  while(foilGroup.children.length){
+    const child=foilGroup.children[0];
+    foilGroup.remove(child);
+    child.traverse(function(o){
+      const mesh=o as THREE.Mesh;
+      if(mesh.geometry)mesh.geometry.dispose();
+      const m=mesh.material as THREE.Material|undefined;
+      if(m&&m!==carbonMat)m.dispose();
+    });
+  }
   const mast=new THREE.Mesh(new THREE.BoxGeometry(0.035,MAST_LENGTH-0.02,0.13),carbonMat);
   mast.position.set(0,-(MAST_LENGTH/2)-0.01,-0.12); mast.castShadow=true; foilGroup.add(mast);
   const fuse=new THREE.Mesh(new THREE.CylinderGeometry(0.032,0.026,0.92,8),carbonMat);

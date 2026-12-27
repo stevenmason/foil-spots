@@ -385,6 +385,8 @@ export function showMenuTab(name:string){
     const on=(b as HTMLElement).dataset.tab===name;
     b.classList.toggle('on',on);
     b.setAttribute('aria-selected',on?'true':'false');
+    /* roving tabindex: one Tab stop for the tablist, arrows move */
+    (b as HTMLElement).tabIndex=on?0:-1;
   });
   document.querySelectorAll('.tabPanel').forEach(function(panel){
     panel.classList.toggle('hidden',
@@ -393,12 +395,30 @@ export function showMenuTab(name:string){
   const card=document.querySelector('#menuOverlay .card') as HTMLElement|null;
   if(card)card.scrollTop=0;
 }
-document.querySelectorAll('#menuTabs button').forEach(function(b){
+const menuTabBtns=Array.from(
+  document.querySelectorAll('#menuTabs button')) as HTMLElement[];
+menuTabBtns.forEach(function(b,i){
   b.addEventListener('click',function(){
     initAudio();tone(660,0.06,0.04,'sine');
-    showMenuTab((b as HTMLElement).dataset.tab||'ride');
+    showMenuTab(b.dataset.tab||'ride');
+  });
+  /* tablist keyboard pattern: arrows/Home/End move + activate.
+     stopPropagation so the global handler doesn't also carve. */
+  b.addEventListener('keydown',function(e){
+    const k=(e as KeyboardEvent).key;
+    let j=-1;
+    if(k==='ArrowRight')j=(i+1)%menuTabBtns.length;
+    else if(k==='ArrowLeft')j=(i-1+menuTabBtns.length)%menuTabBtns.length;
+    else if(k==='Home')j=0;
+    else if(k==='End')j=menuTabBtns.length-1;
+    if(j<0)return;
+    e.preventDefault(); e.stopPropagation();
+    initAudio();tone(660,0.06,0.04,'sine');
+    showMenuTab(menuTabBtns[j].dataset.tab||'ride');
+    menuTabBtns[j].focus();
   });
 });
+showMenuTab('ride'); /* initial roving tabindex */
 document.getElementById('changeBtn').addEventListener('click',function(){
   /* "Upgrades" lands on the shop tab, not the top of the menu */
   toMenu();

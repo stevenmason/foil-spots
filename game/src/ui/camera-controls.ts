@@ -37,8 +37,8 @@ export function setCamMode(mode:string,announce?:boolean){
     b.classList.toggle('on',on);
     b.setAttribute('aria-pressed',on?'true':'false');
   });
-  /* in Eyes the camera sits at the head — hide the head, keep the
-     torso/arms/hands/legs/feet/board as body reference. The main
+  /* in Eyes the camera sits at the head — hide head/torso/arms,
+     keep legs/feet/board as body reference. The main
      loop re-asserts this every frame gated on riding mode, so menu
      orbit and crash chase never show a headless rider. */
   setRiderEyesMode(mode==='eyes'&&S.mode==='riding');
