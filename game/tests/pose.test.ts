@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PROPORTIONS, computePose, twoBoneIK, vec, type PoseInput, type Vec } from '../src/pose';
+import { PROPORTIONS, computePose, pumpArmSwing, twoBoneIK, vec, type PoseInput, type Vec } from '../src/pose';
 import { SUITS, suitByIdx } from '../src/suits';
 
 const base: PoseInput = {
@@ -71,6 +71,21 @@ describe('rider pose (IK proportions)', () => {
     expect(drive.wristLead.z).toBeGreaterThan(dip.wristLead.z + 0.15);
     /* knees bend deeper in the dip (knee further forward of hip-ankle line) */
     expect(dip.kneeLead.z).toBeGreaterThan(drive.kneeLead.z);
+  });
+
+  it('pump arm swing wiring: down in the dip, up in the drive', () => {
+    /* main.ts feeds pumpArmSwing(phase) into the pose; the old
+       +sin(2π·phase) wiring was inverted against crouch/board dip */
+    expect(pumpArmSwing(0.15)).toBeLessThan(-0.7);  /* load-up dip */
+    expect(pumpArmSwing(0.25)).toBeCloseTo(-1);
+    expect(pumpArmSwing(0.65)).toBeGreaterThan(0.7); /* drive */
+    expect(pumpArmSwing(0.75)).toBeCloseTo(1);
+    expect(pumpArmSwing(0)).toBeCloseTo(0);
+    expect(pumpArmSwing(1)).toBeCloseTo(0);
+    const dip = computePose({ ...base, crouch: 0.85, armSwing: pumpArmSwing(0.15), pumpPhase: 0.15 });
+    const drive = computePose({ ...base, crouch: 0.15, armSwing: pumpArmSwing(0.65), pumpPhase: 0.65 });
+    expect(dip.wristLead.y).toBeLessThan(drive.wristLead.y - 0.2);
+    expect(drive.wristLead.z).toBeGreaterThan(dip.wristLead.z + 0.15);
   });
 
   it('air raises both arms; stall crouches, drops head and shudders', () => {

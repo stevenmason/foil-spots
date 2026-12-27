@@ -105,6 +105,34 @@ describe('area wave field (CPU side of the CPU/GPU match)', () => {
     expect(storm.white).toBeGreaterThan(0.35);
   });
 
+  it('sunset reef shows whitewater (not scaled by the home peak)', () => {
+    const sunset = breakFactor(-720, 180, {} as any);
+    expect(sunset.sunset).toBeGreaterThan(0.9);
+    expect(sunset.peak).toBeLessThan(0.01); /* home peak factor ~0 here */
+    expect(sunset.white).toBeGreaterThan(0.18);
+    const home = breakFactor(0, 320, {} as any);
+    expect(home.white).toBeLessThan(0.05); /* open ocean stays clean */
+  });
+
+  it('menu preview stands on deck or water per area start', () => {
+    expect(areaById('harbour')!.start.preview).toBe('deck');
+    expect(areaById('lake')!.start.preview).toBe('water'); /* past dock end */
+    expect(areaById('sunset-reef')!.start.preview).toBe('water');
+    expect(areaById('storm-island')!.start.preview).toBe('water');
+  });
+
+  it('continuous multiplier at a zone edge is below the advertised max', () => {
+    /* HUD/feedback label areaScoreMult (continuous), so entering
+       Storm Island must not claim x2.2 while paying ~x1.4 */
+    const storm = areaById('storm-island')!;
+    const edgeX = storm.x + storm.r * 0.82;
+    const dom = dominantArea(edgeX, storm.z)!;
+    expect(dom.area.id).toBe('storm-island');
+    const mult = areaScoreMult(edgeX, storm.z);
+    expect(mult).toBeGreaterThan(1.2);
+    expect(mult).toBeLessThan(storm.scoreMult - 0.4);
+  });
+
   it('heights stay finite across all areas', () => {
     for (const a of AREAS)
       for (let t = 0; t < 120; t += 11) {

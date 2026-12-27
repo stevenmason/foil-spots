@@ -54,7 +54,10 @@ export function updateCamera(dt){
     }
   }
 
-  if(S.camMode==='eyes'){
+  /* Eyes/Board are riding cameras. Menu orbits externally (above) and
+     a crash falls through to Chase: first-person through the crash
+     flail hid the rider's head and the whole point of the animation. */
+  if(S.camMode==='eyes'&&S.mode==='riding'){
     /* First-person: eyes just behind/above the head so board tip and feet
        stay in the bottom of frame; looking slightly down at the water
        ahead is how you actually foil. Head roll/pitch are damped — a real
@@ -88,7 +91,7 @@ export function updateCamera(dt){
     return;
   }
 
-  if(S.camMode==='board'){
+  if(S.camMode==='board'&&S.mode==='riding'){
     /* Board: low, close and offset to the rider's right, looking past the
        nose. Board, mast and the waterline crossing the mast stay in the
        lower frame, so ride height is directly readable — the compromise

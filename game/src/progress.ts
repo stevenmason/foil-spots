@@ -24,7 +24,8 @@ export const UPGRADE_INFO:Record<UpgradeId,{name:string;icon:string;gain:string;
 export const DEFAULT_PROGRESS:Progress={points:0,upgrades:{speed:0,glide:0,turn:0},
   stats:{runs:0,foilTime:0,distance:0,links:0,pocketCarves:0,bigTurns:0,jumps:0,
     airTime:0,perfectPumps:0,stallSaves:0,topSpeed:0,pointsEarned:0,bestScore:0},discovered:[],checkpoint:null,areas:[]};
-const KEY='foil-game:progress-v1';
+export const PROGRESS_KEY='foil-game:progress-v1';
+const KEY=PROGRESS_KEY;
 function num(v:unknown,max=1e12):number{
   return typeof v==='number'&&Number.isFinite(v)&&v>0?Math.min(v,max):0;
 }
@@ -57,14 +58,74 @@ export const progress:Progress=(()=>{
   try{return parseProgress(localStorage.getItem(KEY));}
   catch{return JSON.parse(JSON.stringify(DEFAULT_PROGRESS));}
 })();
+function cloneProgress(p:Progress):Progress{return JSON.parse(JSON.stringify(p));}
+function assignProgress(dst:Progress,src:Progress){
+  dst.points=src.points; dst.upgrades={...src.upgrades};
+  dst.stats={...src.stats}; dst.discovered=[...src.discovered];
+  dst.checkpoint=src.checkpoint; dst.areas=[...src.areas];
+}
+/** Multi-tab merge. `base` is the last snapshot this tab knows storage
+ *  held, `local` this tab's state, `incoming` what storage holds now
+ *  (possibly written by another tab). This tab's delta since base —
+ *  points earned or spent, upgrade levels bought, stat increments — is
+ *  applied on top of incoming, discoveries union, checkpoint follows
+ *  whichever tab actually changed it. Max()-only merging would let a
+ *  stale tab resurrect spent points beside the upgrade they bought;
+ *  wholesale overwrite would lose the other tab's earnings. Pure. */
+export function mergeProgress(base:Progress,local:Progress,incoming:Progress):Progress{
+  const out=cloneProgress(incoming);
+  out.points=Math.max(0,Math.floor(incoming.points+(local.points-base.points)));
+  for(const k of ['speed','glide','turn'] as UpgradeId[])
+    out.upgrades[k]=Math.max(0,Math.min(MAX_LEVEL,
+      incoming.upgrades[k]+(local.upgrades[k]-base.upgrades[k])));
+  for(const k of Object.keys(out.stats) as (keyof LifetimeStats)[]){
+    out.stats[k]=(k==='topSpeed'||k==='bestScore')
+      ?Math.max(incoming.stats[k],local.stats[k])
+      :Math.max(0,incoming.stats[k]+(local.stats[k]-base.stats[k]));
+  }
+  out.stats.runs=Math.floor(out.stats.runs);
+  out.discovered=[...new Set([...incoming.discovered,...local.discovered])];
+  out.areas=[...new Set([...incoming.areas,...local.areas])];
+  out.checkpoint=local.checkpoint!==base.checkpoint
+    ?local.checkpoint:incoming.checkpoint;
+  if(out.checkpoint&&!out.discovered.includes(out.checkpoint))out.checkpoint=null;
+  return out;
+}
+/* last snapshot known to be in storage, for the delta merge above */
+let lastSaved:Progress=cloneProgress(progress);
+/** Adopt another tab's write (storage event) without writing back.
+ *  lastSaved tracks what storage holds, not the merged state, so any
+ *  unsaved local delta still applies on the next save. */
+export function syncProgressFromStorage(raw:string|null):boolean{
+  if(!raw)return false;
+  const incoming=parseProgress(raw);
+  assignProgress(progress,mergeProgress(lastSaved,progress,incoming));
+  lastSaved=cloneProgress(incoming);
+  return true;
+}
+/** Re-read storage before a check-then-mutate (discovery reward, shop):
+ *  another tab may already have discovered/bought since we loaded. */
+function refreshProgress(){
+  try{
+    const raw=localStorage.getItem(KEY);
+    if(raw)syncProgressFromStorage(raw);
+  }catch{/* private mode */}
+}
 export function saveProgress(){
-  try{localStorage.setItem(KEY,JSON.stringify(progress));}catch{/* private mode */}
+  try{
+    const raw=localStorage.getItem(KEY);
+    if(raw)assignProgress(progress,
+      mergeProgress(lastSaved,progress,parseProgress(raw)));
+    localStorage.setItem(KEY,JSON.stringify(progress));
+    lastSaved=cloneProgress(progress);
+  }catch{/* private mode: keep lastSaved so the delta is not lost */}
 }
 export function upgradeCost(id:UpgradeId):number|null{
   const lv=progress.upgrades[id];
   return lv>=MAX_LEVEL?null:UPGRADE_COSTS[lv];
 }
 export function buyUpgrade(id:UpgradeId):boolean{
+  refreshProgress();
   const cost=upgradeCost(id);
   if(cost===null||progress.points<cost)return false;
   /* tiers 3-5 are locked behind island discoveries */
@@ -102,19 +163,26 @@ export function foilWithUpgrades(idx:number):Foil{
   return cacheFoil as Foil;
 }
 
-/** Record a discovery: pays the island reward once, sets the dock
- *  checkpoint, persists immediately. Returns reward paid (0 if known). */
+/** Record a discovery: pays the island reward once, persists
+ *  immediately. Returns reward paid (0 if known). The first discovery
+ *  becomes the dock checkpoint so the start exists; later discoveries
+ *  never hijack a checkpoint/start the player already chose — picking
+ *  the new dock is an explicit menu action, and discovery alone does
+ *  not change the selected start type either. */
 export function discoverIsland(id:string):number{
   const isl=islandById(id);
-  if(!isl||progress.discovered.includes(id))return 0;
+  if(!isl)return 0;
+  refreshProgress();
+  if(progress.discovered.includes(id))return 0;
   progress.discovered.push(id);
-  progress.checkpoint=id;
+  if(!progress.checkpoint)progress.checkpoint=id;
   progress.points+=isl.reward;
   progress.stats.pointsEarned+=isl.reward;
   saveProgress();
   return isl.reward;
 }
 export function setCheckpoint(id:string|null){
+  refreshProgress();
   progress.checkpoint=id&&progress.discovered.includes(id)?id:null;
   saveProgress();
 }
@@ -123,7 +191,9 @@ export function setCheckpoint(id:string|null){
  *  Storm Island's area unlocks through its island, not here. */
 export function discoverArea(id:string):number{
   const area=areaById(id);
-  if(!area||progress.areas.includes(id))return 0;
+  if(!area)return 0;
+  refreshProgress();
+  if(progress.areas.includes(id))return 0;
   progress.areas.push(id);
   progress.points+=area.reward;
   progress.stats.pointsEarned+=area.reward;

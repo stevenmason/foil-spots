@@ -5,14 +5,18 @@ import { buildFoilVisual } from './render/rider';
 import { DOCK } from './render/scenery';
 import { S, foil } from './state';
 import { snapshotCamBlend } from './ui/camera-controls';
-import { renderProgress, showFeedback } from './ui/menu';
-import { bankRun, createRunScore } from './scoring';
+import { renderProgress, showFeedback, syncBestLine } from './ui/menu';
+import { bankRun, createRunScore, primeSpeedTiers } from './scoring';
 import { setEnvelope, waveHeight, waveSlope } from './waves';
 import { dockPoint, islandById } from './islands';
-import { areaById } from './areas';
+import { areaById, areaScoreMult } from './areas';
 import { areaUnlocked, progress } from './progress';
+import { recordBest } from './prefs';
 
 /* ============================== RUN CONTROL ============================== */
+/* every start launches at this speed (14.39 kn) — speed tiers at or
+   below it are primed away, never paid (see primeSpeedTiers) */
+export const LAUNCH_SPEED=7.4;
 export function checkpointIsland(){
   return S.startType==='checkpoint'?islandById(progress.checkpoint):null;
 }
@@ -25,18 +29,26 @@ export function startArea(){
 export function placePreview(){
   const cp=checkpointIsland();
   const area=startArea();
+  /* previewOnWater: menu loop floats the board on the swell each frame.
+     Deck previews (home/checkpoint/harbour docks) stand on planks;
+     water previews (surf, drop-ins, lake past the dock end) must ride
+     the waves or they sink into crests and hover over troughs. */
   if(area){
+    S.previewOnWater=area.start.preview==='water';
     S.pos.set(area.start.x,1.27,area.start.z);
     S.heading=area.start.heading;S.pitch=0;S.roll=0;
-    if(area.start.kind==='dropin')
+    if(S.previewOnWater)
       S.pos.y=waveHeight(S.pos.x,S.pos.z,S.simTime)+0.14;
   }else if(cp){
+    S.previewOnWater=false;
     const dp=dockPoint(cp);
     S.pos.set(dp.x,1.27,dp.z);S.heading=dp.heading;S.pitch=0;S.roll=0;
   }else if(S.startType==='dock'){
+    S.previewOnWater=false;
     S.pos.set(DOCK.x,DOCK.deckY+0.12,DOCK.z1+1.6);
     S.heading=0; S.pitch=0; S.roll=0;
   }else{
+    S.previewOnWater=true;
     S.pos.set(-34,0,152);
     S.heading=Math.atan2(-6-(-34),36-152);
     S.pitch=0; S.roll=0;
@@ -49,9 +61,22 @@ function bankCurrentRun(){
   const bank=bankRun(S.score,{foilTime:S.foilTime,distance:S.distance,topSpeed:S.topSpeed});
   if(bank)S.lastBank=bank;
 }
+/** Page going away (close, reload, tab discard) mid-run: bank the
+ *  unbanked score and record the best before storage access ends, or
+ *  the whole run's points vanish. bankRun is idempotent, so a crash
+ *  already banked never double-pays. If the page is restored from
+ *  bfcache, main sends the rider to the menu — the run was banked and
+ *  ended, it must not keep accruing into a dead score object. */
+export function bankOnPageHide():boolean{
+  if(S.mode!=='riding'||S.score.banked)return false;
+  bankCurrentRun();
+  recordBest(S.foilTime,S.distance); syncBestLine();
+  return true;
+}
 export function startRun(){
   bankCurrentRun(); /* restart mid-run still pays out */
   S.score=createRunScore();
+  primeSpeedTiers(S.score,LAUNCH_SPEED*1.944);
   /* drop button focus: Space is pump/start, and a focused Go/Again button
      would also fire click on keyup, restarting the run just started */
   if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
@@ -84,28 +109,29 @@ export function startRun(){
       }
       S.pos.set(st.x+dirx*bestS,0,st.z+dirz*bestS);
       S.pos.y=waveHeight(S.pos.x,S.pos.z,S.simTime)+0.85;
-      S.vel.set(dirx*7.4,-0.4,dirz*7.4);
+      S.vel.set(dirx*LAUNCH_SPEED,-0.4,dirz*LAUNCH_SPEED);
       S.pitch=f.trimPitch+1;
     }else{
       S.pos.set(st.x,0,st.z);
       S.pos.y=waveHeight(S.pos.x,S.pos.z,S.simTime)+0.78;
-      S.vel.set(Math.sin(st.heading)*7.4,0,Math.cos(st.heading)*7.4);
+      S.vel.set(Math.sin(st.heading)*LAUNCH_SPEED,0,Math.cos(st.heading)*LAUNCH_SPEED);
       S.pitch=f.trimPitch+0.5;
     }
-    showFeedback(area.icon+' '+area.name+' — points ×'+area.scoreMult.toFixed(1),'#fde68a');
+    showFeedback(area.icon+' '+area.name+' — points ×'+
+      areaScoreMult(S.pos.x,S.pos.z).toFixed(2).replace(/0$/,''),'#fde68a');
   }else if(cp){
     const dp=dockPoint(cp);
     S.pos.set(dp.x+Math.sin(dp.heading)*4,0,dp.z+Math.cos(dp.heading)*4);
     S.pos.y=waveHeight(S.pos.x,S.pos.z,S.simTime)+0.78;
     S.heading=dp.heading;
-    S.vel.set(Math.sin(dp.heading)*7.4,0,Math.cos(dp.heading)*7.4);
+    S.vel.set(Math.sin(dp.heading)*LAUNCH_SPEED,0,Math.cos(dp.heading)*LAUNCH_SPEED);
     S.pitch=f.trimPitch+0.5;
     showFeedback('Launching from '+cp.name+' dock','#fde68a');
   }else if(S.startType==='dock'){
     S.pos.set(DOCK.x,0,DOCK.z1+6.2);
     S.pos.y=waveHeight(S.pos.x,S.pos.z,S.simTime)+0.78;
     S.heading=0.55;
-    S.vel.set(Math.sin(0.55)*7.4,0,Math.cos(0.55)*7.4);
+    S.vel.set(Math.sin(0.55)*LAUNCH_SPEED,0,Math.cos(0.55)*LAUNCH_SPEED);
     S.pitch=f.trimPitch+0.5;
     showFeedback('Pump in rhythm!','#fde68a');
   }else{
@@ -125,7 +151,7 @@ export function startRun(){
     S.pos.set(bx+dirx*bestS,0,bz+dirz*bestS);
     S.pos.y=waveHeight(S.pos.x,S.pos.z,S.simTime)+0.85;
     S.heading=Math.atan2(dirx,dirz);
-    S.vel.set(dirx*7.4,-0.4,dirz*7.4);
+    S.vel.set(dirx*LAUNCH_SPEED,-0.4,dirz*LAUNCH_SPEED);
     S.pitch=f.trimPitch+1;
     showFeedback('Ride it in — it steepens over the reef!','#fde68a');
   }

@@ -344,6 +344,11 @@ function windFlag(x:number,y:number,z:number,heading:number,color:number){
   flag.position.set(1.35,4.35,0);flag.castShadow=true;g.add(flag);
   g.position.set(x,y,z);
   g.rotation.y=heading-Math.PI/2; /* local +X -> wind heading */
+  /* flutter is set absolutely from sim time around this base yaw in
+     the main loop — accumulating += per frame made it frame-rate
+     dependent and spun the flags while paused (frozen t, constant
+     increment every frame) */
+  g.userData.baseYaw=g.rotation.y;
   windFlags.push(g);
   return g;
 }

@@ -11,6 +11,7 @@ export interface RunScore{
   perfectPumps:number; stallSaves:number; speedTier:number; banked:boolean;
   /* detectors */
   carveTime:number; carveHeading:number; pocketTime:number; pocketCooldown:number;
+  bigTurnCooldown:number; bigTurnArmed:boolean;
   airEpisode:number; airPeak:number; wasAirborne:boolean;
 }
 export function createRunScore():RunScore{
@@ -19,6 +20,7 @@ export function createRunScore():RunScore{
     links:0,pocketCarves:0,bigTurns:0,jumps:0,airTime:0,gates:0,downwindBonuses:0,areaMult:1,
     perfectPumps:0,stallSaves:0,speedTier:0,banked:false,
     carveTime:0,carveHeading:0,pocketTime:0,pocketCooldown:0,
+    bigTurnCooldown:0,bigTurnArmed:true,
     airEpisode:0,airPeak:0,wasAirborne:false};
 }
 export const POINTS={perSecond:2,perMetre:0.04,link:50,pocketCarve:40,bigTurn:60,
@@ -41,14 +43,23 @@ export function accrue(rs:RunScore,dt:number,speed:number,onFoil:boolean){
   if(onFoil){const p=POINTS.perSecond*dt*rs.areaMult;rs.score+=p;rs.timePts+=p;}
   const d=POINTS.perMetre*speed*dt*rs.areaMult; rs.score+=d; rs.distPts+=d;
   if(rs.comboTimer>0){rs.comboTimer-=dt;if(rs.comboTimer<=0)rs.combo=0;}
-  rs.pocketCooldown=Math.max(0,rs.pocketCooldown-dt);
 }
-/** Top-speed milestone tiers, each paid once per run. Returns pts or 0. */
+/** Consume (without paying) every tier the launch speed already meets.
+ *  Launches start at 7.4 m/s = 14.39 kn, above the 14 kn tier: paying it
+ *  made restart-and-bank a free 25 pts every few seconds. Higher tiers
+ *  still pay when genuinely reached. */
+export function primeSpeedTiers(rs:RunScore,launchKn:number):void{
+  while(rs.speedTier<SPEED_TIERS.length&&SPEED_TIERS[rs.speedTier].kn<=launchKn)
+    rs.speedTier++;
+}
+/** Top-speed milestone tiers, each paid once per run, area multiplier
+ *  applied like every other point source. Returns pts or 0. */
 export function checkSpeedTier(rs:RunScore,speedKn:number):number{
-  let paid=0;
+  let base=0;
   while(rs.speedTier<SPEED_TIERS.length&&speedKn>=SPEED_TIERS[rs.speedTier].kn){
-    paid+=SPEED_TIERS[rs.speedTier].pts; rs.speedTier++;
+    base+=SPEED_TIERS[rs.speedTier].pts; rs.speedTier++;
   }
+  const paid=Math.round(base*rs.areaMult);
   if(paid>0){rs.score+=paid;rs.speedPts+=paid;}
   return paid;
 }
@@ -61,6 +72,10 @@ function wrapPi(a:number){while(a>Math.PI)a-=Math.PI*2;while(a<-Math.PI)a+=Math.
 export function detectStyle(rs:RunScore,s:StyleSample):StyleEvent[]{
   const events:StyleEvent[]=[];
   const banked=Math.abs(s.roll)>22;
+  /* detector cooldowns tick here, with the sample dt, so the detector is
+     self-contained regardless of accrue() call order */
+  rs.pocketCooldown=Math.max(0,rs.pocketCooldown-s.dt);
+  rs.bigTurnCooldown=Math.max(0,rs.bigTurnCooldown-s.dt);
   /* pocket carve: committed bank while on the face, sustained */
   if(banked&&s.onWave>0.55&&s.submersion>0.35){
     rs.pocketTime+=s.dt;
@@ -69,12 +84,19 @@ export function detectStyle(rs:RunScore,s:StyleSample):StyleEvent[]{
       rs.pocketCooldown=3.5; rs.pocketTime=0; events.push('pocketCarve');
     }
   }else rs.pocketTime=Math.max(0,rs.pocketTime-s.dt*2);
-  /* big turn: heading swung >=60° inside one banked episode */
+  /* big turn: heading swung >=60° inside one banked episode. One award
+     per banked episode plus a cooldown: holding one continuous circle
+     used to re-fire every 60° and farm combo forever. Re-arming needs a
+     clear unbank (<12°, hysteresis under the 22° bank threshold), so
+     linked S-turns still count and a single circle counts once. */
+  if(Math.abs(s.roll)<12)rs.bigTurnArmed=true;
   if(banked){
     if(rs.carveTime===0)rs.carveHeading=s.heading;
     rs.carveTime+=s.dt;
-    if(Math.abs(wrapPi(s.heading-rs.carveHeading))>=Math.PI/3){
+    if(rs.bigTurnArmed&&rs.bigTurnCooldown<=0&&
+       Math.abs(wrapPi(s.heading-rs.carveHeading))>=Math.PI/3){
       rs.bigTurns++; awardStyle(rs,POINTS.bigTurn);
+      rs.bigTurnArmed=false; rs.bigTurnCooldown=4;
       rs.carveHeading=s.heading; events.push('bigTurn');
     }
   }else rs.carveTime=0;

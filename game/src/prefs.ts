@@ -3,7 +3,8 @@
    never break the game. */
 import { SUITS } from './suits';
 import { AREA_IDS } from './areas';
-const KEY='foil-game:prefs-v1';
+export const PREFS_KEY='foil-game:prefs-v1';
+const KEY=PREFS_KEY;
 export interface Prefs{foilIdx:number;startType:string;camMode:string;comfort:string;
   controlMode:string;muted:boolean;bestTime:number;bestDist:number;suitIdx:number}
 export const DEFAULT_PREFS:Prefs={foilIdx:1,startType:'dock',camMode:'chase',
@@ -28,13 +29,46 @@ export function parsePrefs(raw:string|null):Prefs{
   return out;
 }
 export const prefs:Prefs=(()=>{try{return parsePrefs(localStorage.getItem(KEY));}catch{return {...DEFAULT_PREFS};}})();
-export function savePrefs(patch:Partial<Prefs>){
-  Object.assign(prefs,patch);
-  try{localStorage.setItem(KEY,JSON.stringify(prefs));}catch{/* private mode */}
+/** Multi-tab merge: this tab's patch wins field-by-field over what
+ *  storage currently holds (another tab may have changed other fields
+ *  since we loaded — writing our whole stale object would revert
+ *  them); bests only ever grow. Pure. */
+export function mergePrefs(stored:Prefs,patch:Partial<Prefs>):Prefs{
+  const out={...stored};
+  for(const k of Object.keys(patch) as (keyof Prefs)[])
+    if(patch[k]!==undefined)(out as Record<string,unknown>)[k]=patch[k];
+  out.bestTime=Math.max(stored.bestTime,patch.bestTime??0);
+  out.bestDist=Math.max(stored.bestDist,patch.bestDist??0);
+  return out;
 }
-/** Record a finished run; returns true when it beats the stored best time. */
+export function savePrefs(patch:Partial<Prefs>){
+  try{
+    const raw=localStorage.getItem(KEY);
+    /* re-read + merge so a stale tab cannot revert another tab's
+       choices or best run with its whole-object write */
+    Object.assign(prefs,raw?mergePrefs(parsePrefs(raw),patch)
+                           :mergePrefs(prefs,patch));
+    localStorage.setItem(KEY,JSON.stringify(prefs));
+  }catch{Object.assign(prefs,patch);/* private mode */}
+}
+/** Adopt another tab's prefs write as the merge base. The live UI in
+ *  this tab keeps its current choices until reload; what matters is
+ *  the next savePrefs patch no longer reverts the other tab. */
+export function syncPrefsFromStorage(raw:string|null):boolean{
+  if(!raw)return false;
+  Object.assign(prefs,parsePrefs(raw));
+  return true;
+}
+/** Record a finished run; returns true when it beats the stored best
+ *  time (re-read first: another tab may hold a better best). */
 export function recordBest(time:number,dist:number):boolean{
-  const isBest=time>prefs.bestTime&&time>3;
-  savePrefs({bestTime:Math.max(prefs.bestTime,time),bestDist:Math.max(prefs.bestDist,dist)});
+  let storedBest=prefs.bestTime;
+  try{
+    const raw=localStorage.getItem(KEY);
+    if(raw)storedBest=Math.max(storedBest,parsePrefs(raw).bestTime);
+  }catch{/* private mode */}
+  const isBest=time>storedBest&&time>3;
+  savePrefs({bestTime:Math.max(prefs.bestTime,time),
+             bestDist:Math.max(prefs.bestDist,dist)});
   return isBest;
 }

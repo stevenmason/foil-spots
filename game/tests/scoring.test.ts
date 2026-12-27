@@ -5,7 +5,7 @@ import {
 } from '../src/progress';
 import {
   POINTS, accrue, awardStyle, bankRun, checkSpeedTier, comboMultiplier,
-  createRunScore, detectStyle,
+  createRunScore, detectStyle, primeSpeedTiers,
 } from '../src/scoring';
 
 describe('scoring', () => {
@@ -35,6 +35,62 @@ describe('scoring', () => {
     expect(checkSpeedTier(rs, 17.5)).toBe(75);
     expect(checkSpeedTier(rs, 17.5)).toBe(0);
     expect(checkSpeedTier(rs, 30)).toBe(90 + 140 + 200);
+  });
+
+  it('launch speed does not farm the first speed tier on restart', () => {
+    /* every start launches at 7.4 m/s = 14.39 kn, above the 14 kn
+       tier: primed away, it pays nothing no matter how often the
+       run is restarted and banked */
+    for (let restart = 0; restart < 5; restart++) {
+      const rs = createRunScore();
+      primeSpeedTiers(rs, 7.4 * 1.944);
+      expect(checkSpeedTier(rs, 7.4 * 1.944)).toBe(0);
+      expect(rs.score).toBe(0);
+      /* genuinely reaching the next tier still pays that tier only */
+      expect(checkSpeedTier(rs, 17.5)).toBe(50);
+    }
+  });
+
+  it('speed tiers are area-multiplied like other points', () => {
+    const rs = createRunScore();
+    primeSpeedTiers(rs, 7.4 * 1.944);
+    rs.areaMult = 2.2; /* Storm Island centre */
+    expect(checkSpeedTier(rs, 20.5)).toBe(Math.round((50 + 90) * 2.2));
+    expect(rs.speedPts).toBe(Math.round((50 + 90) * 2.2));
+    const edge = createRunScore();
+    edge.areaMult = 1.43; /* continuous multiplier at the zone edge */
+    expect(checkSpeedTier(edge, 14.5)).toBe(Math.round(25 * 1.43));
+  });
+
+  it('big turn cannot be farmed by holding one circle', () => {
+    const rs = createRunScore();
+    const step = (roll: number, heading: number, dt = 1 / 60) =>
+      detectStyle(rs, { dt, roll, onWave: 0, heading, clearance: 0.7, submersion: 0.9 });
+    /* 20 s of continuous banked circling, heading wrapping round and
+       round: exactly one big turn, not one per 60 degrees */
+    let heading = 0;
+    for (let i = 0; i < 20 * 60; i++) { heading += 0.02; step(32, heading); }
+    expect(rs.bigTurns).toBe(1);
+
+    /* fresh run: a brief unbank inside the cooldown does not let a
+       second turn fire early */
+    const rs2 = createRunScore();
+    const step2 = (roll: number, h: number) =>
+      detectStyle(rs2, { dt: 1 / 60, roll, onWave: 0, heading: h, clearance: 0.7, submersion: 0.9 });
+    let h2 = 0;
+    for (let i = 0; i < 90; i++) { h2 += 0.02; step2(32, h2); }
+    expect(rs2.bigTurns).toBe(1);
+    for (let i = 0; i < 30; i++) step2(0, h2); /* unbank: re-arms */
+    for (let i = 0; i < 120; i++) { h2 -= 0.02; step2(-32, h2); }
+    expect(rs2.bigTurns).toBe(1); /* cooldown still running */
+    for (let i = 0; i < 5 * 60; i++) step2(0, h2);
+    for (let i = 0; i < 120; i++) { h2 += 0.02; step2(32, h2); }
+    expect(rs2.bigTurns).toBe(2);
+    /* unbank + cooldown expiry: a fresh committed turn counts again
+       (linked S-turns still pay) */
+    for (let i = 0; i < 5 * 60; i++) step(0, heading);
+    for (let i = 0; i < 120; i++) { heading -= 0.02; step(-32, heading); }
+    expect(rs.bigTurns).toBe(2);
   });
 
   it('detects pocket carve, big turn and landed jump', () => {

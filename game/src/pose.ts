@@ -43,6 +43,15 @@ export function twoBoneIK(a:Vec,b:Vec,l1:number,l2:number,poleDir:Vec):Vec{
   return add(add(a,scale(dir,along)),scale(pole,h));
 }
 
+/** Arm swing for a pump stroke phase (0..1): arms drive down/back
+ *  through the load-up dip (first half, swing -1) and sweep up/forward
+ *  through the drive (second half, swing +1). Main previously wired
+ *  +sin(2π·phase), which put arms up in the dip and down in the drive —
+ *  exactly inverted against the crouch and board dip. Pure. */
+export function pumpArmSwing(phase:number):number{
+  return -Math.sin(clamp(phase,0,1)*Math.PI*2);
+}
+
 export interface PoseInput{
   mode:string;            /* 'menu' | 'riding' | 'crashed' */
   crouch:number;          /* 0 tall … 1 deep pump crouch */

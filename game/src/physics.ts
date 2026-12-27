@@ -242,19 +242,22 @@ export function stepRiding(dt){
   const dom=dominantArea(S.pos.x,S.pos.z);
   const domId=dom&&dom.weight>0.5?dom.area.id:null;
   if(domId&&domId!==S.currentAreaId&&S.runTime>2&&S.areaMsgCooldown<=0){
+    /* actual continuous multiplier here, not the area maximum */
     showFeedback(dom!.area.icon+' '+dom!.area.name+' — points ×'+
-      dom!.area.scoreMult.toFixed(1),'#fde68a');
+      S.score.areaMult.toFixed(2).replace(/0$/,''),'#fde68a');
     S.areaMsgCooldown=20;
   }
   S.currentAreaId=domId;
   for(const area of DISCOVERABLE_AREAS){
     if(!progress.areas.includes(area.id)&&isAreaDiscoveredAt(area,S.pos.x,S.pos.z)){
       const reward=discoverArea(area.id);
-      S.stamina=100;
-      showFeedback(area.icon+' '+area.name+' discovered! +'+reward+
-        ' pts · start unlocked','#ffd23f');
-      tone(659,0.2,0.09,'sine');tone(880,0.22,0.09,'sine',0.12);tone(1319,0.3,0.08,'sine',0.24);
-      S.discoveredThisRun=(S.discoveredThisRun||[]).concat(area.name);
+      if(reward>0){ /* 0 = another tab discovered it first */
+        S.stamina=100;
+        showFeedback(area.icon+' '+area.name+' discovered! +'+reward+
+          ' pts · start unlocked','#ffd23f');
+        tone(659,0.2,0.09,'sine');tone(880,0.22,0.09,'sine',0.12);tone(1319,0.3,0.08,'sine',0.24);
+        S.discoveredThisRun=(S.discoveredThisRun||[]).concat(area.name);
+      }
     }
   }
   /* lake pump course gates, in order */
@@ -435,12 +438,18 @@ export function stepRiding(dt){
      the next upgrade tier and sets the dock checkpoint ---- */
   for(const isl of ISLANDS){
     if(!progress.discovered.includes(isl.id)&&isDiscoveredAt(isl,S.pos.x,S.pos.z)){
+      const hadCheckpoint=!!progress.checkpoint;
       const reward=discoverIsland(isl.id);
-      S.stamina=100;
-      showFeedback((isl.storm?'⛈ ':'🏝 ')+isl.name+' discovered! +'+reward+
-        ' pts · tier '+maxUpgradeTier(progress.discovered.length)+' unlocked','#ffd23f');
-      tone(659,0.2,0.09,'sine');tone(880,0.22,0.09,'sine',0.12);tone(1319,0.3,0.08,'sine',0.24);
-      S.discoveredThisRun=(S.discoveredThisRun||[]).concat(isl.name);
+      if(reward>0){ /* 0 = another tab discovered it first */
+        S.stamina=100;
+        /* first discovery sets the dock checkpoint (menu-selectable);
+           later ones never hijack the chosen checkpoint/start */
+        showFeedback((isl.storm?'⛈ ':'🏝 ')+isl.name+' discovered! +'+reward+
+          ' pts · tier '+maxUpgradeTier(progress.discovered.length)+' unlocked'+
+          (hadCheckpoint?'':' · dock checkpoint in menu'),'#ffd23f');
+        tone(659,0.2,0.09,'sine');tone(880,0.22,0.09,'sine',0.12);tone(1319,0.3,0.08,'sine',0.24);
+        S.discoveredThisRun=(S.discoveredThisRun||[]).concat(isl.name);
+      }
     }
   }
   /* ---- crash checks ---- */

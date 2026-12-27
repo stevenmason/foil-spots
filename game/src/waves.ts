@@ -126,7 +126,10 @@ export function breakFactor(x,z,out){
      low-shoal chop, and storm swell must grow the whole spectrum */
   out.areaAmp=(1+out.storm*0.70+out.sunset*0.38)*(1-out.harbour*0.55)*(1-out.lake*0.93);
   steep*= (1+out.storm*0.52+out.sunset*0.34)*(1-out.lake*0.45);
-  white=Math.min(1,white+out.storm*0.45+out.sunset*0.22*peak);
+  /* sunset whitewater scales with the sunset weight itself: `peak`
+     is the HOME reef peak factor (~0 at x=-720), so sunset*peak was
+     always ~0 and Sunset Reef never showed broken water */
+  white=Math.min(1,white+out.storm*0.45+out.sunset*0.22);
   out.amp=amp; out.steep=steep;
   out.peak=peak; out.shoal=shoal; out.fall=fall;
   out.zone=shoal*(1-fall);            /* on the reef band */

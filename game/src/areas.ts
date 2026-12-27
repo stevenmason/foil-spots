@@ -11,25 +11,30 @@ export type AreaId='storm-island'|'sunset-reef'|'harbour'|'lake';
 export interface AreaDef{
   id:AreaId; name:string; icon:string; x:number; z:number; r:number;
   scoreMult:number; reward:number; blurb:string;
-  start:{x:number;z:number;heading:number;kind:'dock'|'dropin';label:string};
+  /* preview: where the menu rider stands — 'deck' on the dock planks,
+     'water' floating on the swell (drop-ins, and the lake start which
+     launches past the dock end). Menu preview must follow the waves
+     for 'water' or the board sinks/floats as swell passes under it. */
+  start:{x:number;z:number;heading:number;kind:'dock'|'dropin';label:string;
+         preview:'deck'|'water'};
 }
 export const AREAS:AreaDef[]=[
   {id:'storm-island',name:'Storm Island',icon:'⛈',x:-1250,z:-1450,r:560,
    scoreMult:2.2,reward:0,
    blurb:'Massive steep storm swell under dark cloud and rain. Points ×2.2 — if you survive it.',
-   start:{x:-1040,z:-1190,heading:Math.atan2(-0.55,-0.83),kind:'dropin',label:'Drop in'}},
+   start:{x:-1040,z:-1190,heading:Math.atan2(-0.55,-0.83),kind:'dropin',label:'Drop in',preview:'water'}},
   {id:'sunset-reef',name:'Sunset Reef',icon:'🌅',x:-720,z:180,r:300,
    scoreMult:1.5,reward:400,
    blurb:'A golden-hour reef west of home. Bigger, steeper faces than home, points ×1.5.',
-   start:{x:-735,z:300,heading:Math.atan2(15,-120),kind:'dropin',label:'Drop in'}},
+   start:{x:-735,z:300,heading:Math.atan2(15,-120),kind:'dropin',label:'Drop in',preview:'water'}},
   {id:'harbour',name:'Harbour Downwind',icon:'💨',x:760,z:720,r:330,
    scoreMult:1.3,reward:400,
    blurb:'Wind bumps running down the harbour channel. Ride with the wind at your back, points ×1.3.',
-   start:{x:585,z:545,heading:Math.atan2(0.66,0.75),kind:'dock',label:'Harbour dock'}},
+   start:{x:585,z:545,heading:Math.atan2(0.66,0.75),kind:'dock',label:'Harbour dock',preview:'deck'}},
   {id:'lake',name:'Lake Pump Course',icon:'🛶',x:-180,z:980,r:300,
    scoreMult:1.0,reward:400,
    blurb:'Flat water inside the hills. Dock-start and pump the buoy gates in order.',
-   start:{x:-180,z:855,heading:0,kind:'dock',label:'Lake dock'}},
+   start:{x:-180,z:855,heading:0,kind:'dock',label:'Lake dock',preview:'water'}},
 ];
 export const AREA_IDS=AREAS.map(function(a){return a.id;});
 /** Areas discovered by riding in (storm unlocks with its island). */

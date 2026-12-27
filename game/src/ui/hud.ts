@@ -79,7 +79,12 @@ export function updateHUD(){
   const dom=S.mode==='riding'?dominantArea(S.pos.x,S.pos.z):null;
   el.area.classList.toggle('hidden',!dom);
   if(dom){
-    let txt=dom.area.icon+' '+dom.area.name+' · ×'+dom.area.scoreMult.toFixed(1);
+    /* label the multiplier actually being paid: areaScoreMult is
+       continuous in the zone weight, so at the edge of Storm Island
+       the rider earns ~×1.4, not the ×2.2 maximum the tag used to
+       claim. S.score.areaMult is that continuous value. */
+    let txt=dom.area.icon+' '+dom.area.name+' · ×'+
+      S.score.areaMult.toFixed(2).replace(/0$/,'');
     if(dom.area.id==='harbour')
       txt+=' · 💨 '+(HARBOUR_WIND.speed*1.944).toFixed(0)+' kn';
     if(dom.area.id==='lake')txt+=' · gate '+((S.gateIdx%6)+1)+'/6';

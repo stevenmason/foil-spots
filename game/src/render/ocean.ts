@@ -63,6 +63,11 @@ export const oceanVertexShader=[
    'varying float vJac; varying vec3 vReef;', /* Jacobian + shoal,fall,peak */
    'varying vec4 vArea;', /* storm,sunset,harbour,lake weights */
    'float s01(float t){ t=clamp(t,0.0,1.0); return t*t*(3.0-2.0*t); }',
+   /* gradient (d/dx, d/dz) of an area zone weight s01((r-d)/(0.45r)) */
+   'vec2 zoneGrad(vec2 p,vec4 area){ vec2 rel=p-area.xy;',
+   ' float d=max(length(rel),1e-4);',
+   ' float t=clamp((area.z-d)/(area.z*0.45),0.0,1.0);',
+   ' return (6.0*t*(1.0-t)*(-1.0/(area.z*0.45)))*(rel/d); }',
    'void main(){',
    ' vec4 wp=modelMatrix*vec4(position,1.0);',
    ' vec3 p=wp.xyz;',
@@ -78,14 +83,22 @@ export const oceanVertexShader=[
    '           +uBomb.y*uBomb.z*pow(max(ecB,1e-6),uBomb.z-1.0)*(-0.5*sin(psiB))*uBomb.x;',
    ' if(envRaw>1.26)dEds*=exp(-(envRaw-1.26)/0.22);',
    /* reef-break shoaling — identical maths to breakFactor() in JS, plus its
-      spatial gradient so normals/steepness include the wave standing up */
+      spatial gradient so normals/steepness include the wave standing up.
+      shoal/fall are s01(t)*reefLocal, so their gradients carry reefLocal
+      (z terms) and d(reefLocal)/dx (x terms) — both were missing, which
+      tilted normals as if the reef extended infinitely sideways. */
    ' float reefLocal=exp(-pow((p.x-uBreakC.x)/240.0,2.0));',
+   ' float dReefLocalDx=reefLocal*(-2.0*(p.x-uBreakC.x)/(240.0*240.0));',
    ' float tShoal=clamp((uBreakA.x-p.z)/(uBreakA.x-uBreakA.y),0.0,1.0);',
-   ' float shoal=s01(tShoal)*reefLocal;',
-   ' float dShoalDz=6.0*tShoal*(1.0-tShoal)*(-1.0/(uBreakA.x-uBreakA.y));',
+   ' float sShoal=s01(tShoal);',
+   ' float shoal=sShoal*reefLocal;',
+   ' float dShoalDx=sShoal*dReefLocalDx;',
+   ' float dShoalDz=reefLocal*6.0*tShoal*(1.0-tShoal)*(-1.0/(uBreakA.x-uBreakA.y));',
    ' float tFall=clamp((uBreakA.z-p.z)/(uBreakA.z-uBreakA.w),0.0,1.0);',
-   ' float fall=s01(tFall)*reefLocal;',
-   ' float dFallDz=6.0*tFall*(1.0-tFall)*(-1.0/(uBreakA.z-uBreakA.w));',
+   ' float sFall=s01(tFall);',
+   ' float fall=sFall*reefLocal;',
+   ' float dFallDx=sFall*dReefLocalDx;',
+   ' float dFallDz=reefLocal*6.0*tFall*(1.0-tFall)*(-1.0/(uBreakA.z-uBreakA.w));',
    ' float lagoon=1.0-0.52*fall;',
    ' float ga=exp(-pow((p.x-uBreakB.x)/uBreakB.z,2.0));',
    ' float gb=uBreakB.w*exp(-pow((p.x-uBreakB.y)/uBreakB.z,2.0));',
@@ -109,11 +122,27 @@ export const oceanVertexShader=[
    ' float areaAmp=(1.0+areaW.x*0.70+areaW.y*0.38)*(1.0-areaW.z*0.55)*(1.0-areaW.w*0.93);',
    ' steepMult*=(1.0+areaW.x*0.52+areaW.y*0.34)*(1.0-areaW.w*0.45);',
    ' vArea=areaW;',
-   ' float dAmpDx=lagoon*shoal*0.46*dPeakDx*gainFade;',
-   ' float dAmpDz=(-0.52*dFallDz)*(1.0+shoal*ampGain*gainFade)',
-   '             +lagoon*(dShoalDz*ampGain*gainFade',
-   '                      +shoal*ampGain*(-0.65*dFallDz));',
+   /* gradients of the area weights and of areaAmp (product rule), so
+      normals tilt where waves grow into storm/sunset or die into the
+      lake/harbour instead of only where the phase term tilts them */
+   ' vec2 dStormW=zoneGrad(p.xz,uAreas[0]);',
+   ' vec2 dSunsetW=zoneGrad(p.xz,uAreas[1]);',
+   ' vec2 dHarbourW=zoneGrad(p.xz,uAreas[2]);',
+   ' vec2 dLakeW=zoneGrad(p.xz,uAreas[3]);',
+   ' vec2 dAreaAmp=(0.70*dStormW+0.38*dSunsetW)*(1.0-areaW.z*0.55)*(1.0-areaW.w*0.93)',
+   '   +(1.0+areaW.x*0.70+areaW.y*0.38)*(-0.55*dHarbourW)*(1.0-areaW.w*0.93)',
+   '   +(1.0+areaW.x*0.70+areaW.y*0.38)*(1.0-areaW.z*0.55)*(-0.93*dLakeW);',
+   /* full gradient of ampMult=lagoon*(1+shoal*ampGain*gainFade):
+      lagoon/gainFade move with fall, ampGain with peak, shoal with
+      both reefLocal (x) and the reef band (z) */
+   ' float ampInner=1.0+shoal*ampGain*gainFade;',
+   ' float dAmpDx=(-0.52*dFallDx)*ampInner',
+   '   +lagoon*(dShoalDx*ampGain*gainFade+shoal*0.46*dPeakDx*gainFade',
+   '            +shoal*ampGain*(-0.65*dFallDx));',
+   ' float dAmpDz=(-0.52*dFallDz)*ampInner',
+   '   +lagoon*(dShoalDz*ampGain*gainFade+shoal*ampGain*(-0.65*dFallDz));',
    ' float dhx=0.0; float dhz=0.0; float h=0.0; float envSin=0.0; float shoalSin=0.0;',
+   ' float mSin0=0.0; float mSin1=0.0; float mSin2=0.0;',
    /* Gerstner Jacobian accumulators: where horizontal displacement pinches
       the surface (det -> low) the crest is compressing and about to foam */
    ' float jxx=0.0; float jxz=0.0; float jzz=0.0;',
@@ -122,7 +151,8 @@ export const oceanVertexShader=[
    '   float om=uWave2[i].x; float q=uWave2[i].y; float ew=uWave2[i].z; float sw=uWave2[i].w;',
    '   float es=1.0-ew+ew*env;',
    '   float mScale=uMask[i]<0.5?areaAmp:(uMask[i]<1.5?areaW.x:areaW.z);',
-   '   float scale=es*(1.0+(ampMult-1.0)*sw)*mScale;',
+   '   float shoalFactor=1.0+(ampMult-1.0)*sw;',
+   '   float scale=es*shoalFactor*mScale;',
    '   float qe=q*(1.0+(steepMult-1.0)*sw);',
    '   float ph=k*dot(d,p.xz)-om*uTime;',
    '   float s=sin(ph); float c=cos(ph);',
@@ -130,16 +160,31 @@ export const oceanVertexShader=[
    '   dhx+=a*scale*k*d.x*c; dhz+=a*scale*k*d.y*c;',
    '   float jc=qe*a*scale*k*s;',
    '   jxx-=jc*d.x*d.x; jxz-=jc*d.x*d.y; jzz-=jc*d.y*d.y;',
-   '   envSin+=ew*a*s;',
-   '   shoalSin+=a*es*sw*s;',
+   /* amplitude-gradient coefficients: h_i = a*es*shoalFactor*mScale*s,
+      so d(h)/d(env) carries shoalFactor*mScale, d(h)/d(ampMult)
+      carries mScale, and d(h)/d(mScale) is accumulated per mask type
+      (areaAmp / storm weight / harbour weight gradients differ).
+      envSin/shoalSin previously omitted mScale (and shoalFactor),
+      understating the tilt wherever an area scaled the waves. */
+   '   envSin+=ew*a*s*shoalFactor*mScale;',
+   '   shoalSin+=a*es*sw*s*mScale;',
+   '   float mCoeff=a*es*shoalFactor*s;',
+   '   if(uMask[i]<0.5)mSin0+=mCoeff;',
+   '   else if(uMask[i]<1.5)mSin1+=mCoeff;',
+   '   else mSin2+=mCoeff;',
    ' }',
-   /* envelope + shoaling gradients tilt the surface where a set is
-      growing/fading and where the wave stands up over the reef */
-   ' dhx+=envSin*dEds*uSet.x+shoalSin*dAmpDx;',
-   ' dhz+=envSin*dEds*uSet.y+shoalSin*dAmpDz;',
+   /* envelope + shoaling + area gradients tilt the surface where a set
+      is growing/fading, where the wave stands up over the reef, and
+      where area weights scale the whole spectrum */
+   ' dhx+=envSin*dEds*uSet.x+shoalSin*dAmpDx',
+   '     +mSin0*dAreaAmp.x+mSin1*dStormW.x+mSin2*dHarbourW.x;',
+   ' dhz+=envSin*dEds*uSet.y+shoalSin*dAmpDz',
+   '     +mSin0*dAreaAmp.y+mSin1*dStormW.y+mSin2*dHarbourW.y;',
    ' vH=h; vEnv=env; vSteep=length(vec2(dhx,dhz));',
    ' vAmp=ampMult; vPeakZone=shoal*(1.0-fall)*peak;',
-   ' vWhite=min(1.0,4.0*fall*(1.0-fall)*(0.22+0.78*peak)+areaW.x*0.45+areaW.y*0.22*peak);',
+   /* sunset term scales with the sunset weight, not the home-reef
+      `peak` factor (~0 at Sunset Reef) — matches breakFactor() */
+   ' vWhite=min(1.0,4.0*fall*(1.0-fall)*(0.22+0.78*peak)+areaW.x*0.45+areaW.y*0.22);',
    ' vJac=(1.0+jxx)*(1.0+jzz)-jxz*jxz;',
    ' vReef=vec3(shoal,fall,peak);',
    ' vNormal=normalize(vec3(-dhx,1.0,-dhz));',

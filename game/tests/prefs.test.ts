@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PREFS, parsePrefs } from '../src/prefs';
+import { DEFAULT_PREFS, mergePrefs, parsePrefs } from '../src/prefs';
 
 describe('persisted prefs parsing', () => {
   it('defaults when nothing stored or corrupt', () => {
@@ -16,5 +16,20 @@ describe('persisted prefs parsing', () => {
     expect(bad.foilIdx).toBe(DEFAULT_PREFS.foilIdx);
     expect(bad.camMode).toBe('chase');
     expect(bad.bestTime).toBe(0);
+  });
+
+  it('multi-tab merge: patch wins its fields, other tab fields and bests survive', () => {
+    /* stored = what another tab wrote since this tab loaded */
+    const stored = { ...DEFAULT_PREFS, foilIdx: 2, camMode: 'eyes', bestTime: 120, bestDist: 900 };
+    /* this stale tab only changed mute and recorded a worse best */
+    const merged = mergePrefs(stored, { muted: true, bestTime: 60, bestDist: 400 });
+    expect(merged.muted).toBe(true);
+    expect(merged.foilIdx).toBe(2);      /* not reverted to stale 1 */
+    expect(merged.camMode).toBe('eyes'); /* not reverted to stale chase */
+    expect(merged.bestTime).toBe(120);   /* bests only grow */
+    expect(merged.bestDist).toBe(900);
+    const better = mergePrefs(stored, { bestTime: 150 });
+    expect(better.bestTime).toBe(150);
+    expect(better.bestDist).toBe(900);
   });
 });

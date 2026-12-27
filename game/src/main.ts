@@ -3,17 +3,19 @@ import { controlMode, input, pitchInput, rollInput, setControlMode } from './inp
 import { DEG, _slope, crash, doPump, pumpPhase, stepCrashed, stepRiding } from './physics';
 import { speedK, updateCamera } from './render/camera';
 import { FAR_SNAP, OCEAN_SNAP, farOcean, farOceanMat, ocean, oceanUniforms } from './render/ocean';
-import { blobShadow, boardGroup, buildFoilVisual, currentSuitIdx, lastPose, poseRider, riderGroup } from './render/rider';
+import { blobShadow, boardGroup, buildFoilVisual, currentSuitIdx, headGroup, lastPose, poseRider, riderGroup, setRiderEyesMode } from './render/rider';
+import { pumpArmSwing } from './pose';
 import { camera, curPR, renderer, scene, setCurPR, sky, sun } from './render/scene';
 import { buoys, clouds, flagGroup, updateAreaVisibility, updateGateHighlight,
   updateIslandVisibility, windFlags } from './render/scenery';
 import { updateWeather, weatherW } from './render/weather';
-import { areaUnlocked } from './progress';
+import { PROGRESS_KEY, areaUnlocked, progress, syncProgressFromStorage } from './progress';
+import { PREFS_KEY, syncPrefsFromStorage } from './prefs';
 import { streaks, updateSpray, updateStreaks } from './render/spray';
-import { placePreview, startRun } from './run-control';
+import { bankOnPageHide, placePreview, startRun, toMenu } from './run-control';
 import { REDUCED, S, clamp, foil } from './state';
-import { progress } from './progress';
 import { calmCam, cycleCam, setCamMode, setComfort } from './ui/camera-controls';
+import { renderProgress, syncBestLine } from './ui/menu';
 import { updateHUD } from './ui/hud';
 import { WAVES, bombPulse, breakFactor, setEnvelope, waveHeight, waveSlope } from './waves';
 
@@ -30,9 +32,27 @@ renderer.domElement.addEventListener('webglcontextlost',function(e){
 });
 document.getElementById('foilName').textContent=foil().name;
 placePreview();
+/* closing/reloading/discarding the tab mid-run banks the run instead
+   of losing it; a bfcache restore after that bank lands in the menu */
+window.addEventListener('pagehide',function(){bankOnPageHide();});
+window.addEventListener('pageshow',function(e){
+  if(e.persisted&&S.mode==='riding'&&S.score.banked)toMenu();
+});
+/* another tab's progress/prefs writes merge in live (delta merge in
+   progress.ts/prefs.ts) instead of being overwritten by this tab's
+   next whole-object save */
+window.addEventListener('storage',function(e){
+  if(e.key===PROGRESS_KEY&&syncProgressFromStorage(e.newValue)){
+    renderProgress();
+    if(S.mode==='menu')placePreview();
+  }else if(e.key===PREFS_KEY&&syncPrefsFromStorage(e.newValue)){
+    syncBestLine();
+  }
+});
 poseRider({mode:'menu',crouch:0.25,rollDeg:0,armSwing:0,pumpPhase:-1,air:0,stallLevel:0,crashT:0,t:0});
 
 let lastNow=performance.now(),accumulator=0;
+let frameNo=0,buoyUpdates=0,buoyLastFrame=0;
 const STEP=1/120;
 const quality={ema:16.7,frames:0,lastAt:0,startedAt:0};
 function updateQuality(now){
@@ -111,23 +131,53 @@ function animate(now){
     sky.position.copy(camera.position);
     sun.position.set(S.pos.x-70,95,S.pos.z+45);
     sun.target.position.copy(S.pos);
-    /* buoys + flag + clouds */
-    for(let i=0;i<buoys.length;i++){
-      const b=buoys[i];
-      b.g.position.y=waveHeight(b.x,b.z,t)-0.12;
-      waveSlope(b.x,b.z,t,_slope);
-      b.g.rotation.x=_slope.z*0.8; b.g.rotation.z=-_slope.x*0.8;
+    /* buoys + flags + clouds. Buoy sampling used to run waveHeight +
+       waveSlope (5 waveHeight calls) for every buoy in the world
+       every frame, including hidden area groups a kilometre away and
+       while paused. Now: paused = frozen (t is frozen, poses already
+       correct), distance-culled to 400 m of the rider, and staggered
+       half per frame (30 Hz bobbing at 60 fps is indistinguishable). */
+    buoyLastFrame=0;
+    if(!S.paused){
+      frameNo++;
+      for(let i=0;i<buoys.length;i++){
+        const b=buoys[i];
+        const dx=b.x-S.pos.x,dz=b.z-S.pos.z;
+        if(dx*dx+dz*dz>400*400)continue;
+        if((i+frameNo)%2)continue;
+        b.g.position.y=waveHeight(b.x,b.z,t)-0.12;
+        waveSlope(b.x,b.z,t,_slope);
+        b.g.rotation.x=_slope.z*0.8; b.g.rotation.z=-_slope.x*0.8;
+        buoyUpdates++; buoyLastFrame++;
+      }
+      for(let i=0;i<clouds.length;i++){
+        clouds[i].position.x+=dt*1.1;
+        if(clouds[i].position.x>760)clouds[i].position.x=-760;
+      }
     }
     flagGroup.rotation.y=Math.sin(t*1.9)*0.35-0.5;
+    /* wind-flag flutter absolute from sim time around the base yaw:
+       frame-rate independent, and static while paused (t frozen).
+       The old += sin(t)*0.0016 per frame spun flags under pause. */
     for(let i=0;i<windFlags.length;i++)
-      windFlags[i].rotation.y+=Math.sin(t*3.1+i*1.7)*0.0016;
-    for(let i=0;i<clouds.length;i++){
-      clouds[i].position.x+=dt*1.1;
-      if(clouds[i].position.x>760)clouds[i].position.x=-760;
-    }
-    /* menu surf preview floats on swell */
-    if(S.mode==='menu'&&S.startType==='surf')
+      windFlags[i].rotation.y=(windFlags[i].userData.baseYaw||0)
+        +Math.sin(t*3.1+i*1.7)*0.08;
+    /* menu water previews float on the swell (surf, area drop-ins,
+       lake past the dock end): height plus a damped pitch/roll from
+       the local slope, so the board neither sinks into a crest nor
+       hovers over a trough. Deck previews stand still on planks. */
+    if(S.mode==='menu'&&S.previewOnWater){
       S.pos.y=waveHeight(S.pos.x,S.pos.z,t)+0.14;
+      waveSlope(S.pos.x,S.pos.z,t,_slope);
+      const fx=Math.sin(S.heading),fz=Math.cos(S.heading);
+      const slopeAlong=_slope.x*fx+_slope.z*fz;
+      const slopeRight=_slope.x*(-fz)+_slope.z*fx;
+      S.pitch=Math.atan(slopeAlong)/DEG*0.75;
+      S.roll=-Math.atan(slopeRight)/DEG*0.75;
+    }
+    /* head hidden only for the riding Eyes camera: menu orbit and the
+       crash chase view must show the whole rider, not a headless one */
+    setRiderEyesMode(S.mode==='riding'&&S.camMode==='eyes');
     /* rider transform + pose */
     riderGroup.position.copy(S.pos);
     riderGroup.rotation.y=S.heading;
@@ -158,11 +208,13 @@ function animate(now){
     let armSwing=Math.sin(t*1.6)*0.25;
     if(S.mode==='riding'&&phase>=0){
       crouch=0.22+0.62*Math.sin(Math.PI*Math.min(phase,1));
-      armSwing=Math.sin(phase*Math.PI*2)*1.0;
+      /* pumpArmSwing: arms down/back in the dip, up/forward in the
+         drive — the old +sin wiring was inverted (see pose.ts) */
+      armSwing=pumpArmSwing(phase);
     }else if(S.mode==='riding'){
       const beatFrac=S.pumpCount>0?clamp((t-S.lastPumpAt)/foil().pumpInterval,0,1.2):0.4;
       crouch+=Math.sin(Math.min(beatFrac,1)*Math.PI)*0.14;
-      armSwing=Math.sin(Math.min(beatFrac,1)*Math.PI*2)*0.55;
+      armSwing=pumpArmSwing(Math.min(beatFrac,1))*0.55;
     }else if(S.mode==='menu'){
       crouch=0.22+Math.sin(t*1.8)*0.05;
     }else if(S.mode==='crashed'){
@@ -233,7 +285,12 @@ requestAnimationFrame(animate);
       areaMult:S.score.areaMult,gateIdx:S.gateIdx,gates:S.score.gates,
       weather:{...weatherW},
       compassId:S.compassId||null,compassDist:S.compassDist||null,
-      suitIdx:currentSuitIdx,
+      suitIdx:currentSuitIdx,headVisible:headGroup.visible,
+      previewOnWater:!!S.previewOnWater,scoreBanked:!!S.score.banked,
+      speedTier:S.score.speedTier,speedPts:S.score.speedPts,
+      buoysTotal:buoys.length,buoyUpdates:buoyUpdates,buoyLastFrame:buoyLastFrame,
+      flagYaw:windFlags.length?windFlags[0].rotation.y:null,
+      cloudX:clouds.length?clouds[0].position.x:null,
       discoveredThisRun:(S.discoveredThisRun||[]).slice()};
   },
   start:startRun,pump:doPump,crash:crash,
