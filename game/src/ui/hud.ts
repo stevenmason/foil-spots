@@ -29,9 +29,7 @@ export const el: any = {
   score:document.getElementById('scoreVal'),combo:document.getElementById('comboVal'),
   compass:document.getElementById('compassTag'),compassArrow:document.getElementById('compassArrow'),
   compassText:document.getElementById('compassText'),
-  area:document.getElementById('areaTag'),areaText:document.getElementById('areaText'),
-  gear:document.getElementById('gearTag'),gearText:document.getElementById('gearText'),
-  ghost:document.getElementById('ghostTag'),ghostText:document.getElementById('ghostText')
+  area:document.getElementById('areaTag'),areaText:document.getElementById('areaText')
 };
 const motorLabel=motorBtn.querySelector('span');
 const wingLabel=wingBtn.querySelector('span');
@@ -42,13 +40,14 @@ export function updateHUD(){
   el.speed.style.color=S.stallLevel===2?'#fca5a5':(S.stallLevel===1?'#fde68a':'#fff');
   el.time.textContent=fmtTime(S.foilTime);
   el.dist.textContent=fmtDist(S.distance);
-  el.score.textContent=Math.floor(S.score.score).toLocaleString();
+  const sc=Math.floor(S.score.score);
+  el.score.textContent=sc>=100000?Math.floor(sc/1000)+'k':sc.toLocaleString();
   const mult=comboMultiplier(S.score.combo);
   el.combo.textContent=S.score.combo>0?'combo ×'+mult.toFixed(1):'points';
   el.combo.style.color=S.score.combo>=4?'#ffd23f':'';
   el.height.textContent='▲ '+Math.max(0,S.clearance).toFixed(1)+' m';
   /* mast gauge replaces the waterline you cannot see in Board/Eyes */
-  const showGauge=S.camMode!=='chase'&&S.mode!=='menu';
+  const showGauge=S.camMode!=='chase'&&S.mode==='riding'&&!S.paused;
   el.mastGauge.classList.toggle('hidden',!showGauge);
   if(showGauge){
     const clear=Math.max(0,S.clearance);
@@ -132,31 +131,9 @@ export function updateHUD(){
   wingBtn.setAttribute('aria-pressed',S.wingUp?'true':'false');
   if(wingLabel)wingLabel.textContent=S.wingUp?Math.ceil(S.wingTimeLeft)+'s':
     (wingLv>0&&S.wingUsed?'USED':'WING');
-  const showGear=S.mode==='riding'&&(motorLv>0||wingLv>0);
-  el.gear.classList.toggle('hidden',!showGear);
-  if(showGear){
-    const rel=S.windRel;
-    const arrow=rel>0.6?'⬆':(rel>0.2?'↗':(rel<-0.6?'⬇':(rel<-0.2?'↙':'➡')));
-    let txt='💨 '+(S.wind.speed*1.944).toFixed(0)+' kn '+arrow+
-      (rel>0.35?' downwind':(rel<-0.35?' upwind':' cross'));
-    if(S.wingUp)txt+=' · 🪂 '+Math.ceil(S.wingTimeLeft)+'s';
-    else if(wingLv>0&&!S.wingUsed)txt+=' · 🪂 ready';
-    if(S.motorBoostT>0)txt+=' · 🔋 '+S.motorBoostT.toFixed(1)+'s';
-    else if(motorLv>0&&!S.motorUsed)txt+=' · 🔋 ready';
-    if(S.score.powered)txt+=' · 0 pts';
-    el.gearText.textContent=txt;
-    el.gearText.style.color=rel>0.35?'#a3e635':(rel<-0.35?'#fca5a5':'#bae6fd');
-  }
-  /* ghost race: points delta at the same run clock */
-  const showGhost=S.mode==='riding'&&!!S.ghost;
-  el.ghost.classList.toggle('hidden',!showGhost);
-  if(showGhost){
-    const d=S.ghostScoreDelta||0;
-    el.ghostText.textContent=S.ghostDone
-      ?'👻 Ghost finished '+S.ghost.score.toLocaleString()+' · you '+(d>=0?'+':'')+d.toLocaleString()
-      :'👻 '+(d>=0?'+':'')+d.toLocaleString()+' vs ghost ('+S.ghost.score.toLocaleString()+')';
-    el.ghostText.style.color=d>=0?'#a3e635':'#fca5a5';
-  }
+  /* wind/gear-ready and ghost-delta lines removed from gameplay
+     (Steven screenshot): buttons already show ready/countdown/USED,
+     ghost result lives in menu/summary. Screen is for the wave. */
   el.stamina.style.width=S.stamina+'%';
   el.stamina.className='meterFill'+(S.stamina<25?' low':'');
   el.lift.style.width=clamp(S.liftRatio/2*100,0,100)+'%';

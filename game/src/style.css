@@ -397,3 +397,85 @@
   #tutorialBanner span{flex-basis:calc(100% - 110px)}
   #tutorialSkip{bottom:calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 140px)}
 }
+
+  /* ---------- adversarial QA pass 27 Dec (landscape / 320 / Eyes) ----------
+     Menu: stats hidden collapsed the HUD flex row, parking stick/mute/
+     camera top-LEFT under the menu card (mute + Eyes unreachable at
+     every size). Keep hudRight right, and reserve the HUD band above
+     the card so those controls sit on the water, tappable. */
+  #hudRight{margin-left:auto}
+  #menuOverlay{padding-top:calc(env(safe-area-inset-top,0px) + 112px)}
+  #menuOverlay .card{max-height:calc(100dvh - env(safe-area-inset-top,0px) - 124px)}
+  /* pause/crash primary actions must not sit below the card fold
+     (landscape pause: Resume was at y417 in a 390px viewport) */
+  .overlay .card .btnRow{position:sticky;bottom:-14px;z-index:1;
+    padding:10px 0 2px;background:rgba(4,38,60,.94)}
+  @media (max-width:560px){
+    /* info stack below the camera seg (was overlapping it 79x24 at 320)
+       and wide enough that long gear/area rows stay on the plate */
+    #infoStack{top:calc(env(safe-area-inset-top,0px) + 106px);max-width:min(92vw,340px)}
+    /* stall pill above the prompt, clear of the taller stack */
+    #stall{top:auto;bottom:calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 252px)}
+    /* stats plate gets the width the sys buttons leave, not a vw cap
+       the content overflowed (score slid under the stick button) */
+    #stats{max-width:calc(100vw - 186px);gap:7px;padding:6px 10px}
+  }
+  @media (max-width:400px){
+    #comboVal{display:none} /* combo label drove the score column width */
+  }
+  @media (max-width:380px){
+    #stats{max-width:calc(100vw - 178px);gap:6px;padding:6px 9px}
+    #speed{font-size:19px}
+    #speedUnit,.stat span{display:none} /* values only; labels return >380 */
+    .stat b{font-size:12.5px}
+    #sysBtns{gap:3px}
+    #sysBtns button{width:35px;height:35px}
+  }
+  @media (max-width:340px){
+    /* bottom cluster fit at 320: joystick mode overflowed the margin,
+       buttons mode clipped PUMP/MOTOR/pitch 15px off-screen */
+    #joystick{width:94px;height:94px}
+    #meters{min-width:78px}
+    body[data-controls="buttons"] .carveBtn{width:50px;height:50px}
+    body[data-controls="buttons"] .pitchBtn{width:40px;height:40px}
+    body[data-controls="buttons"] .gearBtn{width:46px;height:44px}
+    body[data-controls="buttons"] #pumpBtn{width:76px;height:76px}
+    body[data-controls="buttons"] #meters{min-width:70px}
+    body[data-controls="buttons"] #controls{gap:5px}
+  }
+  @media (max-height:500px){
+    /* landscape: stall right-aligned under the camera seg, clear of the
+       5-row info stack (centred it covered stack text at 740 wide);
+       shorter mast track so stall + gauge + gear column stack cleanly */
+    #stall{top:calc(env(safe-area-inset-top,0px) + 108px);left:auto;right:10px;
+      transform:none;font-size:16px;padding:7px 14px}
+    #stall.show{transform:none}
+    #stall.danger{animation:stallPulseR .45s infinite alternate}
+    #mastTrack{height:64px}
+    #mastGauge{bottom:100px}
+  }
+  @keyframes stallPulseR{from{transform:scale(1)}to{transform:scale(1.07)}}
+
+  /* ---------- HUD simplify (Steven screenshot 27 Dec) ----------
+     Info stack was 5-6 rows covering the wave; ghost + wind/gear
+     rows removed in markup. Remaining swell/compass/home/area rows
+     shrink to a narrow plate that never reaches the camera seg,
+     and stats keep points clear of the sys buttons. */
+  #infoStack{max-width:min(62vw,290px);padding:2px 0;border-radius:11px}
+  .infoRow{padding:2.5px 10px;font-size:11.5px;gap:6px}
+  #foilTag{padding:2.5px 10px;font-size:11.5px}
+  #stats{flex:none}
+  #scoreStat{min-width:34px}
+  @media (max-width:560px){
+    /* stack sits under stats, left of camSeg: cap width so Chase
+       is never covered even with the longest compass label */
+    #infoStack{top:calc(env(safe-area-inset-top,0px) + 68px);
+      max-width:min(56vw,250px)}
+    .infoRow{font-size:11px;padding:2px 9px}
+    #stats{max-width:calc(100vw - 196px)}
+    #distStat{display:none} /* distance is in summary; points matter live */
+  }
+  @media (max-width:380px){
+    #infoStack{max-width:min(54vw,220px)}
+    #stats{max-width:calc(100vw - 182px)}
+  }

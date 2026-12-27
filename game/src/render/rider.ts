@@ -310,10 +310,9 @@ export function poseRider(inp:PoseInput){
  *  Hide everything between the camera and the board that would fill
  *  the frame at that distance — head, neck, torso/vest, shoulder
  *  joints and upper arms (the pink vest + purple shoulders filled
- *  the lower half of the phone screenshot). Forearms/hands, legs,
- *  feet and the board stay as the body reference at the frame edges
- *  and bottom; the hidden upper arms start behind the camera, so
- *  the forearms entering frame read as your own arms. */
+ *  the lower half of the phone screenshot). Arms/forearms/hands are
+ *  hidden entirely too (Steven: floating purple forearm in frame);
+ *  legs, feet and the board stay as the body reference. */
 export function setRiderEyesMode(eyes:boolean){
   headGroup.visible=!eyes;
   neckSeg.visible=!eyes; /* no headless neck stump in first person */
@@ -324,6 +323,10 @@ export function setRiderEyesMode(eyes:boolean){
   upperArmTrail.visible=!eyes;
   elbowLeadJ.visible=!eyes; /* elbow balls read as floating joints */
   elbowTrailJ.visible=!eyes;
+  forearmLead.visible=!eyes;
+  forearmTrail.visible=!eyes;
+  handLead.visible=!eyes;
+  handTrail.visible=!eyes;
 }
 setSuit(currentSuitIdx);
 

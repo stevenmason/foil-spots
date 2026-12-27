@@ -133,6 +133,7 @@ renderer.domElement.addEventListener('pointercancel',endCamDrag);
 export let controlMode=prefs.controlMode;
 export function setControlMode(m){
   controlMode=m; savePrefs({controlMode:m});
+  document.body.dataset.controls=m; /* CSS shrinks the cluster at 320 */
   const stick=m==='joystick';
   joyEl.classList.toggle('hidden',!stick);
   document.getElementById('carveCluster').classList.toggle('hidden',stick);

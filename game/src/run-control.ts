@@ -1,5 +1,5 @@
 import { initAudio, tone } from './audio';
-import { joyReset, setCamDrag } from './input';
+import { joyReset, resetInputs, setCamDrag } from './input';
 import { _slope } from './physics';
 import { buildFoilVisual } from './render/rider';
 import { DOCK } from './render/scenery';
@@ -228,6 +228,7 @@ export function toMenu(){
 }
 export function setPaused(p){
   if(S.mode!=='riding')return;
+  if(p)resetInputs(); /* held stick/buttons must not lurch on resume */
   S.paused=p;
   document.getElementById('pauseOverlay').classList.toggle('hidden',!p);
   const b=document.getElementById('pauseBtn');
