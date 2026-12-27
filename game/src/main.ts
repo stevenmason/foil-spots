@@ -354,7 +354,7 @@ requestAnimationFrame(animate);
       areaMult:S.score.areaMult,gateIdx:S.gateIdx,gates:S.score.gates,
       weather:{...weatherW},
       compassId:S.compassId||null,compassDist:S.compassDist||null,
-      viewHeading:S.viewHeading,compassArrowDeg:S.compassArrowDeg,homeArrowDeg:S.homeArrowDeg,
+      viewHeading:S.viewHeading,compassArrowDeg:S.compassArrowDeg,
       suitIdx:currentSuitIdx,headVisible:headGroup.visible,
       previewOnWater:!!S.previewOnWater,scoreBanked:!!S.score.banked,
       speedTier:S.score.speedTier,speedPts:S.score.speedPts,
@@ -395,6 +395,7 @@ requestAnimationFrame(animate);
   forceShark:function(){spawnShark(S.wildlife,{x:S.pos.x,z:S.pos.z,
     heading:S.heading,speed:S.speed,riding:true,
     distHome:999,lake:0,powered:false});},
+  audio:function(){return audio;}, /* QA: attach analysers to the buses */
   waveHeight:function(x,z){return waveHeight(x,z,S.simTime);},
   setEnvelope:function(x,z){return setEnvelope(x,z,S.simTime);},
   bombPulse:function(x,z){return bombPulse(x,z,S.simTime);},

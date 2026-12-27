@@ -42,7 +42,10 @@ function bindVolume(id:string,key:'musicVol'|'sfxVol'){
   if(!input)return;
   input.addEventListener('input',function(){
     initAudio();
-    savePrefs({[key]:Number(input.value)/100,muted:false});
+    /* adjusting a volume implies wanting to hear it: unmute, and
+       the music slider also switches music on */
+    savePrefs({[key]:Number(input.value)/100,muted:false,
+      ...(key==='musicVol'?{music:true}:{})});
     applyAudioSettings(); renderSettings();
   });
   input.addEventListener('change',function(){

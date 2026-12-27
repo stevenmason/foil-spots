@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MUSIC_CHORDS, chordForBar, musicLevelFor } from '../src/audio';
+import { MUSIC_CHORDS, PAUSED_MUSIC_LEVEL, chordForBar, musicGainFor,
+  musicLevelFor } from '../src/audio';
 import { tutorialStep } from '../src/tutorial';
 
 describe('generative music', () => {
@@ -15,7 +16,22 @@ describe('generative music', () => {
   it('ducks in menus/storm, lifts with pace and face', () => {
     expect(musicLevelFor('menu', 0, 0, 0)).toBeLessThan(musicLevelFor('riding', 8, 1, 0));
     expect(musicLevelFor('riding', 8, 1, 1)).toBeLessThan(musicLevelFor('riding', 8, 1, 0));
-    expect(musicLevelFor('crashed', 0, 0, 0)).toBeLessThan(0.4);
+    expect(musicLevelFor('crashed', 0, 0, 0)).toBeLessThan(0.5);
+  });
+  it('default gain staging is audible but under the waves', () => {
+    /* analyser-measured pad RMS before the music bus is ~0.098, so
+       bus gain 0.19 riding = ~0.019 RMS; the old 0.16 factor gave
+       0.077 bus / 0.006 RMS and was inaudible on a phone */
+    const riding = musicGainFor(0.65, musicLevelFor('riding', 8, 0, 0));
+    expect(riding).toBeGreaterThan(0.17);
+    expect(riding).toBeLessThan(0.3);
+    expect(musicGainFor(0.65, musicLevelFor('menu', 0, 0, 0))).toBeGreaterThan(0.15);
+    /* pause is quiet, not silent: slider feedback while adjusting */
+    expect(PAUSED_MUSIC_LEVEL).toBeGreaterThan(0.2);
+    expect(musicGainFor(0.65, PAUSED_MUSIC_LEVEL)).toBeGreaterThan(0.08);
+    /* slider extremes still mean something */
+    expect(musicGainFor(0, 1)).toBe(0);
+    expect(musicGainFor(1, 1)).toBeLessThan(0.45);
   });
 });
 

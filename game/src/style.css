@@ -209,11 +209,6 @@
   body[data-mode="menu"] #stats,body[data-mode="menu"] #foilTag,
   body[data-mode="menu"] #pauseBtn,body[data-mode="menu"] #resetBtn{display:none}
   body[data-mode="crashed"] #hud,body.paused #hud{visibility:hidden}
-  #areaTag{position:fixed;top:calc(env(safe-area-inset-top,0px) + 160px);left:10px;z-index:5;
-    padding:6px 11px;font-size:12.5px;font-weight:800;pointer-events:none}
-  #homeTag{position:fixed;top:calc(env(safe-area-inset-top,0px) + 76px);left:10px;
-    padding:6px 11px;font-size:12.5px;font-weight:800;display:flex;gap:7px;align-items:center;pointer-events:none}
-  #homeArrow{display:inline-block;color:var(--accent);font-size:15px;line-height:1}
   /* long feedback/prompt lines wrap inside the phone instead of clipping */
   #feedback{width:min(92vw,560px);text-align:center;line-height:1.15}
   #prompt{white-space:normal;text-align:center;line-height:1.25;border-radius:18px}
@@ -288,8 +283,7 @@
     padding:6px 12px;font-size:12.5px;font-weight:800;
     display:flex;gap:7px;align-items:center;pointer-events:none;white-space:nowrap;z-index:5}
   #compassArrow{display:inline-block;color:var(--accent);font-size:15px;line-height:1}
-  body[data-mode="menu"] #compassTag,body[data-mode="crashed"] #compassTag,body.paused #compassTag,
-  body[data-mode="menu"] #areaTag,body[data-mode="crashed"] #areaTag,body.paused #areaTag{display:none}
+  body[data-mode="menu"] #compassTag,body[data-mode="crashed"] #compassTag,body.paused #compassTag{display:none}
   #islandsBox{margin-top:10px;font-size:12.5px}
   #islandsBox summary{cursor:pointer;font-weight:800;color:var(--accent);padding:6px 0;min-height:32px}
   #islandMap{width:100%;height:auto;border-radius:12px;background:rgba(10,80,120,.55);
@@ -719,7 +713,7 @@ button:disabled{cursor:default;filter:none}
 .infoRow{font-size:var(--fs-sm)}
 .infoRow+.infoRow{border-top:1px solid var(--line-soft)}
 #swellTag{color:var(--sky)}
-#compassArrow,#homeArrow{color:var(--accent)}
+#compassArrow{color:var(--accent)}
 .stat span{color:var(--ink-dim);opacity:1}
 #scoreStat b{color:var(--accent)}
 .meter{border-radius:var(--r-pill);background:var(--line-soft)}
@@ -877,8 +871,8 @@ body[data-mode="menu"] #hud{display:none}
 #stall.danger{animation:stallPulseL .45s infinite alternate}
 @keyframes stallPulseL{from{transform:scale(1)}to{transform:scale(1.06)}}
 @media (max-width:560px){
-  /* clear of a 3-4 row info stack, still in the top quarter */
-  #stall{top:calc(env(safe-area-inset-top,0px) + 168px);bottom:auto;
+  /* clear of the 2-row info stack, still in the top quarter */
+  #stall{top:calc(env(safe-area-inset-top,0px) + 122px);bottom:auto;
     max-width:min(78vw,320px);font-size:15px;padding:7px 14px}
 }
 @media (max-height:500px){
@@ -916,8 +910,8 @@ body[data-mode="menu"] #hud{display:none}
     max-width:min(68vw,280px)}
   #mastGauge{width:40px;right:7px}
   #mastTrack{height:108px}
-  /* stall pill clears the taller stack, stays out of frame centre */
-  #stall{top:calc(env(safe-area-inset-top,0px) + 164px)}
+  /* stall pill clears the 2-row stack, stays out of frame centre */
+  #stall{top:calc(env(safe-area-inset-top,0px) + 120px)}
 }
 @media (max-width:380px){
   #stats{gap:10px}

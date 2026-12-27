@@ -4,13 +4,13 @@ import { calmCam } from './camera-controls';
 import { fmtDist, fmtTime } from './menu';
 import { comboMultiplier } from '../scoring';
 import { nearestUndiscovered } from '../islands';
-import { HARBOUR_WIND, dominantArea, nearestUndiscoveredArea } from '../areas';
+import { nearestUndiscoveredArea } from '../areas';
 import { progress } from '../progress';
 import { motorBtn, wingBtn } from '../input';
 import { prefs, savePrefs } from '../prefs';
 import { tutorialStep } from '../tutorial';
 import { showFeedback } from './menu';
-import { arrowRotationDeg, bearingTo } from '../navigation';
+import { arrowRotationDeg } from '../navigation';
 import { MAST_AMBER_HIGH, MAST_GAUGE_MAX, MAST_RED_HIGH } from '../config';
 
 /* ============================== HUD ============================== */
@@ -26,12 +26,9 @@ export const el: any = {
   mastMarker:document.getElementById('mastMarker'),
   mastVal:document.getElementById('mastVal'),
   speedVignette:document.getElementById('speedVignette'),
-  home:document.getElementById('homeTag'),homeArrow:document.getElementById('homeArrow'),
-  homeDist:document.getElementById('homeDist'),
   score:document.getElementById('scoreVal'),combo:document.getElementById('comboVal'),
   compass:document.getElementById('compassTag'),compassArrow:document.getElementById('compassArrow'),
-  compassText:document.getElementById('compassText'),
-  area:document.getElementById('areaTag'),areaText:document.getElementById('areaText')
+  compassText:document.getElementById('compassText')
 };
 const motorLabel=motorBtn.querySelector('span');
 const wingLabel=wingBtn.querySelector('span');
@@ -75,33 +72,9 @@ export function updateHUD(){
       (S.inBreak?'#fda4af':(bigSet?'#38bdf8':
       (S.env>0.92?'#7dd3fc':(S.env<0.68?'#fde68a':'#a5f3fc'))));
   }
-  /* home pointer once far out: open ocean has no landmarks, and the
-     soft-boundary hint alone leaves riders unsure which way home is.
-     Screen-relative arrow (navigation.ts): up = ahead on screen,
-     right = right of frame, down = behind the camera. */
-  const homeD=Math.hypot(S.pos.x,S.pos.z);
-  const showHome=S.mode==='riding'&&homeD>170;
-  el.home.classList.toggle('hidden',!showHome);
-  if(showHome){
-    S.homeArrowDeg=arrowRotationDeg(bearingTo(-S.pos.x,-S.pos.z),S.viewHeading);
-    el.homeArrow.style.transform='rotate('+S.homeArrowDeg+'deg)';
-    el.homeDist.textContent='🏠 Home · '+fmtDist(homeD);
-  }else S.homeArrowDeg=null;
-  /* current area tag: name + points multiplier (and harbour wind) */
-  const dom=S.mode==='riding'?dominantArea(S.pos.x,S.pos.z):null;
-  el.area.classList.toggle('hidden',!dom);
-  if(dom){
-    /* label the multiplier actually being paid: areaScoreMult is
-       continuous in the zone weight, so at the edge of Storm Island
-       the rider earns ~×1.4, not the ×2.2 maximum the tag used to
-       claim. S.score.areaMult is that continuous value. */
-    let txt=dom.area.icon+' '+dom.area.name+' · ×'+
-      S.score.areaMult.toFixed(2).replace(/0$/,'');
-    if(dom.area.id==='harbour')
-      txt+=' · 💨 '+(HARBOUR_WIND.speed*1.944).toFixed(0)+' kn';
-    if(dom.area.id==='lake')txt+=' · gate '+((S.gateIdx%6)+1)+'/6';
-    el.areaText.textContent=txt;
-  }
+  /* info pill is swell + compass only (Steven 28 Dec): Home and
+     current-area rows removed — the area entry banner already
+     announces Sunset Reef etc., and the screen is for the wave. */
   /* compass hint: nearest undiscovered island OR area, name hidden
      until found; distance rounded so it guides without a GPS */
   const nearIsl=S.mode==='riding'?nearestUndiscovered(progress.discovered,S.pos.x,S.pos.z):null;

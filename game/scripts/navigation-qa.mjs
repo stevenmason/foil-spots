@@ -24,15 +24,12 @@ const read = () => page.evaluate(() => {
   return {
     mode: s.mode, camMode: s.camMode, x: s.x, z: s.z, heading: s.heading,
     viewHeading: s.viewHeading, compassId: s.compassId, compassDist: s.compassDist,
-    compassArrowDeg: s.compassArrowDeg, homeArrowDeg: s.homeArrowDeg,
+    compassArrowDeg: s.compassArrowDeg,
+    infoRows: [...document.querySelectorAll('#infoStack .infoRow')].map(e=>e.id),
     compassText: document.getElementById('compassText').textContent,
     compassTransform: document.getElementById('compassArrow').style.transform,
-    homeText: document.getElementById('homeDist').textContent,
-    homeTransform: document.getElementById('homeArrow').style.transform,
-    homeHidden: document.getElementById('homeTag').classList.contains('hidden'),
   };
 });
-const wrapDeg = d => ((d + 540) % 360) - 180;
 const wrapRad = a => Math.atan2(Math.sin(a), Math.cos(a));
 let failures = 0;
 const check = (name, cond, detail) => {
@@ -51,26 +48,20 @@ async function settle(cam, x, z, heading) {
   return s;
 }
 
-/* NE of home (300,-300) riding north: home is south-west =
-   behind-left (~-135); nearest land Tui Cay (430,-380) is
+/* NE of home (300,-300) riding north: nearest land Tui Cay (430,-380) is
    north-east = ahead-right (~+58). */
 for (const cam of ['chase', 'board', 'eyes']) {
   const s = await settle(cam, 300, -300, Math.PI);
-  check(cam + ' home-behind-left', !s.homeHidden && Math.abs(wrapDeg(s.homeArrowDeg) + 135) < 40, s);
+  check(cam + ' info-pill-compact', JSON.stringify(s.infoRows)==='["foilTag","compassTag"]', s);
   check(cam + ' compass-ahead-right', s.compassId === 'tui-cay' && s.compassArrowDeg > 15 && s.compassArrowDeg < 95, s);
   await page.screenshot({ path: `game/qa/navigation-${cam}-390.png` });
 }
 
-/* NW of home (-300,-300) riding north: home south-east =
-   behind-right (~+135); Koru Isle (-520,-260) west =
+/* NW of home (-300,-300) riding north: Koru Isle (-520,-260) west =
    behind-left (~-100). */
 const west = await settle('chase', -300, -300, Math.PI);
-check('chase home-behind-right', Math.abs(wrapDeg(west.homeArrowDeg) - 135) < 40, west);
 check('chase compass-behind-left', west.compassId === 'koru-isle' && west.compassArrowDeg < -60, west);
 
-/* North of home riding south: home straight ahead (~0). */
-const south = await settle('chase', 0, -300, 0);
-check('chase home-ahead', Math.abs(wrapDeg(south.homeArrowDeg)) < 40, south);
 
 console.log('errors', errors);
 if (errors.length) failures++;

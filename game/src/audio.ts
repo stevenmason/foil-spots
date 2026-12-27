@@ -25,13 +25,24 @@ export const MUSIC_BAR_SECONDS=3.4;
 export function chordForBar(bar:number):number[]{
   return MUSIC_CHORDS[((bar%MUSIC_CHORDS.length)+MUSIC_CHORDS.length)%MUSIC_CHORDS.length];
 }
-/** Music sits under the water: quieter in menus, lifts a little with
- *  pace/face, ducks in a storm so weather stays dramatic. Pure. */
+/** Music sits under the water: present in menus, lifts a little with
+ *  pace/face, ducks in a storm so weather stays dramatic. Pure.
+ *  Levels are relative to MUSIC_BUS_GAIN below — measured with an
+ *  analyser (game/scripts/music-qa.mjs): the old staging put pads at
+ *  ~0.006 RMS (-44 dBFS), inaudible under the waves on a phone.
+ *  Defaults now land ~0.018 RMS riding, ~0.025 on the face. */
 export function musicLevelFor(mode:string,speed:number,onWave:number,storm:number):number{
-  if(mode==='menu')return 0.55;
-  if(mode!=='riding')return 0.3;
+  if(mode==='menu')return 0.7;
+  if(mode!=='riding')return 0.45; /* crashed summary */
   const pace=Math.min(1,Math.max(0,(speed-3)/8));
   return Math.min(1,0.62+pace*0.22+onWave*0.16-storm*0.28);
+}
+/* Pause keeps quiet music (wind is ducked there): the pause music
+   slider must be audible while it is being adjusted. */
+export const PAUSED_MUSIC_LEVEL=0.4;
+export const MUSIC_BUS_GAIN=0.4;
+export function musicGainFor(vol:number,level:number):number{
+  return clampVolume(vol,0.65)*MUSIC_BUS_GAIN*level;
 }
 
 export function applyAudioSettings(){
@@ -40,7 +51,7 @@ export function applyAudioSettings(){
   const t=audio.ctx.currentTime;
   if(audio.masterGain)audio.masterGain.gain.setTargetAtTime(prefs.muted?0:1,t,0.05);
   if(audio.musicGain)audio.musicGain.gain.setTargetAtTime(
-    prefs.music?clampVolume(prefs.musicVol,0.65)*0.16*audio.musicLevel:0,t,0.15);
+    prefs.music?musicGainFor(prefs.musicVol,audio.musicLevel):0,t,0.15);
   if(audio.sfxGain)audio.sfxGain.gain.setTargetAtTime(clampVolume(prefs.sfxVol,0.9),t,0.05);
 }
 
@@ -85,21 +96,23 @@ export function initAudio(){
 
 function padChord(freqs:number[],at:number,dur:number){
   const ctx=audio.ctx;
+  /* brighter than a studio pad: phone speakers reproduce little of
+     the 87-330 Hz fundamentals, the harmonics carry the chords */
   const filter=ctx.createBiquadFilter(); filter.type='lowpass';
-  filter.frequency.setValueAtTime(720,at);
-  filter.frequency.linearRampToValueAtTime(1150,at+dur*0.55);
-  filter.frequency.linearRampToValueAtTime(650,at+dur);
+  filter.frequency.setValueAtTime(950,at);
+  filter.frequency.linearRampToValueAtTime(1700,at+dur*0.55);
+  filter.frequency.linearRampToValueAtTime(850,at+dur);
   const bus=ctx.createGain();
   bus.gain.setValueAtTime(0,at);
-  bus.gain.linearRampToValueAtTime(0.5,at+dur*0.32);
-  bus.gain.setValueAtTime(0.5,at+dur*0.68);
+  bus.gain.linearRampToValueAtTime(0.58,at+dur*0.32);
+  bus.gain.setValueAtTime(0.58,at+dur*0.68);
   bus.gain.linearRampToValueAtTime(0,at+dur+0.4);
   filter.connect(bus); bus.connect(audio.musicGain);
   freqs.forEach(function(freq,i){
     for(const detune of [-4,4]){
       const o=ctx.createOscillator(); o.type=i===0?'sine':'triangle';
       o.frequency.value=freq; o.detune.value=detune;
-      const g=ctx.createGain(); g.gain.value=i===0?0.16:0.075;
+      const g=ctx.createGain(); g.gain.value=i===0?0.14:0.085;
       o.connect(g); g.connect(filter); o.start(at); o.stop(at+dur+0.5);
     }
   });
@@ -113,11 +126,11 @@ function pluck(freq:number,at:number,gain:number){
   o.connect(g); g.connect(audio.musicGain); o.start(at); o.stop(at+1.25);
 }
 /** Schedule generative music ahead of the audio clock. Called each
- *  frame from main; cheap when nothing is due. Paused = ducked by
- *  level 0 from the caller, bars keep their place. */
+ *  frame from main; cheap when nothing is due. Paused = quiet level
+ *  (not silent), bars keep their place. */
 export function updateMusic(mode:string,speed:number,onWave:number,storm:number,paused:boolean){
   if(!audio.ctx||!audio.musicGain)return;
-  audio.musicLevel=paused?0:musicLevelFor(mode,speed,onWave,storm);
+  audio.musicLevel=paused?PAUSED_MUSIC_LEVEL:musicLevelFor(mode,speed,onWave,storm);
   applyAudioSettings();
   if(!prefs.music||prefs.muted)return;
   const ctx=audio.ctx;
@@ -131,7 +144,7 @@ export function updateMusic(mode:string,speed:number,onWave:number,storm:number,
     const picks=[1,-1,3,-1,2,-1,3,1];
     picks.forEach(function(pick,i){
       if(pick>=0&&((bar*3+i)%5!==4))
-        pluck(chord[pick],at+i*MUSIC_BAR_SECONDS/8,0.045);
+        pluck(chord[pick],at+i*MUSIC_BAR_SECONDS/8,0.10);
     });
     audio.musicBar++;
     audio.musicNextAt+=MUSIC_BAR_SECONDS;
