@@ -250,3 +250,27 @@
     .buyBtn{flex-basis:100%}
     #statsGrid{grid-template-columns:1fr}
   }
+
+  /* ---------- islands / discovery ---------- */
+  #compassTag{position:fixed;top:calc(env(safe-area-inset-top,0px) + 118px);left:10px;
+    padding:6px 12px;font-size:12.5px;font-weight:800;
+    display:flex;gap:7px;align-items:center;pointer-events:none;white-space:nowrap;z-index:5}
+  #compassArrow{display:inline-block;color:#ffd23f;font-size:15px;line-height:1}
+  body[data-mode="menu"] #compassTag,body[data-mode="crashed"] #compassTag,body.paused #compassTag{display:none}
+  #islandsBox{margin-top:10px;font-size:12.5px}
+  #islandsBox summary{cursor:pointer;font-weight:800;color:#ffd23f;padding:6px 0;min-height:32px}
+  #islandMap{width:100%;height:auto;border-radius:12px;background:rgba(10,80,120,.55);
+    border:1px solid rgba(255,255,255,.2);margin-top:4px}
+  .islandRow{display:flex;align-items:center;gap:10px;padding:7px 0;
+    border-bottom:1px solid rgba(255,255,255,.1)}
+  .islandRow .iInfo{flex:1;line-height:1.3}
+  .islandRow .iInfo b{font-size:13.5px}
+  .islandRow .iInfo span{display:block;font-size:11px;opacity:.85}
+  .islandRow .iUnknown{opacity:.65}
+  .dockBtn{padding:8px 11px;font-size:12px;font-weight:900;border:none;border-radius:10px;
+    background:linear-gradient(135deg,#22c55e,#0ea5c6);white-space:nowrap}
+  .dockBtn.sel{background:linear-gradient(135deg,#f59e0b,#f97316)}
+  @media (max-width:560px){#stats{gap:8px;padding:7px 9px}#speed{font-size:24px}
+    .stat b{font-size:14px}}
+
+  .stat span{white-space:nowrap}

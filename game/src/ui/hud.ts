@@ -3,6 +3,8 @@ import { S, clamp, foil } from '../state';
 import { calmCam } from './camera-controls';
 import { fmtDist, fmtTime } from './menu';
 import { comboMultiplier } from '../scoring';
+import { nearestUndiscovered } from '../islands';
+import { progress } from '../progress';
 
 /* ============================== HUD ============================== */
 export const el: any = {
@@ -19,7 +21,9 @@ export const el: any = {
   speedVignette:document.getElementById('speedVignette'),
   home:document.getElementById('homeTag'),homeArrow:document.getElementById('homeArrow'),
   homeDist:document.getElementById('homeDist'),
-  score:document.getElementById('scoreVal'),combo:document.getElementById('comboVal')
+  score:document.getElementById('scoreVal'),combo:document.getElementById('comboVal'),
+  compass:document.getElementById('compassTag'),compassArrow:document.getElementById('compassArrow'),
+  compassText:document.getElementById('compassText')
 };
 export let lastSwellText='';
 export function updateHUD(){
@@ -69,6 +73,19 @@ export function updateHUD(){
     el.homeArrow.style.transform='rotate('+(rel*180/Math.PI)+'deg)';
     el.homeDist.textContent='Island '+fmtDist(homeD);
   }
+  /* compass hint: nearest undiscovered island, name hidden until found;
+     distance rounded so it guides without turning into a GPS */
+  const near=S.mode==='riding'?nearestUndiscovered(progress.discovered,S.pos.x,S.pos.z):null;
+  el.compass.classList.toggle('hidden',!near);
+  if(near){
+    let rel=near.bearing-S.heading;
+    while(rel>Math.PI)rel-=Math.PI*2; while(rel<-Math.PI)rel+=Math.PI*2;
+    el.compassArrow.style.transform='rotate('+(rel*180/Math.PI)+'deg)';
+    const dTxt=near.dist>900?(near.dist/1000).toFixed(1)+' km':
+      Math.round(near.dist/50)*50+' m';
+    el.compassText.textContent='🧭 '+(near.island.storm?'⛈ Storm Island':'??? land')+' · '+dTxt;
+    S.compassDist=near.dist;S.compassId=near.island.id;
+  }else{S.compassDist=null;S.compassId=null;}
   el.stamina.style.width=S.stamina+'%';
   el.stamina.className='meterFill'+(S.stamina<25?' low':'');
   el.lift.style.width=clamp(S.liftRatio/2*100,0,100)+'%';

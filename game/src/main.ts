@@ -5,7 +5,7 @@ import { speedK, updateCamera } from './render/camera';
 import { FAR_SNAP, OCEAN_SNAP, farOcean, farOceanMat, ocean, oceanUniforms } from './render/ocean';
 import { blobShadow, boardGroup, buildFoilVisual, poseRider, riderGroup } from './render/rider';
 import { camera, curPR, renderer, scene, setCurPR, sky, sun } from './render/scene';
-import { buoys, clouds, flagGroup } from './render/scenery';
+import { buoys, clouds, flagGroup, updateIslandVisibility } from './render/scenery';
 import { streaks, updateSpray, updateStreaks } from './render/spray';
 import { placePreview, startRun } from './run-control';
 import { REDUCED, S, clamp, foil } from './state';
@@ -183,6 +183,7 @@ function animate(now){
       renderer.domElement.style.filter=
         'saturate('+S.desat.toFixed(2)+') contrast('+(0.94+0.06*S.desat).toFixed(2)+')';
     }
+    updateIslandVisibility(S.pos.x,S.pos.z,progress.discovered);
     updateCamera(S.paused?0:dt);
     updateHUD();
     renderer.render(scene,camera);
@@ -214,10 +215,16 @@ requestAnimationFrame(animate);
       camMode:S.camMode,comfort:S.comfort,lookYaw:S.lookYaw,lookPitch:S.lookPitch,
       speedK:speedK(),desat:S.desat,streaksVisible:streaks.visible,
       pixelRatio:curPR,waterDetail:oceanUniforms.uDetail.value,frameMs:quality.ema,
-      camX:camera.position.x,camY:camera.position.y,camZ:camera.position.z};
+      camX:camera.position.x,camY:camera.position.y,camZ:camera.position.z,
+      discovered:progress.discovered.slice(),checkpoint:progress.checkpoint,
+      compassId:S.compassId||null,compassDist:S.compassDist||null,
+      discoveredThisRun:(S.discoveredThisRun||[]).slice()};
   },
   start:startRun,pump:doPump,crash:crash,
   progress:function(){return JSON.parse(JSON.stringify(progress));},setControlMode:setControlMode,
+  teleport:function(x,z,heading){S.pos.set(x,waveHeight(x,z,S.simTime)+0.78,z);
+    if(heading!=null){S.heading=heading;S.camHeading=heading;}
+    S.vel.set(Math.sin(S.heading)*7.4,0,Math.cos(S.heading)*7.4);},
   setCamMode:setCamMode,cycleCam:cycleCam,setComfort:setComfort,
   waveHeight:function(x,z){return waveHeight(x,z,S.simTime);},
   setEnvelope:function(x,z){return setEnvelope(x,z,S.simTime);},

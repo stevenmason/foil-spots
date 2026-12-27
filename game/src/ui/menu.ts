@@ -4,7 +4,8 @@ import { buildFoilVisual } from '../render/rider';
 import { placePreview, setPaused, startRun, toMenu } from '../run-control';
 import { S, foil } from '../state';
 import { prefs, savePrefs } from '../prefs';
-import { MAX_LEVEL, UPGRADE_INFO, buyUpgrade, foilWithUpgrades, progress, upgradeCost, type UpgradeId } from '../progress';
+import { MAX_LEVEL, UPGRADE_INFO, buyUpgrade, foilWithUpgrades, progress, setCheckpoint, upgradeCost, type UpgradeId } from '../progress';
+import { ISLANDS, maxUpgradeTier } from '../islands';
 import { comboMultiplier } from '../scoring';
 
 /* ============================== UI ============================== */
@@ -65,8 +66,13 @@ export function renderProgress(){
         '<span class="shopTrade">'+info.tradeoff+'</span>';
       const btn=document.createElement('button');
       btn.className='buyBtn';
+      const tierCap=maxUpgradeTier(progress.discovered.length);
       if(cost===null){btn.textContent='Maxed';btn.disabled=true;}
-      else{
+      else if(lv>=tierCap){
+        btn.textContent='🔒 Tier '+(lv+1)+' — discover an island';
+        btn.disabled=true;
+        btn.setAttribute('aria-label','Tier '+(lv+1)+' locked: discover an island to unlock');
+      }else{
         btn.textContent='Upgrade · '+cost+' pts';
         btn.disabled=progress.points<cost;
         btn.setAttribute('aria-label','Upgrade '+info.name+' to level '+(lv+1)+' for '+cost+' points');
@@ -79,6 +85,7 @@ export function renderProgress(){
       card.appendChild(btn);row.appendChild(card);
     });
   }
+  renderIslands();
   const grid=document.getElementById('statsGrid');
   if(grid){
     const st=progress.stats;
@@ -91,7 +98,8 @@ export function renderProgress(){
       ['Stall saves',String(st.stallSaves)],
       ['Top speed',(st.topSpeed*1.944).toFixed(1)+' kn'],
       ['Points earned',Math.floor(st.pointsEarned).toLocaleString()],
-      ['Points balance',progress.points.toLocaleString()]];
+      ['Points balance',progress.points.toLocaleString()],
+      ['Islands discovered',progress.discovered.length+'/'+ISLANDS.length]];
     grid.innerHTML=rows.map(function(r){
       return '<div class="statRow"><span>'+r[0]+'</span><b>'+r[1]+'</b></div>';}).join('');
   }
@@ -123,19 +131,82 @@ export function renderRunSummary(){
       ['↩️ big turns',rs.bigTurns],['🕊️ air',rs.jumps],['🎯 perfect pumps',rs.perfectPumps],
       ['🛟 stall saves',rs.stallSaves]];
     const shown=items.filter(function(x){return x[1]>0;});
-    counts.innerHTML=shown.length?shown.map(function(x){
-      return '<span>'+x[0]+' <b>'+x[1]+'</b></span>';}).join(''):'';
+    const found=(S.discoveredThisRun||[]) as string[];
+    counts.innerHTML=shown.map(function(x){
+      return '<span>'+x[0]+' <b>'+x[1]+'</b></span>';}).join('')+
+      found.map(function(n){return '<span>🏝 '+n+' discovered</span>';}).join('');
   }
   renderProgress();
 }
 export function selectStart(type){
+  if(type==='checkpoint'&&!progress.checkpoint)type='dock';
   S.startType=type; savePrefs({startType:type});
   for(const t of ['dock','surf']){
     const el=document.getElementById(t+'Start');
     el.classList.toggle('sel',type===t);
     el.setAttribute('aria-pressed',type===t?'true':'false');
   }
+  renderIslands();
   if(S.mode==='menu')placePreview();
+}
+/** Discovered-island list + map. Undiscovered land shows as ??? with its
+ *  ring and rough distance from home — a reason to explore, not a GPS. */
+export function renderIslands(){
+  const count=document.getElementById('islandCount');
+  if(count)count.textContent=progress.discovered.length+'/'+ISLANDS.length+' discovered';
+  const list=document.getElementById('islandList');
+  if(list){
+    list.innerHTML='';
+    for(const isl of ISLANDS){
+      const known=progress.discovered.includes(isl.id);
+      const row=document.createElement('div');row.className='islandRow';
+      const homeD=Math.round(Math.hypot(isl.x,isl.z)/50)*50;
+      row.innerHTML='<div class="iInfo'+(known?'':' iUnknown')+'"><b>'+
+        (known?(isl.storm?'⛈ ':'🏝 ')+isl.name:'??? undiscovered land')+'</b><span>'+
+        (known?isl.blurb:'Ring '+isl.ring+' · about '+(homeD>=1000?(homeD/1000).toFixed(1)+' km':homeD+' m')+' from home · +'+isl.reward+' pts')+
+        '</span></div>';
+      if(known){
+        const btn=document.createElement('button');
+        const active=S.startType==='checkpoint'&&progress.checkpoint===isl.id;
+        btn.className='dockBtn'+(active?' sel':'');
+        btn.textContent=active?'⚓ Start: this dock':'Start at dock';
+        btn.setAttribute('aria-pressed',active?'true':'false');
+        btn.addEventListener('click',function(){
+          initAudio();setCheckpoint(isl.id);selectStart('checkpoint');
+          showFeedback('Checkpoint: '+isl.name+' dock','#a3e635');
+        });
+        row.appendChild(btn);
+      }
+      list.appendChild(row);
+    }
+  }
+  const cv=document.getElementById('islandMap') as HTMLCanvasElement|null;
+  if(cv){
+    const g=cv.getContext('2d');
+    if(g){
+      g.clearRect(0,0,cv.width,cv.height);
+      const scale=340/2/2050,cx=cv.width/2,cy=cv.height/2;
+      /* exploration rings */
+      g.strokeStyle='rgba(255,255,255,.22)';g.setLineDash([5,6]);g.lineWidth=1.5;
+      for(const r of [600,1250,1950]){
+        g.beginPath();g.arc(cx,cy,r*scale,0,Math.PI*2);g.stroke();
+      }
+      g.setLineDash([]);
+      const dot=function(x:number,z:number,r:number,fill:string,label:string){
+        g.beginPath();g.arc(cx+x*scale,cy+z*scale,r,0,Math.PI*2);
+        g.fillStyle=fill;g.fill();
+        g.font='700 17px system-ui,sans-serif';g.textAlign='center';
+        g.fillStyle='#fff';g.fillText(label,cx+x*scale,cy+z*scale-r-6);
+      };
+      dot(0,0,9,'#22c55e','Home');
+      for(const isl of ISLANDS){
+        const known=progress.discovered.includes(isl.id);
+        if(known)dot(isl.x,isl.z,isl.storm?13:8,isl.storm?'#ef4444':'#ffd23f',isl.name);
+        else if(isl.storm)dot(isl.x,isl.z,11,'rgba(239,68,68,.75)','⛈ ?');
+        /* undiscovered land is not plotted: rings only, go find it */
+      }
+    }
+  }
 }
 document.getElementById('dockStart').addEventListener('click',function(){initAudio();selectStart('dock');});
 document.getElementById('surfStart').addEventListener('click',function(){initAudio();selectStart('surf');});

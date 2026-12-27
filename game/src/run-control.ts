@@ -8,10 +8,19 @@ import { snapshotCamBlend } from './ui/camera-controls';
 import { renderProgress, showFeedback } from './ui/menu';
 import { bankRun, createRunScore } from './scoring';
 import { setEnvelope, waveHeight, waveSlope } from './waves';
+import { dockPoint, islandById } from './islands';
+import { progress } from './progress';
 
 /* ============================== RUN CONTROL ============================== */
+export function checkpointIsland(){
+  return S.startType==='checkpoint'?islandById(progress.checkpoint):null;
+}
 export function placePreview(){
-  if(S.startType==='dock'){
+  const cp=checkpointIsland();
+  if(cp){
+    const dp=dockPoint(cp);
+    S.pos.set(dp.x,1.27,dp.z);S.heading=dp.heading;S.pitch=0;S.roll=0;
+  }else if(S.startType==='dock'){
     S.pos.set(DOCK.x,DOCK.deckY+0.12,DOCK.z1+1.6);
     S.heading=0; S.pitch=0; S.roll=0;
   }else{
@@ -43,8 +52,17 @@ export function startRun(){
   S.linkArmed=false;S.linkCooldown=0;S.linkCount=0;S.setState='';S.setMsgCooldown=0;
   S.carvePeakSpeed=0;S.onWave=0;S.faceSlope=0;S.shoalAmp=1;S.peakZone=0;
   S.inBreak=false;S.breakMsgCooldown=0;S.bigWaveCooldown=0;S.wasOnWave=false;
-  S.bomb=0;S.bombMsgCooldown=0;S.wasBomb=false;
-  if(S.startType==='dock'){
+  S.bomb=0;S.bombMsgCooldown=0;S.wasBomb=false;S.discoveredThisRun=[];S.shallowCooldown=0;
+  const cp=checkpointIsland();
+  if(cp){
+    const dp=dockPoint(cp);
+    S.pos.set(dp.x+Math.sin(dp.heading)*4,0,dp.z+Math.cos(dp.heading)*4);
+    S.pos.y=waveHeight(S.pos.x,S.pos.z,S.simTime)+0.78;
+    S.heading=dp.heading;
+    S.vel.set(Math.sin(dp.heading)*7.4,0,Math.cos(dp.heading)*7.4);
+    S.pitch=f.trimPitch+0.5;
+    showFeedback('Launching from '+cp.name+' dock','#fde68a');
+  }else if(S.startType==='dock'){
     S.pos.set(DOCK.x,0,DOCK.z1+6.2);
     S.pos.y=waveHeight(S.pos.x,S.pos.z,S.simTime)+0.78;
     S.heading=0.55;

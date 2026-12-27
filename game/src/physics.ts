@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { initAudio, noiseBurst, tone } from './audio';
 import { G, MASS, RHO, WEIGHT } from './config';
 import { pitchInput, rollInput } from './input';
-import { DOCK, ISLAND, islandHeight } from './render/scenery';
+import { DOCK, terrainHeight } from './render/scenery';
+import { ISLANDS, isDiscoveredAt, maxUpgradeTier } from './islands';
+import { discoverIsland, progress } from './progress';
 import { emitSpray } from './render/spray';
 import { REDUCED, S, clamp, foil, lerpAngle } from './state';
 import { fmtDist, fmtTime, renderRunSummary, showFeedback, syncBestLine } from './ui/menu';
@@ -365,6 +367,18 @@ export function stepRiding(dt){
   }
   S.savedTimer=Math.max(0,S.savedTimer-dt);
   S.pumpFlash=Math.max(0,S.pumpFlash-dt);
+  /* ---- island discovery: approach reveals name, pays reward, unlocks
+     the next upgrade tier and sets the dock checkpoint ---- */
+  for(const isl of ISLANDS){
+    if(!progress.discovered.includes(isl.id)&&isDiscoveredAt(isl,S.pos.x,S.pos.z)){
+      const reward=discoverIsland(isl.id);
+      S.stamina=100;
+      showFeedback((isl.storm?'⛈ ':'🏝 ')+isl.name+' discovered! +'+reward+
+        ' pts · tier '+maxUpgradeTier(progress.discovered.length)+' unlocked','#ffd23f');
+      tone(659,0.2,0.09,'sine');tone(880,0.22,0.09,'sine',0.12);tone(1319,0.3,0.08,'sine',0.24);
+      S.discoveredThisRun=(S.discoveredThisRun||[]).concat(isl.name);
+    }
+  }
   /* ---- crash checks ---- */
   const noseY=S.pos.y+Math.sin(pitchR)*0.95;
   const noseX=S.pos.x+_fwd.x*0.95,noseZ=S.pos.z+_fwd.z*0.95;
@@ -376,19 +390,24 @@ export function stepRiding(dt){
     return crash('Slammed down','You breached, fell out of the sky and landed flat. Keep the foil deeper in the water.');
   if(S.runTime>2&&S.touchTime>((t-S.lastPumpAt)<1.1?0.95:0.55)&&speedH<f.stallSpeed*0.92)
     return crash('Stalled off foil','Speed dropped below the '+f.name+' foil\'s stall speed ('+(f.stallSpeed*1.944).toFixed(1)+' kn) and the lift gave up. Pump earlier, or catch a steeper face.');
-  const islH=islandHeight(S.pos.x,S.pos.z);
-  if(islH>S.pos.y-0.15&&Math.hypot(S.pos.x,S.pos.z)<ISLAND.r*1.22)
-    return crash('Beached on the island','You foiled straight into the island. Carve earlier — or aim for the gap beside it.');
+  const islH=terrainHeight(S.pos.x,S.pos.z);
+  if(islH>S.pos.y-0.15){
+    const near=ISLANDS.find(function(i){return Math.hypot(S.pos.x-i.x,S.pos.z-i.z)<i.r*1.3;});
+    return crash(near?'Beached on '+near.name:'Beached on the island',
+      'You foiled straight into '+(near?near.name:'the island')+
+      '. Carve earlier — the dock is on the home-facing shore.');
+  }
+  /* shallows warning before the beach does it for you */
+  S.shallowCooldown=Math.max(0,(S.shallowCooldown||0)-dt);
+  if(islH>-0.6&&S.shallowCooldown<=0&&S.runTime>2){
+    showFeedback('Shallows — land close ahead','#fde68a');S.shallowCooldown=8;
+  }
   if(Math.abs(S.pos.x-DOCK.x)<2.4&&S.pos.z>DOCK.z0-1&&S.pos.z<DOCK.z1+4.2&&S.pos.y<DOCK.deckY+0.25)
     return crash('Into the dock','The dock wins that one. Give it a wider berth on the way back in.');
   if(S.pos.y<-1.6)
     return crash('Swallowed by a wave','A crest closed over the board. More speed before the section, or turn off earlier.');
-  /* soft boundary hint */
-  S.hintTimer-=dt;
-  if(Math.hypot(S.pos.x,S.pos.z)>430&&S.hintTimer<=0){
-    showFeedback('Open ocean — turn back toward the island','#bae6fd');
-    S.hintTimer=14;
-  }
+  /* no soft boundary any more: islands ring the ocean out to ~1.9 km,
+     and the compass hint points at the nearest undiscovered one */
 }
 
 export function crash(title,reason){

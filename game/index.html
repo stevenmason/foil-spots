@@ -23,6 +23,7 @@
     <div class="stat" id="scoreStat"><b id="scoreVal">0</b><span id="comboVal">points</span></div>
   </div>
   <div id="homeTag" class="plate hidden"><span id="homeArrow">⬆</span><span id="homeDist">Island</span></div>
+  <div id="compassTag" class="plate hidden"><span id="compassArrow">⬆</span><span id="compassText">🧭 ???</span></div>
   <div id="hudRight">
     <div id="foilTag" class="plate"><span id="foilName">Mid</span><span id="swellTag">Swell</span><span id="heightTag">▲ 0.0 m</span></div>
     <div id="sysBtns">
@@ -88,8 +89,12 @@
     <div class="groupLabel" id="shopLabel">Upgrades · <span id="pointsBal">0 pts</span></div>
     <div id="shopRow"></div>
     <p class="shopNote">Earn points for time, distance, wave links, pocket carves, big turns, air, perfect pumps and stall saves. Style chains build a combo multiplier.</p>
+    <details id="islandsBox"><summary>Islands &amp; map · <span id="islandCount">0/6 discovered</span></summary>
+    <canvas id="islandMap" width="520" height="340" aria-label="Map of discovered islands"></canvas>
+    <div id="islandList"></div>
+    <p class="shopNote">Follow the compass to undiscovered land. Each discovery pays points, unlocks the next upgrade tier and sets that island's dock as a start checkpoint. The dark peak on the horizon is Storm Island.</p></details>
     <details id="statsBox"><summary>Your stats</summary><div id="statsGrid"></div></details>
-    <details id="howto"><summary>How to play</summary><div class="howtoBody"><b>Left thumb on the stick:</b> push sideways to carve (further = harder), up to climb, down to drop. <b>Drag the scene</b> with another finger to swivel / look around — let go and it eases back. <b>Camera top-right (or C):</b> Chase reads the wave best; Board sits low so board, mast and waterline stay in frame; Eyes is first-person — board tip below you, mast-height gauge at the right (green = sweet spot). Pause for Calm comfort if Eyes swims. Tap <b>PUMP</b> / Space in rhythm — the yellow ring shows the beat. 🕹️ top-right swaps the stick for ◀ ▶ ▲ ▼ buttons; A·D / W·S work too. Bright emerald faces carry you; the tag up top calls <b>On the face</b>, <b>Set</b>, <b>Big set</b> or <b>Lull</b>. Biggest, steepest waves are at the tall orange buoys in a set; the smaller orange buoys mark the reef shoulders, and a Big set lifts the whole ocean for ~20 s. Lift meter below the white tick = sinking.</div></details>
+    <details id="howto"><summary>How to play</summary><div class="howtoBody"><b>Left thumb on the stick:</b> push sideways to carve (further = harder), up to climb, down to drop. <b>Drag the scene</b> with another finger to swivel / look around — let go and it eases back. <b>Camera top-right (or C):</b> Chase reads the wave best; Board sits low so board, mast and waterline stay in frame; Eyes is first-person — board tip below you, mast-height gauge at the right (green = sweet spot). Pause for Calm comfort if Eyes swims. Tap <b>PUMP</b> / Space in rhythm — the yellow ring shows the beat. 🕹️ top-right swaps the stick for ◀ ▶ ▲ ▼ buttons; A·D / W·S work too. 🧭 compass (top) points to the nearest undiscovered island — foil far out to find land, unlock upgrade tiers and dock checkpoints. Bright emerald faces carry you; the tag up top calls <b>On the face</b>, <b>Set</b>, <b>Big set</b> or <b>Lull</b>. Biggest, steepest waves are at the tall orange buoys in a set; the smaller orange buoys mark the reef shoulders, and a Big set lifts the whole ocean for ~20 s. Lift meter below the white tick = sinking.</div></details>
     <a id="backLink" href="../">← Foil Spots</a>
   </div>
 </div>

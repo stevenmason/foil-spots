@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { scene } from './scene';
 import { BREAK } from '../waves';
+import { ISLANDS, dockPoint, islandTerrain, type IslandDef } from '../islands';
 
 /* ============================== SCENERY ============================== */
 export function mat(color:number,rough?:number,flat?:boolean){
@@ -14,10 +15,10 @@ export function islandHeight(x,z){
   return -2.2+ (ISLAND.peak+2.2)*Math.pow(t,1.55)
        + Math.sin(Math.atan2(z,x)*5+1.3)*1.1*t;
 }
-export function buildIsland(cx,cz,r,peak,seed){
+export function buildIsland(cx,cz,r,peak,seed,storm?:boolean){
   const seg=44,rings=16,pos=[],col=[],idx=[];
-  const sand=new THREE.Color(0xf6d38a),grass=new THREE.Color(0x2fbf5a),
-      grass2=new THREE.Color(0x1e9e4a),rock=new THREE.Color(0x8a7f72),
+  const sand=new THREE.Color(storm?0x6b6259:0xf6d38a),grass=new THREE.Color(storm?0x3d4a42:0x2fbf5a),
+      grass2=new THREE.Color(storm?0x232b33:0x1e9e4a),rock=new THREE.Color(storm?0x2e343c:0x8a7f72),
       cTmp=new THREE.Color();
   for(let j=0;j<=rings;j++){
     const rr=r*1.28*j/rings;
@@ -44,21 +45,24 @@ export function buildIsland(cx,cz,r,peak,seed){
   g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
   g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
   g.setIndex(idx); g.computeVertexNormals();
-  const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.95,flatShading:true}));
+  const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.95,flatShading:true,fog:!storm}));
   m.receiveShadow=true;m.castShadow=true;
   return m;
 }
 scene.add(buildIsland(ISLAND.x,ISLAND.z,ISLAND.r,ISLAND.peak,1.3));
-scene.add(buildIsland(-260,-300,95,26,4.1));
-scene.add(buildIsland(310,-210,80,20,2.7));
-scene.add(buildIsland(-340,230,110,30,5.9));
-scene.add(buildIsland(380,300,90,18,0.4));
+/** Highest terrain at a point across home + every discoverable island —
+ *  the beaching/collision surface. */
+export function terrainHeight(x,z){
+  let h=islandHeight(x,z);
+  for(const isl of ISLANDS)h=Math.max(h,islandTerrain(isl,x,z));
+  return h;
+}
 
 /* palms */
 export const trunkMat=mat(0x9a6a44,0.9), frondMat=mat(0x16a34a,0.8,true), frondMat2=mat(0x22c55e,0.8,true);
-export function palm(x,z,s,lean,rot){
+export function palm(x,z,s,lean,rot,groundY?:number){
   const g=new THREE.Group();
-  const y0=islandHeight(x,z);
+  const y0=groundY==null?islandHeight(x,z):groundY;
   const trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.13*s,0.22*s,3.4*s,6),trunkMat);
   trunk.position.y=1.7*s; trunk.castShadow=true; g.add(trunk);
   const top=new THREE.Group(); top.position.y=3.4*s; g.add(top);
@@ -73,11 +77,11 @@ export function palm(x,z,s,lean,rot){
   const nut=new THREE.Mesh(new THREE.SphereGeometry(0.24*s,8,6),mat(0x6b4a2a,0.9));
   nut.position.y=-0.12*s; top.add(nut);
   g.position.set(x,y0-0.15,z); g.rotation.z=lean; g.rotation.y=rot;
-  scene.add(g); return g;
+  return g;
 }
 export const palmSpots=[[14,-8,1.15],[-16,-4,1.0],[8,16,1.25],[-10,14,0.9],[20,6,0.95],[-22,8,1.1],
  [4,-20,1.05],[-6,-16,0.85],[24,-14,0.8],[-26,-12,0.9],[16,20,0.85],[-18,20,0.8],[0,24,1.0],[26,14,0.75]];
-palmSpots.forEach(function(p,i){palm(p[0],p[1],p[2],(i%3-1)*0.09,i*1.7);});
+palmSpots.forEach(function(p,i){scene.add(palm(p[0],p[1],p[2],(i%3-1)*0.09,i*1.7));});
 
 /* huts */
 export function hut(x,z,rot,wallColor,roofColor){
@@ -189,3 +193,92 @@ export const clouds=[];
     scene.add(g); clouds.push(g);
   }
 })();
+
+/* ================= discoverable islands =================
+   Each island is a group (mesh + palms + dock + name label) shown only
+   when the rider is near enough for it to emerge from the fog, or once
+   discovered and in range — hidden land stays hidden. Storm Island is
+   the exception: fog-free dark peak + cloud cap, always visible as the
+   distant landmark you earn your way to. */
+function nameLabel(isl:IslandDef){
+  const c=document.createElement('canvas');c.width=512;c.height=96;
+  const g=c.getContext('2d') as CanvasRenderingContext2D;
+  g.font='900 52px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';
+  g.shadowColor='rgba(0,30,50,.85)';g.shadowBlur=12;
+  g.fillStyle=isl.storm?'#fda4af':'#ffffff';
+  g.fillText((isl.storm?'⛈ ':'🏝 ')+isl.name,256,50);
+  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));
+  const w=Math.max(46,isl.r*1.15);
+  sp.scale.set(w,w*96/512,1);
+  sp.position.set(isl.x,isl.peak+16,isl.z);
+  sp.visible=false;
+  return sp;
+}
+function islandDock(isl:IslandDef){
+  const g=new THREE.Group();
+  const dp=dockPoint(isl);
+  const ux=Math.sin(dp.heading),uz=Math.cos(dp.heading);
+  const plankMat=mat(0xb07a4a,0.9),postMat=mat(0x6e4c2c,0.95);
+  for(let i=0;i<9;i++){
+    const back=i*2.1;
+    const plank=new THREE.Mesh(new THREE.BoxGeometry(3.2,0.14,1.9),plankMat);
+    plank.position.set(dp.x-ux*back,1.15,dp.z-uz*back);
+    plank.rotation.y=dp.heading;plank.castShadow=true;g.add(plank);
+    if(i%3===0)for(const sd of [-1,1]){
+      const post=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.18,3.6,7),postMat);
+      post.position.set(dp.x-ux*back+uz*sd*1.35,-0.4,dp.z-uz*back-ux*sd*1.35);
+      g.add(post);
+    }
+  }
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.07,5,6),mat(0xe8e8e8,0.5));
+  pole.position.set(dp.x+uz*1.6,3.6,dp.z-ux*1.6);g.add(pole);
+  const flag=new THREE.Mesh(new THREE.ConeGeometry(0.85,2.2,4),
+    mat(isl.storm?0xef4444:0xffd23f,0.6,true));
+  flag.rotation.z=-Math.PI/2;flag.position.set(dp.x+uz*1.6+1.1,5.6,dp.z-ux*1.6);g.add(flag);
+  return g;
+}
+export const islandGroups:Record<string,THREE.Group>={};
+export const islandLabels:Record<string,THREE.Sprite>={};
+for(const isl of ISLANDS){
+  const g=new THREE.Group();
+  g.add(buildIsland(isl.x,isl.z,isl.r,isl.peak,isl.seed,isl.storm));
+  if(!isl.storm){
+    for(let i=0;i<7;i++){
+      const a=isl.seed+i*2.4,rr=isl.r*(0.35+((i*37)%10)/22);
+      const px=isl.x+Math.cos(a)*rr,pz=isl.z+Math.sin(a)*rr;
+      const gy=islandTerrain(isl,px,pz);
+      if(gy>0.8)g.add(palm(px,pz,0.9+((i*29)%10)/18,(i%3-1)*0.09,i*1.7,gy));
+    }
+  }else{
+    /* storm cloud cap: dark, fog-free, always on the horizon */
+    const cm=new THREE.MeshBasicMaterial({color:0x2b3442,transparent:true,opacity:0.92,fog:false});
+    const cap=new THREE.Group();
+    for(let i=0;i<9;i++){
+      const s=new THREE.Mesh(new THREE.IcosahedronGeometry(38+((i*53)%46),0),cm);
+      const a=i/9*Math.PI*2;
+      s.position.set(Math.cos(a)*70,isl.peak+52+((i*31)%22),Math.sin(a)*70);
+      s.scale.y=0.42;cap.add(s);
+    }
+    const top=new THREE.Mesh(new THREE.IcosahedronGeometry(85,0),cm);
+    top.position.y=isl.peak+78;top.scale.y=0.4;cap.add(top);
+    cap.position.set(isl.x,0,isl.z);
+    g.add(cap);
+  }
+  g.add(islandDock(isl));
+  const label=nameLabel(isl);
+  islandLabels[isl.id]=label;
+  scene.add(label);
+  g.visible=!!isl.storm;
+  islandGroups[isl.id]=g;
+  scene.add(g);
+}
+/** Reveal islands as the rider nears them (fog does the soft edge);
+ *  name labels only once discovered. Storm Island never hides. */
+export function updateIslandVisibility(x:number,z:number,discovered:string[]){
+  for(const isl of ISLANDS){
+    const d=Math.hypot(x-isl.x,z-isl.z);
+    islandGroups[isl.id].visible=!!isl.storm||d<760;
+    islandLabels[isl.id].visible=discovered.includes(isl.id)&&d<950;
+  }
+}

@@ -12,7 +12,7 @@ export function parsePrefs(raw:string|null):Prefs{
   try{
     const v=JSON.parse(raw);
     if(Number.isInteger(v.foilIdx)&&v.foilIdx>=0&&v.foilIdx<=2)out.foilIdx=v.foilIdx;
-    if(v.startType==='dock'||v.startType==='surf')out.startType=v.startType;
+    if(['dock','surf','checkpoint'].includes(v.startType))out.startType=v.startType;
     if(['chase','board','eyes'].includes(v.camMode))out.camMode=v.camMode;
     if(v.comfort==='calm'||v.comfort==='dynamic')out.comfort=v.comfort;
     if(v.controlMode==='joystick'||v.controlMode==='buttons')out.controlMode=v.controlMode;

@@ -35,7 +35,7 @@ scene.add(sun); scene.add(sun.target);
 export const fill=new THREE.DirectionalLight(0x9fd8ff,0.5); fill.position.set(70,30,-60); scene.add(fill);
 
 /* sky dome */
-export const sky=new THREE.Mesh(new THREE.SphereGeometry(1500,24,14),new THREE.ShaderMaterial({
+export const sky=new THREE.Mesh(new THREE.SphereGeometry(2400,24,14),new THREE.ShaderMaterial({
   side:THREE.BackSide,depthWrite:false,fog:false,
   uniforms:{sunDir:{value:new THREE.Vector3(-0.45,0.62,0.3).normalize()}},
   vertexShader:'varying vec3 vDir; void main(){ vDir=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
