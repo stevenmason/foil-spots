@@ -123,6 +123,11 @@ export function updateHUD(){
      locked (dim) until bought, count down while active, and grey
      out once spent — the one-use ration reads at a glance. */
   const motorLv=progress.upgrades.motor, wingLv=progress.upgrades.parawing;
+  /* unowned gear is hidden, not dimmed: two dead buttons were pure
+     screen cost for new riders. Upgrades/how-to teach the gear;
+     once bought the button appears (and stays, USED, once spent). */
+  motorBtn.classList.toggle('hidden',motorLv<=0);
+  wingBtn.classList.toggle('hidden',wingLv<=0);
   motorBtn.classList.toggle('locked',motorLv<=0);
   motorBtn.classList.toggle('on',S.motorBoostT>0);
   motorBtn.classList.toggle('spent',motorLv>0&&S.motorUsed&&S.motorBoostT<=0);

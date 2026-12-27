@@ -469,17 +469,12 @@ document.getElementById('pauseRestartBtn').addEventListener('click',function(){
 });
 document.getElementById('quitBtn').addEventListener('click',toMenu);
 document.getElementById('pauseBtn').addEventListener('click',function(){initAudio();setPaused(!S.paused);});
-document.getElementById('resetBtn').addEventListener('click',function(){
-  initAudio();
-  if(S.mode==='riding'||S.mode==='crashed')startRun();
-});
+/* Restart lives in the pause cog (and R / crash Go again); no
+   riding-HUD restart/mute buttons to fat-finger mid-carve. */
 export function syncMuteBtn(){
-  const b=document.getElementById('muteBtn');
-  b.textContent=audio.muted?'🔇':'🔊';
-  b.setAttribute('aria-pressed',audio.muted?'true':'false');
-  b.setAttribute('aria-label',audio.muted?'Sound off — tap to unmute':'Sound on — tap to mute');
-  /* Setup section mirrors the riding mute toggle */
-  for(const [id,on] of [['soundOn',!audio.muted],['soundOff',audio.muted]] as const){
+  /* Setup (menu) and Pause-cog sound segs mirror each other */
+  for(const [id,on] of [['soundOn',!audio.muted],['soundOff',audio.muted],
+      ['pauseSoundOn',!audio.muted],['pauseSoundOff',audio.muted]] as const){
     const seg=document.getElementById(id);
     if(seg){seg.classList.toggle('on',on);seg.setAttribute('aria-pressed',on?'true':'false');}
   }
@@ -489,9 +484,10 @@ function setMuted(muted:boolean){
   syncMuteBtn();
   if(audio.windGain)audio.windGain.gain.value=0;
 }
-document.getElementById('muteBtn').addEventListener('click',function(){setMuted(!audio.muted);});
 document.getElementById('soundOn')?.addEventListener('click',function(){setMuted(false);});
 document.getElementById('soundOff')?.addEventListener('click',function(){setMuted(true);});
+document.getElementById('pauseSoundOn')?.addEventListener('click',function(){setMuted(false);});
+document.getElementById('pauseSoundOff')?.addEventListener('click',function(){setMuted(true);});
 /* ⚙️ in the menu header opens Setup & settings (More tab) — the
    menu carries no floating HUD controls of its own */
 document.getElementById('menuSettingsBtn')?.addEventListener('click',function(){

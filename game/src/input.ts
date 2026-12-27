@@ -138,15 +138,10 @@ export function setControlMode(m){
   joyEl.classList.toggle('hidden',!stick);
   document.getElementById('carveCluster').classList.toggle('hidden',stick);
   document.getElementById('pitchCol').classList.toggle('hidden',stick);
-  const btn=document.getElementById('stickBtn');
-  btn.classList.toggle('on',stick);
-  btn.setAttribute('aria-pressed',stick?'true':'false');
-  btn.setAttribute('aria-label',stick
-    ?'Joystick controls on — tap for carve buttons'
-    :'Button controls on — tap for joystick');
-  btn.textContent=stick?'🕹️':'◀▶';
-  /* Setup section mirrors the riding toggle */
-  for(const [id,on] of [['controlsJoystick',stick],['controlsButtons',!stick]] as const){
+  /* Setup (menu) and Pause-cog segs mirror each other; there is no
+     riding-HUD toggle any more — the cog pauses to change it */
+  for(const [id,on] of [['controlsJoystick',stick],['controlsButtons',!stick],
+      ['pauseControlsJoystick',stick],['pauseControlsButtons',!stick]] as const){
     const b=document.getElementById(id);
     if(b){b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');}
   }
@@ -159,8 +154,8 @@ function toggleControlMode(){
     ?'Stick: sideways carve, up/down climb/drop'
     :'Buttons: hold ◀ ▶ to carve, ▲ ▼ pitch','#bae6fd');
 }
-document.getElementById('stickBtn').addEventListener('click',toggleControlMode);
-for(const [id,mode] of [['controlsJoystick','joystick'],['controlsButtons','buttons']] as const){
+for(const [id,mode] of [['controlsJoystick','joystick'],['controlsButtons','buttons'],
+    ['pauseControlsJoystick','joystick'],['pauseControlsButtons','buttons']] as const){
   document.getElementById(id)?.addEventListener('click',function(){
     if(controlMode!==mode)toggleControlMode();
   });

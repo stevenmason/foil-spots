@@ -237,7 +237,6 @@ export function setPaused(p){
   S.paused=p;
   document.getElementById('pauseOverlay').classList.toggle('hidden',!p);
   const b=document.getElementById('pauseBtn');
-  b.textContent=p?'▶':'⏸';
   b.setAttribute('aria-pressed',p?'true':'false');
-  b.setAttribute('aria-label',p?'Resume':'Pause');
+  b.setAttribute('aria-label',p?'Resume':'Pause and settings');
 }

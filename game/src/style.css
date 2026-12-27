@@ -886,3 +886,65 @@ body[data-mode="menu"] #hud{display:none}
   #stall{top:calc(env(safe-area-inset-top,0px) + 108px);left:auto;right:10px;
     transform-origin:right center}
 }
+
+/* ================= riding HUD: cog + glance-only (28 Dec) =================
+   Steven: maximise screen while surfing. Top-right is now ONE ⚙️
+   cog that pauses into camera/controls/sound/comfort/restart —
+   stick, mute, restart and the camera seg left the riding screen
+   (keyboard C/R/P still work). Stats are speed + points only
+   (time/distance moved to Pause + crash card), unowned gear is
+   hidden in hud.ts, and the remaining plates are slimmer and more
+   see-through so the wave reads through the chrome. */
+#pauseBtn{width:44px;height:44px;padding:0;font-size:20px;line-height:1;
+  border-radius:var(--r-md);background:rgba(4,42,64,.42);
+  border:1px solid var(--line);pointer-events:auto;touch-action:none;
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  box-shadow:var(--shadow-plate)}
+#stats{max-width:none;gap:14px;padding:6px 13px 7px;
+  background:rgba(4,42,64,.42);text-shadow:0 1px 8px rgba(0,30,50,.55)}
+#infoStack{background:rgba(4,42,64,.42);
+  text-shadow:0 1px 8px rgba(0,30,50,.55)}
+#meters{background:rgba(4,42,64,.42);max-width:260px;padding:7px 11px 8px}
+.meter{height:10px}
+#mastGauge{width:42px;padding:7px 5px 5px;background:rgba(4,42,64,.42)}
+#mastTrack{height:124px}
+@media (max-width:560px){
+  #stats{gap:12px;padding:5px 11px 6px}
+  #speed{font-size:25px}
+  /* info stack can use the width the camera seg used to own */
+  #infoStack{top:calc(env(safe-area-inset-top,0px) + 64px);
+    max-width:min(68vw,280px)}
+  #mastGauge{width:40px;right:7px}
+  #mastTrack{height:108px}
+  /* stall pill clears the taller stack, stays out of frame centre */
+  #stall{top:calc(env(safe-area-inset-top,0px) + 164px)}
+}
+@media (max-width:380px){
+  #stats{gap:10px}
+  #speed{font-size:22px}
+  #speedUnit{display:inline} /* room again now time/distance left */
+  #scoreStat span{display:block}
+  #infoStack{max-width:min(66vw,240px)}
+}
+@media (max-height:500px){
+  /* landscape: stall under the cog, gauge clear of gear column */
+  #stall{top:calc(env(safe-area-inset-top,0px) + 62px)}
+  #mastTrack{height:64px}
+  #infoStack{top:calc(env(safe-area-inset-top,0px) + 68px)}
+}
+/* pause cog card: more sections now — tighter labels, card scrolls,
+   Resume/Restart/Menu stick to the bottom edge (btnRow rule above) */
+#pauseOverlay .card{max-height:calc(100dvh - 24px);overflow-y:auto;
+  overscroll-behavior:contain;scroll-padding-bottom:84px}
+#pauseOverlay .groupLabel{margin:12px 0 5px}
+#pauseStats{color:var(--accent);font-variant-numeric:tabular-nums}
+@media (max-height:500px){
+  #pauseOverlay .groupLabel{margin:8px 0 4px}
+  #pauseOverlay h1{font-size:20px}
+  #pauseOverlay p.sub{margin-bottom:2px}
+}
+@media (max-height:500px){
+  /* landscape width escapes the phone rules: shrink stats to match */
+  #stats{padding:5px 11px 6px;gap:12px}
+  #speed{font-size:24px}
+}
