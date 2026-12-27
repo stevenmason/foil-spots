@@ -3,8 +3,8 @@ import { initAudio, noiseBurst, tone } from './audio';
 import { G, MASS, RHO, WEIGHT } from './config';
 import { pitchInput, rollInput } from './input';
 import { DOCK, terrainHeight } from './render/scenery';
-import { ISLANDS, isDiscoveredAt, maxUpgradeTier } from './islands';
-import { discoverArea, discoverIsland, progress } from './progress';
+import { ISLANDS, isDiscoveredAt, maxUpgradeTier, remainingIsland, shouldAutoReverseSwell, swellFlipUnlocked } from './islands';
+import { discoverArea, discoverIsland, progress, setSwellReversed } from './progress';
 import { DISCOVERABLE_AREAS, GATE_RADIUS, HARBOUR_WIND, LAKE_GATES, STORM_WIND,
   areaScoreMult, dominantArea, isAreaDiscoveredAt } from './areas';
 import { emitSpray } from './render/spray';
@@ -12,7 +12,7 @@ import { REDUCED, S, clamp, foil, lerpAngle } from './state';
 import { fmtDist, fmtTime, renderRunSummary, showFeedback, syncBestLine } from './ui/menu';
 import { recordBest } from './prefs';
 import { POINTS, accrue, awardStyle, bankRun, checkSpeedTier, detectStyle } from './scoring';
-import { SET, WAVES, _brk, bombPulse, breakFactor, setEnvelope, waveHeight, waveSlope, waveVelocity } from './waves';
+import { SET, WAVES, _brk, bombPulse, breakFactor, setEnvelope, setSwellTarget, waveHeight, waveSlope, waveVelocity } from './waves';
 import { isGearPowered, motorBoostSeconds, motorThrust, parawingDrive,
   parawingDuration, parawingTurnFactor, parawingUpwindDrag, poweredFactor, windAt } from './gear';
 
@@ -555,12 +555,29 @@ export function stepRiding(dt){
       const reward=discoverIsland(isl.id);
       if(reward>0){ /* 0 = another tab discovered it first */
         S.stamina=100;
+        /* second-to-last island: the swell turns. Auto-reverse only
+           when the final island is up-swell (normal route: Storm);
+           either way the menu toggle unlocks from here. The turn
+           rotates over ~6 s, phase-continuous at the rider. */
+        let swellMsg='';
+        if(swellFlipUnlocked(progress.discovered.length)
+           &&progress.discovered.length===ISLANDS.length-1){
+          if(shouldAutoReverseSwell(progress.discovered)&&!progress.swellReversed){
+            setSwellReversed(true);
+            setSwellTarget(true,S.pos.x,S.pos.z);
+            const last=remainingIsland(progress.discovered);
+            swellMsg=' · 🌊 THE SWELL IS REVERSING — '+(last?last.name:'the final island')+' is down-swell now!';
+          }else{
+            swellMsg=' · 🌊 Swell direction unlocked — toggle it in the menu';
+          }
+        }
         /* first discovery sets the dock checkpoint (menu-selectable);
            later ones never hijack the chosen checkpoint/start */
         showFeedback((isl.storm?'⛈ ':'🏝 ')+isl.name+' discovered! +'+reward+
           ' pts · tier '+maxUpgradeTier(progress.discovered.length)+' unlocked'+
-          (hadCheckpoint?'':' · dock checkpoint in menu'),'#ffd23f');
+          (hadCheckpoint?'':' · dock checkpoint in menu')+swellMsg,'#ffd23f');
         tone(659,0.2,0.09,'sine');tone(880,0.22,0.09,'sine',0.12);tone(1319,0.3,0.08,'sine',0.24);
+        if(swellMsg){tone(523,0.3,0.09,'sine',0.36);tone(392,0.4,0.09,'sine',0.55);}
         S.discoveredThisRun=(S.discoveredThisRun||[]).concat(isl.name);
       }
     }

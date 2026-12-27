@@ -6,20 +6,21 @@
    tension that makes the game stays. Powered seconds pay 0 points
    and freeze the combo (see poweredFactor / scoring.ts). */
 import { HARBOUR_WIND, STORM_WIND, type AreaWeights } from './areas';
+import { SET } from './waves';
 
 export interface WindVec{dx:number;dz:number;speed:number}
-/* Ambient wind travels with the swell (onshore, toward -Z): pumping
-   back out is upwind work, riding in is downwind. Areas bend the
-   field: harbour blows SE down the channel, storm gusts harder,
-   sunset is a fresh sea breeze, the lake is sheltered. */
-export const BASE_WIND:WindVec=(()=>{const m=Math.hypot(-0.14,-0.99);
-  return {dx:-0.14/m,dz:-0.99/m,speed:7.0};})();
+/* Ambient wind travels with the swell: pumping back out is upwind
+   work, riding in is downwind — and when the swell reverses, the
+   ambient wind turns with it (read live from SET in windAt). Areas
+   bend the field: harbour blows SE down the channel, storm gusts
+   harder, sunset is a fresh sea breeze, the lake is sheltered. */
+export const BASE_WIND_SPEED=7.0;
 export const SUNSET_WIND:WindVec={dx:-0.55,dz:-0.835,speed:8.5};
 export const LAKE_WIND:WindVec={dx:0.2,dz:-0.98,speed:2.6};
 /** Blended wind at a point from area weights. Vector blend, so zone
  *  edges veer smoothly instead of snapping direction. Pure. */
 export function windAt(w:AreaWeights,out:WindVec):WindVec{
-  let vx=BASE_WIND.dx*BASE_WIND.speed,vz=BASE_WIND.dz*BASE_WIND.speed;
+  let vx=SET.dx*BASE_WIND_SPEED,vz=SET.dz*BASE_WIND_SPEED;
   const mix=(wind:WindVec,weight:number)=>{
     /* sharpen the blend: harbour wind opposes the ambient onshore,
        and a plain lerp cancels to near-calm at the harbour dock
@@ -34,8 +35,8 @@ export function windAt(w:AreaWeights,out:WindVec):WindVec{
   mix(STORM_WIND,w.storm);
   const sp=Math.hypot(vx,vz);
   out.speed=sp;
-  out.dx=sp>0.01?vx/sp:BASE_WIND.dx;
-  out.dz=sp>0.01?vz/sp:BASE_WIND.dz;
+  out.dx=sp>0.01?vx/sp:SET.dx;
+  out.dz=sp>0.01?vz/sp:SET.dz;
   return out;
 }
 

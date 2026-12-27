@@ -1,29 +1,33 @@
-/* Discoverable islands in widening rings around home. Pure data + geometry
-   helpers (unit tested); rendering lives in render/scenery, discovery
-   state in progress. Distances are centre-to-centre from home (0,0):
-   ring 1 ~570 m (a good minute's foil), ring 2 ~1.2 km, ring 3 ~1.6 km,
-   and the storm island ~1.9 km — visible from home as a dark landmark
-   under its own cloud, but a serious expedition to reach. The full storm
-   area (massive waves, weather) is a later task; here it is discoverable,
-   beachable and checkpointable like the rest. */
+/* Discoverable islands — layout follows the swell. Default swell
+   travels toward -Z (from the offshore south, over the home reef),
+   so five islands sit DOWN-swell (z<0) scattered left/right: foil
+   north-west or north-east cutting across the faces and the ocean
+   carries you there. Storm Island is the exception — far south-east,
+   cross/up-swell, the hardest expedition in the game, visible from
+   home as a dark landmark under its own cloud. Discovering the
+   second-to-last island (5 of 6) reverses the swell (see waves.ts),
+   turning the final up-swell island into a down-swell run; after
+   that the direction is a persisted menu toggle. Distances are
+   centre-to-centre from home (0,0): ring 1 ~570 m, ring 2 ~1.15 km,
+   ring 3 ~1.6 km, storm ~2.0 km. */
 export interface IslandDef{
   id:string; name:string; x:number; z:number; r:number; peak:number;
   seed:number; ring:number; reward:number; blurb:string; storm?:boolean;
 }
 export const ISLANDS:IslandDef[]=[
-  {id:'tui-cay',name:'Tui Cay',x:430,z:380,r:44,peak:12,seed:4.1,ring:1,reward:250,
-   blurb:'A palm cay south-east of home. First landfall for most riders.'},
+  {id:'tui-cay',name:'Tui Cay',x:430,z:-380,r:44,peak:12,seed:4.1,ring:1,reward:250,
+   blurb:'A palm cay down-swell north-east of home. Cut right across the faces to reach it.'},
   {id:'koru-isle',name:'Koru Isle',x:-520,z:-260,r:52,peak:16,seed:2.7,ring:1,reward:250,
-   blurb:'Green and quiet north-west, past the back of home island.'},
+   blurb:'Green and quiet down-swell north-west. Cut left across the faces.'},
   {id:'mako-rock',name:'Mako Rock',x:950,z:-620,r:58,peak:22,seed:5.9,ring:2,reward:500,
-   blurb:'A shark-fin rock far east. The swell wraps both sides.'},
-  {id:'paua-bay',name:'Pāua Bay',x:-980,z:760,r:64,peak:19,seed:0.4,ring:2,reward:500,
-   blurb:'A sheltered bay south-west, a long pump from anywhere.'},
+   blurb:'A shark-fin rock far east, down-swell and across. The swell wraps both sides.'},
+  {id:'paua-bay',name:'Pāua Bay',x:-980,z:-760,r:64,peak:19,seed:0.4,ring:2,reward:500,
+   blurb:'A sheltered bay far down-swell north-west, a long cut across the faces.'},
   {id:'whaleback',name:'Whaleback',x:1550,z:-350,r:78,peak:27,seed:7.3,ring:3,reward:1000,
-   blurb:'A long low back of an island on the eastern horizon.'},
-  {id:'storm-island',name:'Storm Island',x:-1250,z:-1450,r:175,peak:125,seed:9.1,ring:3,
+   blurb:'A long low back of an island on the eastern horizon, across the swell.'},
+  {id:'storm-island',name:'Storm Island',x:1250,z:1550,r:175,peak:125,seed:9.1,ring:3,
    reward:2000,storm:true,
-   blurb:'The dark peak under its own cloud. Massive waves live here.'},
+   blurb:'The dark peak under its own cloud, far up-swell south-east. Massive waves live here — easiest once the swell turns.'},
 ];
 export const ISLAND_IDS=ISLANDS.map(function(i){return i.id;});
 export function islandById(id:string|null|undefined):IslandDef|null{
@@ -70,4 +74,25 @@ export function nearestUndiscovered(discovered:string[],x:number,z:number):
  *  each discovered island opens the next tier (3 islands → all 5). */
 export function maxUpgradeTier(discoveredCount:number):number{
   return Math.min(5,2+Math.max(0,discoveredCount));
+}
+
+/** Swell reversal unlocks at the second-to-last island (5 of 6):
+ *  late enough to be an endgame event, early enough to use it for
+ *  the final island and the ride home. */
+export function swellFlipUnlocked(discoveredCount:number):boolean{
+  return discoveredCount>=ISLANDS.length-1;
+}
+/** The one island still undiscovered, or null. */
+export function remainingIsland(discovered:string[]):IslandDef|null{
+  return ISLANDS.find(function(i){return !discovered.includes(i.id);})||null;
+}
+/** Auto-reverse on the 5th discovery only when it actually helps:
+ *  the final island sits up-swell (z>0, Storm Island on the normal
+ *  route). A rider who ground out Storm early keeps the default
+ *  swell for their final down-swell island and just gains the menu
+ *  toggle — auto-flipping would make their last island harder. */
+export function shouldAutoReverseSwell(discovered:string[]):boolean{
+  if(discovered.length!==ISLANDS.length-1)return false;
+  const last=remainingIsland(discovered);
+  return !!last&&last.z>0;
 }

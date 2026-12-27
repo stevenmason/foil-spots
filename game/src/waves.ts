@@ -27,6 +27,10 @@ WAVES.forEach(function(w){ if(w.mask===undefined)w.mask=0; });
 WAVES.forEach(function(w){
   const m=Math.hypot(w.dx,w.dz); w.dx/=m; w.dz/=m;
   w.k=2*Math.PI/w.len; w.omega=w.k*w.c;
+  /* base direction (default swell, toward -Z) + live phase offset.
+     The swell-reversal event rotates dx/dz from the base; phaseOff
+     keeps the surface continuous at the rider while it turns. */
+  w.bx=w.dx; w.bz=w.dz; w.phaseOff=0;
 });
 export const WAVE_AMP_SUM=WAVES.reduce(function(s,w){return s+(w.mask?0:w.amp);},0);
 
@@ -45,14 +49,68 @@ export const WAVE_AMP_SUM=WAVES.reduce(function(s,w){return s+(w.mask?0:w.amp);}
    offshore, channel and shoulders included, not just on the reef. A soft
    cap above 1.26 keeps a bomb landing on a set peak big but rideable
    instead of a monster. Identical maths in the ocean shader. */
-export const SET: any ={dx:-0.14,dz:-0.990,groupLen:140,lull:0.56,peak:1.08,power:1.35,phase:0.9};
+export const SET: any ={dx:-0.14,dz:-0.990,bx:-0.14,bz:-0.990,groupLen:140,lull:0.56,peak:1.08,power:1.35,phase:0.9};
 export const BOMB: any ={groupLen:380,gain:0.38,power:7,phase:40};
 (function(){
-  const m=Math.hypot(SET.dx,SET.dz); SET.dx/=m; SET.dz/=m;
+  const m=Math.hypot(SET.dx,SET.dz); SET.dx/=m; SET.dz/=m; SET.bx=SET.dx; SET.bz=SET.dz;
   SET.kg=2*Math.PI/SET.groupLen;
   SET.cg=WAVES[0].omega/(2*WAVES[0].k); /* group velocity = phase speed / 2 */
   BOMB.kg=2*Math.PI/BOMB.groupLen;
 })();
+/* ---- swell direction + the reversal event ----
+   Default swell travels toward -Z (offshore south -> home reef ->
+   the five down-swell islands). Discovering the second-to-last
+   island reverses it 180° so the final up-swell island (Storm)
+   becomes a down-swell run; afterwards it's a persisted menu
+   toggle. The turn is not a snap: direction rotates over ~6 s
+   (through cross-swell) and every component's phase offset is
+   adjusted each step so the surface height AT THE RIDER never
+   jumps — far water reorganises, the water under your board
+   doesn't teleport. Harbour wind bumps (mask 2) are local wind
+   chop down the channel and do not rotate with the swell. */
+export const swellDir={angle:0,target:0,reversed:false};
+const SWELL_TURN_RATE=Math.PI/6; /* 180° in ~6 s */
+function rotateDir(bx:number,bz:number,angle:number,out:{dx:number;dz:number}){
+  const c=Math.cos(angle),sn=Math.sin(angle);
+  out.dx=bx*c-bz*sn; out.dz=bx*sn+bz*c;
+}
+const _rot={dx:0,dz:0};
+function applySwellAngle(angle:number,riderX:number,riderZ:number){
+  for(const w of WAVES){
+    if(w.mask===2)continue;
+    rotateDir(w.bx,w.bz,angle,_rot);
+    w.phaseOff-=w.k*((_rot.dx-w.dx)*riderX+(_rot.dz-w.dz)*riderZ);
+    w.dx=_rot.dx; w.dz=_rot.dz;
+  }
+  rotateDir(SET.bx,SET.bz,angle,_rot);
+  const ddx=_rot.dx-SET.dx,ddz=_rot.dz-SET.dz;
+  SET.phase-=ddx*riderX+ddz*riderZ;
+  BOMB.phase-=ddx*riderX+ddz*riderZ;
+  SET.dx=_rot.dx; SET.dz=_rot.dz;
+  swellDir.angle=angle;
+}
+/** Aim the swell at default (false) or reversed (true). With
+ *  `instant` (boot / save load) it snaps with no transition. */
+export function setSwellTarget(reversed:boolean,riderX=0,riderZ=0,instant=false){
+  swellDir.reversed=reversed;
+  swellDir.target=reversed?Math.PI:0;
+  if(instant)applySwellAngle(swellDir.target,riderX,riderZ);
+}
+/** Advance the reversal rotation; call once per physics step.
+ *  Returns true while still turning. */
+export function updateSwellTransition(dt:number,riderX:number,riderZ:number):boolean{
+  const diff=swellDir.target-swellDir.angle;
+  if(Math.abs(diff)<1e-4)return false;
+  const step=Math.sign(diff)*Math.min(Math.abs(diff),SWELL_TURN_RATE*dt);
+  applySwellAngle(swellDir.angle+step,riderX,riderZ);
+  return Math.abs(swellDir.target-swellDir.angle)>=1e-4;
+}
+/** Reef-band sign for breakFactor/shader: +1 default (reef south of
+ *  home, z>0 offshore), -1 reversed (reef mirrors to the north
+ *  shore, south becomes the lee/lagoon side). Follows the TARGET
+ *  direction so the reef is settled by the time the turn finishes;
+ *  amp changes are gradual in space, no surface jump. */
+export function swellSign():number{return swellDir.reversed?-1:1;}
 export function bombPulse(x,z,t){
   const psi=BOMB.kg*((SET.dx*x+SET.dz*z)-SET.cg*t+BOMB.phase);
   const c=0.5+0.5*Math.cos(psi);
@@ -104,8 +162,11 @@ export function breakFactor(x,z,out){
      collapse applied to every point north of z=58, flattening the whole
      northern ocean (and Storm Island with it) */
   const local=Math.exp(-Math.pow((x-BREAK.shelfX)/240,2));
-  const shoal=smooth01((BREAK.zOff-z)/(BREAK.zOff-BREAK.zReef))*local;
-  const fall=smooth01((BREAK.zFallTop-z)/(BREAK.zFallTop-BREAK.zFallBot))*local;
+  /* u = offshore-positive coordinate: mirrors the whole reef band to
+     the north shore when the swell is reversed */
+  const u=swellSign()*z;
+  const shoal=smooth01((BREAK.zOff-u)/(BREAK.zOff-BREAK.zReef))*local;
+  const fall=smooth01((BREAK.zFallTop-u)/(BREAK.zFallTop-BREAK.zFallBot))*local;
   const lagoon=1-0.52*fall;
   const ga=Math.exp(-Math.pow((x-BREAK.peakAx)/BREAK.peakW,2));
   const gb=BREAK.peakB*Math.exp(-Math.pow((x-BREAK.peakBx)/BREAK.peakW,2));
@@ -157,7 +218,7 @@ export function waveHeight(x,z,t){
     for(let j=0;j<WAVES.length;j++){w=WAVES[j];
       es=1-w.env+w.env*E;
       scale=es*(1+(_brk.amp-1)*w.shoal)*maskScale(w,_brk);
-      ph=w.k*(w.dx*ox+w.dz*oz)-w.omega*t;
+      ph=w.k*(w.dx*ox+w.dz*oz)-w.omega*t+w.phaseOff;
       const c=w.q*(1+(_brk.steep-1)*w.shoal)*w.amp*scale*Math.cos(ph);
       dx+=w.dx*c; dz+=w.dz*c;
     }
@@ -168,7 +229,7 @@ export function waveHeight(x,z,t){
   for(i=0;i<WAVES.length;i++){w=WAVES[i];
     es=1-w.env+w.env*E;
     scale=es*(1+(_brk.amp-1)*w.shoal)*maskScale(w,_brk);
-    h+=w.amp*scale*Math.sin(w.k*(w.dx*ox+w.dz*oz)-w.omega*t);
+    h+=w.amp*scale*Math.sin(w.k*(w.dx*ox+w.dz*oz)-w.omega*t+w.phaseOff);
   }
   return h;
 }
@@ -185,7 +246,7 @@ export function waveVelocity(x,z,t,depth,out){
   const dEdt=-SET.cg*setEnvelopeDeriv(x,z,t); /* envelope sweeps past at cg */
   for(let i=0;i<WAVES.length;i++){const w=WAVES[i];
     const scale=(1-w.env+w.env*E)*(1+(_brk.amp-1)*w.shoal)*maskScale(w,_brk);
-    const ph=w.k*(w.dx*x+w.dz*z)-w.omega*t;
+    const ph=w.k*(w.dx*x+w.dz*z)-w.omega*t+w.phaseOff;
     const att=Math.exp(Math.max(-2.5,w.k*depth));
     const uh=w.q*(1+(_brk.steep-1)*w.shoal)*w.amp*scale*w.omega*Math.sin(ph)*att;
     out.x+=w.dx*uh; out.z+=w.dz*uh;

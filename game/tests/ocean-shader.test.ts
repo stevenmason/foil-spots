@@ -31,3 +31,14 @@ describe('ocean shader gradient terms', () => {
     expect(src).not.toContain('areaW.y*0.22*peak');
   });
 });
+
+describe('ocean shader swell reversal terms', () => {
+  it('phase offsets and reef sign reach the vertex shader', () => {
+    expect(src).toContain('uniform float uPhase[6];');
+    expect(src).toContain('float ph=k*dot(d,p.xz)-om*uTime+uPhase[i];');
+    expect(src).toContain('float reefU=uBreakC.w*p.z;');
+    expect(src).toContain('dShoalDz=reefLocal*6.0*tShoal*(1.0-tShoal)*(-uBreakC.w/');
+    expect(src).toContain('dFallDz=reefLocal*6.0*tFall*(1.0-tFall)*(-uBreakC.w/');
+    expect(src).toContain('export function syncOceanSwell()');
+  });
+});

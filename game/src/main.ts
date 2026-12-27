@@ -2,11 +2,11 @@ import { audio, tone } from './audio';
 import { controlMode, input, pitchInput, rollInput, setControlMode } from './input';
 import { DEG, _slope, crash, deployParawing, doPump, fireMotorBoost, pumpPhase, stepCrashed, stepRiding } from './physics';
 import { speedK, updateCamera } from './render/camera';
-import { FAR_SNAP, OCEAN_SNAP, farOcean, farOceanMat, ocean, oceanUniforms } from './render/ocean';
+import { FAR_SNAP, OCEAN_SNAP, farOcean, farOceanMat, ocean, oceanUniforms, syncOceanSwell } from './render/ocean';
 import { blobShadow, boardGroup, buildFoilVisual, currentSuitIdx, headGroup, lastPose, poseRider, riderGroup, setRiderEyesMode, updateGearVisual, wingGroup } from './render/rider';
 import { pumpArmSwing } from './pose';
 import { camera, curPR, renderer, scene, setCurPR, sky, sun } from './render/scene';
-import { buoys, clouds, flagGroup, updateAreaVisibility, updateGateHighlight,
+import { buoys, clouds, flagGroup, setReefBuoySide, updateAreaVisibility, updateGateHighlight,
   updateIslandVisibility, windFlags } from './render/scenery';
 import { updateWeather, weatherW } from './render/weather';
 import { PROGRESS_KEY, areaUnlocked, progress, syncProgressFromStorage } from './progress';
@@ -17,7 +17,7 @@ import { REDUCED, S, clamp, foil } from './state';
 import { calmCam, cycleCam, setCamMode, setComfort } from './ui/camera-controls';
 import { renderProgress, syncBestLine } from './ui/menu';
 import { updateHUD } from './ui/hud';
-import { WAVES, bombPulse, breakFactor, setEnvelope, waveHeight, waveSlope } from './waves';
+import { WAVES, bombPulse, breakFactor, setEnvelope, setSwellTarget, swellDir, swellSign, updateSwellTransition, waveHeight, waveSlope } from './waves';
 
 const errBox=document.getElementById('errBox') as HTMLElement;
 buildFoilVisual(foil());
@@ -31,6 +31,10 @@ renderer.domElement.addEventListener('webglcontextlost',function(e){
   errBox.textContent='Graphics context lost — reload the page to keep foiling.';
 });
 document.getElementById('foilName').textContent=foil().name;
+/* persisted swell direction applies from the first frame */
+setSwellTarget(progress.swellReversed,0,0,true);
+setReefBuoySide(swellSign());
+syncOceanSwell();
 placePreview();
 /* closing/reloading/discarding the tab mid-run banks the run instead
    of losing it; a bfcache restore after that bank lands in the menu */
@@ -44,6 +48,8 @@ window.addEventListener('pageshow',function(e){
 window.addEventListener('storage',function(e){
   if(e.key===PROGRESS_KEY&&syncProgressFromStorage(e.newValue)){
     renderProgress();
+    if(progress.swellReversed!==swellDir.reversed)
+      setSwellTarget(progress.swellReversed,S.pos.x,S.pos.z);
     if(S.mode==='menu')placePreview();
   }else if(e.key===PREFS_KEY&&syncPrefsFromStorage(e.newValue)){
     syncBestLine();
@@ -89,6 +95,7 @@ function animate(now){
       let guard=0;
       while(accumulator>=STEP&&guard<10){
         S.simTime+=STEP;
+        updateSwellTransition(STEP,S.pos.x,S.pos.z);
         if(S.mode==='riding')stepRiding(STEP);
         else if(S.mode==='crashed')stepCrashed(STEP);
         accumulator-=STEP; guard++;
@@ -123,6 +130,8 @@ function animate(now){
     }
     const t=S.simTime;
     oceanUniforms.uTime.value=t;
+    syncOceanSwell();
+    setReefBuoySide(swellSign());
     /* ocean + sky + sun follow the rider */
     ocean.position.set(Math.round(S.pos.x/OCEAN_SNAP)*OCEAN_SNAP,0,Math.round(S.pos.z/OCEAN_SNAP)*OCEAN_SNAP);
     farOcean.position.x=Math.round(S.pos.x/FAR_SNAP)*FAR_SNAP;
@@ -299,6 +308,7 @@ requestAnimationFrame(animate);
       wind:{...S.wind},windRel:S.windRel,powered:!!S.score.powered,
       motorBoosts:S.score.motorBoosts,parawingDeploys:S.score.parawingDeploys,
       parawingTime:S.score.parawingTime,comboTimer:S.score.comboTimer,
+      swellReversed:swellDir.reversed,swellAngle:swellDir.angle,
       upgrades:{...progress.upgrades}};
   },
   start:startRun,pump:doPump,crash:crash,deployParawing:deployParawing,fireMotorBoost:fireMotorBoost,

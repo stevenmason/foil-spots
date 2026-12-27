@@ -26,6 +26,19 @@ export function startArea(){
   const area=areaById(S.startType.slice(5));
   return area&&areaUnlocked(area.id)?area:null;
 }
+/** Drop-in starts are authored for the default swell; when the swell
+ *  is reversed they rotate 180° around the area centre (surf start
+ *  around home) so the drop-in always faces down the faces. Dock
+ *  starts are geographic and never move. */
+export function dropinStart(area:{x:number;z:number;start:{x:number;z:number;heading:number}}){
+  const st=area.start;
+  if(!progress.swellReversed)return {x:st.x,z:st.z,heading:st.heading};
+  return {x:2*area.x-st.x,z:2*area.z-st.z,heading:st.heading+Math.PI};
+}
+export function surfStartPoint(){
+  return progress.swellReversed?{x:34,z:-152,tx:6,tz:-36}
+                               :{x:-34,z:152,tx:-6,tz:36};
+}
 export function placePreview(){
   const cp=checkpointIsland();
   const area=startArea();
@@ -35,8 +48,9 @@ export function placePreview(){
      the waves or they sink into crests and hover over troughs. */
   if(area){
     S.previewOnWater=area.start.preview==='water';
-    S.pos.set(area.start.x,1.27,area.start.z);
-    S.heading=area.start.heading;S.pitch=0;S.roll=0;
+    const ds=area.start.kind==='dropin'?dropinStart(area):area.start;
+    S.pos.set(ds.x,1.27,ds.z);
+    S.heading=ds.heading;S.pitch=0;S.roll=0;
     if(S.previewOnWater)
       S.pos.y=waveHeight(S.pos.x,S.pos.z,S.simTime)+0.14;
   }else if(cp){
@@ -49,8 +63,9 @@ export function placePreview(){
     S.heading=0; S.pitch=0; S.roll=0;
   }else{
     S.previewOnWater=true;
-    S.pos.set(-34,0,152);
-    S.heading=Math.atan2(-6-(-34),36-152);
+    const sp=surfStartPoint();
+    S.pos.set(sp.x,0,sp.z);
+    S.heading=Math.atan2(sp.tx-sp.x,sp.tz-sp.z);
     S.pitch=0; S.roll=0;
     S.pos.y=waveHeight(S.pos.x,S.pos.z,S.simTime)+0.14;
   }
@@ -99,25 +114,26 @@ export function startRun(){
   const area=startArea();
   if(area){
     const st=area.start;
-    S.heading=st.heading;
+    const ds=st.kind==='dropin'?dropinStart(area):st;
+    S.heading=ds.heading;
     if(st.kind==='dropin'){
       /* find a descending face along the ride line, like the surf start */
-      const dirx=Math.sin(st.heading),dirz=Math.cos(st.heading);
+      const dirx=Math.sin(ds.heading),dirz=Math.cos(ds.heading);
       let bestS=0,bestScore=1e9;
       for(let s=-55;s<=25;s+=2){
-        const px=st.x+dirx*s,pz=st.z+dirz*s;
+        const px=ds.x+dirx*s,pz=ds.z+dirz*s;
         waveSlope(px,pz,S.simTime,_slope);
         const score=(_slope.x*dirx+_slope.z*dirz)-0.04*setEnvelope(px,pz,S.simTime);
         if(score<bestScore){bestScore=score;bestS=s;}
       }
-      S.pos.set(st.x+dirx*bestS,0,st.z+dirz*bestS);
+      S.pos.set(ds.x+dirx*bestS,0,ds.z+dirz*bestS);
       S.pos.y=waveHeight(S.pos.x,S.pos.z,S.simTime)+0.85;
       S.vel.set(dirx*LAUNCH_SPEED,-0.4,dirz*LAUNCH_SPEED);
       S.pitch=f.trimPitch+1;
     }else{
-      S.pos.set(st.x,0,st.z);
+      S.pos.set(ds.x,0,ds.z);
       S.pos.y=waveHeight(S.pos.x,S.pos.z,S.simTime)+0.78;
-      S.vel.set(Math.sin(st.heading)*LAUNCH_SPEED,0,Math.cos(st.heading)*LAUNCH_SPEED);
+      S.vel.set(Math.sin(ds.heading)*LAUNCH_SPEED,0,Math.cos(ds.heading)*LAUNCH_SPEED);
       S.pitch=f.trimPitch+0.5;
     }
     showFeedback(area.icon+' '+area.name+' — points ×'+
@@ -141,7 +157,8 @@ export function startRun(){
     /* find a descending wave face along the ride line outside the west reef
        peak, preferring faces inside a set so the drop-in has energy even in
        a lull cycle; the wave then stands up as it crosses the reef */
-    const tx=-6,tz=36,bx=-34,bz=152;
+    const sp=surfStartPoint();
+    const tx=sp.tx,tz=sp.tz,bx=sp.x,bz=sp.z;
     let dirx=tx-bx,dirz=tz-bz; const dl=Math.hypot(dirx,dirz);dirx/=dl;dirz/=dl;
     let bestS=0,bestScore=1e9;
     for(let s=-55;s<=25;s+=2){

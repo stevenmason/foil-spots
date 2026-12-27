@@ -12,7 +12,11 @@ export interface LifetimeStats{runs:number;foilTime:number;distance:number;links
   stallSaves:number;topSpeed:number;pointsEarned:number;bestScore:number;
   motorBoosts:number;parawingDeploys:number;parawingTime:number}
 export interface Progress{points:number;upgrades:Upgrades;stats:LifetimeStats;
-  discovered:string[];checkpoint:string|null;areas:string[]}
+  discovered:string[];checkpoint:string|null;areas:string[];
+  /* swell direction choice once the reversal unlocks (5 islands):
+     false = default toward the down-swell islands, true = reversed
+     toward Storm Island. Persisted; toggled in the menu only. */
+  swellReversed:boolean}
 export const MAX_LEVEL=5;
 export const UPGRADE_COSTS=[150,300,550,900,1400];
 /* gear unlocks cost more than foil tweaks: level 1 IS the equipment */
@@ -33,7 +37,7 @@ export const UPGRADE_INFO:Record<UpgradeId,{name:string;icon:string;gain:string;
 };
 export const DEFAULT_PROGRESS:Progress={points:0,upgrades:{speed:0,glide:0,turn:0,motor:0,parawing:0},
   stats:{runs:0,foilTime:0,distance:0,links:0,pocketCarves:0,bigTurns:0,jumps:0,
-    airTime:0,perfectPumps:0,stallSaves:0,topSpeed:0,pointsEarned:0,bestScore:0,motorBoosts:0,parawingDeploys:0,parawingTime:0},discovered:[],checkpoint:null,areas:[]};
+    airTime:0,perfectPumps:0,stallSaves:0,topSpeed:0,pointsEarned:0,bestScore:0,motorBoosts:0,parawingDeploys:0,parawingTime:0},discovered:[],checkpoint:null,areas:[],swellReversed:false};
 export const PROGRESS_KEY='foil-game:progress-v1';
 const KEY=PROGRESS_KEY;
 function num(v:unknown,max=1e12):number{
@@ -65,6 +69,7 @@ export function parseProgress(raw:string|null):Progress{
     if(Array.isArray(v.areas))
       out.areas=[...new Set<string>(v.areas.filter(
         (id:unknown):id is string=>typeof id==='string'&&AREA_IDS.includes(id as never)))];
+    out.swellReversed=v.swellReversed===true;
   }catch{/* corrupt progress: defaults */}
   return out;
 }
@@ -77,6 +82,7 @@ function assignProgress(dst:Progress,src:Progress){
   dst.points=src.points; dst.upgrades={...src.upgrades};
   dst.stats={...src.stats}; dst.discovered=[...src.discovered];
   dst.checkpoint=src.checkpoint; dst.areas=[...src.areas];
+  dst.swellReversed=src.swellReversed;
 }
 /** Multi-tab merge. `base` is the last snapshot this tab knows storage
  *  held, `local` this tab's state, `incoming` what storage holds now
@@ -102,6 +108,8 @@ export function mergeProgress(base:Progress,local:Progress,incoming:Progress):Pr
   out.areas=[...new Set([...incoming.areas,...local.areas])];
   out.checkpoint=local.checkpoint!==base.checkpoint
     ?local.checkpoint:incoming.checkpoint;
+  out.swellReversed=local.swellReversed!==base.swellReversed
+    ?local.swellReversed:incoming.swellReversed;
   if(out.checkpoint&&!out.discovered.includes(out.checkpoint))out.checkpoint=null;
   return out;
 }
@@ -221,4 +229,12 @@ export function discoverArea(id:string):number{
 export function areaUnlocked(id:string):boolean{
   return id==='storm-island'?progress.discovered.includes(id)
     :progress.areas.includes(id);
+}
+
+/** Persist the swell-direction choice (menu toggle / auto-reverse
+ *  event). The caller drives the actual wave-field turn. */
+export function setSwellReversed(reversed:boolean){
+  refreshProgress();
+  progress.swellReversed=reversed;
+  saveProgress();
 }

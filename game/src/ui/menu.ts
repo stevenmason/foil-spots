@@ -5,9 +5,10 @@ import { SUITS, suitCss } from '../suits';
 import { placePreview, setPaused, startRun, toMenu } from '../run-control';
 import { S, foil } from '../state';
 import { prefs, savePrefs } from '../prefs';
-import { MAX_LEVEL, UPGRADE_INFO, areaUnlocked, buyUpgrade, foilWithUpgrades, progress, setCheckpoint, upgradeCost, type UpgradeId } from '../progress';
+import { MAX_LEVEL, UPGRADE_INFO, areaUnlocked, buyUpgrade, foilWithUpgrades, progress, setCheckpoint, setSwellReversed, upgradeCost, type UpgradeId } from '../progress';
 import { AREAS } from '../areas';
-import { ISLANDS, maxUpgradeTier } from '../islands';
+import { ISLANDS, maxUpgradeTier, swellFlipUnlocked } from '../islands';
+import { setSwellTarget } from '../waves';
 import { comboMultiplier } from '../scoring';
 
 /* ============================== UI ============================== */
@@ -187,7 +188,39 @@ export function selectStart(type){
 }
 /** Discovered-island list + map. Undiscovered land shows as ??? with its
  *  ring and rough distance from home — a reason to explore, not a GPS. */
+/** Swell-direction toggle: locked until the second-to-last island,
+ *  then a persisted menu choice (never mid-run — flipping under a
+ *  rider to dodge a stall would cheapen both). The wave field
+ *  rotates over ~6 s behind the menu; starts/checkpoints follow. */
+export function renderSwellBox(){
+  const box=document.getElementById('swellBox');
+  if(!box)return;
+  const unlocked=swellFlipUnlocked(progress.discovered.length);
+  if(!unlocked){
+    box.innerHTML='<p class="shopNote">🌊 Swell runs toward the down-swell islands. '+
+      'Discover '+(ISLANDS.length-1)+' islands to reverse it for the final run.</p>';
+    return;
+  }
+  box.innerHTML='<div class="groupLabel">Swell direction</div>'+
+    '<div class="segRow two" role="group" aria-label="Swell direction">'+
+    '<button data-swell="default" aria-pressed="'+(!progress.swellReversed)+'">🌊 Toward the islands</button>'+
+    '<button data-swell="reversed" aria-pressed="'+progress.swellReversed+'">⛈ Toward Storm Island</button></div>';
+  box.querySelectorAll('button').forEach(function(btn){
+    const rev=(btn as HTMLElement).dataset.swell==='reversed';
+    btn.classList.toggle('on',rev===progress.swellReversed);
+    btn.addEventListener('click',function(){
+      if(rev===progress.swellReversed)return;
+      initAudio();tone(523,0.2,0.08,'sine');tone(392,0.3,0.08,'sine',0.12);
+      setSwellReversed(rev);
+      setSwellTarget(rev,S.pos.x,S.pos.z);
+      showFeedback(rev?'🌊 Swell reversing — toward Storm Island':'🌊 Swell reversing — toward the islands','#7dd3fc');
+      renderSwellBox();renderIslands();
+      if(S.mode==='menu')placePreview();
+    });
+  });
+}
 export function renderIslands(){
+  renderSwellBox();
   const count=document.getElementById('islandCount');
   if(count)count.textContent=progress.discovered.length+'/'+ISLANDS.length+' discovered';
   const list=document.getElementById('islandList');
@@ -228,20 +261,36 @@ export function renderIslands(){
         g.beginPath();g.arc(cx,cy,r*scale,0,Math.PI*2);g.stroke();
       }
       g.setLineDash([]);
-      const dot=function(x:number,z:number,r:number,fill:string,label:string){
+      /* swell direction arrow through home: up-map = toward the
+         down-swell islands (default), down-map = reversed to Storm */
+      const dirZ=progress.swellReversed?1:-1;
+      const ax=44;
+      g.strokeStyle='rgba(56,189,248,.85)';g.lineWidth=3;
+      g.beginPath();g.moveTo(ax,cy-dirZ*62);g.lineTo(ax,cy+dirZ*62);g.stroke();
+      g.fillStyle='rgba(56,189,248,.95)';
+      g.beginPath();
+      g.moveTo(ax,cy+dirZ*80);g.lineTo(ax-9,cy+dirZ*54);g.lineTo(ax+9,cy+dirZ*54);
+      g.closePath();g.fill();
+      g.font='700 15px system-ui,sans-serif';g.textAlign='center';
+      g.fillText('swell',ax,cy-dirZ*86);
+      const dot=function(x:number,z:number,r:number,fill:string,label:string,dx=0,below=false){
         g.beginPath();g.arc(cx+x*scale,cy+z*scale,r,0,Math.PI*2);
         g.fillStyle=fill;g.fill();
         g.font='700 17px system-ui,sans-serif';g.textAlign='center';
-        g.fillStyle='#fff';g.fillText(label,cx+x*scale,cy+z*scale-r-6);
+        g.fillStyle='#fff';
+        g.fillText(label,cx+x*scale+dx,cy+z*scale+(below?r+18:-r-6));
       };
-      dot(0,0,9,'#22c55e','Home');
+      dot(0,0,9,'#22c55e','Home',6,true);
       for(const area of AREAS){
         if(area.id!=='storm-island'&&areaUnlocked(area.id))
           dot(area.x,area.z,9,'#38bdf8',area.icon+' '+area.name);
       }
       for(const isl of ISLANDS){
         const known=progress.discovered.includes(isl.id);
-        if(known)dot(isl.x,isl.z,isl.storm?13:8,isl.storm?'#ef4444':'#ffd23f',isl.name);
+        if(known){
+          const off:Record<string,number>={'tui-cay':-10,'koru-isle':-16,'mako-rock':14,'whaleback':20};
+          dot(isl.x,isl.z,isl.storm?13:8,isl.storm?'#ef4444':'#ffd23f',isl.name,off[isl.id]||0);
+        }
         else if(isl.storm)dot(isl.x,isl.z,11,'rgba(239,68,68,.75)','⛈ ?');
         /* undiscovered land is not plotted: rings only, go find it */
       }

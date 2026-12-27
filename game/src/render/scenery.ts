@@ -162,7 +162,10 @@ export const buoys=[];
   buoys.push({g:g,x:p[0],z:p[1]});
 });
 /* reef markers: tall orange buoys at the two peaks where the break stands
-   up biggest, smaller ones on the shoulders of the wider reef shelf */
+   up biggest, smaller ones on the shoulders of the wider reef shelf.
+   They mark the ACTIVE reef: when the swell reverses, the reef mirrors
+   to the north shore and the buoys move with it (setReefBuoySide). */
+export const reefBuoys:any[]=[];
 [[BREAK.peakAx,96,1],[BREAK.peakBx,96,1],[-82,100,0.72],[92,100,0.72]].forEach(function(p){
   const g=new THREE.Group();
   const body=new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.85,1.1,10),mat(0xff6a00,0.5));
@@ -175,8 +178,15 @@ export const buoys=[];
   band.position.y=0.75; g.add(band);
   g.scale.setScalar(p[2]);
   g.position.set(p[0],0,p[1]); scene.add(g);
-  buoys.push({g:g,x:p[0],z:p[1]});
+  const entry={g:g,x:p[0],z:p[1]};
+  buoys.push(entry); reefBuoys.push(entry);
 });
+let reefBuoySide=1;
+export function setReefBuoySide(sign:number){
+  if(sign===reefBuoySide)return;
+  reefBuoySide=sign;
+  for(const b of reefBuoys){b.z=Math.abs(b.z)*sign;b.g.position.z=b.z;}
+}
 
 /* clouds */
 export const clouds=[];
@@ -498,14 +508,17 @@ export function updateGateHighlight(nextIdx:number){
 (function(){
   const g=new THREE.Group();
   const stackMat=mat(0x2e343c,0.95,true);
-  const stacks=[[-1030,-1240,26],[-1480,-1230,34],[-1090,-1660,22],[-1460,-1640,30]];
+  /* offsets from the storm centre, so props follow the island if
+     the layout moves again */
+  const sc=AREAS[0];
+  const stacks=[[220,210,26],[-230,220,34],[160,-210,22],[-210,-190,30]];
   for(const st of stacks){
     const rock=new THREE.Mesh(new THREE.ConeGeometry(st[2]*0.55,st[2],7),stackMat);
-    rock.position.set(st[0],st[2]*0.28,st[1]);
+    rock.position.set(sc.x+st[0],st[2]*0.28,sc.z+st[1]);
     rock.rotation.y=st[0]*0.01;rock.castShadow=true;g.add(rock);
   }
-  g.add(markerBuoy(-1040,-1190,0xef4444,1.3));
-  g.add(markerBuoy(-1140,-1120,0xef4444,1.1));
+  g.add(markerBuoy(sc.x+210,sc.z+260,0xef4444,1.3));
+  g.add(markerBuoy(sc.x+110,sc.z+330,0xef4444,1.1));
   areaGroups['storm-island']=g;scene.add(g);
 })();
 

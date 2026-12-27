@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { FOG_COLOR, camera, scene } from './scene';
-import { BOMB, BREAK, SET, WAVES, WAVE_AMP_SUM } from '../waves';
+import { BOMB, BREAK, SET, WAVES, WAVE_AMP_SUM, swellSign } from '../waves';
 import { AREAS } from '../areas';
 
 /* ============================== OCEAN ============================== */
@@ -32,7 +32,9 @@ export const oceanUniforms: Record<string,{value:any}> = {
      shelfX,shelfW,shelfAmp — mirrors BREAK in JS; gains match breakFactor() */
   uBreakA:{value:new THREE.Vector4(BREAK.zOff,BREAK.zReef,BREAK.zFallTop,BREAK.zFallBot)},
   uBreakB:{value:new THREE.Vector4(BREAK.peakAx,BREAK.peakBx,BREAK.peakW,BREAK.peakB)},
-  uBreakC:{value:new THREE.Vector4(BREAK.shelfX,BREAK.shelfW,BREAK.shelfAmp,0)},
+  uBreakC:{value:new THREE.Vector4(BREAK.shelfX,BREAK.shelfW,BREAK.shelfAmp,1)},
+  /* per-component phase offset (swell-reversal continuity) */
+  uPhase:{value:WAVES.map(function(){return 0;})},
   uSunDir:{value:new THREE.Vector3(-0.45,0.62,0.3).normalize()},
   uCamPos:{value:camera.position},
   uFogColor:{value:FOG_COLOR},
@@ -43,6 +45,22 @@ export const oceanUniforms: Record<string,{value:any}> = {
   uDetail:{value:1}  /* 1 = full micro-normal/caustic/foam detail; adaptive
                         quality drops this on phones that cannot hold frame */
 };
+/** Push live swell direction into the shader: wave dirs, phase
+ *  offsets, set-envelope dir and reef-band sign. Called every frame
+ *  (a handful of uniform writes) so the ~6 s reversal rotation and
+ *  menu toggles are reflected without event wiring. CPU sampling in
+ *  waves.ts reads the same values — the match is the point. */
+export function syncOceanSwell(){
+  const dirs=oceanUniforms.uWaves.value;
+  const phases=oceanUniforms.uPhase.value;
+  for(let i=0;i<WAVES.length;i++){
+    dirs[i].x=WAVES[i].dx; dirs[i].y=WAVES[i].dz;
+    phases[i]=WAVES[i].phaseOff;
+  }
+  oceanUniforms.uSet.value.x=SET.dx;
+  oceanUniforms.uSet.value.y=SET.dz;
+  oceanUniforms.uBreakC.value.w=swellSign();
+}
 export const oceanVertexShader=[
    'uniform float uTime;',
    'uniform vec4 uWaves[6];',   /* dx,dz,k,amp */
@@ -54,7 +72,8 @@ export const oceanVertexShader=[
    'uniform vec4 uBomb;',       /* kg,gain,power,phase */
    'uniform vec4 uBreakA;',     /* zOff,zReef,zFallTop,zFallBot */
    'uniform vec4 uBreakB;',     /* peakAx,peakBx,peakW,peakB */
-   'uniform vec4 uBreakC;',     /* shelfX,shelfW,shelfAmp,- */
+   'uniform vec4 uBreakC;',     /* shelfX,shelfW,shelfAmp,swellSign */
+   'uniform float uPhase[6];',  /* per-component phase offset */
    'uniform vec2 uSkirtCenter;', /* near-ocean centre xz (far layer only) */
    'uniform float uSkirtHalf;',  /* near-ocean half size */
    'uniform float uSkirtDepth;', /* 0 = near layer; >0 sinks under it */
@@ -89,16 +108,17 @@ export const oceanVertexShader=[
       tilted normals as if the reef extended infinitely sideways. */
    ' float reefLocal=exp(-pow((p.x-uBreakC.x)/240.0,2.0));',
    ' float dReefLocalDx=reefLocal*(-2.0*(p.x-uBreakC.x)/(240.0*240.0));',
-   ' float tShoal=clamp((uBreakA.x-p.z)/(uBreakA.x-uBreakA.y),0.0,1.0);',
+   ' float reefU=uBreakC.w*p.z;', /* offshore-positive, mirrors with swell */
+   ' float tShoal=clamp((uBreakA.x-reefU)/(uBreakA.x-uBreakA.y),0.0,1.0);',
    ' float sShoal=s01(tShoal);',
    ' float shoal=sShoal*reefLocal;',
    ' float dShoalDx=sShoal*dReefLocalDx;',
-   ' float dShoalDz=reefLocal*6.0*tShoal*(1.0-tShoal)*(-1.0/(uBreakA.x-uBreakA.y));',
-   ' float tFall=clamp((uBreakA.z-p.z)/(uBreakA.z-uBreakA.w),0.0,1.0);',
+   ' float dShoalDz=reefLocal*6.0*tShoal*(1.0-tShoal)*(-uBreakC.w/(uBreakA.x-uBreakA.y));',
+   ' float tFall=clamp((uBreakA.z-reefU)/(uBreakA.z-uBreakA.w),0.0,1.0);',
    ' float sFall=s01(tFall);',
    ' float fall=sFall*reefLocal;',
    ' float dFallDx=sFall*dReefLocalDx;',
-   ' float dFallDz=reefLocal*6.0*tFall*(1.0-tFall)*(-1.0/(uBreakA.z-uBreakA.w));',
+   ' float dFallDz=reefLocal*6.0*tFall*(1.0-tFall)*(-uBreakC.w/(uBreakA.z-uBreakA.w));',
    ' float lagoon=1.0-0.52*fall;',
    ' float ga=exp(-pow((p.x-uBreakB.x)/uBreakB.z,2.0));',
    ' float gb=uBreakB.w*exp(-pow((p.x-uBreakB.y)/uBreakB.z,2.0));',
@@ -154,7 +174,7 @@ export const oceanVertexShader=[
    '   float shoalFactor=1.0+(ampMult-1.0)*sw;',
    '   float scale=es*shoalFactor*mScale;',
    '   float qe=q*(1.0+(steepMult-1.0)*sw);',
-   '   float ph=k*dot(d,p.xz)-om*uTime;',
+   '   float ph=k*dot(d,p.xz)-om*uTime+uPhase[i];',
    '   float s=sin(ph); float c=cos(ph);',
    '   p.x+=d.x*qe*a*scale*c; p.z+=d.y*qe*a*scale*c; p.y+=a*scale*s; h+=a*scale*s;',
    '   dhx+=a*scale*k*d.x*c; dhz+=a*scale*k*d.y*c;',
@@ -239,10 +259,13 @@ export const oceanFragmentShader=[
    ' float lagoonMask=local*smoothstep(-110.0,0.0,p.y);',
    ' depth=mix(depth,mix(6.8,4.4,peak),fall*lagoonMask);',
    ' depth=min(depth,clamp((length(p)-22.5)*0.28,0.0,17.0));',
-   ' depth=min(depth,clamp((length(p-vec2(-260.0,-300.0))-75.7)*0.28,0.0,17.0));',
-   ' depth=min(depth,clamp((length(p-vec2(310.0,-210.0))-61.0)*0.28,0.0,17.0));',
-   ' depth=min(depth,clamp((length(p-vec2(-340.0,230.0))-89.5)*0.28,0.0,17.0));',
-   ' depth=min(depth,clamp((length(p-vec2(380.0,300.0))-67.3)*0.28,0.0,17.0));',
+   /* discoverable island shores (mirrors islands.ts layout) */
+   ' depth=min(depth,clamp((length(p-vec2(430.0,-380.0))-27.0)*0.28,0.0,17.0));',
+   ' depth=min(depth,clamp((length(p-vec2(-520.0,-260.0))-32.0)*0.28,0.0,17.0));',
+   ' depth=min(depth,clamp((length(p-vec2(950.0,-620.0))-36.0)*0.28,0.0,17.0));',
+   ' depth=min(depth,clamp((length(p-vec2(-980.0,-760.0))-40.0)*0.28,0.0,17.0));',
+   ' depth=min(depth,clamp((length(p-vec2(1550.0,-350.0))-48.0)*0.28,0.0,17.0));',
+   ' depth=min(depth,clamp((length(p-vec2(1250.0,1550.0))-108.0)*0.28,0.0,17.0));',
    /* area shores: sunset islet, harbour headlands, lake ring */
    ' depth=min(depth,clamp((length(p-vec2(-790.0,95.0))-24.0)*0.28,0.0,17.0));',
    ' depth=min(depth,clamp((length(p-vec2(560.0,880.0))-68.0)*0.28,0.0,17.0));',

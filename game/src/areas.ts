@@ -19,10 +19,15 @@ export interface AreaDef{
          preview:'deck'|'water'};
 }
 export const AREAS:AreaDef[]=[
-  {id:'storm-island',name:'Storm Island',icon:'⛈',x:-1250,z:-1450,r:560,
+  /* centre matches the island in islands.ts: far up-swell south-east.
+     Start is authored for the DEFAULT swell (drop in south-east of
+     the island, ride north-west down-swell); run-control rotates
+     drop-in starts 180° around the centre when the swell is reversed,
+     so the drop-in always faces down the faces. */
+  {id:'storm-island',name:'Storm Island',icon:'⛈',x:1250,z:1550,r:560,
    scoreMult:2.2,reward:0,
-   blurb:'Massive steep storm swell under dark cloud and rain. Points ×2.2 — if you survive it.',
-   start:{x:-1040,z:-1190,heading:Math.atan2(-0.55,-0.83),kind:'dropin',label:'Drop in',preview:'water'}},
+   blurb:'Massive steep storm swell under dark cloud and rain, far up-swell. Points ×2.2 — if you survive it.',
+   start:{x:1460,z:1810,heading:Math.atan2(-0.55,-0.83),kind:'dropin',label:'Drop in',preview:'water'}},
   {id:'sunset-reef',name:'Sunset Reef',icon:'🌅',x:-720,z:180,r:300,
    scoreMult:1.5,reward:400,
    blurb:'A golden-hour reef west of home. Bigger, steeper faces than home, points ×1.5.',

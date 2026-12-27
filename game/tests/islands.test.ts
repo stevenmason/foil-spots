@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   ISLANDS, discoveryRadius, dockPoint, islandById, islandTerrain,
-  isDiscoveredAt, maxUpgradeTier, nearestUndiscovered,
+  isDiscoveredAt, maxUpgradeTier, nearestUndiscovered, remainingIsland,
+  shouldAutoReverseSwell, swellFlipUnlocked,
 } from '../src/islands';
 import { parseProgress } from '../src/progress';
 
@@ -20,6 +21,41 @@ describe('islands', () => {
     expect(ISLANDS).toHaveLength(6);
     /* no island sits in the home reef/lagoon play area */
     for (const isl of ISLANDS) expect(Math.hypot(isl.x, isl.z)).toBeGreaterThan(400);
+  });
+
+  it('layout follows the swell: five down-swell left/right, storm up-swell', () => {
+    /* default swell travels toward -Z: down-swell islands have z<0,
+       scattered both sides so cutting left or right both work */
+    const down = ISLANDS.filter(i => !i.storm);
+    expect(down).toHaveLength(5);
+    for (const isl of down) expect(isl.z).toBeLessThan(0);
+    expect(down.some(i => i.x < -300)).toBe(true);  /* left cuts */
+    expect(down.some(i => i.x > 300)).toBe(true);   /* right cuts */
+    /* storm is the cross/up-swell final: far +Z, offset in x */
+    const storm = islandById('storm-island')!;
+    expect(storm.z).toBeGreaterThan(1200);
+    expect(Math.abs(storm.x)).toBeGreaterThan(600);
+    /* islands do not overlap each other */
+    for (let i = 0; i < ISLANDS.length; i++)
+      for (let j = i + 1; j < ISLANDS.length; j++) {
+        const d = Math.hypot(ISLANDS[i].x - ISLANDS[j].x, ISLANDS[i].z - ISLANDS[j].z);
+        expect(d).toBeGreaterThan(ISLANDS[i].r + ISLANDS[j].r + 150);
+      }
+  });
+
+  it('swell flip unlocks at second-to-last island; auto-reverse only helps', () => {
+    expect(swellFlipUnlocked(4)).toBe(false);
+    expect(swellFlipUnlocked(5)).toBe(true);
+    expect(swellFlipUnlocked(6)).toBe(true);
+    const fiveDown = ISLANDS.filter(i => !i.storm).map(i => i.id);
+    expect(remainingIsland(fiveDown)!.id).toBe('storm-island');
+    expect(shouldAutoReverseSwell(fiveDown)).toBe(true);
+    /* storm ground out early: final island is down-swell, no auto-flip */
+    const stormEarly = ['storm-island', 'tui-cay', 'koru-isle', 'mako-rock', 'paua-bay'];
+    expect(remainingIsland(stormEarly)!.id).toBe('whaleback');
+    expect(shouldAutoReverseSwell(stormEarly)).toBe(false);
+    expect(shouldAutoReverseSwell(fiveDown.slice(0, 4))).toBe(false);
+    expect(remainingIsland(ISLANDS.map(i => i.id))).toBeNull();
   });
 
   it('discovery triggers on approach, not at home', () => {
@@ -59,10 +95,13 @@ describe('islands', () => {
   it('progress parses discoveries/checkpoint and rejects junk', () => {
     const p = parseProgress(JSON.stringify({
       points: 100, discovered: ['tui-cay', 'tui-cay', 'atlantis', 7],
-      checkpoint: 'tui-cay',
+      checkpoint: 'tui-cay', swellReversed: true,
     }));
     expect(p.discovered).toEqual(['tui-cay']);
     expect(p.checkpoint).toBe('tui-cay');
+    expect(p.swellReversed).toBe(true);
+    expect(parseProgress('{}').swellReversed).toBe(false);
+    expect(parseProgress(JSON.stringify({ swellReversed: 'yes' })).swellReversed).toBe(false);
     const q = parseProgress(JSON.stringify({ discovered: [], checkpoint: 'tui-cay' }));
     expect(q.checkpoint).toBeNull(); /* checkpoint must be discovered */
     expect(parseProgress('junk').discovered).toEqual([]);

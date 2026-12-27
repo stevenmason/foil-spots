@@ -31,7 +31,7 @@ async function run(name, viewport, isMobile) {
     ['sunset', -720, 250, Math.PI],
     ['harbour', 700, 660, Math.atan2(0.66, 0.75)],
     ['lake', -180, 912, 0],
-    ['storm', -1090, -1280, Math.atan2(-0.55, -0.83)],
+    ['storm', 1250, 1380, Math.atan2(0, 1)],
   ];
   const seen = {};
   for (const [id, x, z, h] of stops) {

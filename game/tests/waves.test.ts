@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FOILS } from '../src/config';
-import { WAVES, bombPulse, breakFactor, setEnvelope, waveHeight, waveSlope } from '../src/waves';
+import { SET, WAVES, bombPulse, breakFactor, setEnvelope, setSwellTarget, swellDir, swellSign, updateSwellTransition, waveHeight, waveSlope } from '../src/waves';
 
 describe('foil config', () => {
   it('stall speeds match the tuned prototype (surf < mid < glide)', () => {
@@ -62,5 +62,48 @@ describe('wave field (CPU side of the CPU/GPU match)', () => {
     waveSlope(0, 120, 10, out);
     expect(Number.isFinite(out.x)).toBe(true);
     expect(Number.isFinite(out.z)).toBe(true);
+  });
+});
+
+describe('swell reversal', () => {
+  it('rotates 180° over ~6 s, height continuous at the rider', () => {
+    const rx = 430, rz = -380; /* at Tui Cay, far from origin */
+    const t = 37;
+    setSwellTarget(false, rx, rz, true);
+    expect(SET.dz).toBeLessThan(-0.9);
+    const h0 = waveHeight(rx, rz, t);
+    const env0 = setEnvelope(rx, rz, t);
+    setSwellTarget(true, rx, rz);
+    expect(swellSign()).toBe(-1);
+    /* step the turn in physics-sized increments at fixed time: the
+       surface at the rider must not jump while it rotates */
+    let prev = h0, maxJump = 0, steps = 0;
+    while (updateSwellTransition(1 / 120, rx, rz) && steps < 120 * 10) {
+      const h = waveHeight(rx, rz, t);
+      maxJump = Math.max(maxJump, Math.abs(h - prev));
+      prev = h; steps++;
+    }
+    expect(steps).toBeGreaterThan(120 * 4); /* ~6 s turn, not a snap */
+    expect(steps).toBeLessThan(120 * 8);
+    expect(maxJump).toBeLessThan(0.05);
+    expect(Math.abs(waveHeight(rx, rz, t) - h0)).toBeLessThan(0.05);
+    expect(Math.abs(setEnvelope(rx, rz, t) - env0)).toBeLessThan(0.02);
+    /* now travelling toward +Z (Storm Island side) */
+    expect(SET.dz).toBeGreaterThan(0.9);
+    expect(WAVES[0].dz).toBeGreaterThan(0.9);
+    expect(WAVES[4].dz).toBeGreaterThan(0.9);  /* storm swell turns too */
+    expect(WAVES[5].dz).toBeGreaterThan(0.7);  /* harbour chop unchanged (SE) */
+    expect(WAVES[5].dx).toBeGreaterThan(0.6);
+    /* reef mirrors to the north shore; south becomes the lee */
+    const northPeak = breakFactor(-34, -100, {} as any);
+    const southLee = breakFactor(-34, 100, {} as any);
+    expect(northPeak.amp).toBeGreaterThan(southLee.amp);
+    /* and back again, ending exactly at the default field */
+    setSwellTarget(false, rx, rz, true);
+    expect(swellDir.angle).toBe(0);
+    expect(SET.dz).toBeLessThan(-0.9);
+    expect(swellSign()).toBe(1);
+    const peak = breakFactor(-34, 100, {} as any);
+    expect(peak.amp).toBeGreaterThan(breakFactor(-34, -100, {} as any).amp);
   });
 });

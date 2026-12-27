@@ -21,17 +21,17 @@ async function run(name,viewport,isMobile){
  const compass=await page.evaluate(()=>({text:document.getElementById('compassText').textContent,
    hidden:document.getElementById('compassTag').classList.contains('hidden'),
    state:window.__foil.state()}));
- await page.evaluate(()=>window.__foil.teleport(0,60,Math.atan2(-1250,-1450)));
+ await page.evaluate(()=>window.__foil.teleport(0,60,Math.atan2(1250,1550)));
  await page.waitForTimeout(1800);
  await page.screenshot({path:`game/qa/${name}-storm-landmark.png`});
- // teleport near Tui Cay (430,380) heading toward it
- await page.evaluate(()=>window.__foil.teleport(430-160,380-140,Math.atan2(160,140)));
+ // teleport near Tui Cay (430,-380) heading toward it
+ await page.evaluate(()=>window.__foil.teleport(430-160,-380+140,Math.atan2(160,-140)));
  await page.waitForTimeout(2500);
  for(let i=0;i<3;i++){await page.evaluate(()=>window.__foil.pump());await page.waitForTimeout(500);}
  const near=await page.evaluate(()=>window.__foil.state());
  await page.screenshot({path:`game/qa/${name}-tui-cay.png`});
  // teleport onto island centre -> beaching crash (discovery first)
- await page.evaluate(()=>window.__foil.teleport(430,380,0));
+ await page.evaluate(()=>window.__foil.teleport(430,-380,0));
  await page.waitForTimeout(2500);
  const after=await page.evaluate(()=>({state:window.__foil.state(),
    progress:window.__foil.progress(),

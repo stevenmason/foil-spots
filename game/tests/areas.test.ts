@@ -44,7 +44,7 @@ describe('areas', () => {
 
   it('score multiplier matches the advertised area bonus', () => {
     expect(areaScoreMult(0, 60)).toBeCloseTo(1, 2);
-    expect(areaScoreMult(-1250, -1450)).toBeCloseTo(2.2, 2);
+    expect(areaScoreMult(1250, 1550)).toBeCloseTo(2.2, 2);
     expect(areaScoreMult(-720, 180)).toBeCloseTo(1.5, 2);
     expect(areaScoreMult(760, 720)).toBeCloseTo(1.3, 2);
     expect(areaScoreMult(-180, 980)).toBeCloseTo(1.0, 2);
@@ -78,7 +78,7 @@ describe('areas', () => {
 describe('area wave field (CPU side of the CPU/GPU match)', () => {
   it('storm swell is massive, sunset bigger, harbour bumps, lake flat', () => {
     const home = waveStats(0, 320);          /* open ocean south of home */
-    const storm = waveStats(-1040, -1190);   /* storm drop-in */
+    const storm = waveStats(1250, 1550);     /* storm island centre */
     const sunset = waveStats(-720, 190);
     const harbour = waveStats(760, 720);
     const lake = waveStats(-180, 980);
@@ -100,7 +100,7 @@ describe('area wave field (CPU side of the CPU/GPU match)', () => {
     expect(peak.amp).toBeGreaterThan(offshore.amp);
     expect(lagoon.amp).toBeLessThan(peak.amp);
     expect(north.amp).toBeGreaterThan(0.85);
-    const storm = breakFactor(-1040, -1190, {} as any);
+    const storm = breakFactor(1250, 1550, {} as any);
     expect(storm.storm).toBeGreaterThan(0.9);
     expect(storm.white).toBeGreaterThan(0.35);
   });
