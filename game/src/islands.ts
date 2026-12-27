@@ -36,7 +36,7 @@ export const ISLANDS:IslandDef[]=[
      long cut; big clean long-period faces, dolphins, a rainbow. */
   {id:'foil-paradise',name:'Foil Paradise',x:-1450,z:1750,r:95,peak:24,seed:11.7,ring:4,
    reward:3000,paradise:true,
-   blurb:'🌈 The final island: big, long, clean waves under a rainbow, dolphins in the bay and points ×1.8. You earned this.'},
+   blurb:'🌈 The final island: big, long, clean waves under a rainbow, dolphins in the bay and points ×1.65. You earned this.'},
 ];
 export const ISLAND_IDS=ISLANDS.map(function(i){return i.id;});
 export function islandById(id:string|null|undefined):IslandDef|null{

@@ -27,8 +27,8 @@ describe('ocean shader gradient terms', () => {
   });
 
   it('sunset whitewater is not scaled by the home-reef peak', () => {
-    expect(src).toContain('areaW.y*0.22+paradiseW*0.08)');
-    expect(src).not.toContain('areaW.y*0.22*peak');
+    expect(src).toContain('areaW.y*0.24+paradiseW*0.12)'); /* difficulty-pass whitewater, CPU-identical */
+    expect(src).not.toContain('areaW.y*0.24*peak');
   });
 });
 

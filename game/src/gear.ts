@@ -38,7 +38,7 @@ export function windAt(w:AreaWeights,out:WindVec):WindVec{
   if(w.paradise>0){
     const t=Math.max(0,Math.min(1,w.paradise*1.35));
     const k=0.9*t*t*(3-2*t);
-    vx+=(SET.dx*4.2-vx)*k; vz+=(SET.dz*4.2-vz)*k;
+    vx+=(SET.dx*4.8-vx)*k; vz+=(SET.dz*4.8-vz)*k;
   }
   const sp=Math.hypot(vx,vz);
   out.speed=sp;
@@ -58,12 +58,14 @@ export function motorBoostSeconds(level:number):number{
  *  the old hold-to-thrust motor: one shot has to feel like a boost
  *  (catch the set, escape the shallows, link the wave). */
 export function motorAccel(level:number):number{
-  return level<=0?0:1.7+0.35*level; /* L1 2.05 … L5 3.45 */
+  /* difficulty pass: ~8% softer — still a real boost, less of a
+     get-out-of-anything card at high levels. One use, always. */
+  return level<=0?0:1.55+0.32*level; /* L1 1.87 … L5 3.15 */
 }
 /** Boost thrust fades out above this speed — a restart/clutch tool,
  *  never a top-speed engine. Higher levels fade later. */
 export function motorFadeSpeed(level:number):number{
-  return 9+0.6*level; /* L1 9.6 m/s (19 kn) … L5 12 (23 kn) */
+  return 8.8+0.55*level; /* L1 9.35 m/s (18 kn) … L5 11.55 (22 kn) */
 }
 /** Accel actually delivered at a rider speed (linear fade to 0 at
  *  1.22× the fade speed). */
@@ -78,12 +80,12 @@ export function motorThrust(level:number,speed:number):number{
 /** Deploy length in seconds (~10 s, then it's gone for the run).
  *  Levels stretch it a little; they never add a second deploy. */
 export function parawingDuration(level:number):number{
-  return level<=0?0:8+0.5*level; /* L1 8.5 s … L5 10.5 s */
+  return level<=0?0:8+0.4*level; /* L1 8.4 s … L5 10 s */
 }
 /** Downwind target speed as a multiple of wind speed. A parawing
  *  foil can run a touch faster than the wind on apparent wind. */
 export function parawingSpeedFactor(level:number):number{
-  return level<=0?0:1.02+0.07*level; /* L1 1.09 … L5 1.37 */
+  return level<=0?0:1.0+0.06*level; /* L1 1.06 … L5 1.30 */
 }
 /** Parawing drive accel (m/s²) along heading. Apparent-wind model:
  *  drive ∝ how much wind is still coming over the stern; heading
@@ -106,7 +108,7 @@ export function parawingDrive(level:number,wind:WindVec,velX:number,velZ:number,
   /* x1.6 review pass: the wing felt like a suggestion, not an
      extra life — drive (cap included) scaled so a deploy visibly
      hauls you back up to speed inside its ~10 s */
-  return Math.min(3.04,0.256*along*(0.75+0.11*level))
+  return Math.min(2.9,0.246*along*(0.75+0.10*level))
     *efficiency*deployK*headroom;
 }
 /** Roll authority while the wing is up: you steer a parawing, you

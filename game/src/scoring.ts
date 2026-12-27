@@ -10,6 +10,10 @@ export interface RunScore{
   gates:number; downwindBonuses:number; areaMult:number;
   motorBoosts:number; parawingDeploys:number; parawingTime:number; powered:boolean;
   perfectPumps:number; stallSaves:number; sharkNearMisses:number; speedTier:number; banked:boolean;
+  /* difficulty factors (difficulty.ts), refreshed each physics step;
+     defaults are the old flat tuning so a bare RunScore behaves as
+     before until the game wires pressure in */
+  comboWindow:number; passiveIncome:number; styleIncome:number;
   /* detectors */
   carveTime:number; carveHeading:number; pocketTime:number; pocketCooldown:number;
   bigTurnCooldown:number; bigTurnArmed:boolean;
@@ -20,6 +24,7 @@ export function createRunScore():RunScore{
     combo:0,comboTimer:0,bestCombo:0,
     links:0,pocketCarves:0,bigTurns:0,jumps:0,airTime:0,gates:0,downwindBonuses:0,areaMult:1,
     perfectPumps:0,stallSaves:0,sharkNearMisses:0,speedTier:0,banked:false,motorBoosts:0,parawingDeploys:0,parawingTime:0,powered:false,
+    comboWindow:7,passiveIncome:1,styleIncome:1,
     carveTime:0,carveHeading:0,pocketTime:0,pocketCooldown:0,
     bigTurnCooldown:0,bigTurnArmed:true,
     airEpisode:0,airPeak:0,wasAirborne:false};
@@ -43,18 +48,21 @@ export function awardStyle(rs:RunScore,base:number,factor?:number,
     opts?:{refreshCombo?:boolean}):number{
   const f=factor??(rs.powered?0:1);
   if(f<=0)return 0;
-  const pts=Math.round(base*comboMultiplier(rs.combo)*rs.areaMult*f);
+  const pts=Math.round(base*comboMultiplier(rs.combo)*rs.areaMult*rs.styleIncome*f);
   rs.score+=pts; rs.stylePts+=pts;
   if(f>=1&&opts?.refreshCombo!==false){
     rs.combo=Math.min(rs.combo+1,12);
     rs.bestCombo=Math.max(rs.bestCombo,rs.combo);
-    rs.comboTimer=7;
+    /* window from difficulty: generous early, tighter late. Only the
+       NEXT refresh uses a shrunken window — a live chain is never
+       retroactively cut, so pressure rising mid-combo is no cliff. */
+    rs.comboTimer=rs.comboWindow;
   }
   return pts;
 }
 export function accrue(rs:RunScore,dt:number,speed:number,onFoil:boolean,factor=1){
-  if(onFoil){const p=POINTS.perSecond*dt*rs.areaMult*factor;rs.score+=p;rs.timePts+=p;}
-  const d=POINTS.perMetre*speed*dt*rs.areaMult*factor; rs.score+=d; rs.distPts+=d;
+  if(onFoil){const p=POINTS.perSecond*dt*rs.areaMult*rs.passiveIncome*factor;rs.score+=p;rs.timePts+=p;}
+  const d=POINTS.perMetre*speed*dt*rs.areaMult*rs.passiveIncome*factor; rs.score+=d; rs.distPts+=d;
   /* combo clock freezes while powered (factor 0): a clutch save
      pauses the chain instead of erasing or feeding it */
   if(factor>0&&rs.comboTimer>0){rs.comboTimer-=dt;if(rs.comboTimer<=0)rs.combo=0;}
@@ -77,7 +85,7 @@ export function checkSpeedTier(rs:RunScore,speedKn:number):number{
   while(rs.speedTier<SPEED_TIERS.length&&speedKn>=SPEED_TIERS[rs.speedTier].kn){
     base+=SPEED_TIERS[rs.speedTier].pts; rs.speedTier++;
   }
-  const paid=Math.round(base*rs.areaMult);
+  const paid=Math.round(base*rs.areaMult*rs.styleIncome);
   if(paid>0){rs.score+=paid;rs.speedPts+=paid;}
   return paid;
 }

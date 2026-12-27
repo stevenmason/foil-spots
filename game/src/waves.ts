@@ -20,13 +20,13 @@ export const WAVES: any =[
  {dx:-0.30,dz:-0.954,len:18,amp:0.15,q:0.30,env:0.46,c:4.9,shoal:0.55},
  {dx: 0.48,dz:-0.877,len: 9,amp:0.055,q:0.26,env:0.24,c:3.8,shoal:0.30,mask:0},
  /* storm-only long swell: massive faces at Storm Island */
- {dx:-0.20,dz:-0.980,len:88,amp:0.72,q:0.38,env:0.55,c:7.4,shoal:0,mask:1},
+ {dx:-0.20,dz:-0.980,len:88,amp:0.78,q:0.40,env:0.55,c:7.6,shoal:0,mask:1},
  /* harbour-only wind bumps travelling downwind (south-east) */
- {dx: 0.66,dz: 0.75,len:24,amp:0.30,q:0.34,env:0.15,c:5.2,shoal:0,mask:2},
+ {dx: 0.66,dz: 0.75,len:24,amp:0.32,q:0.34,env:0.15,c:5.2,shoal:0,mask:2},
  /* paradise-only long swell: big, clean, consistent (low env so sets
     barely modulate it), long period so faces run forever. Rotates
     with the reversal like the rest of the swell. */
- {dx:-0.12,dz:-0.993,len:115,amp:0.80,q:0.30,env:0.30,c:6.8,shoal:0,mask:3}
+ {dx:-0.12,dz:-0.993,len:115,amp:0.84,q:0.32,env:0.30,c:7.0,shoal:0,mask:3}
 ];
 WAVES.forEach(function(w){ if(w.mask===undefined)w.mask=0; });
 WAVES.forEach(function(w){
@@ -213,12 +213,16 @@ export function breakFactor(x,z,out){
   /* areaAmp applies to every unmasked component (via maskScale), unlike
      amp above which is shoal-weighted — the lake must flatten even the
      low-shoal chop, and storm swell must grow the whole spectrum */
-  out.areaAmp=(1+out.storm*0.70+out.sunset*0.38+out.paradise*0.30)*(1-out.harbour*0.55)*(1-out.lake*0.93);
-  steep*= (1+out.storm*0.52+out.sunset*0.34)*(1-out.lake*0.45)*(1-out.paradise*0.12);
+  /* difficulty pass: storm/sunset/paradise faces grow a step (storm
+     most, paradise least — it stays the reward, just not a farm);
+     harbour knock-down and lake flatness unchanged, so early areas
+     stay forgiving. Identical constants in the ocean shader. */
+  out.areaAmp=(1+out.storm*0.82+out.sunset*0.42+out.paradise*0.36)*(1-out.harbour*0.55)*(1-out.lake*0.93);
+  steep*= (1+out.storm*0.62+out.sunset*0.38)*(1-out.lake*0.45)*(1-out.paradise*0.05);
   /* sunset whitewater scales with the sunset weight itself: `peak`
      is the HOME reef peak factor (~0 at x=-720), so sunset*peak was
      always ~0 and Sunset Reef never showed broken water */
-  white=Math.min(1,white+out.storm*0.45+out.sunset*0.22+out.paradise*0.08);
+  white=Math.min(1,white+out.storm*0.52+out.sunset*0.24+out.paradise*0.12);
   out.amp=amp; out.steep=steep;
   out.peak=peak; out.shoal=shoal; out.fall=fall;
   out.zone=shoal*(1-fall);            /* on the reef band */

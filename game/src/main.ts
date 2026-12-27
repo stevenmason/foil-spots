@@ -374,7 +374,7 @@ requestAnimationFrame(animate);
       ghostZ:ghostGroup.position.z,ghostDelta:S.ghostScoreDelta,ghostDone:!!S.ghostDone,
       leaderboard:records.leaderboard.map(r=>({score:r.score,start:r.start})),
       lastRecord:S.lastRecord,recordedSamples:recorder?recorder.samples.length:0,
-      upgrades:{...progress.upgrades},
+      upgrades:{...progress.upgrades},difficulty:S.difficulty?{...S.difficulty}:null,
       wildlife:{fish:S.wildlife.fish.length,shark:!!S.wildlife.shark,
         sharkTimer:S.wildlife.sharkTimer,...wildlifeVisible()},
       sharkNearMisses:S.score.sharkNearMisses};

@@ -44,6 +44,7 @@ npm run preview  # serve the production build
 | `game/src/waves.ts` | Gerstner swell, set/lull envelope, bomb sets, reef shoaling, CPU sampling |
 | `game/src/physics.ts` | Lift/drag/stall, pumping, carving, crash checks (120 Hz) |
 | `game/src/scoring.ts` | Run scoring: time/distance, style events, combo, banking |
+| `game/src/difficulty.ts` | Difficulty scaling: progression + run pressure → stamina/stall/combo/income factors |
 | `game/src/progress.ts` | Points currency, upgrade levels/tradeoffs, lifetime stats |
 | `game/src/state.ts` | Game state, shared helpers |
 | `game/src/input.ts` | Joystick, hold buttons, camera swivel, keyboard |
@@ -91,5 +92,17 @@ npm run preview  # serve the production build
   undiscovered island or area; menu Areas list + map dots; HUD area
   tag shows name/multiplier. The home reef/lagoon wave factor is now
   local to home (it previously flattened the whole northern ocean).
-- Planned next (tracked separately): motor/parawing, ghost/
-  leaderboards, polish.
+- Difficulty scaling: one smooth pressure value from islands (48%),
+  ride-in areas (17%) and total upgrade levels (35%), plus within-run
+  endurance (time after a 40 s grace + log run score). Fresh riders
+  get cheaper pumps, faster regen, longer stall grace/combo window
+  and richer income than the old flat tuning; a maxed rider on a long
+  high-scoring run is squeezed on all of them (combo 8.6 s → 5.2 s,
+  stall grace 0.72/1.18 s → 0.38/0.70 s). One island/level moves any
+  factor <4%/<2% — no cliffs. Upgrade costs steepen after level 1
+  (total 25,000 → 32,300; first levels unchanged), stamina/glide
+  compounding trimmed, storm faces bigger/steeper/faster, Paradise
+  slightly bigger but ×1.8 → ×1.65 so it stays a reward, not a farm.
+  Gear remains exactly one motor boost + one parawing deploy per run.
+  Menu Upgrades tab labels the current challenge in plain words.
+- Planned next (tracked separately): ghost/leaderboards, polish.

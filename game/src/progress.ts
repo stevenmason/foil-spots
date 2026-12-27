@@ -19,11 +19,16 @@ export interface Progress{points:number;upgrades:Upgrades;stats:LifetimeStats;
      toward Storm Island. Persisted; toggled in the menu only. */
   swellReversed:boolean}
 export const MAX_LEVEL=5;
-export const UPGRADE_COSTS=[150,300,550,900,1400];
+/* Difficulty pass: level 1 stays cheap (a first upgrade inside the
+   first session or two), later levels steepen ~30% in total so late
+   income — even storm farming — has to be earned over many runs
+   instead of maxing a track in an afternoon. Grand total 32,300
+   against 8,700 of one-time discovery rewards. */
+export const UPGRADE_COSTS=[150,350,700,1200,1900];
 /* gear unlocks cost more than foil tweaks: level 1 IS the equipment */
 export const UPGRADE_COSTS_BY_ID:Record<UpgradeId,number[]>={
   speed:UPGRADE_COSTS,glide:UPGRADE_COSTS,turn:UPGRADE_COSTS,stamina:UPGRADE_COSTS,
-  motor:[400,700,1100,1600,2300],parawing:[350,650,1000,1500,2200]};
+  motor:[400,850,1400,2100,3000],parawing:[350,800,1300,2000,2900]};
 export const UPGRADE_INFO:Record<UpgradeId,{name:string;icon:string;gain:string;tradeoff:string}>={
   speed:{name:'Speed',icon:'⚡',gain:'Less foil + mast drag, quicker pump cadence',
     tradeoff:'Smaller wing — stall speed rises'},
@@ -207,26 +212,29 @@ export function buyUpgrade(id:UpgradeId):boolean{
 export function effectiveFoil(base:Foil,up:Upgrades):Foil{
   const f:Foil={...base,bars:{...base.bars}};
   const s=up.speed,g=up.glide,t=up.turn;
-  f.cd0*=Math.pow(0.94,s)*Math.pow(1.03,t);
-  f.mastDrag*=Math.pow(0.95,s);
+  f.cd0*=Math.pow(0.95,s)*Math.pow(1.035,t);
+  f.mastDrag*=Math.pow(0.96,s);
   f.pumpInterval*=Math.pow(0.99,s);
-  f.area*=Math.pow(0.985,s)*Math.pow(1.02,g)*Math.pow(1.01,t);
-  f.ar*=Math.pow(1.08,g);
-  f.maxRoll*=Math.pow(0.98,g)*Math.pow(1.04,t);
-  f.rollRate*=Math.pow(1.08,t);
-  f.pumpThrust*=Math.pow(1.02,g);
-  /* pump stamina: tank +12/level, pump cost and regen scale;
-     tradeoff is a heavier setup driving less per pump */
-  f.staminaMax=base.staminaMax+12*up.stamina;
-  f.pumpCost=base.pumpCost*Math.pow(0.92,up.stamina);
-  f.staminaRegen=Math.pow(1.07,up.stamina);
-  f.pumpThrust*=Math.pow(0.985,up.stamina);
+  f.area*=Math.pow(0.987,s)*Math.pow(1.018,g)*Math.pow(1.008,t);
+  f.ar*=Math.pow(1.06,g);
+  f.maxRoll*=Math.pow(0.98,g)*Math.pow(1.035,t);
+  f.rollRate*=Math.pow(1.06,t);
+  f.pumpThrust*=Math.pow(1.015,g);
+  /* pump stamina: tank +10/level, pump cost and regen scale;
+     tradeoff is a heavier setup driving less per pump. Trimmed in
+     the difficulty pass (was +12 / 0.92 / 1.07): maxed stamina alone
+     used to more than double pumps-to-empty before difficulty
+     pressure even applied. */
+  f.staminaMax=base.staminaMax+10*up.stamina;
+  f.pumpCost=base.pumpCost*Math.pow(0.94,up.stamina);
+  f.staminaRegen=Math.pow(1.05,up.stamina);
+  f.pumpThrust*=Math.pow(0.99,up.stamina);
   /* gear weight/drag: motor pod on the mast, stowed wing on the back */
-  f.mastDrag*=1+0.035*up.motor;
-  f.cd0*=1+0.012*up.parawing;
-  f.bars.speed=Math.min(100,base.bars.speed+s*8-t*2);
-  f.bars.glide=Math.min(100,base.bars.glide+g*8-s*2);
-  f.bars.turn=Math.min(100,base.bars.turn+t*8-g*3);
+  f.mastDrag*=1+0.045*up.motor;
+  f.cd0*=1+0.018*up.parawing;
+  f.bars.speed=Math.min(100,base.bars.speed+s*7-t*2);
+  f.bars.glide=Math.min(100,base.bars.glide+g*7-s*2);
+  f.bars.turn=Math.min(100,base.bars.turn+t*7-g*3);
   f.stallSpeed=Math.sqrt(2*WEIGHT/(RHO*f.area*f.clMax));
   return f;
 }

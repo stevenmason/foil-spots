@@ -47,8 +47,8 @@ export const AREAS:AreaDef[]=[
      when reversed, so the Rainbow drop-in then faces south-west
      down the long clean faces past the island. */
   {id:'foil-paradise',name:'Foil Paradise',icon:'🌈',x:-1450,z:1750,r:560,
-   scoreMult:1.8,reward:0,
-   blurb:'Big, long, clean waves in lovely weather under a rainbow, dolphins jumping in the bay. Points ×1.8.',
+   scoreMult:1.65,reward:0,
+   blurb:'Big, long, clean waves in lovely weather under a rainbow, dolphins jumping in the bay. Points ×1.65.',
    start:{x:-1600,z:2050,heading:Math.atan2(0.45,-0.89),kind:'dropin',label:'Rainbow drop-in',preview:'water'}},
 ];
 export const AREA_IDS=AREAS.map(function(a){return a.id;});
@@ -113,7 +113,7 @@ export const HARBOUR_WIND={dx:0.66,dz:0.75,speed:9.5};
 (function(){const m=Math.hypot(HARBOUR_WIND.dx,HARBOUR_WIND.dz);
   HARBOUR_WIND.dx/=m;HARBOUR_WIND.dz/=m;})();
 /* Storm wind: gusting onshore push, stronger and less steady. */
-export const STORM_WIND={dx:0.45,dz:0.89,speed:13};
+export const STORM_WIND={dx:0.45,dz:0.89,speed:14};
 (function(){const m=Math.hypot(STORM_WIND.dx,STORM_WIND.dz);
   STORM_WIND.dx/=m;STORM_WIND.dz/=m;})();
 

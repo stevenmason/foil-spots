@@ -48,7 +48,7 @@ describe('areas', () => {
     expect(areaScoreMult(-720, 180)).toBeCloseTo(1.5, 2);
     expect(areaScoreMult(760, 720)).toBeCloseTo(1.3, 2);
     expect(areaScoreMult(-180, 980)).toBeCloseTo(1.0, 2);
-    expect(areaScoreMult(-1450, 1750)).toBeCloseTo(1.8, 2);
+    expect(areaScoreMult(-1450, 1750)).toBeCloseTo(1.65, 2); /* difficulty pass: paradise less farmable */
     expect(dominantArea(-1450, 1750)?.area.id).toBe('foil-paradise');
     expect(dominantArea(-720, 180)?.area.id).toBe('sunset-reef');
     expect(dominantArea(0, 60)).toBeNull();

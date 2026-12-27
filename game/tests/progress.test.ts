@@ -149,9 +149,10 @@ describe('pump stamina upgrade', () => {
     const base = FOILS[1];
     const up = { ...DEFAULT_PROGRESS.upgrades, stamina: 5 };
     const f = effectiveFoil(base, up);
-    expect(f.staminaMax).toBe(160);
-    expect(f.pumpCost).toBeLessThan(base.pumpCost * 0.7);
-    expect(f.staminaRegen).toBeGreaterThan(1.4);
+    /* difficulty pass trims: +10/level, 0.94 cost, 1.05 regen */
+    expect(f.staminaMax).toBe(150);
+    expect(f.pumpCost).toBeLessThan(base.pumpCost * 0.75);
+    expect(f.staminaRegen).toBeGreaterThan(1.25);
     expect(f.pumpThrust).toBeLessThan(base.pumpThrust);
     expect(UPGRADE_INFO.stamina.tradeoff).toMatch(/less/);
     // old saves without the track parse at level 0

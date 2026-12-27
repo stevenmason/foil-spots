@@ -16,6 +16,7 @@ import { finishRecording } from './records';
 import { SET, WAVES, _brk, bombPulse, breakFactor, setEnvelope, setSwellTarget, waveHeight, waveSlope, waveVelocity } from './waves';
 import { capLift, heightAssistDeg, pitchInputDeg, pumpLiftBoost as pumpLiftBoostAt,
   pumpPitchOscDeg, speedTrimDeg, submersionFactor, sweetClearance } from './height';
+import { difficultyAt, totalUpgradeLevels } from './difficulty';
 import { isGearPowered, motorBoostSeconds, motorThrust, parawingDrive,
   parawingDuration, parawingTurnFactor, parawingUpwindDrag, poweredFactor, windAt } from './gear';
 
@@ -25,6 +26,22 @@ export const _fwd=new THREE.Vector3(),_right=new THREE.Vector3(),_f3=new THREE.V
     _liftDir=new THREE.Vector3(),_span=new THREE.Vector3(),_slope={x:0,z:0};
 export const DEG=Math.PI/180;
 
+/** Live difficulty from progression + this run + local water.
+ *  Refreshes S.difficulty and the scoring factors; called at step
+ *  start, after area weights update, on pump and on discovery, so
+ *  every consumer reads the same pressure. Pure maths in
+ *  difficulty.ts — this is only the wiring. */
+export function currentDifficulty(){
+  const d=difficultyAt({islands:progress.discovered.length,
+    areas:progress.areas.length,
+    upgradeLevels:totalUpgradeLevels(progress.upgrades),
+    runTime:S.runTime,runScore:S.score.score,areaW:S.areaW});
+  S.difficulty=d;
+  S.score.comboWindow=d.comboWindow;
+  S.score.passiveIncome=d.passiveIncome;
+  S.score.styleIncome=d.styleIncome;
+  return d;
+}
 export function pumpPhase(){
   if(S.pumpT<0)return -1;
   return S.pumpT/(foil().pumpInterval*0.92);
@@ -36,13 +53,14 @@ export function doPump(){
   let quality;
   if(S.pumpCount===0||dt>2.2)quality=0.85;
   else quality=clamp(1-Math.abs(dt-f.pumpInterval)/f.pumpInterval*0.85,0.30,1);
-  const tired=S.stamina<f.staminaMax*0.10;
+  const diff=currentDifficulty();
+  const tired=S.stamina<f.staminaMax*diff.tiredFrac;
   /* cooked legs barely drive: 0.45 still pumped out of most stalls,
      so stamina never really bit (review pass) */
   if(tired)quality*=0.25;
   const lastChance=S.stallLevel===2&&!tired;
   if(lastChance)quality=Math.max(quality,0.9);
-  S.pumpBoost=(quality>0.93?1.18:1)*(lastChance?1.4:1);
+  S.pumpBoost=(quality>0.93?1.18:1)*(lastChance?diff.pumpRescue:1);
   /* a "perfect" pump only counts on foil at speed: rhythm-tapping
      while sunk/stalled used to farm the award + combo refresh */
   const perfect=quality>0.93&&S.clearance>0.12&&S.submersion>0.35&&
@@ -50,7 +68,7 @@ export function doPump(){
   if(perfect&&!isGearPowered(S.motorBoostT,S.wingUp,S.wingK)){S.score.perfectPumps++;awardStyle(S.score,POINTS.perfectPump,undefined,{refreshCombo:false});S.pumpFlash=0.35;tone(988,0.14,0.07,'sine');tone(1319,0.18,0.06,'sine',0.07);haptic(18);}
   S.pumpQuality=quality;
   S.pumpT=0; S.lastPumpAt=now; S.pumpCount++;
-  S.stamina=Math.max(0,S.stamina-f.pumpCost);
+  S.stamina=Math.max(0,S.stamina-f.pumpCost*diff.pumpCost);
   noiseBurst(0.32,900,240,0.10+0.13*quality);
   if(tired)showFeedback('Legs cooked — glide to recover','#fca5a5');
   else if(lastChance)showFeedback('Last chance — drive!','#fda4af');
@@ -116,7 +134,9 @@ export function deployParawing(){
     S.vel.set(dx*sp,Math.max(S.vel.y,0.4),dz*sp);
     S.pos.y=Math.max(S.pos.y,waveHeight(S.pos.x,S.pos.z,S.simTime)+0.78);
     S.touchTime=0; S.stallLevel=0;
-    S.stamina=Math.max(S.stamina,f.staminaMax*0.45);
+    /* relaunch legs scale with pressure too, but the save itself
+       (one deploy, relaunch speed) never does */
+    S.stamina=Math.max(S.stamina,f.staminaMax*(0.50-0.15*currentDifficulty().pressure));
     showFeedback('🪂 Parawing save — extra life! 0 pts while up','#ffd23f');
   }else{
     const rel=S.windRel;
@@ -130,6 +150,7 @@ export function deployParawing(){
 export function stepRiding(dt){
   const f=foil(), t=S.simTime;
   S.runTime+=dt;
+  currentDifficulty(); /* scoring factors fresh from step start */
   S.score.powered=isGearPowered(S.motorBoostT,S.wingUp,S.wingK);
   let speedH=Math.hypot(S.vel.x,S.vel.z);
   /* --- pump cycle --- */
@@ -320,6 +341,7 @@ export function stepRiding(dt){
   /* ---- areas: scoring multiplier, discovery, gates, downwind ----
      Weights come from breakFactor (same field the shader draws). */
   S.areaW={storm:_brk.storm,sunset:_brk.sunset,harbour:_brk.harbour,lake:_brk.lake,paradise:_brk.paradise};
+  const diff=currentDifficulty(); /* local water pressure now current */
   S.score.areaMult=areaScoreMult(S.pos.x,S.pos.z);
   S.areaMsgCooldown=Math.max(0,S.areaMsgCooldown-dt);
   const dom=dominantArea(S.pos.x,S.pos.z);
@@ -335,7 +357,10 @@ export function stepRiding(dt){
     if(!progress.areas.includes(area.id)&&isAreaDiscoveredAt(area,S.pos.x,S.pos.z)){
       const reward=discoverArea(area.id);
       if(reward>0){ /* 0 = another tab discovered it first */
-        S.stamina=f.staminaMax;
+        /* discovery legs: near-full early, a partial refill late —
+           recompute first so the new discovery counts in pressure */
+        S.stamina=Math.max(S.stamina,
+          f.staminaMax*currentDifficulty().discoveryRefill);
         showFeedback(area.icon+' '+area.name+' discovered! +'+reward+
           ' pts · start unlocked','#ffd23f');
         tone(659,0.2,0.09,'sine');tone(880,0.22,0.09,'sine',0.12);tone(1319,0.3,0.08,'sine',0.24);
@@ -353,7 +378,7 @@ export function stepRiding(dt){
       showFeedback('Gate '+n+'/'+LAKE_GATES.length+'! +points'+
         (n===LAKE_GATES.length?' · course complete — go again!':''),'#a3e635');
       tone(880,0.14,0.07,'sine');tone(1175,0.16,0.06,'sine',0.08);
-      S.stamina=Math.min(f.staminaMax,S.stamina+7);
+      S.stamina=Math.min(f.staminaMax,S.stamina+7*diff.staminaReward);
     }
   }
   /* harbour downwind: distance made good with the wind pays out */
@@ -431,9 +456,9 @@ export function stepRiding(dt){
   if(_brk.storm>0.03){
     const gust=0.65+0.35*Math.sin(t*0.9)+0.25*Math.sin(t*2.7+1.3);
     const along=S.vel.x*STORM_WIND.dx+S.vel.z*STORM_WIND.dz;
-    const push=_brk.storm*clamp(STORM_WIND.speed*gust-along,-4,STORM_WIND.speed)*0.06;
+    const push=_brk.storm*clamp(STORM_WIND.speed*gust-along,-4,STORM_WIND.speed)*0.07;
     _acc.x+=STORM_WIND.dx*push;_acc.z+=STORM_WIND.dz*push;
-    _acc.x+=Math.sin(t*1.7)*0.22*_brk.storm; /* lateral gust shove */
+    _acc.x+=Math.sin(t*1.7)*0.26*_brk.storm; /* lateral gust shove */
   }
   /* ---- gear drive: wind field, one-shot boost + wing timers ---- */
   S.gearMsgCooldown=Math.max(0,S.gearMsgCooldown-dt);
@@ -523,7 +548,7 @@ export function stepRiding(dt){
   if(sincePump>0.9){
     let regen=6.0;
     if(slopeAlongRide<-0.045&&speedH>f.stallSpeed)regen=13; /* free energy from wave */
-    S.stamina=Math.min(f.staminaMax,S.stamina+regen*f.staminaRegen*dt);
+    S.stamina=Math.min(f.staminaMax,S.stamina+regen*f.staminaRegen*diff.staminaRegen*dt);
   }
   /* wave linking: climb the back of one wave travelling with the swell,
      then drop onto the next face without pumping — legs back as reward */
@@ -532,7 +557,7 @@ export function stepRiding(dt){
   if(S.linkArmed&&slopeAlongRide<-0.055&&speedH>f.stallSpeed&&sincePump>0.7
      &&S.linkCooldown<=0&&S.swellDot>0.35&&S.clearance>0.15&&!S.score.powered){
     S.linkCount++; S.score.links++; awardStyle(S.score,POINTS.link); S.linkArmed=false; S.linkCooldown=4;
-    S.stamina=Math.min(f.staminaMax,S.stamina+9);
+    S.stamina=Math.min(f.staminaMax,S.stamina+9*diff.staminaReward);
     showFeedback('Linked the next wave! +legs','#a3e635');
     tone(880,0.15,0.07,'sine'); tone(1175,0.18,0.06,'sine',0.08);
   }
@@ -571,7 +596,8 @@ export function stepRiding(dt){
       const hadCheckpoint=!!progress.checkpoint;
       const reward=discoverIsland(isl.id);
       if(reward>0){ /* 0 = another tab discovered it first */
-        S.stamina=f.staminaMax;
+        S.stamina=Math.max(S.stamina,
+          f.staminaMax*currentDifficulty().discoveryRefill);
         /* second-to-last island: the swell turns. Auto-reverse only
            when the final island is up-swell (normal route: Storm);
            either way the menu toggle unlocks from here. The turn
@@ -608,7 +634,7 @@ export function stepRiding(dt){
     return crash('Caught a rail','Banked hard at touchdown and the board tripped over its rail. Level off before you land.');
   if(touching&&S.vel.y<-5.4)
     return crash('Slammed down','You breached, fell out of the sky and landed flat. Keep the foil deeper in the water.');
-  if(S.runTime>2&&S.touchTime>((t-S.lastPumpAt)<1.1?0.95:0.55)&&speedH<f.stallSpeed*0.92){
+  if(S.runTime>2&&S.touchTime>((t-S.lastPumpAt)<1.1?diff.stallGracePumped:diff.stallGrace)&&speedH<f.stallSpeed*0.92){
     return crash('Stalled off foil','Speed dropped below the '+f.name+' foil\'s stall speed ('+(f.stallSpeed*1.944).toFixed(1)+' kn) and the lift gave up. Pump earlier, catch a steeper face — or spend your parawing save / motor boost before it\'s too late.');
   }
   const islH=terrainHeight(S.pos.x,S.pos.z);

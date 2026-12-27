@@ -152,8 +152,8 @@ export const oceanVertexShader=[
    ' }',
    ' float pd=length(p.xz-uAreas[4].xy);',
    ' float paradiseW=s01((uAreas[4].z-pd)/(uAreas[4].z*0.45));',
-   ' float areaAmp=(1.0+areaW.x*0.70+areaW.y*0.38+paradiseW*0.30)*(1.0-areaW.z*0.55)*(1.0-areaW.w*0.93);',
-   ' steepMult*=(1.0+areaW.x*0.52+areaW.y*0.34)*(1.0-areaW.w*0.45)*(1.0-paradiseW*0.12);',
+   ' float areaAmp=(1.0+areaW.x*0.82+areaW.y*0.42+paradiseW*0.36)*(1.0-areaW.z*0.55)*(1.0-areaW.w*0.93);',
+   ' steepMult*=(1.0+areaW.x*0.62+areaW.y*0.38)*(1.0-areaW.w*0.45)*(1.0-paradiseW*0.05);',
    ' vArea=areaW; vParadise=paradiseW;',
    /* gradients of the area weights and of areaAmp (product rule), so
       normals tilt where waves grow into storm/sunset or die into the
@@ -163,9 +163,9 @@ export const oceanVertexShader=[
    ' vec2 dHarbourW=zoneGrad(p.xz,uAreas[2]);',
    ' vec2 dLakeW=zoneGrad(p.xz,uAreas[3]);',
    ' vec2 dParadiseW=zoneGrad(p.xz,uAreas[4]);',
-   ' vec2 dAreaAmp=(0.70*dStormW+0.38*dSunsetW+0.30*dParadiseW)*(1.0-areaW.z*0.55)*(1.0-areaW.w*0.93)',
-   '   +(1.0+areaW.x*0.70+areaW.y*0.38+paradiseW*0.30)*(-0.55*dHarbourW)*(1.0-areaW.w*0.93)',
-   '   +(1.0+areaW.x*0.70+areaW.y*0.38+paradiseW*0.30)*(1.0-areaW.z*0.55)*(-0.93*dLakeW);',
+   ' vec2 dAreaAmp=(0.82*dStormW+0.42*dSunsetW+0.36*dParadiseW)*(1.0-areaW.z*0.55)*(1.0-areaW.w*0.93)',
+   '   +(1.0+areaW.x*0.82+areaW.y*0.42+paradiseW*0.36)*(-0.55*dHarbourW)*(1.0-areaW.w*0.93)',
+   '   +(1.0+areaW.x*0.82+areaW.y*0.42+paradiseW*0.36)*(1.0-areaW.z*0.55)*(-0.93*dLakeW);',
    /* full gradient of ampMult=lagoon*(1+shoal*ampGain*gainFade):
       lagoon/gainFade move with fall, ampGain with peak, shoal with
       both reefLocal (x) and the reef band (z) */
@@ -219,7 +219,7 @@ export const oceanVertexShader=[
    ' vAmp=ampMult; vPeakZone=shoal*(1.0-fall)*peak;',
    /* sunset term scales with the sunset weight, not the home-reef
       `peak` factor (~0 at Sunset Reef) — matches breakFactor() */
-   ' vWhite=min(1.0,4.0*fall*(1.0-fall)*(0.22+0.78*peak)+areaW.x*0.45+areaW.y*0.22+paradiseW*0.08);',
+   ' vWhite=min(1.0,4.0*fall*(1.0-fall)*(0.22+0.78*peak)+areaW.x*0.52+areaW.y*0.24+paradiseW*0.12);',
    ' vJac=(1.0+jxx)*(1.0+jzz)-jxz*jxz;',
    ' vReef=vec3(shoal,fall,peak);',
    ' vNormal=normalize(vec3(-dhx,1.0,-dhz));',

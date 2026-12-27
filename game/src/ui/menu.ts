@@ -10,6 +10,7 @@ import { AREAS } from '../areas';
 import { ISLANDS, maxUpgradeTier, swellFlipUnlocked } from '../islands';
 import { setSwellTarget } from '../waves';
 import { comboMultiplier } from '../scoring';
+import { difficultyAt, difficultyLabel, totalUpgradeLevels } from '../difficulty';
 import { clearRecords, records } from '../records';
 
 /* ============================== UI ============================== */
@@ -81,6 +82,19 @@ renderSuitRow();
 
 /* ---------- progression: shop, stats, run summary ---------- */
 export function renderProgress(){
+  /* challenge label: progression-only pressure (run pressure is
+     per-run), in plain words so the tightening is never invisible */
+  const dNote=document.getElementById('difficultyNote');
+  if(dNote){
+    const d=difficultyAt({islands:progress.discovered.length,
+      areas:progress.areas.length,
+      upgradeLevels:totalUpgradeLevels(progress.upgrades),
+      runTime:0,runScore:0});
+    dNote.textContent='🌊 Challenge: '+difficultyLabel(d.progression)+
+      ' — early water is forgiving; islands, areas, upgrades and long '+
+      'high-scoring runs gradually tighten stamina, stall grace, '+
+      'combo time and point income. Upgrades still help.';
+  }
   const bal=document.getElementById('pointsBal');
   if(bal)bal.textContent=progress.points.toLocaleString()+' pts';
   const row=document.getElementById('shopRow');

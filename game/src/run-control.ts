@@ -1,6 +1,6 @@
 import { initAudio, tone } from './audio';
 import { joyReset, resetInputs, setCamDrag } from './input';
-import { _slope } from './physics';
+import { _slope, currentDifficulty } from './physics';
 import { buildFoilVisual } from './render/rider';
 import { DOCK } from './render/scenery';
 import { S, foil } from './state';
@@ -130,6 +130,7 @@ export function startRun(){
   S.bomb=0;S.bombMsgCooldown=0;S.wasBomb=false;S.discoveredThisRun=[];S.shallowCooldown=0;
   S.gateIdx=0;S.downwindAcc=0;S.currentAreaId=null;S.areaMsgCooldown=0;
   /* one boost + one wing deploy, refreshed each run */
+  currentDifficulty(); /* pressure at launch: progression only, run=0 */
   S.motorUsed=false;S.motorBoostT=0;S.motorOn=false;
   S.wingUsed=false;S.wingUp=false;S.wingK=0;S.wingTimeLeft=0;S.gearMsgCooldown=0;S.wasPowered=false;
   /* record this run; race the stored ghost for the same start +
