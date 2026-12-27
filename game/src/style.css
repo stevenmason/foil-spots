@@ -556,3 +556,8 @@
   @media (max-width:340px){
     body[data-controls="buttons"] .pitchBtn{width:44px;height:44px}
   }
+  /* adversarial QA: long compass/area rows overflowed the narrow
+     info plate at 320 (area text 81px past the plate edge) — wrap
+     inside the plate instead of spilling over the water */
+  #infoStack .infoRow{white-space:normal;line-height:1.25}
+  .infoRow>span{min-width:0}
