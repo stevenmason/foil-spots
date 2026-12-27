@@ -372,3 +372,28 @@
     #sysBtns{gap:4px}
     #sysBtns button{width:36px;height:36px;font-size:14px}
   }
+
+/* ---------- task 8: settings / tutorial ---------- */
+#settingsBox{margin-top:11px;font-size:12.5px}
+#settingsBox summary{cursor:pointer;font-weight:800;color:#ffd23f;padding:6px 0;min-height:32px}
+.settingRow{display:flex;align-items:center;gap:10px;margin:8px 0}
+.settingRow label{flex:0 0 118px;font-weight:800;text-align:left}
+.settingRow input[type="range"]{flex:1;min-width:0;accent-color:#22c55e;height:32px}
+.settingRow output{flex:0 0 42px;text-align:right;font-weight:900;font-variant-numeric:tabular-nums}
+#tutorialBanner{display:flex;align-items:center;gap:9px;margin-top:12px;padding:10px 12px;
+  border-radius:14px;background:rgba(255,210,63,.16);border:1.5px solid rgba(255,210,63,.65);
+  font-size:12.5px;line-height:1.3;text-align:left}
+#tutorialBanner b{white-space:nowrap;color:#ffd23f}
+#tutorialBanner span{flex:1;opacity:.92}
+#tutorialStart{flex:none;padding:9px 12px;font-weight:900;border:none;border-radius:10px;
+  background:linear-gradient(135deg,#f59e0b,#f97316)}
+#tutorialSkip{position:fixed;left:50%;transform:translateX(-50%);
+  bottom:calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 126px);
+  z-index:7;padding:6px 13px;min-height:34px;border-radius:999px;font-size:12px;font-weight:800;
+  background:rgba(4,42,64,.72)}
+@media (max-width:560px){
+  .settingRow label{flex-basis:104px}
+  #tutorialBanner{flex-wrap:wrap}
+  #tutorialBanner span{flex-basis:calc(100% - 110px)}
+  #tutorialSkip{bottom:calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 140px)}
+}

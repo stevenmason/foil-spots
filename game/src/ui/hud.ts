@@ -7,6 +7,9 @@ import { nearestUndiscovered } from '../islands';
 import { HARBOUR_WIND, dominantArea, nearestUndiscoveredArea } from '../areas';
 import { progress } from '../progress';
 import { motorBtn, wingBtn } from '../input';
+import { prefs, savePrefs } from '../prefs';
+import { tutorialStep } from '../tutorial';
+import { showFeedback } from './menu';
 
 /* ============================== HUD ============================== */
 export const el: any = {
@@ -167,17 +170,24 @@ export function updateHUD(){
   }else{
     el.stall.className=''; el.vignette.style.opacity=0;
   }
-  /* sequenced start prompts, fading once the skill is shown */
+  /* guided first ride: four steps, once — then prompts retire.
+     Replay/skip live in Settings; stall warning always wins. */
   let promptText='';
-  if(S.mode==='riding'&&S.runTime<16&&S.stallLevel<2){
-    if(S.startType==='dock'&&S.pumpCount<3)promptText='Tap PUMP as the ring lands — feel the surge';
-    else if(!S.hasCarved)promptText=controlMode==='joystick'
-      ?(S.startType==='surf'?'Push the stick sideways to carve across the face':'Push the stick ◀ ▶ to carve — then centre it')
-      :(S.startType==='surf'?'Hold ◀ ▶ to carve across the face':'Hold ◀ ▶ to carve — then release');
-    else if(S.runTime<11)promptText=S.startType==='surf'?'Emerald face = on the wave — carve it, kick out at the whitewater':'Pump out the channel, turn onto an orange-buoy reef peak';
+  const skip=document.getElementById('tutorialSkip');
+  if(S.mode==='riding'&&S.tutorialActive&&prefs.prompts&&S.stallLevel<2){
+    const step=tutorialStep({pumpCount:S.pumpCount,hasCarved:S.hasCarved,
+      onWave:S.onWave,runTime:S.runTime,startType:S.startType,
+      controlMode:controlMode,stallLevel:S.stallLevel});
+    if(step.done){
+      S.tutorialActive=false; savePrefs({tutorialDone:true});
+      showFeedback('🎓 Tutorial done — follow the compass to undiscovered land','#a3e635');
+      const banner=document.getElementById('tutorialBanner');
+      if(banner)banner.classList.add('hidden');
+    }else promptText='🎓 '+step.index+'/'+step.total+' · '+step.text;
   }
   el.prompt.textContent=promptText;
   el.prompt.className=promptText?'show':'';
+  if(skip)skip.classList.toggle('hidden',!promptText);
   /* beat ring: shrinks onto the pump button at the ideal next tap */
   if(S.mode==='riding'){
     const frac=S.pumpCount>0?(S.simTime-S.lastPumpAt)/foil().pumpInterval

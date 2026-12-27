@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { initAudio, noiseBurst, tone } from './audio';
+import { haptic, initAudio, noiseBurst, tone } from './audio';
 import { G, MASS, RHO, WEIGHT } from './config';
 import { pitchInput, rollInput } from './input';
 import { DOCK, terrainHeight } from './render/scenery';
@@ -39,7 +39,7 @@ export function doPump(){
   const lastChance=S.stallLevel===2&&!tired;
   if(lastChance)quality=Math.max(quality,0.9);
   S.pumpBoost=(quality>0.93?1.18:1)*(lastChance?1.4:1);
-  if(quality>0.93&&!isGearPowered(S.motorBoostT,S.wingUp,S.wingK)){S.score.perfectPumps++;awardStyle(S.score,POINTS.perfectPump);S.pumpFlash=0.35;tone(988,0.14,0.07,'sine');tone(1319,0.18,0.06,'sine',0.07);}
+  if(quality>0.93&&!isGearPowered(S.motorBoostT,S.wingUp,S.wingK)){S.score.perfectPumps++;awardStyle(S.score,POINTS.perfectPump);S.pumpFlash=0.35;tone(988,0.14,0.07,'sine');tone(1319,0.18,0.06,'sine',0.07);haptic(18);}
   S.pumpQuality=quality;
   S.pumpT=0; S.lastPumpAt=now; S.pumpCount++;
   S.stamina=Math.max(0,S.stamina-4.3);
@@ -577,7 +577,7 @@ export function stepRiding(dt){
         showFeedback((isl.paradise?'🌈 ':isl.storm?'⛈ ':'🏝 ')+isl.name+' discovered! +'+reward+
           ' pts · tier '+maxUpgradeTier(progress.discovered.length)+' unlocked'+
           (hadCheckpoint?'':' · dock checkpoint in menu')+swellMsg,'#ffd23f');
-        tone(659,0.2,0.09,'sine');tone(880,0.22,0.09,'sine',0.12);tone(1319,0.3,0.08,'sine',0.24);
+        tone(659,0.2,0.09,'sine');tone(880,0.22,0.09,'sine',0.12);tone(1319,0.3,0.08,'sine',0.24);haptic([25,45,25]);
         if(swellMsg){tone(523,0.3,0.09,'sine',0.36);tone(392,0.4,0.09,'sine',0.55);}
         S.discoveredThisRun=(S.discoveredThisRun||[]).concat(isl.name);
       }
@@ -623,7 +623,7 @@ export function crash(title,reason){
   S.shake=REDUCED?0:0.55;
   const wy=waveHeight(S.pos.x,S.pos.z,S.simTime);
   emitSpray(S.pos.x,wy+0.3,S.pos.z,-S.vel.x*0.2,3.2,-S.vel.z*0.2,90,1.4,0.95);
-  noiseBurst(0.7,1400,180,0.5,'lowpass');
+  noiseBurst(0.7,1400,180,0.5,'lowpass');haptic(70);
   tone(160,0.35,0.12,'triangle');
   document.getElementById('crashTitle').textContent=title;
   document.getElementById('crashReason').textContent=reason;

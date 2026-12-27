@@ -38,7 +38,7 @@ export const S: any = {
   wingUsed:false,wingUp:false,wingK:0,wingTimeLeft:0,gearMsgCooldown:0,
   wind:{dx:-0.14,dz:-0.99,speed:7},windRel:0,
   /* best-run ghost for this start (records.ts); null = none yet */
-  ghost:null,ghostScoreDelta:null,lastRecord:null
+  ghost:null,ghostScoreDelta:null,lastRecord:null,tutorialActive:false
 };
 export function foil(){return foilWithUpgrades(S.foilIdx);}
 export function wrapPi(a){while(a>Math.PI)a-=Math.PI*2;while(a<-Math.PI)a+=Math.PI*2;return a;}

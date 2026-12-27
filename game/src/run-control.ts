@@ -119,6 +119,7 @@ export function startRun(){
   S.runTime=0;S.foilTime=0;S.distance=0;S.topSpeed=0;
   S.touchTime=0;S.airTime=0;S.stallLevel=0;S.pitchVel=0;S.rollVel=0;S.roll=0;
   S.carveLoad=0;S.prevRollIn=0;S.pumpBoost=1;S.promptStep=0;S.hasCarved=false;
+  if(!S.tutorialActive)S.tutorialActive=prefs.prompts&&!prefs.tutorialDone;
   S.prevClearance=0.8;S.clearanceVel=0;S.savedTimer=0;
   S.linkArmed=false;S.linkCooldown=0;S.linkCount=0;S.setState='';S.setMsgCooldown=0;
   S.carvePeakSpeed=0;S.onWave=0;S.faceSlope=0;S.shoalAmp=1;S.peakZone=0;

@@ -5,10 +5,18 @@ import { SUITS } from './suits';
 import { AREA_IDS } from './areas';
 export const PREFS_KEY='foil-game:prefs-v1';
 const KEY=PREFS_KEY;
+export type GraphicsMode='auto'|'high'|'battery';
 export interface Prefs{foilIdx:number;startType:string;camMode:string;comfort:string;
-  controlMode:string;muted:boolean;bestTime:number;bestDist:number;suitIdx:number;ghost:boolean}
+  controlMode:string;muted:boolean;bestTime:number;bestDist:number;suitIdx:number;ghost:boolean;
+  music:boolean;musicVol:number;sfxVol:number;haptics:boolean;
+  graphics:GraphicsMode;tutorialDone:boolean;prompts:boolean}
 export const DEFAULT_PREFS:Prefs={foilIdx:1,startType:'dock',camMode:'chase',
-  comfort:'dynamic',controlMode:'joystick',muted:false,bestTime:0,bestDist:0,suitIdx:0,ghost:true};
+  comfort:'dynamic',controlMode:'joystick',muted:false,bestTime:0,bestDist:0,suitIdx:0,ghost:true,
+  music:true,musicVol:0.65,sfxVol:0.9,haptics:true,graphics:'auto',
+  tutorialDone:false,prompts:true};
+export function clampVolume(v:unknown,fallback:number):number{
+  return typeof v==='number'&&Number.isFinite(v)?Math.min(1,Math.max(0,v)):fallback;
+}
 export function parsePrefs(raw:string|null):Prefs{
   const out={...DEFAULT_PREFS};
   if(!raw)return out;
@@ -23,6 +31,14 @@ export function parsePrefs(raw:string|null):Prefs{
     if(v.controlMode==='joystick'||v.controlMode==='buttons')out.controlMode=v.controlMode;
     if(typeof v.muted==='boolean')out.muted=v.muted;
     if(typeof v.ghost==='boolean')out.ghost=v.ghost;
+    if(typeof v.music==='boolean')out.music=v.music;
+    out.musicVol=clampVolume(v.musicVol,out.musicVol);
+    out.sfxVol=clampVolume(v.sfxVol,out.sfxVol);
+    if(typeof v.haptics==='boolean')out.haptics=v.haptics;
+    if(['auto','high','battery'].includes(v.graphics))out.graphics=v.graphics;
+    if(typeof v.tutorialDone==='boolean')out.tutorialDone=v.tutorialDone;
+    else if(Number.isFinite(v.bestTime)&&v.bestTime>25)out.tutorialDone=true; /* returning rider */
+    if(typeof v.prompts==='boolean')out.prompts=v.prompts;
     if(Number.isFinite(v.bestTime)&&v.bestTime>0)out.bestTime=v.bestTime;
     if(Number.isFinite(v.bestDist)&&v.bestDist>0)out.bestDist=v.bestDist;
     if(Number.isInteger(v.suitIdx)&&v.suitIdx>=0&&v.suitIdx<SUITS.length)out.suitIdx=v.suitIdx;

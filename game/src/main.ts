@@ -1,16 +1,16 @@
-import { audio, tone } from './audio';
+import { audio, tone, updateMusic } from './audio';
 import { controlMode, input, pitchInput, rollInput, setControlMode } from './input';
 import { DEG, _slope, crash, deployParawing, doPump, fireMotorBoost, pumpPhase, stepCrashed, stepRiding } from './physics';
 import { speedK, updateCamera } from './render/camera';
 import { FAR_SNAP, OCEAN_SNAP, farOcean, farOceanMat, ocean, oceanUniforms, syncOceanSwell } from './render/ocean';
 import { blobShadow, boardGroup, buildFoilVisual, currentSuitIdx, headGroup, lastPose, poseRider, riderGroup, setRiderEyesMode, updateGearVisual, wingGroup } from './render/rider';
 import { pumpArmSwing } from './pose';
-import { camera, curPR, renderer, scene, setCurPR, sky, sun } from './render/scene';
+import { MAX_PR, camera, curPR, renderer, scene, setCurPR, sky, sun } from './render/scene';
 import { buoys, clouds, flagGroup, setReefBuoySide, updateAreaVisibility, updateGateHighlight, updateParadise,
   updateIslandVisibility, windFlags } from './render/scenery';
 import { updateWeather, weatherW } from './render/weather';
 import { PROGRESS_KEY, areaUnlocked, progress, syncProgressFromStorage } from './progress';
-import { PREFS_KEY, syncPrefsFromStorage } from './prefs';
+import { PREFS_KEY, prefs, syncPrefsFromStorage, type GraphicsMode } from './prefs';
 import { streaks, updateSpray, updateStreaks } from './render/spray';
 import { bankOnPageHide, placePreview, startRun, toMenu } from './run-control';
 import { REDUCED, S, clamp, foil } from './state';
@@ -20,6 +20,7 @@ import { updateHUD } from './ui/hud';
 import { WAVES, bombPulse, breakFactor, setEnvelope, setSwellTarget, swellDir, swellSign, updateSwellTransition, waveHeight, waveSlope } from './waves';
 import { RECORDS_KEY, ghostPoseAt, recordSample, recorder, records, syncRecordsFromStorage } from './records';
 import { ghostGroup, hideGhost, updateGhost } from './render/ghost';
+import { renderSettings, setGraphicsApplier } from './ui/settings';
 
 const errBox=document.getElementById('errBox') as HTMLElement;
 buildFoilVisual(foil());
@@ -54,7 +55,7 @@ window.addEventListener('storage',function(e){
       setSwellTarget(progress.swellReversed,S.pos.x,S.pos.z);
     if(S.mode==='menu')placePreview();
   }else if(e.key===PREFS_KEY&&syncPrefsFromStorage(e.newValue)){
-    syncBestLine();
+    syncBestLine(); renderSettings(); applyGraphics(prefs.graphics);
   }else if(e.key===RECORDS_KEY&&syncRecordsFromStorage(e.newValue)){
     renderProgress();
   }
@@ -65,6 +66,16 @@ let lastNow=performance.now(),accumulator=0;
 let frameNo=0,buoyUpdates=0,buoyLastFrame=0;
 const STEP=1/120;
 const quality={ema:16.7,frames:0,lastAt:0,startedAt:0};
+/* Graphics setting: High locks full resolution/detail, Battery caps
+   both, Auto starts full and steps down only under sustained load. */
+function applyGraphics(mode:GraphicsMode){
+  const pr=mode==='battery'?1:MAX_PR;
+  setCurPR(pr); renderer.setPixelRatio(pr);
+  renderer.setSize(window.innerWidth,window.innerHeight);
+  oceanUniforms.uDetail.value=mode==='battery'?0.45:1;
+  quality.ema=16.7; quality.frames=0; quality.startedAt=performance.now();
+}
+setGraphicsApplier(applyGraphics);
 function updateQuality(now){
   if(!quality.lastAt){quality.lastAt=now;quality.startedAt=now;return;}
   const interval=now-quality.lastAt; quality.lastAt=now;
@@ -73,7 +84,7 @@ function updateQuality(now){
   quality.frames++;
   if(now-quality.startedAt<6000||S.mode!=='riding'||quality.frames<180)return;
   quality.frames=0;
-  if(quality.ema>23&&curPR>1.15){
+  if(prefs.graphics==='auto'&&quality.ema>23&&curPR>1.15){
     setCurPR(Math.max(1.15,curPR-0.3));
     renderer.setPixelRatio(curPR);
     renderer.setSize(window.innerWidth,window.innerHeight);
@@ -273,6 +284,7 @@ function animate(now){
       S.ghostScoreDelta=Math.floor(S.score.score-pose.score);
       S.ghostDone=pose.done;
     }else{hideGhost();S.ghostScoreDelta=null;S.ghostDone=false;}
+    updateMusic(S.mode,S.speed,S.onWave,weatherW.storm,S.paused);
     updateHUD();
     renderer.render(scene,camera);
   }catch(err){
@@ -303,6 +315,8 @@ requestAnimationFrame(animate);
       camMode:S.camMode,comfort:S.comfort,lookYaw:S.lookYaw,lookPitch:S.lookPitch,
       speedK:speedK(),desat:S.desat,streaksVisible:streaks.visible,
       pixelRatio:curPR,waterDetail:oceanUniforms.uDetail.value,frameMs:quality.ema,
+      graphics:prefs.graphics,music:prefs.music,musicVol:prefs.musicVol,sfxVol:prefs.sfxVol,
+      tutorialActive:!!S.tutorialActive,tutorialDone:prefs.tutorialDone,prompt:document.getElementById('prompt').textContent,
       camX:camera.position.x,camY:camera.position.y,camZ:camera.position.z,
       discovered:progress.discovered.slice(),checkpoint:progress.checkpoint,
       areas:progress.areas.slice(),areaW:{...S.areaW},currentArea:S.currentAreaId,

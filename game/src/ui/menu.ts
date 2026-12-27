@@ -1,4 +1,4 @@
-import { audio, initAudio, tone } from '../audio';
+import { applyAudioSettings, audio, initAudio, tone } from '../audio';
 import { FOILS } from '../config';
 import { buildFoilVisual, setSuit } from '../render/rider';
 import { SUITS, suitCss } from '../suits';
@@ -377,7 +377,7 @@ export function syncMuteBtn(){
   b.setAttribute('aria-label',audio.muted?'Sound off — tap to unmute':'Sound on — tap to mute');
 }
 document.getElementById('muteBtn').addEventListener('click',function(){
-  initAudio(); audio.muted=!audio.muted; savePrefs({muted:audio.muted});
+  initAudio(); audio.muted=!audio.muted; savePrefs({muted:audio.muted}); applyAudioSettings();
   syncMuteBtn();
   if(audio.windGain)audio.windGain.gain.value=0;
 });
