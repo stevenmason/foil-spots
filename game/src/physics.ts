@@ -13,8 +13,8 @@ import { fmtDist, fmtTime, renderRunSummary, showFeedback, syncBestLine } from '
 import { recordBest } from './prefs';
 import { POINTS, accrue, awardStyle, bankRun, checkSpeedTier, detectStyle } from './scoring';
 import { SET, WAVES, _brk, bombPulse, breakFactor, setEnvelope, waveHeight, waveSlope, waveVelocity } from './waves';
-import { batteryRecharge, maxRescues, motorCapacity, motorThrust, parawingDrive,
-  parawingTurnFactor, parawingUpwindDrag, poweredFactor, rescueCost, windAt } from './gear';
+import { isGearPowered, motorBoostSeconds, motorThrust, parawingDrive,
+  parawingDuration, parawingTurnFactor, parawingUpwindDrag, poweredFactor, windAt } from './gear';
 
 /* ============================== PHYSICS ============================== */
 export const _fwd=new THREE.Vector3(),_right=new THREE.Vector3(),_f3=new THREE.Vector3(),
@@ -38,7 +38,7 @@ export function doPump(){
   const lastChance=S.stallLevel===2&&!tired;
   if(lastChance)quality=Math.max(quality,0.9);
   S.pumpBoost=(quality>0.93?1.18:1)*(lastChance?1.4:1);
-  if(quality>0.93){S.score.perfectPumps++;awardStyle(S.score,POINTS.perfectPump);S.pumpFlash=0.35;tone(988,0.14,0.07,'sine');tone(1319,0.18,0.06,'sine',0.07);}
+  if(quality>0.93&&!isGearPowered(S.motorBoostT,S.wingUp,S.wingK)){S.score.perfectPumps++;awardStyle(S.score,POINTS.perfectPump);S.pumpFlash=0.35;tone(988,0.14,0.07,'sine');tone(1319,0.18,0.06,'sine',0.07);}
   S.pumpQuality=quality;
   S.pumpT=0; S.lastPumpAt=now; S.pumpCount++;
   S.stamina=Math.max(0,S.stamina-4.3);
@@ -49,60 +49,79 @@ export function doPump(){
   else if(quality<0.45&&S.pumpCount>2)showFeedback(dt<f.pumpInterval?'Too fast — find the rhythm':'Too slow — keep the beat','#fde68a');
 }
 
-/* ---- gear controls (task 5) ---- */
-export function setMotorHeld(v:boolean){
-  if(v&&progress.upgrades.motor<=0){
-    if(S.gearMsgCooldown<=0){showFeedback('No motor yet — buy one in Upgrades 🔋','#fde68a');S.gearMsgCooldown=4;}
-    S.motorHeld=false;return;
-  }
-  S.motorHeld=v;
-}
-export function toggleParawing(){
+/* ---- gear controls: one clutch save each per run ---- */
+/** Tap MOTOR: the run's single 4 s boost. No holding, no battery,
+ *  no recharge, no auto-rescue — timing the one shot is the skill. */
+export function fireMotorBoost(){
   if(S.mode!=='riding'||S.paused)return;
   initAudio();
-  if(progress.upgrades.parawing<=0){
+  const lv=progress.upgrades.motor;
+  if(lv<=0){
+    if(S.gearMsgCooldown<=0){showFeedback('No motor yet — buy one in Upgrades 🔋','#fde68a');S.gearMsgCooldown=4;}
+    return;
+  }
+  if(S.motorUsed){
+    if(S.gearMsgCooldown<=0){showFeedback('Motor boost already used this run 🔋','#fca5a5');S.gearMsgCooldown=4;}
+    return;
+  }
+  S.motorUsed=true;
+  S.motorBoostT=motorBoostSeconds(lv);
+  S.score.motorBoosts++;
+  showFeedback('🔋 Motor boost! 4 s · 0 pts while powered','#ffd23f');
+  tone(392,0.16,0.09,'triangle');tone(587,0.2,0.09,'triangle',0.08);
+  noiseBurst(0.45,600,1600,0.18);
+}
+/** Tap WING: the run's single extra-life deploy (~10 s, then gone —
+ *  no stowing early to save it, no second deploy). Deployed slow
+ *  (stall/lull) it relaunches you downwind and the combo resets:
+ *  the mistake is felt, the run survives. Deployed at speed it's a
+ *  downwind push with the combo frozen. Either way powered seconds
+ *  pay 0. Manual only — deploy too late, after the crash, and
+ *  nothing saves you. */
+export function deployParawing(){
+  if(S.mode!=='riding'||S.paused)return;
+  initAudio();
+  const lv=progress.upgrades.parawing;
+  if(lv<=0){
     if(S.gearMsgCooldown<=0){showFeedback('No parawing yet — buy one in Upgrades 🪂','#fde68a');S.gearMsgCooldown=4;}
     return;
   }
-  if(S.wingCooldown>0)return;
-  S.wingCooldown=0.7;
-  S.wingUp=!S.wingUp;
-  if(S.wingUp){
-    const rel=S.windRel;
-    showFeedback(rel>0.35?'Parawing up — running downwind 🪂':
-      (rel<-0.35?'Parawing up — wind is ahead, it will drag!':'Parawing up 🪂'),
-      rel<-0.35?'#fca5a5':'#7dd3fc');
-    tone(587,0.16,0.07,'sine');tone(880,0.18,0.06,'sine',0.08);
-  }else{
-    showFeedback('Parawing stowed — surf mode','#a3e635');
-    tone(880,0.12,0.06,'sine');tone(587,0.14,0.06,'sine',0.07);
+  if(S.wingUsed){
+    if(S.gearMsgCooldown<=0){showFeedback('Parawing already used this run 🪂','#fca5a5');S.gearMsgCooldown=4;}
+    return;
   }
-}
-/** Motor second life: a stall that would end the run instead spends
- *  battery, resets the combo and relaunches at safe speed. Rationed
- *  by charge + per-run cap; beaching/pearling/slamming still crash. */
-function tryMotorRescue(f):boolean{
-  const lv=progress.upgrades.motor;
-  if(lv<=0||S.rescuesUsed>=maxRescues(lv)||S.battery<rescueCost(lv))return false;
-  S.battery-=rescueCost(lv);
-  S.rescuesUsed++; S.score.motorRescues++;
-  S.score.combo=0; S.score.comboTimer=0;
-  S.rescueGrace=3;
-  const sp=f.stallSpeed*1.32;
-  S.vel.set(Math.sin(S.heading)*sp,0.4,Math.cos(S.heading)*sp);
-  S.pos.y=waveHeight(S.pos.x,S.pos.z,S.simTime)+0.78;
-  S.touchTime=0; S.stallLevel=0;
-  S.stamina=Math.max(S.stamina,45);
-  showFeedback('🔋 Motor rescue — second life! ('+
-    (maxRescues(lv)-S.rescuesUsed)+' left)','#ffd23f');
-  tone(392,0.18,0.09,'triangle');tone(587,0.2,0.09,'triangle',0.1);tone(784,0.24,0.08,'sine',0.2);
-  noiseBurst(0.5,600,1600,0.2);
-  return true;
+  S.wingUsed=true;
+  S.wingUp=true;
+  S.wingTimeLeft=parawingDuration(lv);
+  S.score.parawingDeploys++;
+  const f=foil();
+  const speedH=Math.hypot(S.vel.x,S.vel.z);
+  if(speedH<f.stallSpeed*1.25){
+    /* extra life: relaunch blended toward downwind, stronger and
+       faster at higher levels. Combo resets — a save, not a chain. */
+    S.score.combo=0; S.score.comboTimer=0;
+    let dx=Math.sin(S.heading)+S.wind.dx*0.55;
+    let dz=Math.cos(S.heading)+S.wind.dz*0.55;
+    const dl=Math.hypot(dx,dz)||1; dx/=dl; dz/=dl;
+    const sp=f.stallSpeed*(1.28+0.04*lv);
+    S.vel.set(dx*sp,Math.max(S.vel.y,0.4),dz*sp);
+    S.pos.y=Math.max(S.pos.y,waveHeight(S.pos.x,S.pos.z,S.simTime)+0.78);
+    S.touchTime=0; S.stallLevel=0;
+    S.stamina=Math.max(S.stamina,45);
+    showFeedback('🪂 Parawing save — extra life! 0 pts while up','#ffd23f');
+  }else{
+    const rel=S.windRel;
+    showFeedback(rel>0.35?'🪂 Parawing up — running downwind · 0 pts':
+      (rel<-0.35?'🪂 Parawing up — wind is ahead, it will drag!':'🪂 Parawing up · 0 pts'),
+      rel<-0.35?'#fca5a5':'#7dd3fc');
+  }
+  tone(587,0.16,0.07,'sine');tone(880,0.18,0.06,'sine',0.08);
 }
 
 export function stepRiding(dt){
   const f=foil(), t=S.simTime;
   S.runTime+=dt;
+  S.score.powered=isGearPowered(S.motorBoostT,S.wingUp,S.wingK);
   let speedH=Math.hypot(S.vel.x,S.vel.z);
   /* --- pump cycle --- */
   const phase=pumpPhase();
@@ -305,7 +324,7 @@ export function stepRiding(dt){
     if(!progress.areas.includes(area.id)&&isAreaDiscoveredAt(area,S.pos.x,S.pos.z)){
       const reward=discoverArea(area.id);
       if(reward>0){ /* 0 = another tab discovered it first */
-        S.stamina=100;S.battery=motorCapacity(progress.upgrades.motor);
+        S.stamina=100;
         showFeedback(area.icon+' '+area.name+' discovered! +'+reward+
           ' pts · start unlocked','#ffd23f');
         tone(659,0.2,0.09,'sine');tone(880,0.22,0.09,'sine',0.12);tone(1319,0.3,0.08,'sine',0.24);
@@ -314,7 +333,7 @@ export function stepRiding(dt){
     }
   }
   /* lake pump course gates, in order */
-  if(_brk.lake>0.3&&speedH>2){
+  if(_brk.lake>0.3&&speedH>2&&!S.score.powered){
     const gate=LAKE_GATES[S.gateIdx%LAKE_GATES.length];
     if(Math.hypot(S.pos.x-gate.x,S.pos.z-gate.z)<GATE_RADIUS){
       S.gateIdx++;S.score.gates++;
@@ -327,7 +346,7 @@ export function stepRiding(dt){
     }
   }
   /* harbour downwind: distance made good with the wind pays out */
-  if(_brk.harbour>0.4){
+  if(_brk.harbour>0.4&&!S.score.powered){
     const along=S.vel.x*HARBOUR_WIND.dx+S.vel.z*HARBOUR_WIND.dz;
     if(along>0)S.downwindAcc+=along*dt*_brk.harbour;
     if(S.downwindAcc>=250){
@@ -405,25 +424,30 @@ export function stepRiding(dt){
     _acc.x+=STORM_WIND.dx*push;_acc.z+=STORM_WIND.dz*push;
     _acc.x+=Math.sin(t*1.7)*0.22*_brk.storm; /* lateral gust shove */
   }
-  /* ---- gear drive: wind field, motor thrust, parawing ---- */
+  /* ---- gear drive: wind field, one-shot boost + wing timers ---- */
   S.gearMsgCooldown=Math.max(0,S.gearMsgCooldown-dt);
-  S.wingCooldown=Math.max(0,S.wingCooldown-dt);
-  S.rescueGrace=Math.max(0,S.rescueGrace-dt);
   windAt(S.areaW,S.wind);
   S.windRel=_fwd.x*S.wind.dx+_fwd.z*S.wind.dz;
-  /* deploy/stow animation ~0.8 s; drive and turn penalty follow it */
+  /* wing clock: ~10 s up, then gone for the run (collapse animates
+     via wingK; drive and the powered flag follow it down) */
+  if(S.wingUp){
+    S.wingTimeLeft-=dt;
+    if(S.wingTimeLeft<=0){
+      S.wingUp=false; S.wingTimeLeft=0;
+      showFeedback('Parawing gone — back to foiling 🪂','#a3e635');
+      tone(880,0.12,0.06,'sine');tone(587,0.14,0.06,'sine',0.07);
+    }
+  }
   S.wingK=clamp(S.wingK+(S.wingUp?dt/0.8:-dt/0.55),0,1);
   if(S.wingK>0.5)S.score.parawingTime+=dt;
   const motorLv=progress.upgrades.motor, wingLv=progress.upgrades.parawing;
-  S.motorOn=!!(S.motorHeld&&motorLv>0&&S.battery>0&&submersion>0.2);
-  if(S.motorHeld&&motorLv>0&&S.battery<=0&&S.gearMsgCooldown<=0){
-    showFeedback('Battery flat — ride a face to recharge 🔋','#fca5a5');
-    S.gearMsgCooldown=5;
-  }
+  /* boost clock burns whether or not the foil is submerged — firing
+     it airborne wastes the one shot, that's the timing call */
+  if(S.motorBoostT>0)S.motorBoostT=Math.max(0,S.motorBoostT-dt);
+  S.motorOn=!!(S.motorBoostT>0&&motorLv>0&&submersion>0.2);
   if(S.motorOn){
     const thrust=motorThrust(motorLv,speedH);
     _acc.x+=_fwd.x*thrust; _acc.z+=_fwd.z*thrust;
-    S.battery=Math.max(0,S.battery-dt);
     if(Math.random()<0.6)
       emitSpray(S.pos.x-_fwd.x*0.8,waterYBoard+0.1,S.pos.z-_fwd.z*0.8,
         -S.vel.x*0.4,1.2,-S.vel.z*0.4,2,0.35,0.5);
@@ -439,11 +463,7 @@ export function stepRiding(dt){
       _acc.z-=S.vel.z/speedH*upDrag*speedH*speedH;
     }
   }
-  /* battery recharges on wave faces only — no resting refill */
-  if(motorLv>0&&!S.motorOn)
-    S.battery=Math.min(motorCapacity(motorLv),
-      S.battery+batteryRecharge(S.onWave,speedH,f.stallSpeed)*dt);
-  S.score.powered=poweredFactor(S.motorOn||S.rescueGrace>0,S.wingK)<1;
+  S.score.powered=isGearPowered(S.motorBoostT,S.wingUp,S.wingK);
   /* integrate */
   S.vel.addScaledVector(_acc,dt);
   /* lateral grip: foil resists sideways slip */
@@ -469,7 +489,7 @@ export function stepRiding(dt){
   if(S.clearance>0.35&&submersion<0.15)S.airTime+=dt; else S.airTime=0;
   /* scoring: steady time/distance, style detectors, speed milestones */
   accrue(S.score,dt,speedH,S.clearance>0.12&&submersion>0.35,
-    poweredFactor(S.motorOn||S.rescueGrace>0,S.wingK));
+    poweredFactor(S.score.powered));
   const styleEvents=detectStyle(S.score,{dt:dt,roll:S.roll,onWave:S.onWave,
     heading:S.heading,clearance:S.clearance,submersion:submersion});
   for(const ev of styleEvents){
@@ -493,7 +513,7 @@ export function stepRiding(dt){
   S.linkCooldown=Math.max(0,S.linkCooldown-dt);
   if(slopeAlongRide>0.035&&speedH>f.stallSpeed*0.95&&S.swellDot>0.35)S.linkArmed=true;
   if(S.linkArmed&&slopeAlongRide<-0.055&&speedH>f.stallSpeed&&sincePump>0.7
-     &&S.linkCooldown<=0&&S.swellDot>0.35&&S.clearance>0.15){
+     &&S.linkCooldown<=0&&S.swellDot>0.35&&S.clearance>0.15&&!S.score.powered){
     S.linkCount++; S.score.links++; awardStyle(S.score,POINTS.link); S.linkArmed=false; S.linkCooldown=4;
     S.stamina=Math.min(100,S.stamina+9);
     showFeedback('Linked the next wave! +legs','#a3e635');
@@ -522,7 +542,7 @@ export function stepRiding(dt){
     else if(ratio<1.45||(alpha>13.5&&ratio<1.7))S.stallLevel=1;
   }
   if(S.stallLevel===2&&prevStall<2&&!REDUCED)S.shake=Math.min(0.4,S.shake+0.18);
-  if(prevStall===2&&S.stallLevel===0&&ratio>1.5&&S.savedTimer<=0){
+  if(prevStall===2&&S.stallLevel===0&&ratio>1.5&&S.savedTimer<=0&&!S.score.powered){
     S.score.stallSaves++; awardStyle(S.score,POINTS.stallSave); showFeedback('Saved it! +points','#a3e635'); tone(784,0.16,0.08,'sine'); S.savedTimer=6;
   }
   S.savedTimer=Math.max(0,S.savedTimer-dt);
@@ -534,7 +554,7 @@ export function stepRiding(dt){
       const hadCheckpoint=!!progress.checkpoint;
       const reward=discoverIsland(isl.id);
       if(reward>0){ /* 0 = another tab discovered it first */
-        S.stamina=100;S.battery=motorCapacity(progress.upgrades.motor);
+        S.stamina=100;
         /* first discovery sets the dock checkpoint (menu-selectable);
            later ones never hijack the chosen checkpoint/start */
         showFeedback((isl.storm?'⛈ ':'🏝 ')+isl.name+' discovered! +'+reward+
@@ -555,8 +575,7 @@ export function stepRiding(dt){
   if(touching&&S.vel.y<-5.4)
     return crash('Slammed down','You breached, fell out of the sky and landed flat. Keep the foil deeper in the water.');
   if(S.runTime>2&&S.touchTime>((t-S.lastPumpAt)<1.1?0.95:0.55)&&speedH<f.stallSpeed*0.92){
-    if(tryMotorRescue(f))return;
-    return crash('Stalled off foil','Speed dropped below the '+f.name+' foil\'s stall speed ('+(f.stallSpeed*1.944).toFixed(1)+' kn) and the lift gave up. Pump earlier, or catch a steeper face.');
+    return crash('Stalled off foil','Speed dropped below the '+f.name+' foil\'s stall speed ('+(f.stallSpeed*1.944).toFixed(1)+' kn) and the lift gave up. Pump earlier, catch a steeper face — or spend your parawing save / motor boost before it\'s too late.');
   }
   const islH=terrainHeight(S.pos.x,S.pos.z);
   if(islH>S.pos.y-0.15){
@@ -581,7 +600,7 @@ export function stepRiding(dt){
 export function crash(title,reason){
   if(S.mode!=='riding')return;
   S.mode='crashed'; S.crashTimer=0; S.crashShown=false;
-  S.motorHeld=false; S.motorOn=false; S.wingUp=false;
+  S.motorBoostT=0; S.motorOn=false; S.wingUp=false; S.wingTimeLeft=0;
   S.crashTitle=title; S.crashReason=reason;
   S.shake=REDUCED?0:0.55;
   const wy=waveHeight(S.pos.x,S.pos.z,S.simTime);
@@ -604,6 +623,7 @@ export function crash(title,reason){
 
 export function stepCrashed(dt){
   S.crashTimer+=dt;
+  S.wingK=Math.max(0,S.wingK-dt/0.55); /* wing collapses into the water */
   S.vel.y-=G*dt;
   S.vel.x*=Math.max(0,1-dt*2.2); S.vel.z*=Math.max(0,1-dt*2.2);
   S.pos.addScaledVector(S.vel,dt);

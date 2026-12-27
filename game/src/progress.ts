@@ -10,7 +10,7 @@ export interface Upgrades{speed:number;glide:number;turn:number;motor:number;par
 export interface LifetimeStats{runs:number;foilTime:number;distance:number;links:number;
   pocketCarves:number;bigTurns:number;jumps:number;airTime:number;perfectPumps:number;
   stallSaves:number;topSpeed:number;pointsEarned:number;bestScore:number;
-  motorRescues:number;parawingTime:number}
+  motorBoosts:number;parawingDeploys:number;parawingTime:number}
 export interface Progress{points:number;upgrades:Upgrades;stats:LifetimeStats;
   discovered:string[];checkpoint:string|null;areas:string[]}
 export const MAX_LEVEL=5;
@@ -26,14 +26,14 @@ export const UPGRADE_INFO:Record<UpgradeId,{name:string;icon:string;gain:string;
     tradeoff:'Stiffer wing — max bank falls'},
   turn:{name:'Turn',icon:'↩️',gain:'More bank, faster roll response, a touch more lift',
     tradeoff:'Draggier setup — top speed bleeds sooner'},
-  motor:{name:'Motor',icon:'🔋',gain:'Hold MOTOR for thrust; auto-rescues a stall (second life). Bigger battery + thrust per level, recharges on wave faces',
-    tradeoff:'Motor pod drag on the mast; powered riding earns ¼ points'},
-  parawing:{name:'Parawing',icon:'🪂',gain:'Tap WING to deploy: free downwind speed, faster per level — cross the harbour, reach far islands',
-    tradeoff:'Barely turns while up and drags upwind — stow it to surf; wing riding earns ¼ points'},
+  motor:{name:'Motor',icon:'🔋',gain:'Tap MOTOR for ONE 4 s boost per run — catch the set, escape the shallows. Stronger thrust per level, never a second boost',
+    tradeoff:'Motor pod drag on the mast; powered seconds earn 0 points'},
+  parawing:{name:'Parawing',icon:'🪂',gain:'Tap WING for ONE extra-life deploy per run (~10 s): relaunches you from a stall and drives downwind. Longer + faster per level, never a second deploy',
+    tradeoff:'Barely turns while up and drags upwind; powered seconds earn 0 points'},
 };
 export const DEFAULT_PROGRESS:Progress={points:0,upgrades:{speed:0,glide:0,turn:0,motor:0,parawing:0},
   stats:{runs:0,foilTime:0,distance:0,links:0,pocketCarves:0,bigTurns:0,jumps:0,
-    airTime:0,perfectPumps:0,stallSaves:0,topSpeed:0,pointsEarned:0,bestScore:0,motorRescues:0,parawingTime:0},discovered:[],checkpoint:null,areas:[]};
+    airTime:0,perfectPumps:0,stallSaves:0,topSpeed:0,pointsEarned:0,bestScore:0,motorBoosts:0,parawingDeploys:0,parawingTime:0},discovered:[],checkpoint:null,areas:[]};
 export const PROGRESS_KEY='foil-game:progress-v1';
 const KEY=PROGRESS_KEY;
 function num(v:unknown,max=1e12):number{
@@ -52,6 +52,10 @@ export function parseProgress(raw:string|null):Progress{
       out.upgrades[k]=level(v.upgrades[k]);
     if(v.stats)for(const k of Object.keys(out.stats) as (keyof LifetimeStats)[])
       out.stats[k]=num(v.stats[k]);
+    /* pre-rework saves counted auto motor rescues; carry the tally
+       into motor boosts so lifetime stats don't reset */
+    if(v.stats&&typeof v.stats.motorBoosts!=='number')
+      out.stats.motorBoosts=num(v.stats.motorRescues);
     out.stats.runs=Math.floor(out.stats.runs);
     if(Array.isArray(v.discovered))
       out.discovered=[...new Set<string>(v.discovered.filter(

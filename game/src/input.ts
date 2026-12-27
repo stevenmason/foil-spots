@@ -1,5 +1,5 @@
 import { initAudio, tone } from './audio';
-import { doPump, setMotorHeld, toggleParawing } from './physics';
+import { deployParawing, doPump, fireMotorBoost } from './physics';
 import { camera, renderer } from './render/scene';
 import { setPaused, startRun } from './run-control';
 import { S, clamp, wrapPi } from './state';
@@ -36,12 +36,14 @@ bindHold('pitchDownBtn',function(){input.pitchBtn=-1;},function(){if(input.pitch
 export const pumpBtn=document.getElementById('pumpBtn');
 pumpBtn.addEventListener('pointerdown',function(e){e.preventDefault();doPump();});
 pumpBtn.addEventListener('contextmenu',function(e){e.preventDefault();});
-/* gear: MOTOR is hold-to-thrust (separate pointer, works alongside
-   stick + pump), WING is a deploy/stow toggle tap */
+/* gear: both one tap per run (separate pointers, work alongside
+   stick + pump) — MOTOR fires the single 4 s boost, WING spends
+   the single extra-life deploy */
 export const motorBtn=document.getElementById('motorBtn');
 export const wingBtn=document.getElementById('wingBtn');
-bindHold('motorBtn',function(){setMotorHeld(true);},function(){setMotorHeld(false);});
-wingBtn.addEventListener('pointerdown',function(e){e.preventDefault();toggleParawing();});
+motorBtn.addEventListener('pointerdown',function(e){e.preventDefault();fireMotorBoost();});
+motorBtn.addEventListener('contextmenu',function(e){e.preventDefault();});
+wingBtn.addEventListener('pointerdown',function(e){e.preventDefault();deployParawing();});
 wingBtn.addEventListener('contextmenu',function(e){e.preventDefault();});
 
 /* ---- virtual joystick: left thumb, proportional carve + pitch ----
@@ -166,8 +168,8 @@ window.addEventListener('keydown',function(e){
     else doPump();
   }
   else if(k==='c')cycleCam(e.shiftKey?-1:1);
-  else if(k==='m')setMotorHeld(true);
-  else if(k==='f'||k==='v')toggleParawing();
+  else if(k==='m')fireMotorBoost();
+  else if(k==='f'||k==='v')deployParawing();
   else if(k==='r'&&(S.mode==='riding'||S.mode==='crashed'))startRun();
   else if(k==='p'||k==='escape')setPaused(!S.paused);
   else if(k>='1'&&k<='3'&&S.mode==='menu')(foilRow.children[+k-1] as HTMLElement).click();
@@ -178,12 +180,11 @@ window.addEventListener('keyup',function(e){
   else if(k==='arrowright'||k==='d')input.keys.right=false;
   else if(k==='arrowup'||k==='w')input.keys.up=false;
   else if(k==='arrowdown'||k==='s')input.keys.down=false;
-  else if(k==='m')setMotorHeld(false);
 });
 /* stuck-input guard: alt-tab / notification / browser chrome can eat the
    keyup or pointerup, leaving a carve or pitch held forever */
 export function resetInputs(){
-  input.keys={}; input.rollBtn=0; input.pitchBtn=0; joyReset(); setMotorHeld(false);
+  input.keys={}; input.rollBtn=0; input.pitchBtn=0; joyReset();
   document.querySelectorAll('.held').forEach(el=>el.classList.remove('held'));
 }
 window.addEventListener('blur',resetInputs);

@@ -6,7 +6,6 @@ import { comboMultiplier } from '../scoring';
 import { nearestUndiscovered } from '../islands';
 import { HARBOUR_WIND, dominantArea, nearestUndiscoveredArea } from '../areas';
 import { progress } from '../progress';
-import { motorCapacity, maxRescues } from '../gear';
 import { motorBtn, wingBtn } from '../input';
 
 /* ============================== HUD ============================== */
@@ -28,9 +27,10 @@ export const el: any = {
   compass:document.getElementById('compassTag'),compassArrow:document.getElementById('compassArrow'),
   compassText:document.getElementById('compassText'),
   area:document.getElementById('areaTag'),areaText:document.getElementById('areaText'),
-  gear:document.getElementById('gearTag'),gearText:document.getElementById('gearText'),
-  batteryRow:document.getElementById('batteryRow'),battery:document.getElementById('batteryFill')
+  gear:document.getElementById('gearTag'),gearText:document.getElementById('gearText')
 };
+const motorLabel=motorBtn.querySelector('span');
+const wingLabel=wingBtn.querySelector('span');
 export let lastSwellText='';
 export function updateHUD(){
   const kn=S.speed*1.944;
@@ -112,22 +112,22 @@ export function updateHUD(){
     el.compassText.textContent='🧭 '+near.label+' · '+dTxt;
     S.compassDist=near.dist;S.compassId=near.id;
   }else{S.compassDist=null;S.compassId=null;}
-  /* gear: battery meter, button states, wind readout. Buttons show
-     locked (dim) until bought, so the shop teases itself in-game. */
+  /* gear: one-shot button states + wind readout. Buttons show
+     locked (dim) until bought, count down while active, and grey
+     out once spent — the one-use ration reads at a glance. */
   const motorLv=progress.upgrades.motor, wingLv=progress.upgrades.parawing;
-  const cap=motorCapacity(motorLv);
-  el.batteryRow.classList.toggle('hidden',motorLv<=0);
-  if(motorLv>0){
-    const pct=cap>0?S.battery/cap*100:0;
-    el.battery.style.width=pct+'%';
-    el.battery.className='meterFill'+(pct<25?' low':'');
-  }
   motorBtn.classList.toggle('locked',motorLv<=0);
-  motorBtn.classList.toggle('on',!!S.motorOn);
-  motorBtn.setAttribute('aria-pressed',S.motorOn?'true':'false');
+  motorBtn.classList.toggle('on',S.motorBoostT>0);
+  motorBtn.classList.toggle('spent',motorLv>0&&S.motorUsed&&S.motorBoostT<=0);
+  motorBtn.setAttribute('aria-pressed',S.motorBoostT>0?'true':'false');
+  if(motorLabel)motorLabel.textContent=S.motorBoostT>0?S.motorBoostT.toFixed(1)+'s':
+    (motorLv>0&&S.motorUsed?'USED':'MOTOR');
   wingBtn.classList.toggle('locked',wingLv<=0);
   wingBtn.classList.toggle('on',!!S.wingUp);
+  wingBtn.classList.toggle('spent',wingLv>0&&S.wingUsed&&!S.wingUp);
   wingBtn.setAttribute('aria-pressed',S.wingUp?'true':'false');
+  if(wingLabel)wingLabel.textContent=S.wingUp?Math.ceil(S.wingTimeLeft)+'s':
+    (wingLv>0&&S.wingUsed?'USED':'WING');
   const showGear=S.mode==='riding'&&(motorLv>0||wingLv>0);
   el.gear.classList.toggle('hidden',!showGear);
   if(showGear){
@@ -135,9 +135,11 @@ export function updateHUD(){
     const arrow=rel>0.6?'⬆':(rel>0.2?'↗':(rel<-0.6?'⬇':(rel<-0.2?'↙':'➡')));
     let txt='💨 '+(S.wind.speed*1.944).toFixed(0)+' kn '+arrow+
       (rel>0.35?' downwind':(rel<-0.35?' upwind':' cross'));
-    if(S.wingUp)txt+=' · 🪂 up';
-    if(motorLv>0)txt+=' · 🔋 rescue ×'+Math.max(0,maxRescues(motorLv)-S.rescuesUsed);
-    if(S.score.powered)txt+=' · ¼ pts';
+    if(S.wingUp)txt+=' · 🪂 '+Math.ceil(S.wingTimeLeft)+'s';
+    else if(wingLv>0&&!S.wingUsed)txt+=' · 🪂 ready';
+    if(S.motorBoostT>0)txt+=' · 🔋 '+S.motorBoostT.toFixed(1)+'s';
+    else if(motorLv>0&&!S.motorUsed)txt+=' · 🔋 ready';
+    if(S.score.powered)txt+=' · 0 pts';
     el.gearText.textContent=txt;
     el.gearText.style.color=rel>0.35?'#a3e635':(rel<-0.35?'#fca5a5':'#bae6fd');
   }

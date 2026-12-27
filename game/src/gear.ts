@@ -1,9 +1,10 @@
-/* Motor + parawing — pure maths (unit tested). The motor is a
-   battery-limited second life / restart assist; the parawing is a
-   deployable downwind sail that trades carving for free travel.
-   Neither is a points engine: scoring.ts pays a reduced rate while
-   either is driving (see poweredFactor), so the fastest way to earn
-   stays unpowered wave riding. */
+/* Motor + parawing — pure maths (unit tested). Gear is a clutch
+   save, not transport: the parawing is ONE manual extra-life deploy
+   per run (~10 s, then gone), the motor is ONE 4 s boost tap per
+   run. Upgrades improve quality (drive, relaunch, duration a
+   little), never quantity — always one use each, so the stall/lull
+   tension that makes the game stays. Powered seconds pay 0 points
+   and freeze the combo (see poweredFactor / scoring.ts). */
 import { HARBOUR_WIND, STORM_WIND, type AreaWeights } from './areas';
 
 export interface WindVec{dx:number;dz:number;speed:number}
@@ -38,46 +39,39 @@ export function windAt(w:AreaWeights,out:WindVec):WindVec{
   return out;
 }
 
-/* ---- motor ---- */
-/** Battery capacity in seconds of full-thrust running. 0 = not owned. */
-export function motorCapacity(level:number):number{
-  return level<=0?0:7+3.2*level; /* L1 10.2 s … L5 23 s */
+/* ---- motor: one boost tap per run ---- */
+/** Boost length in seconds. Fixed at every level — upgrades buy a
+ *  stronger boost, never a second one. 0 = not owned. */
+export const MOTOR_BOOST_SECONDS=4;
+export function motorBoostSeconds(level:number):number{
+  return level<=0?0:MOTOR_BOOST_SECONDS;
 }
-/** Full-thrust acceleration (m/s²) before speed fade. */
+/** Full-thrust acceleration (m/s²) before speed fade. Stronger than
+ *  the old hold-to-thrust motor: one shot has to feel like a boost
+ *  (catch the set, escape the shallows, link the wave). */
 export function motorAccel(level:number):number{
-  return level<=0?0:1.15+0.28*level; /* L1 1.43 … L5 2.55 */
+  return level<=0?0:1.7+0.35*level; /* L1 2.05 … L5 3.45 */
 }
-/** Motor thrust fades out above this speed — a restart/second-life
- *  tool, never a top-speed engine. */
+/** Boost thrust fades out above this speed — a restart/clutch tool,
+ *  never a top-speed engine. Higher levels fade later. */
 export function motorFadeSpeed(level:number):number{
-  return 8.2+0.55*level; /* L1 8.75 m/s (17 kn) … L5 10.95 (21 kn) */
+  return 9+0.6*level; /* L1 9.6 m/s (19 kn) … L5 12 (23 kn) */
 }
 /** Accel actually delivered at a rider speed (linear fade to 0 at
- *  1.35× the fade speed). */
+ *  1.22× the fade speed). */
 export function motorThrust(level:number,speed:number):number{
   if(level<=0)return 0;
   const fade=motorFadeSpeed(level);
   const k=Math.max(0,Math.min(1,(fade*1.22-speed)/(fade*0.22)));
   return motorAccel(level)*k;
 }
-/** Battery seconds a stall rescue costs: a big bite, so rescues are
- *  rationed by charge, not spammable. */
-export function rescueCost(level:number):number{
-  return motorCapacity(level)*0.34;
-}
-/** Rescues available per run at a level (battery may allow fewer). */
-export function maxRescues(level:number):number{
-  return level<=0?0:1+Math.floor((level-1)/2); /* L1-2:1, L3-4:2, L5:3 */
-}
-/** Battery recharge (seconds of charge per second): wave faces feed
- *  it back (regen braking on the pocket), discoveries refill fully
- *  in physics. No trickle at rest — sitting still must not refill a
- *  rescue. */
-export function batteryRecharge(onWave:number,speed:number,stallSpeed:number):number{
-  return onWave>0.55&&speed>stallSpeed?0.55*onWave:0;
-}
 
-/* ---- parawing ---- */
+/* ---- parawing: one extra-life deploy per run ---- */
+/** Deploy length in seconds (~10 s, then it's gone for the run).
+ *  Levels stretch it a little; they never add a second deploy. */
+export function parawingDuration(level:number):number{
+  return level<=0?0:8+0.5*level; /* L1 8.5 s … L5 10.5 s */
+}
 /** Downwind target speed as a multiple of wind speed. A parawing
  *  foil can run a touch faster than the wind on apparent wind. */
 export function parawingSpeedFactor(level:number):number{
@@ -119,10 +113,17 @@ export function parawingUpwindDrag(level:number,wind:WindVec,
 }
 
 /* ---- scoring balance ---- */
-/** Points rate while gear is driving. Motor/parawing travel is for
- *  reaching waves and islands, not farming: time/distance/style pay
- *  at this fraction, combo does not grow, speed tiers do not pay. */
-export const POWERED_SCORE_FACTOR=0.25;
-export function poweredFactor(motorOn:boolean,parawingK:number):number{
-  return (motorOn||parawingK>0.35)?POWERED_SCORE_FACTOR:1;
+/** Points rate while gear is driving: zero. The save/boost is its
+ *  own reward; time, distance and style pay nothing until you're
+ *  back on unpowered foil, and the combo clock freezes (neither
+ *  grows nor decays) so a clutch save doesn't erase a chain. */
+export const POWERED_SCORE_FACTOR=0;
+export function poweredFactor(powered:boolean):number{
+  return powered?POWERED_SCORE_FACTOR:1;
+}
+/** Is gear driving right now? Boost timer running, wing deployed,
+ *  or wing still collapsing after its time ran out (drive follows
+ *  wingK, so the tail is powered too — no free-points leak). */
+export function isGearPowered(motorBoostT:number,wingUp:boolean,wingK:number):boolean{
+  return motorBoostT>0||wingUp||wingK>0.05;
 }

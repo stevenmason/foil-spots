@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  POWERED_SCORE_FACTOR, batteryRecharge, maxRescues, motorCapacity,
-  motorThrust, parawingDrive, parawingTurnFactor, parawingUpwindDrag,
-  poweredFactor, rescueCost, windAt,
+  MOTOR_BOOST_SECONDS, POWERED_SCORE_FACTOR, isGearPowered,
+  motorBoostSeconds, motorThrust, parawingDrive, parawingDuration,
+  parawingTurnFactor, parawingUpwindDrag, poweredFactor, windAt,
 } from '../src/gear';
 import { HARBOUR_WIND } from '../src/areas';
 import { FOILS } from '../src/config';
@@ -39,38 +39,40 @@ describe('wind field', () => {
   });
 });
 
-describe('motor', () => {
-  it('level 0 is no motor; capacity/thrust grow per level', () => {
-    expect(motorCapacity(0)).toBe(0);
+describe('motor: one 4 s boost per run', () => {
+  it('level 0 is no motor; boost is 4 s at every level (quality, not quantity)', () => {
+    expect(motorBoostSeconds(0)).toBe(0);
     expect(motorThrust(0, 3)).toBe(0);
-    expect(maxRescues(0)).toBe(0);
+    for (let lv = 1; lv <= 5; lv++) {
+      expect(motorBoostSeconds(lv)).toBe(MOTOR_BOOST_SECONDS);
+      expect(MOTOR_BOOST_SECONDS).toBe(4);
+    }
+    /* upgrades buy thrust, never a second/longer boost */
     for (let lv = 1; lv < 5; lv++) {
-      expect(motorCapacity(lv + 1)).toBeGreaterThan(motorCapacity(lv));
       expect(motorThrust(lv + 1, 3)).toBeGreaterThan(motorThrust(lv, 3));
     }
-    expect(maxRescues(1)).toBe(1);
-    expect(maxRescues(5)).toBe(3);
   });
 
-  it('thrust is a restart tool: strong slow, gone at top speed', () => {
-    expect(motorThrust(1, 2)).toBeGreaterThan(1.2);
+  it('boost is a clutch tool: strong slow, gone at top speed', () => {
+    expect(motorThrust(1, 2)).toBeGreaterThan(1.8);
     expect(motorThrust(1, 14)).toBe(0); /* 27 kn: no help */
-    expect(motorThrust(5, 14)).toBe(0);
-    expect(motorThrust(3, 6)).toBeGreaterThan(motorThrust(3, 10));
-  });
-
-  it('rescue costs a big battery bite; recharge needs a wave face', () => {
-    expect(rescueCost(1)).toBeGreaterThan(motorCapacity(1) * 0.25);
-    /* two rescues at L1 would need more than a full battery */
-    expect(rescueCost(1) * 2).toBeLessThan(motorCapacity(1));
-    expect(batteryRecharge(0, 8, 4)).toBe(0);       /* flat: nothing */
-    expect(batteryRecharge(0.9, 3, 4)).toBe(0);     /* slow: nothing */
-    expect(batteryRecharge(0.9, 8, 4)).toBeGreaterThan(0.3);
+    expect(motorThrust(5, 15)).toBe(0);
+    expect(motorThrust(3, 6)).toBeGreaterThan(motorThrust(3, 12));
+    /* higher levels keep helping a little faster (fade later) */
+    expect(motorThrust(5, 10)).toBeGreaterThan(motorThrust(1, 10));
   });
 });
 
-describe('parawing', () => {
+describe('parawing: one extra-life deploy per run', () => {
   const wind = { dx: 0.66, dz: 0.75, speed: 9.5 }; /* harbour */
+  it('deploy lasts ~10 s; levels stretch it a little, never add one', () => {
+    expect(parawingDuration(0)).toBe(0);
+    for (let lv = 1; lv <= 5; lv++) {
+      expect(parawingDuration(lv)).toBeGreaterThanOrEqual(8);
+      expect(parawingDuration(lv)).toBeLessThanOrEqual(11);
+    }
+    expect(parawingDuration(5)).toBeGreaterThan(parawingDuration(1));
+  });
   it('drives downwind, nothing upwind, fades at target speed', () => {
     const down = parawingDrive(1, wind, 3 * 0.66, 3 * 0.75, 0.66, 0.75, 1);
     expect(down).toBeGreaterThan(0.5);
@@ -98,21 +100,39 @@ describe('parawing', () => {
   });
 });
 
-describe('powered scoring cannot farm', () => {
-  it('powered factor applies to accrue and style, combo frozen', () => {
-    expect(poweredFactor(false, 0)).toBe(1);
-    expect(poweredFactor(true, 0)).toBe(POWERED_SCORE_FACTOR);
-    expect(poweredFactor(false, 1)).toBe(POWERED_SCORE_FACTOR);
-    const free = createRunScore(); accrue(free, 60, 9, true, 1);
-    const powered = createRunScore();
-    accrue(powered, 60, 9, true, POWERED_SCORE_FACTOR);
-    expect(powered.score).toBeCloseTo(free.score * POWERED_SCORE_FACTOR);
+describe('powered seconds pay 0 and freeze the combo', () => {
+  it('powered factor is 0; accrue pays nothing and combo clock freezes', () => {
+    expect(POWERED_SCORE_FACTOR).toBe(0);
+    expect(poweredFactor(false)).toBe(1);
+    expect(poweredFactor(true)).toBe(0);
+    expect(isGearPowered(0, false, 0)).toBe(false);
+    expect(isGearPowered(2, false, 0)).toBe(true);   /* boost running */
+    expect(isGearPowered(0, true, 0)).toBe(true);    /* wing deploying */
+    expect(isGearPowered(0, false, 0.4)).toBe(true); /* wing collapsing */
+    expect(isGearPowered(0, false, 0.02)).toBe(false);
+    const rs = createRunScore();
+    awardStyle(rs, POINTS.link); awardStyle(rs, POINTS.link);
+    expect(rs.combo).toBe(2);
+    const scoreBefore = rs.score, timerBefore = rs.comboTimer;
+    accrue(rs, 10, 9, true, poweredFactor(true)); /* 10 powered seconds */
+    expect(rs.score).toBe(scoreBefore);           /* 0 points */
+    expect(rs.combo).toBe(2);                     /* chain survives */
+    expect(rs.comboTimer).toBe(timerBefore);      /* clock frozen */
+    accrue(rs, 10, 9, true, poweredFactor(false));
+    expect(rs.score).toBeGreaterThan(scoreBefore);
+    expect(rs.combo).toBe(0); /* unpowered time decays it again */
+  });
+
+  it('style pays 0 under power and does not grow/refresh combo', () => {
     const rs = createRunScore(); rs.powered = true;
-    expect(awardStyle(rs, POINTS.link)).toBe(Math.round(50 * 0.25));
-    expect(rs.combo).toBe(0); /* no combo growth under power */
+    rs.combo = 3; rs.comboTimer = 5;
+    expect(awardStyle(rs, POINTS.link)).toBe(0);
+    expect(rs.score).toBe(0);
+    expect(rs.combo).toBe(3);
+    expect(rs.comboTimer).toBe(5);
     rs.powered = false;
-    expect(awardStyle(rs, POINTS.link)).toBe(50);
-    expect(rs.combo).toBe(1);
+    expect(awardStyle(rs, POINTS.link)).toBeGreaterThan(50);
+    expect(rs.combo).toBe(4);
   });
 
   it('speed tiers neither pay nor consume under power', () => {
@@ -152,7 +172,14 @@ describe('gear shop / progress', () => {
     }));
     expect(old.upgrades.motor).toBe(0);
     expect(old.upgrades.parawing).toBe(0);
-    expect(old.stats.motorRescues).toBe(0);
+    expect(old.stats.motorBoosts).toBe(0);
+    expect(old.stats.parawingDeploys).toBe(0);
+    /* pre-rework saves: auto-rescue tally carries into motor boosts */
+    const legacy = parseProgress(JSON.stringify({
+      stats: { motorRescues: 7, parawingTime: 42 },
+    }));
+    expect(legacy.stats.motorBoosts).toBe(7);
+    expect(legacy.stats.parawingTime).toBe(42);
     const bad = parseProgress(JSON.stringify({
       upgrades: { motor: 99, parawing: -3 },
     }));

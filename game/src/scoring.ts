@@ -8,7 +8,7 @@ export interface RunScore{
   combo:number; comboTimer:number; bestCombo:number;
   links:number; pocketCarves:number; bigTurns:number; jumps:number; airTime:number;
   gates:number; downwindBonuses:number; areaMult:number;
-  motorRescues:number; parawingTime:number; powered:boolean;
+  motorBoosts:number; parawingDeploys:number; parawingTime:number; powered:boolean;
   perfectPumps:number; stallSaves:number; speedTier:number; banked:boolean;
   /* detectors */
   carveTime:number; carveHeading:number; pocketTime:number; pocketCooldown:number;
@@ -19,7 +19,7 @@ export function createRunScore():RunScore{
   return {score:0,timePts:0,distPts:0,stylePts:0,speedPts:0,
     combo:0,comboTimer:0,bestCombo:0,
     links:0,pocketCarves:0,bigTurns:0,jumps:0,airTime:0,gates:0,downwindBonuses:0,areaMult:1,
-    perfectPumps:0,stallSaves:0,speedTier:0,banked:false,motorRescues:0,parawingTime:0,powered:false,
+    perfectPumps:0,stallSaves:0,speedTier:0,banked:false,motorBoosts:0,parawingDeploys:0,parawingTime:0,powered:false,
     carveTime:0,carveHeading:0,pocketTime:0,pocketCooldown:0,
     bigTurnCooldown:0,bigTurnArmed:true,
     airEpisode:0,airPeak:0,wasAirborne:false};
@@ -32,12 +32,12 @@ export function comboMultiplier(combo:number):number{
   return 1+0.2*Math.min(combo,8); /* x1.0 … x2.6 */
 }
 /** Award a style event: combo multiplier applies, combo grows + refreshes.
- *  While gear is driving (motor thrust / parawing up) style pays the
- *  powered fraction and the combo neither grows nor refreshes — gear
- *  is transport, not a combo engine. `factor` overrides for callers
- *  that already know (gates/downwind under power). */
+ *  While gear is driving (motor boost / parawing up) style pays 0
+ *  and the combo is frozen — neither grows, refreshes nor decays.
+ *  The save is the reward, not a combo engine. */
 export function awardStyle(rs:RunScore,base:number,factor?:number):number{
-  const f=factor??(rs.powered?0.25:1);
+  const f=factor??(rs.powered?0:1);
+  if(f<=0)return 0;
   const pts=Math.round(base*comboMultiplier(rs.combo)*rs.areaMult*f);
   rs.score+=pts; rs.stylePts+=pts;
   if(f>=1){
@@ -50,7 +50,9 @@ export function awardStyle(rs:RunScore,base:number,factor?:number):number{
 export function accrue(rs:RunScore,dt:number,speed:number,onFoil:boolean,factor=1){
   if(onFoil){const p=POINTS.perSecond*dt*rs.areaMult*factor;rs.score+=p;rs.timePts+=p;}
   const d=POINTS.perMetre*speed*dt*rs.areaMult*factor; rs.score+=d; rs.distPts+=d;
-  if(rs.comboTimer>0){rs.comboTimer-=dt;if(rs.comboTimer<=0)rs.combo=0;}
+  /* combo clock freezes while powered (factor 0): a clutch save
+     pauses the chain instead of erasing or feeding it */
+  if(factor>0&&rs.comboTimer>0){rs.comboTimer-=dt;if(rs.comboTimer<=0)rs.combo=0;}
 }
 /** Consume (without paying) every tier the launch speed already meets.
  *  Launches start at 7.4 m/s = 14.39 kn, above the 14 kn tier: paying it
@@ -147,7 +149,7 @@ export function bankRun(rs:RunScore,totals:RunTotals):BankResult|null{
   st.links+=rs.links; st.pocketCarves+=rs.pocketCarves; st.bigTurns+=rs.bigTurns;
   st.jumps+=rs.jumps; st.airTime+=rs.airTime; st.perfectPumps+=rs.perfectPumps;
   st.stallSaves+=rs.stallSaves;
-  st.motorRescues+=rs.motorRescues; st.parawingTime+=rs.parawingTime; st.topSpeed=Math.max(st.topSpeed,totals.topSpeed);
+  st.motorBoosts+=rs.motorBoosts; st.parawingDeploys+=rs.parawingDeploys; st.parawingTime+=rs.parawingTime; st.topSpeed=Math.max(st.topSpeed,totals.topSpeed);
   st.pointsEarned+=points; st.bestScore=Math.max(st.bestScore,points);
   saveProgress();
   return {points,balance:progress.points,isBestScore};

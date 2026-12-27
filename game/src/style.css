@@ -299,8 +299,7 @@
   .gearBtn.on{border-color:#ffd23f;background:rgba(255,210,63,.34)}
   .gearBtn.held{background:#0ea5c6}
   .gearBtn.locked{opacity:.42;filter:grayscale(.7)}
-  #batteryFill{background:linear-gradient(90deg,#f59e0b,#ffd23f)}
-  #batteryFill.low{background:linear-gradient(90deg,#ef4444,#f59e0b)}
+  .gearBtn.spent{opacity:.45;filter:grayscale(.8)}
   #shopRow{grid-template-columns:repeat(3,1fr)}
   @media (max-width:560px){
     .gearBtn{width:58px;height:52px;font-size:17px}

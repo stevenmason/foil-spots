@@ -32,10 +32,10 @@ export const S: any = {
   score:createRunScore(), lastBank:null, previewOnWater:false,
   areaW:{storm:0,sunset:0,harbour:0,lake:0},currentAreaId:null,areaMsgCooldown:0,
   gateIdx:0,downwindAcc:0,
-  /* gear (task 5): battery in seconds of full thrust, motor hold,
-     parawing deploy animation 0..1, rescue bookkeeping, live wind */
-  battery:0,motorHeld:false,motorOn:false,rescuesUsed:0,rescueGrace:0,
-  wingUp:false,wingK:0,wingCooldown:0,gearMsgCooldown:0,
+  /* gear: ONE motor boost + ONE parawing deploy per run. Timers
+     count down the active seconds; used flags ration them. */
+  motorUsed:false,motorBoostT:0,motorOn:false,
+  wingUsed:false,wingUp:false,wingK:0,wingTimeLeft:0,gearMsgCooldown:0,
   wind:{dx:-0.14,dz:-0.99,speed:7},windRel:0
 };
 export function foil(){return foilWithUpgrades(S.foilIdx);}
