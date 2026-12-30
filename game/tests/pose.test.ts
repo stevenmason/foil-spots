@@ -221,6 +221,25 @@ describe('rider pose (IK proportions)', () => {
     expect(early.capFly).toBeLessThan(0.5);
   });
 
+  it('hands natural: hip height, close in, carve counterbalance (30 Dec)', () => {
+    const flat = computePose(base);
+    /* hands hover just above the hips, not chest-high and 1 m apart */
+    for (const w of [flat.wristLead, flat.wristTrail]) {
+      expect(w.y - flat.hipC.y).toBeGreaterThan(0);
+      expect(w.y - flat.hipC.y).toBeLessThan(0.18);
+    }
+    expect(d(flat.wristLead, flat.wristTrail)).toBeLessThan(0.85);
+    /* lead hand no longer reaches past the front foot */
+    expect(flat.wristLead.z).toBeLessThan(flat.ankleLead.z + 0.1);
+    /* normal carve: outside hand clearly lifts/opens, inside drops */
+    const right = computePose({ ...base, rollDeg: 17 });
+    expect(right.wristLead.y).toBeGreaterThan(flat.wristLead.y + 0.025);
+    expect(right.wristTrail.y).toBeLessThan(flat.wristTrail.y - 0.025);
+    const left = computePose({ ...base, rollDeg: -17 });
+    expect(left.wristTrail.y).toBeGreaterThan(flat.wristTrail.y + 0.025);
+    expect(left.wristLead.y).toBeLessThan(flat.wristLead.y - 0.025);
+  });
+
   it('menu idle is relaxed and alive (breathing/sway, arms low)', () => {
     const a = computePose({ ...base, mode: 'menu', crouch: 0.22, t: 0 });
     const b = computePose({ ...base, mode: 'menu', crouch: 0.22, t: 1.4 });

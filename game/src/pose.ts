@@ -176,37 +176,46 @@ export function computePose(inp:PoseInput):Pose{
   const swing=clamp(inp.armSwing,-1,1);
   /* windmill is a stall-only panic move; everywhere else the arms stay
      in a natural balance pose with a gentle counter-swing */
-  const windmill=stall>0&&!inp.reducedMotion?Math.sin(t*13)*0.13*stall/2:0;
+  const windmill=stall>0&&!inp.reducedMotion?Math.sin(t*13)*0.10*stall/2:0;
   const windmillZ=stall>0&&!inp.reducedMotion?Math.cos(t*13)*0.07*stall/2:0;
   /* torso-twist counter-swing through a pump stroke: lead and trail
      arms oppose each other around the common drive, like a runner's */
-  const counter=inp.pumpPhase>=0?Math.sin(inp.pumpPhase*Math.PI*2)*0.055:0;
+  const counter=inp.pumpPhase>=0?Math.sin(inp.pumpPhase*Math.PI*2)*0.03:0;
   function handTarget(side:1|-1):Vec{
     /* side +1 = lead arm (forward shoulder), -1 = trail arm.
-       Hands ride below shoulder height, elbows soft — not the old
-       near-straight T-pose reach that flipped elbows. */
-    const out=0.40+air*0.04+stall*0.02+crashK*0.08-(menu?0.03:0);
+       Natural foil stance (30 Dec review): hands hover just above
+       hip height, close to the body — upper arms hang, elbows soft
+       and tucked back, forearms carry the hands a little forward of
+       the torso. Not the old wide, chest-high, fencing split
+       (hands 1.0 m apart, lead hand past the front foot, trail hand
+       8 cm higher for no reason). */
+    const out=0.34+Math.abs(swing)*0.035+air*0.12+stall*0.02+crashK*0.08-(menu?0.04:0);
     let p=add(shoulderC,scale(shoulderAxis,side*out));
-    p=add(p,scale(facing,side>0?0.13:-0.10));
-    p.z+=side>0?0.10:-0.13;                    /* lead hand reaches up-board */
-    p.y+=side>0?-0.34:-0.26;                   /* trail hand rides higher */
+    p=add(p,scale(facing,side>0?0.10:-0.07));
+    p.z+=side>0?0.04:-0.06;                    /* gentle fore-aft stagger */
+    p.y+=side>0?-0.42:-0.38;                   /* hip height, trail a touch up */
     /* pump: both arms drive down/back on the dip, sweep up/forward on
-       the drive, with the counter-swing layered against the twist */
-    p.y+=swing*0.12+side*counter+side*swing*0.02;
-    p.z+=swing*0.135-side*counter*0.8-side*swing*0.03;
-    /* carve: a hint of inside-hand drop / outside-hand lift in normal
-       turns, growing only with commitment; inside hand reaches
-       forward, outside hand trails back — balance, not windmill */
-    const carveAmp=0.07+0.10*commit;
-    p.y+=side*Math.sin(rollRad)*carveAmp;
-    const insideHand=-side*Math.sign(Math.sin(rollRad)||1);
-    p.z+=insideHand*Math.abs(Math.sin(rollRad))*(0.05+0.09*commit);
+       the drive, with a small counter-swing against the torso twist
+       (kept small so neither hand jams into the reach clamp) */
+    p.y+=swing*0.08+side*counter+side*swing*0.01;
+    p.z+=swing*0.12-side*counter*0.8-side*swing*0.015;
+    /* carve counterbalance: outside hand lifts and opens out,
+       inside hand drops toward the water — visible even in a normal
+       turn, stronger as the carve commits; inside hand reaches
+       forward, outside hand trails back. Balance, not windmill. */
+    const sinRoll=Math.sin(rollRad);
+    const carveAmp=0.13+0.07*commit;
+    p.y+=side*sinRoll*carveAmp;
+    const outside=Math.max(0,side*sinRoll);    /* 0 inside … ~0.7 outside */
+    p=add(p,scale(shoulderAxis,side*outside*0.06));
+    const insideHand=-side*Math.sign(sinRoll||1);
+    p.z+=insideHand*Math.abs(sinRoll)*(0.03+0.07*commit);
     p.x+=insideX*commit*commit*0.07;           /* mass thrown in, hands follow */
-    p.y+=air*0.38;                             /* air: arms up, elbows still bent */
+    p.y+=air*0.55;                             /* air: arms up, elbows still bent */
     p.z+=air*0.04;
     p.y+=side*windmill;                        /* stall only: windmill */
     p.z+=side*windmillZ;
-    if(menu)p.y-=0.12;                         /* idle: relaxed low */
+    if(menu)p.y-=0.05;                         /* idle: relaxed low, close in */
     if(crashK>0){                              /* crash: flail up */
       p.y+=crashK*0.82+(inp.reducedMotion?0:Math.sin(t*17+side*2.1)*0.14*crashK);
       p.x+=crashK*0.25; p.z-=crashK*0.20;
@@ -228,10 +237,12 @@ export function computePose(inp:PoseInput):Pose{
   /* elbow poles: down, back and out along the shoulder axis — the
      full axis (not just its x) so the pole tracks the chest twist
      and the elbow bend plane never snaps through a flip */
-  const elbowPoleLead=vec(shoulderAxis.x*0.55-facing.x*0.65,-1,
-                          shoulderAxis.z*0.55-facing.z*0.65);
-  const elbowPoleTrail=vec(-shoulderAxis.x*0.55-facing.x*0.65,-1,
-                           -shoulderAxis.z*0.55-facing.z*0.65);
+  /* elbows tucked down/back near the ribs (less out to the sides),
+     so forearms angle naturally forward to the hands */
+  const elbowPoleLead=vec(shoulderAxis.x*0.35-facing.x*0.8,-1,
+                          shoulderAxis.z*0.35-facing.z*0.8);
+  const elbowPoleTrail=vec(-shoulderAxis.x*0.35-facing.x*0.8,-1,
+                           -shoulderAxis.z*0.35-facing.z*0.8);
   const elbowLead=twoBoneIK(shoulderLead,wristLead,P.upperArm,P.forearm,elbowPoleLead);
   const elbowTrail=twoBoneIK(shoulderTrail,wristTrail,P.upperArm,P.forearm,elbowPoleTrail);
 
