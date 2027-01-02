@@ -212,7 +212,7 @@ describe('map timeline tide readout', () => {
   const loc = (slug: string) => LOCATIONS.find((l) => l.slug === slug)!;
   it('never names tide over coast-only runs (Coromandel, coast filter)', () => {
     expect(mapReadoutTide(loc('coromandel'), 'downwind', 'all')).toBe(false);
-    expect(mapReadoutTide(loc('coromandel'), 'all', 'all')).toBe(false);
+    expect(mapReadoutTide(loc('coromandel'), 'all', 'all')).toBe(true); // surf spots shown are tide-scored
     expect(mapReadoutTide(loc('tauranga'), 'downwind', 'coast')).toBe(false);
   });
   it('names tide where something shown is tide-scored', () => {

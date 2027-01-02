@@ -4,7 +4,7 @@
 // stay location-agnostic; adding a location is a new entry here
 // (routes, cards and map options all derive from LOCATIONS).
 import { RUNS, WELLINGTON_RUNS, AUCKLAND_RUNS, TAUPO_RUNS, QUEENSTOWN_RUNS, COROMANDEL_RUNS, type Run } from './runs';
-import { SURF_SPOTS, WELLINGTON_SURF_SPOTS, AUCKLAND_SURF_SPOTS, type SurfSpot } from './surf-spots';
+import { SURF_SPOTS, WELLINGTON_SURF_SPOTS, AUCKLAND_SURF_SPOTS, COROMANDEL_SURF_SPOTS, type SurfSpot } from './surf-spots';
 import { SPOTS, AUCKLAND_PUMP_SPOTS, type Spot } from './pump-scoring';
 import type { TideStation } from './tide';
 
@@ -315,9 +315,7 @@ export const COROMANDEL: LocationConfig = {
   tideStation: 'tauranga',
   tideHatM: 2.2,
   runs: COROMANDEL_RUNS,
-  // No surf-foil or dock-start spots documented yet: both show
-  // as coming later, with no routes (App.tsx).
-  surfSpots: [],
+  surfSpots: COROMANDEL_SURF_SPOTS,
   pumpSpots: [],
   downwindNote: 'Scores are beta estimates — the long Tairua lines and Onemana → Whangamatā are logged runs, runs labelled unconfirmed are inferred beach-length and beach-to-beach segments; tune them against your sessions.',
   weatherSeriesNote: 'Tide is the Tauranga standard-port series; Tairua, Pāuanui and Whangamatā are LINZ secondary ports — high water within about 10 minutes of Tauranga\'s, low water up to about 18 minutes later at the Tairua end — and the heights shown are Tauranga\'s, so treat them as approximate here.',

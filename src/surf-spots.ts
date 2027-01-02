@@ -291,3 +291,112 @@ export const AUCKLAND_SURF_SPOTS: SurfSpot[] = [
     source: { label: 'Surfnerd — Takapuna Reef', url: 'https://www.surfnerd.com/surf-forecast/takapuna-reef' },
   },
 ];
+
+// Coromandel surf-foil spots (beta, Jan 2027, Steven-requested):
+// public surf guides, heights shifted down for foil like other
+// locations. Sources (accessed 2 Jan 2027):
+// - SurfCheck Tairua: E/NE swell, W/SW offshore, 0.8–2.5 m,
+//   low-to-mid tide; harbour bar best outgoing tide, strong
+//   currents, hollow/heavy above 1.5 m. surfcheck.nz/spots/tairua/
+// - Spotfarer guides: Tairua/Pāuanui/Te Karo/Opoutere/Whiritoa
+//   NNE–E swell, SSW–WNW offshore; Te Karo mid-high incoming,
+//   Opoutere mid-high, Whiritoa low-mid incoming, Pāuanui low-mid.
+// - Whangamatā Bar: NE swell (20–80°), 0.8–2.5 m, period 12 s+,
+//   SW offshore, low tide 0.2–1 m, experienced only, harbour
+//   currents (Strike Mission / CamJam / Spotfarer).
+// - Waikato Regional Council surf breaks report: Opoutere NE/SW
+//   mid tide, Onemana NE/W mid tide.
+// Bar tide-current direction (outgoing/incoming) is not scored —
+// model scores tide height only; notes carry the current warning.
+export const COROMANDEL_SURF_SPOTS: SurfSpot[] = [
+  {
+    id: 'sailors-grave', name: 'Sailors Grave (Te Karo Bay)',
+    lat: -36.964, lng: 175.853,
+    notes: 'Sandy bay north of Tairua, powerful hollow peaks, right at south end, left at north. Unpatrolled, rocks at ends, heavy shorebreak on bigger swells near high tide. Guides: NNE–E swell, SW offshore, mid-to-high incoming tide.',
+    swellDirIdealDeg: [20, 95],
+    swellHeightM: { minM: 0.35, idealMinM: 0.6, idealMaxM: 1.3, maxM: 2.0 },
+    swellScale: 1, idealPeriodS: 10, offshoreDirDeg: 245, strongOffshoreKn: 18,
+    tidePreference: 'mid-high', tideStrength: 0.6,
+    source: { label: 'Spotfarer — Te Karo Bay guide', url: 'https://spotfarer.com/new-zealand/waikato/tairua/te-karo-bay/guide' },
+  },
+  {
+    id: 'tairua-ocean-beach', name: 'Tairua Ocean Beach',
+    lat: -36.992, lng: 175.862,
+    notes: 'Long sandy beach north of harbour mouth, peaks both ways, faces a little more north so a magnet for N/NE swell. Heavy hollow shorebreak above ~1.5 m; current pulls harder toward harbour (south) end. Guides: E/NE swell, W/SW offshore, low-to-mid tide (mid-high on big swells).',
+    swellDirIdealDeg: [15, 95],
+    swellHeightM: { minM: 0.35, idealMinM: 0.65, idealMaxM: 1.4, maxM: 2.2 },
+    swellScale: 1.05, idealPeriodS: 10, offshoreDirDeg: 250, strongOffshoreKn: 18,
+    tidePreference: 'low-mid', tideStrength: 0.5,
+    source: { label: 'SurfCheck NZ — Tairua', url: 'https://surfcheck.nz/spots/tairua/' },
+  },
+  {
+    id: 'tairua-pauanui-bar', name: 'Tairua / Pāuanui Bar',
+    lat: -37.002, lng: 175.870,
+    notes: 'Harbour-entrance bar between Tairua and Pāuanui — critical, fast hollow wave, experienced riders only. Fires best on outgoing tide but rip/current runs hard then; boat traffic and ferry cross the mouth. Watch it from headland before committing; stay clear if not confident in moving water.',
+    swellDirIdealDeg: [20, 90],
+    swellHeightM: { minM: 0.5, idealMinM: 0.8, idealMaxM: 1.5, maxM: 2.2 },
+    swellScale: 1.1, idealPeriodS: 11, offshoreDirDeg: 260, strongOffshoreKn: 16,
+    tidePreference: 'low', tideStrength: 0.8,
+    source: { label: 'SurfCheck NZ — Tairua', url: 'https://surfcheck.nz/spots/tairua/' },
+  },
+  {
+    id: 'pauanui-beach-surf', name: 'Pāuanui Beach',
+    lat: -37.016, lng: 175.872,
+    notes: 'Long straight white-sand beach, left off river mouth at north end, more sheltered right under Mt Pāuanui at south end (look there when big). Rips around banks any tide, patrolled area in summer. Guides: NNE–E swell, W offshore (SW–NW), low-to-mid / mid tide.',
+    swellDirIdealDeg: [20, 95],
+    swellHeightM: { minM: 0.3, idealMinM: 0.55, idealMaxM: 1.3, maxM: 2.0 },
+    swellScale: 0.95, idealPeriodS: 10, offshoreDirDeg: 265, strongOffshoreKn: 18,
+    tidePreference: 'low-mid', tideStrength: 0.45,
+    source: { label: 'Surfnerd — Pāuanui', url: 'https://www.surfnerd.com/surf-forecast/pauanui' },
+  },
+  {
+    id: 'opoutere-beach', name: 'Ōpoutere Beach',
+    lat: -37.100, lng: 175.895,
+    notes: 'Long quiet 5 km beach, peaks along its length, right-hand bar at Wharekawa mouth south end. Unpatrolled, powerful rips, strong tidal current at harbour mouth. Guides: NNE–E swell, SSW–WNW offshore, mid-to-high tide most reliable.',
+    swellDirIdealDeg: [20, 95],
+    swellHeightM: { minM: 0.3, idealMinM: 0.55, idealMaxM: 1.3, maxM: 2.0 },
+    swellScale: 1, idealPeriodS: 10, offshoreDirDeg: 255, strongOffshoreKn: 18,
+    tidePreference: 'mid-high', tideStrength: 0.4,
+    source: { label: 'Spotfarer — Opoutere Beach guide', url: 'https://spotfarer.com/new-zealand/waikato/onemana/opoutere-beach/guide' },
+  },
+  {
+    id: 'onemana-beach', name: 'Onemana Beach',
+    lat: -37.150, lng: 175.883,
+    notes: 'Curved golden-sand beach north of Whangamatā, several punchy hollow peaks, quieter than neighbours, patrolled in summer. Waikato surf report: NE swell, W offshore, mid tide.',
+    swellDirIdealDeg: [25, 95],
+    swellHeightM: { minM: 0.3, idealMinM: 0.55, idealMaxM: 1.25, maxM: 1.9 },
+    swellScale: 0.95, idealPeriodS: 10, offshoreDirDeg: 270, strongOffshoreKn: 18,
+    tidePreference: 'mid', tideStrength: 0.45,
+    source: { label: 'Waikato Regional Council — Surf breaks of regional significance', url: 'https://www.waikatoregion.govt.nz/assets/WRC/TR201719.pdf' },
+  },
+  {
+    id: 'whangamata-bar', name: 'Whangamatā Bar',
+    lat: -37.198, lng: 175.885,
+    notes: 'Harbour-mouth sandbar long left, steep drop into barrel section — experienced riders only, tight pack. Tidal flow through entrance makes paddle-out hard on big swell; keep boat channel clear. Guides: NE swell 20–80°, 0.8–2.5 m surf range, long period, SW/WNW offshore, low tide.',
+    swellDirIdealDeg: [20, 80],
+    swellHeightM: { minM: 0.5, idealMinM: 0.85, idealMaxM: 1.6, maxM: 2.3 },
+    swellScale: 1.05, idealPeriodS: 12, offshoreDirDeg: 240, strongOffshoreKn: 16,
+    tidePreference: 'low', tideStrength: 0.85,
+    source: { label: 'Strike Mission — Whangamata Bar', url: 'https://www.strikemission.app/surf-spots/new-zealand/whangamata-bar-254' },
+  },
+  {
+    id: 'whangamata-beach', name: 'Whangamatā Beach',
+    lat: -37.212, lng: 175.875,
+    notes: 'Long east-facing town beach, A-frame peaks spread along it, more room than the Bar, shorebreak close in on bigger days, rips around banks. Guides: NE–E swell, W/SW offshore, breaks through tide, low-to-mid / mid generally best.',
+    swellDirIdealDeg: [25, 100],
+    swellHeightM: { minM: 0.3, idealMinM: 0.55, idealMaxM: 1.3, maxM: 2.0 },
+    swellScale: 1, idealPeriodS: 10, offshoreDirDeg: 250, strongOffshoreKn: 18,
+    tidePreference: 'low-mid', tideStrength: 0.3,
+    source: { label: 'Spotfarer — Whangamatā guide', url: 'https://spotfarer.com/new-zealand/waikato/whangamata/whangamata/guide' },
+  },
+  {
+    id: 'whiritoa-beach', name: 'Whiritoa Beach',
+    lat: -37.284, lng: 175.905,
+    notes: 'Short steep sandy beach south of Whangamatā, needs little size to break, strong rips, heavy shorebreak at high tide / big swell. Guides: NNE–E swell, S–W offshore, low-to-mid incoming tide.',
+    swellDirIdealDeg: [20, 95],
+    swellHeightM: { minM: 0.25, idealMinM: 0.5, idealMaxM: 1.15, maxM: 1.8 },
+    swellScale: 0.95, idealPeriodS: 10, offshoreDirDeg: 245, strongOffshoreKn: 18,
+    tidePreference: 'low-mid', tideStrength: 0.55,
+    source: { label: 'Spotfarer — Whiritoa Beach guide', url: 'https://spotfarer.com/new-zealand/waikato/whiritoa/whiritoa-beach/guide' },
+  },
+];

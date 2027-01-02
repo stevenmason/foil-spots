@@ -464,8 +464,8 @@ describe('Queenstown (beta, lake)', () => {
 });
 
 describe('Coromandel (beta, coast)', () => {
-  it('all-coast runs, no surf/pump yet, secondary-port tide caveat', () => {
-    expect(COROMANDEL.surfSpots).toEqual([]);
+  it('all-coast runs, surf spots, no pump yet, secondary-port tide caveat', () => {
+    expect(COROMANDEL.surfSpots.length).toBe(9);
     expect(COROMANDEL.pumpSpots).toEqual([]);
     expect(COROMANDEL.liveHarbour).toBeUndefined();
     expect(COROMANDEL.runs).toHaveLength(8);
