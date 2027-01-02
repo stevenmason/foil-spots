@@ -65,6 +65,27 @@ describe('placeLabels', () => {
     expect(out.get('a')?.anchorY).toBe(380);
   });
 
+  it('hides a label whose only clear spot sits beside another pin', () => {
+    // Coromandel surf QA 2 Jan 2027: at 320px the Whangamatā Bar
+    // pill's only non-overlapping candidate landed beside the
+    // Whiritoa pin, reading as Whiritoa's name. Hiding beats
+    // naming the wrong pin; the pin stays tappable.
+    const ownPin = { x: 178, y: 283, w: 34, h: 34 }; // centre 195,300 = anchor
+    const foreignPin = { x: 88, y: 383, w: 34, h: 34 }; // centre 105,400
+    const nearForeign: LabelCandidate = { anchorX: 195, anchorY: 300, offsetX: -90, offsetY: 100, cost: 0 };
+    const out = placeLabels([item('bar', 10, [nearForeign])], view, [ownPin, foreignPin]);
+    expect(out.get('bar')).toBeNull();
+  });
+
+  it('moves to an associated spot instead of one beside another pin', () => {
+    const ownPin = { x: 178, y: 283, w: 34, h: 34 };
+    const foreignPin = { x: 88, y: 383, w: 34, h: 34 };
+    const nearForeign: LabelCandidate = { anchorX: 195, anchorY: 300, offsetX: -90, offsetY: 100, cost: 0 };
+    const associated: LabelCandidate = { anchorX: 195, anchorY: 300, offsetX: 0, offsetY: -60, cost: 50 };
+    const out = placeLabels([item('bar', 10, [nearForeign, associated])], view, [ownPin, foreignPin]);
+    expect(out.get('bar')).toBe(associated);
+  });
+
   it('prefers candidates inside the usable viewport', () => {
     const out = placeLabels([
       item('a', 10, [cand(40, 300), cand(195, 300, 10)]),
@@ -105,5 +126,19 @@ describe('labelOffsets', () => {
     const [first] = labelOffsets('pin', 90);
     expect(first.offsetX).toBe(90 / 2 + 23);
     expect(first.offsetY).toBe(0);
+  });
+
+  it('every inner-ring pin candidate beats every outer-ring one on cost', () => {
+    // Closeness outranks compass preference: a detached outer
+    // pill over the sea reads worse than a near pill on the
+    // unfavoured side (Coromandel surf QA 2 Jan 2027).
+    const offsets = labelOffsets('pin', 120);
+    // Candidates come in (inner, outer) pairs per direction.
+    const inner = offsets.filter((_, i) => i % 2 === 0);
+    const outer = offsets.filter((_, i) => i % 2 === 1);
+    expect(inner).toHaveLength(8);
+    expect(outer).toHaveLength(8);
+    expect(Math.max(...inner.map((o) => o.cost)))
+      .toBeLessThan(Math.min(...outer.map((o) => o.cost)));
   });
 });

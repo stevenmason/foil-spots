@@ -22,6 +22,17 @@
 //   overlaps badly (dense pin clusters at low zoom). A hidden
 //   label returns on zoom-in, when candidates separate; the
 //   line/pin itself stays tappable either way.
+// - A label must stay associated with its pin: a candidate whose
+//   pill sits beside another pin reads as that pin's name (QA
+//   2 Jan 2027, Coromandel surf at fit zoom: the Whangamatā Bar
+//   pill landed beside the Whiritoa pin at 320px). Such a
+//   candidate is worse than hiding, so it is penalised out and
+//   hides the label if nothing associated remains. A pill merely
+//   detached over open water, beside no pin, still reads by
+//   order — hiding those too left the Tairua cluster unnamed.
+//   Closeness to the pin also outranks compass preference for
+//   the outer ring: a near pill on the unfavoured side still
+//   reads as its pin's.
 
 export interface LabelRect { x: number; y: number; w: number; h: number }
 
@@ -74,7 +85,7 @@ export function placeLabels(
   const out = new Map<string, LabelCandidate | null>();
   const ordered = [...items].sort((a, b) => b.priority - a.priority);
   for (const item of ordered) {
-    let best: { c: LabelCandidate; score: number; overlap: number; edge: number } | null = null;
+    let best: { c: LabelCandidate; score: number; overlap: number; edge: number; misassociated: boolean } | null = null;
     for (const c of item.candidates) {
       const r = rectOf(item, c);
       // 4px breathing room between pills: touching pills read as
@@ -85,11 +96,24 @@ export function placeLabels(
         + Math.max(0, r.x + r.w - (viewport.x + viewport.w))
         + Math.max(0, viewport.y - r.y)
         + Math.max(0, r.y + r.h - (viewport.y + viewport.h));
+      // Misassociation: the pill (hit rect) sits beside a foreign
+      // pin — an obstacle that is not the anchor pin itself —
+      // within the same 6px gap a pill keeps from its own pin,
+      // so it reads as that pin's name.
+      const misassociated = obstacles.some((p) => {
+        const px = p.x + p.w / 2;
+        const py = p.y + p.h / 2;
+        if (Math.hypot(px - c.anchorX, py - c.anchorY) <= 4) return false;
+        return overlapArea(r, p, 12) > 0;
+      });
       // Covering a score pin hides the number the pin exists to
       // show, so obstacles weigh as heavily as another pill
       // (at ×2 the Auckland pump cluster's labels sat on pins).
-      const score = overlap * 10 + obstacleHit * 10 + edge * 200 + c.cost;
-      if (!best || score < best.score) best = { c, score, overlap, edge };
+      // A misassociated pill names the wrong pin, which is worse
+      // than any overlap, so it outweighs every other term.
+      const score = overlap * 10 + obstacleHit * 10 + edge * 200 + c.cost
+        + (misassociated ? 1_000_000 : 0);
+      if (!best || score < best.score) best = { c, score, overlap, edge, misassociated };
     }
     // Hide when even the best candidate overlaps another pill
     // materially, or spills past the usable viewport: at 320px
@@ -98,7 +122,7 @@ export function placeLabels(
     // legend rather than hide (QA 26 Dec 2026). The pin/line
     // stays tappable and its popup carries the name. A slight
     // kiss at a corner is still better than losing the name.
-    if (!best || best.overlap > item.width * item.height * 0.12 || best.edge > 10) {
+    if (!best || best.misassociated || best.overlap > item.width * item.height * 0.12 || best.edge > 10) {
       out.set(item.id, null);
     } else {
       out.set(item.id, best.c);
@@ -134,9 +158,13 @@ export function labelOffsets(
       [1, 0], [-1, 0], [0, -1], [0, 1],
       [0.707, -0.707], [-0.707, -0.707], [0.707, 0.707], [-0.707, 0.707],
     ];
-    return dirs.flatMap(([dx, dy], i) => [0, 34].map((extra) => {
+    // Outer ring only 18px out, and priced above every inner-ring
+    // direction (max i*6 = 42): at +34 with cost 34 the outer
+    // east pill beat inner west/north pills and floated detached
+    // over the sea at Coromandel fit zoom (QA 2 Jan 2027).
+    return dirs.flatMap(([dx, dy], i) => [0, 18].map((extra) => {
       const d = support(dx, dy, width) + 23 + extra;
-      return { offsetX: dx * d, offsetY: dy * d, cost: i * 6 + extra };
+      return { offsetX: dx * d, offsetY: dy * d, cost: i * 6 + extra * 3 };
     }));
   }
   const [tx0, ty0] = tangent ?? [1, 0];
